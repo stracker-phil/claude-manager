@@ -1,7 +1,21 @@
 import { vi } from "vitest";
-import type { Api, EventName, EventPayloads } from "../api";
+import type { Api, AppStatus, EventName, EventPayloads, Settings } from "../api";
 
 type Handler = (payload: unknown) => void;
+
+/** The settings a fresh install starts with. */
+export const DEFAULT_SETTINGS: Settings = { appearance: "system", shortcuts: {} };
+
+/** The status of an installed release build. */
+export const DEFAULT_STATUS: AppStatus = {
+  name: "Claude Manager",
+  version: "1.2.3",
+  debug: false,
+  dataFolder: "~/Library/Application Support/com.example.claude-manager",
+  logFolder: "~/Library/Logs/com.example.claude-manager",
+  socket: "~/Library/Application Support/com.example.claude-manager/cli.sock",
+  commandLine: { path: "~/.local/bin/claude-manager", link: "installed" },
+};
 
 /** A fake `api` for UI tests; `emit` plays an event from Rust to the listeners. */
 export function createApiMock(): Api & { emit: <E extends EventName>(event: E, payload: EventPayloads[E]) => void } {
@@ -10,6 +24,16 @@ export function createApiMock(): Api & { emit: <E extends EventName>(event: E, p
     openUrl: vi.fn().mockResolvedValue(undefined),
     logError: vi.fn().mockResolvedValue(undefined),
     takeLaunchEvents: vi.fn().mockResolvedValue([]),
+    runCommand: vi.fn().mockResolvedValue(undefined),
+    menuCommands: vi.fn().mockResolvedValue([]),
+    menuShortcuts: vi.fn().mockResolvedValue([]),
+    pauseMenuKeys: vi.fn().mockResolvedValue(undefined),
+    appStatus: vi.fn().mockResolvedValue(DEFAULT_STATUS),
+    getSettings: vi.fn().mockResolvedValue(DEFAULT_SETTINGS),
+    setAppearance: vi.fn().mockResolvedValue(undefined),
+    setShortcut: vi.fn().mockResolvedValue(undefined),
+    reassignShortcut: vi.fn().mockResolvedValue(undefined),
+    resetShortcut: vi.fn().mockResolvedValue(undefined),
     on: vi.fn(async (event: string, handler: Handler) => {
       const handlers = byEvent.get(event) ?? new Set<Handler>();
       handlers.add(handler);

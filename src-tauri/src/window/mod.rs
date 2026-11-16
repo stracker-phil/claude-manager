@@ -2,15 +2,16 @@
 //! main window back (ADR 0035).
 
 pub mod navigation;
+pub mod settings;
 
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
-use crate::events::WINDOW_OPENED_EVENT;
+use crate::events::{PAGE_COMMAND_EVENT, WINDOW_OPENED_EVENT};
 
 pub const MAIN: &str = "main";
 
 /// Windows that hide instead of closing.
-const REGULAR: [&str; 1] = [MAIN];
+const REGULAR: [&str; 2] = [MAIN, settings::LABEL];
 
 /// Unminimizes and focuses the window; skipped with `CLAUDE_MANAGER_BACKGROUND=1` in debug builds so
 /// scripts/dev never steal focus.
@@ -62,4 +63,31 @@ pub fn close_requested(app: &AppHandle, label: &str) -> bool {
         log::warn!("Couldn't hide the {label} window: {e}");
     }
     ours
+}
+
+fn focused_window(app: &AppHandle) -> Option<WebviewWindow> {
+    app.webview_windows()
+        .into_values()
+        .find(|window| window.is_focused().unwrap_or(false))
+}
+
+/// Hides the window in front, as its close button does.
+pub fn close_focused(app: &AppHandle) {
+    let Some(window) = focused_window(app) else {
+        return;
+    };
+    if !close_requested(app, window.label())
+        && let Err(e) = window.hide()
+    {
+        log::warn!("Couldn't hide the {} window: {e}", window.label());
+    }
+}
+
+/// Asks the main window's page to run one of its own commands (`page:<id>` from the menus and the palette),
+/// showing the window first.
+pub fn run_page_command(app: &AppHandle, id: &str) {
+    show_main(app);
+    if let Err(e) = app.emit_to(MAIN, PAGE_COMMAND_EVENT, id) {
+        log::warn!("Couldn't ask the window to run {id}: {e}");
+    }
 }

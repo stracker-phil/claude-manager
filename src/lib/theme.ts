@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
+import type { Appearance } from "../api";
 
-/** The appearance setting: Automatic follows macOS. */
-export type Appearance = "system" | "light" | "dark";
+/** The appearance setting (`settings.appearance`): Automatic follows macOS. */
+export type { Appearance } from "../api";
 
 /** The palette's scheme (`palettes/<scheme>.css`). */
 export type Scheme = "light" | "dark";

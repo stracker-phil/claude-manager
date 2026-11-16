@@ -18,7 +18,7 @@ the subagents for tests, suites and reviews. Every new name-, path- or platform-
 | Logs | `~/Library/Logs/<identifier>/` | its own | Tauri `app_log_dir` |
 | Signing | `CLAUDE_MANAGER_SIGN_IDENTITY`, else Apple Development, else `Claude Manager Local Signing` | same | `scripts/sign-app.sh` |
 | Env vars | `CLAUDE_MANAGER_SIGN_IDENTITY` | adds `CLAUDE_MANAGER_WINDOW_FRAME`, `CLAUDE_MANAGER_BACKGROUND`, `CLAUDE_MANAGER_DEV_TERMINAL`, `CLAUDE_MANAGER_REAL_CLAUDE`, `CLAUDE_MANAGER_REAL_LAUNCH` | `dev.rs`, `scripts/dev/` |
-| Dev store | — | `window.claudeManager` (`VITE_DEV_HOOKS=1`) | `src/main.tsx` |
+| Dev store | — | `window.claudeManager` (`VITE_DEV_HOOKS=1`) | `src/main.tsx`, `src/windows/settings/main.tsx` |
 | Data | the owner's | the demo seed | `src-tauri/src/test_support/` |
 | Author, license | Philipp Stracker <info@philippstracker.com>, MIT | | `Cargo.toml`, `LICENSE` |
 
@@ -42,8 +42,8 @@ None: the app has no network code; unit tests check `Cargo.toml` and the depende
 
 | Goal | Start here |
 |---|---|
-| A new command or shortcut | `src-tauri/src/bus/`, the menu table in `src-tauri/src/menu/`, `docs/ux.md` → Keys |
-| A new setting | the `Settings` model in `src-tauri/src/store/settings/`, a page in `src/registry/settingsPages.ts` |
+| A new command or shortcut | `src-tauri/src/bus/`, the menu table in `src-tauri/src/menu/items.rs`, page commands in `src/commands/`, [commands.md](commands.md) |
+| A new setting | the `Settings` model in `src-tauri/src/store/settings/`, a page registered in `src/settings/pages.ts` |
 | A new Tauri command | the feature's `commands.rs`, `handlers.rs`, `src/api/index.ts`, `src/test/apiMock.ts` |
 | A new CLI subcommand | `src-tauri/src/cli/`, `src-tauri/src/remote/` |
 | A new color | a token in every palette under `src/styles/palettes/` |

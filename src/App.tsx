@@ -1,16 +1,26 @@
+import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { type LaunchEvent } from "./api";
+import { useMainCommands } from "./commands";
 import { ConfirmHost } from "./components/ConfirmSheet";
 import { Toasts } from "./components/Toasts";
 import { TooltipHost } from "./components/TooltipHost";
 import { useAppearance } from "./lib/theme";
 import { useLaunchEvents } from "./lib/useLaunchEvents";
+import { CommandPalette } from "./palette/CommandPalette";
+import { createQueryClient } from "./queries/queryClient";
+import { useEvents } from "./queries/useEvents";
+import { useSettings } from "./queries/useSettings";
 import { Shell } from "./shell/Shell";
 import { useStore } from "./state/store";
 
-/** The main window: the frame and the overlays every window has. */
-export default function App() {
-  useAppearance();
+const windowClient = createQueryClient();
+
+function MainRoot() {
+  const { data: settings } = useSettings();
+  useAppearance(settings?.appearance);
+  useEvents();
+  useMainCommands();
   const toast = useStore((s) => s.toast);
   const onLaunch = useCallback(
     (event: LaunchEvent) => {
@@ -22,9 +32,19 @@ export default function App() {
   return (
     <>
       <Shell />
+      <CommandPalette />
       <Toasts />
       <ConfirmHost />
       <TooltipHost />
     </>
+  );
+}
+
+/** Tests pass a fresh client. */
+export default function App({ client = windowClient }: { client?: QueryClient }) {
+  return (
+    <QueryClientProvider client={client}>
+      <MainRoot />
+    </QueryClientProvider>
   );
 }

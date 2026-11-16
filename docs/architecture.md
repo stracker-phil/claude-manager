@@ -69,21 +69,38 @@ One line per module, added with the code.
 - `ipc/`: the socket protocol, server and client; `instance.rs`: handoff to a running app and the instance lock.
 - `remote/`: handles each `IpcMessage` from another process.
 - `launch.rs`: launch events queued until the page takes them.
-- `window/`: showing and hiding windows; `navigation.rs` keeps webviews on app pages.
+- `bus/`: the command bus (`CommandBus<H: Host>`, `Command`, families) and the app's own commands; `run_command`
+  for the page ([commands.md](commands.md)).
+- `menu/`: the `MENUS` table (`items.rs`), building the bar (`build.rs`), updating it in place (`refresh`), key
+  notations (`keys.rs`), Settings → Shortcuts (`shortcuts.rs`) and the palette's items (`palette.rs`).
+- `window/`: showing and hiding windows, ⌘W, `page:<id>` commands; `settings.rs` the Settings window;
+  `navigation.rs` keeps webviews on app pages.
+- `status.rs`: Settings → Status (`app_status`); `folders.rs`: Open Log Folder and Show Data Folder.
 - `commands.rs` + `handlers.rs`: core Tauri commands and the list of every command.
-- `error.rs`, `events.rs`, `lock.rs`, `state.rs`, `store/` (private dirs).
+- `store/`: private dirs; `store/settings/` the settings (appearance, shortcut overrides; in memory until
+  `JsonStore` lands) and their Tauri commands, which announce `settings_changed`.
+- `error.rs`, `events.rs`, `lock.rs`, `state.rs`.
 - `dev.rs` (debug only): window frame, background launch, `eval`.
 - `test_support/`: fixtures for unit and integration tests.
 
 **`src/`**
 - `api/index.ts`: the `api` object, `toAppError`, event payloads; `api/types.gen.ts` is generated.
-- `App.tsx` (the main window's frame and overlays), `main.tsx`; `shell/Shell.tsx` (the frame).
+- `App.tsx` (the main window's frame, palette and overlays), `main.tsx`; `shell/Shell.tsx` (the frame).
+- `commands/`: the page key registry (`registry.ts`), each window's page commands, key routing
+  (`useShortcuts`, `useShortcutOverrides`).
+- `palette/`: the ⌘K palette (`CommandPalette.tsx`), its rows from the menus and Settings pages (`commands.ts`),
+  prefixes.
+- `registry/settingsPages.ts`: Settings pages by id and the search over their rows.
+- `settings/`: the Settings window (`SettingsWindow.tsx`), row controls, the generic pages (Appearance,
+  Shortcuts, Status, Privacy & Data, About; `pages.ts` registers them).
+- `windows/settings/`: the Settings window's entry (`index.html`, `SettingsApp.tsx`).
+- `queries/`: TanStack Query reads and `useEvents` (which event makes which read stale).
 - `components/`: `TooltipHost`, `Toasts`, `Modal`, `ConfirmSheet`.
-- `lib/`: `theme.ts` (scheme from the appearance), `motion.ts` (glides and presence), `focus.ts`,
-  `useLaunchEvents.ts`.
-- `state/store.ts` (UI-only zustand state: sidebar, toasts, the open question), `state/attempt.ts`.
+- `lib/`: `theme.ts` (scheme from the appearance), `motion.ts` (glides and presence), `focus.ts`, `rank.ts`
+  (palette and Settings search ranking), `windowFocus.ts`, `useLaunchEvents.ts`.
+- `state/store.ts` (UI-only zustand state: sidebar, palette, toasts, the open question), `state/attempt.ts`.
 - `styles/`: `palettes/` (every color), `accent.css`, `motion.css`, `base.css`, `controls.css`, `shell.css`,
-  `overlays.css`; `index.ts` is the cascade.
+  `overlays.css`, `palette.css`, `settings.css`; `index.ts` is the cascade.
 - `test/`: `apiMock.ts` and the boundary test.
 
 ## Webview hardening

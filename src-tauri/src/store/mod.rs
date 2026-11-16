@@ -1,6 +1,8 @@
 //! Files in the config folder: private (0700 folders, 0600 files), app data through `JsonStore`
 //! (ADR 0012, ADR 0013).
 
+pub mod settings;
+
 use std::fs;
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::path::Path;

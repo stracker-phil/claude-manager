@@ -1,0 +1,56 @@
+import { api, type MenuCommand } from "../api";
+import { getCommand } from "../commands/registry";
+import { settingsPages, type SettingsPage } from "../registry/settingsPages";
+import { attempt } from "../state/attempt";
+
+/** A row of the palette. */
+export interface PaletteCommand {
+  id: string;
+  label: string;
+  /** Its menu, or Settings. */
+  section: string;
+  /** Searched with the label. */
+  detail?: string;
+  /** The key that runs it as well, in the page's notation (`Mod+Ctrl+S`). */
+  binding?: string;
+  /** A Settings page rather than a menu command; `>` leaves these out. */
+  settings?: boolean;
+  run: () => void;
+}
+
+const PAGE_PREFIX = "page:";
+export const SETTINGS_SECTION = "Settings";
+
+/** A `page:<id>` item runs the page's command of that id here; any other item runs on the Rust bus. */
+function fromMenu(item: MenuCommand): PaletteCommand | null {
+  const base = { id: item.command, label: item.label.replace(/…$/, ""), section: item.menu, binding: item.key ?? undefined };
+  if (item.command.startsWith(PAGE_PREFIX)) {
+    const command = getCommand(item.command.slice(PAGE_PREFIX.length));
+    if (!command || !(command.when?.() ?? true)) return null;
+    return { ...base, run: () => void command.run() };
+  }
+  return { ...base, run: () => void attempt(api.runCommand(item.command), `Could not run “${base.label}”`) };
+}
+
+/** The rows a page is found by: not the Shortcuts page's, which are the commands the palette lists itself. */
+const searchedRows = (page: SettingsPage) => (page.id === "shortcuts" ? [] : (page.rows ?? []));
+
+/** Each Settings page opens at its own place; its rows are searched too ("socket" finds Status). */
+function settingsCommands(): PaletteCommand[] {
+  return settingsPages().map((page) => {
+    const id = `app:settings:${page.id}`;
+    return {
+      id,
+      label: `Settings: ${page.title}`,
+      section: SETTINGS_SECTION,
+      detail: [...(page.keywords ?? []), ...searchedRows(page).map((row) => row.title)].join(", ") || undefined,
+      settings: true,
+      run: () => void attempt(api.runCommand(id), "Could not open Settings"),
+    };
+  });
+}
+
+/** Everything the palette can run: the menus' enabled items, then the Settings pages. */
+export function collectCommands(menu: MenuCommand[]): PaletteCommand[] {
+  return [...menu.flatMap((item) => fromMenu(item) ?? []), ...settingsCommands()];
+}

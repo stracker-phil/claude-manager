@@ -2,12 +2,23 @@
 
 use tauri::ipc::Invoke;
 
-use crate::commands;
+use crate::store::settings::commands as settings;
+use crate::{bus, commands, menu, status};
 
 pub fn handlers() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
         commands::open_url,
         commands::take_launch_events,
         commands::log_frontend_error,
+        bus::app::run_command,
+        menu::palette::menu_commands,
+        menu::shortcuts::menu_shortcuts,
+        menu::pause_menu_keys,
+        status::app_status,
+        settings::get_settings,
+        settings::set_appearance,
+        settings::set_shortcut,
+        settings::reassign_shortcut,
+        settings::reset_shortcut,
     ]
 }

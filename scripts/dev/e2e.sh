@@ -50,6 +50,9 @@ sleep 1
   try {
     if (!store) throw new Error('window.claudeManager is missing (build with bun run build:app)');
     await toggleTwice('sidebar', () => store.getState().toggleSidebar(), ['toolbarRow', 'panelRow', 'statusRow']);
+    // The palette lies over the window: nothing under it moves.
+    const palette = () => store.getState().setPaletteOpen(!store.getState().paletteOpen);
+    await toggleTwice('palette', palette, Object.keys(parts()));
     report(drift.length === 0 ? 'OK' : 'DRIFT ' + drift.join(' | '));
   } catch (error) {
     report('ERROR ' + error);

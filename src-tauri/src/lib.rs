@@ -2,19 +2,23 @@
 //! Claude Manager or starts the app.
 
 mod app;
+pub mod bus;
 pub mod cli;
 mod commands;
 #[cfg(debug_assertions)]
 mod dev;
 pub mod error;
 pub mod events;
+mod folders;
 mod handlers;
 mod instance;
 pub mod ipc;
 pub mod launch;
 pub mod lock;
+pub mod menu;
 mod remote;
 pub mod state;
+pub mod status;
 pub mod store;
 #[cfg(any(test, debug_assertions, feature = "test-util"))]
 pub mod test_support;
@@ -39,12 +43,18 @@ pub const APP_NAME: &str = if cfg!(debug_assertions) {
     "Claude Manager"
 };
 const SOCKET_NAME: &str = "claude-manager.sock";
+
 /// Debug builds claim their own scheme (`tauri.debug.conf.json`), so links reach the installed app.
 pub const LINK_SCHEME: &str = if cfg!(debug_assertions) {
     "claude-manager-debug"
 } else {
     "claude-manager"
 };
+
+/// The socket the CLI asks the running app through, in `config_dir`.
+pub(crate) fn socket_path(config_dir: &Path) -> PathBuf {
+    config_dir.join(SOCKET_NAME)
+}
 
 /// Same directory Tauri resolves as `app_config_dir`, but available before the app starts.
 pub(crate) fn config_dir() -> PathBuf {
@@ -94,7 +104,7 @@ pub fn run() {
     if let Err(e) = create_private_dir(&config_dir) {
         eprintln!("Cannot create {}: {e}", config_dir.display());
     }
-    let socket = config_dir.join(SOCKET_NAME);
+    let socket = socket_path(&config_dir);
 
     let (message, log_level, hidden) = dispatch(&socket);
     let _instance_lock = instance::forward_or_lock(&config_dir, &socket, &message);

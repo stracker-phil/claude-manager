@@ -1,0 +1,64 @@
+# Commands, menus and Settings
+
+How an action reaches its code ([ADR 0008](adr/0008-commands-live-in-rust.md)), how the menu bar and the palette list it
+([ADR 0031](adr/0031-the-palette-runs-the-menus.md), [ADR 0032](adr/0032-the-menu-bar-is-updated-in-place.md)), how keys are bound ([ADR 0033](adr/0033-keyboard-first.md)) and how Settings is built
+([ADR 0034](adr/0034-settings-is-its-own-window.md)).
+
+## The bus
+
+`src-tauri/src/bus/`: `CommandBus<H: Host>` holds commands (`Command::new(id, title)`, `.help`, `.hidden`,
+`.enabled_when`, then `.run` or `.run_now`) and families (`.family("<arg>")`: the id is a prefix, the rest is
+the argument). An exact id wins over a family, the longest family prefix over a shorter one. `start` refuses
+unknown (`not_found`) and disabled (`invalid`) ids. The app is the host (`bus::app`); `register` in
+`bus/commands.rs` adds the app's own commands; a feature adds its own `register`.
+
+| Id | Does |
+|---|---|
+| `app:settings` | Opens Settings where it was |
+| `app:settings:<page>` | Opens Settings at a page or row id (hidden) |
+| `page:<id>` | Shows the main window and emits `page_command` with `<id>` (hidden) |
+| `window:close` | Hides the window in front (hidden) |
+| `app:logs`, `app:data` | Open Log Folder, Show Data Folder |
+| `app:quit` | Quits |
+
+The page runs a bus command with `api.runCommand(id)` (`run_command`); menu clicks spawn it (`menu::clicked`).
+
+## The menu bar
+
+`src-tauri/src/menu/items.rs` holds `MENUS`: each menu's title and its groups of `Item { label, command,
+accelerator }`; macOS's standard items (About, Services, Hide, Edit, Minimize, Enter Full Screen) go around them
+in `build.rs`. Only items of known commands show; the bus decides enabled states. Every key needs ⌘ or ⌃.
+
+`menu::install` builds the bar once. `menu::refresh` compares the keys and pause state the bar was built with:
+the same → each item's enabled state is set in place; different → the bar is built again. Settings changes and
+`pause_menu_keys` (while Settings → Shortcuts records a key) call it.
+
+Keys are stored in the page's notation (`Mod+Shift+K`); `keys::Combo` parses both that and Tauri's
+(`CmdOrCtrl+Shift+K`). `effective_accelerator` applies the owner's override, falling back to the default when a
+menu can't take it.
+
+## Page keys
+
+`src/commands/registry.ts` holds each window's page commands (`id`, `title`, optional `defaultBinding` and
+`when`). `useShortcuts` routes keydowns (bare keys never fire in text fields); `useShortcutOverrides` applies the
+settings' `shortcuts`. A menu item `page:<id>` runs the main window's command `<id>` through `page_command`; such
+commands carry no binding of their own, since the menu item holds the key.
+
+## The palette
+
+`src/palette/`: `api.menuCommands()` lists the enabled menu items with their current keys (Command Palette…
+left out); a `page:` item runs the page command directly, any other runs on the bus. Settings pages follow as
+`Settings: <page>`, found by their rows' titles too. Ranking is `lib/rank.ts`: label starts with → a word starts
+with → every word → letters in order.
+
+## Settings
+
+The window (`window/settings.rs`, label `settings`) is built on first use, hidden on close, and opened at a page
+through `?page=` or the `open_settings` event. Pages register in `src/registry/settingsPages.ts` with their
+`rows` (id = the row's `anchor`); the search ranks pages and rows, a row hit opens its page scrolled to the row
+with a wash. Changes go to Rust at once (`set_appearance`, `set_shortcut`, `reassign_shortcut`,
+`reset_shortcut`), which emits `settings_changed`; `queries/useEvents.ts` makes the reads stale. Settings are held
+in memory (`store::settings::SettingsStore`) until `JsonStore` backs them.
+
+To add a page: a component with its `ROWS`, registered in `src/settings/pages.ts`; every row's `anchor` matches
+an entry in `rows`.

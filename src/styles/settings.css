@@ -1,0 +1,230 @@
+/* The Settings window (docs/ux.md → Settings, ADR 0034): the page list under group headings on the left, the
+   page of inset row groups on the right. */
+.settings-window {
+  display: flex;
+  height: 100%;
+  font-size: 13px;
+  color: var(--settings-text);
+  background: var(--settings-bg);
+}
+/* The strip under the window buttons, a drag region. */
+.settings-titlebar { flex: none; height: 36px; }
+
+/* The strip and the search stay put; only the list below them scrolls. */
+.settings-nav {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 12px;
+  width: 190px;
+  min-height: 0;
+  padding: 0 8px;
+  background: var(--settings-chrome);
+  box-shadow: inset -1px 0 0 var(--settings-line);
+}
+.settings-nav-search {
+  flex: none;
+  height: 28px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 8px;
+  outline: none;
+  background: var(--settings-fill);
+  color: var(--settings-text);
+}
+.settings-nav-search::placeholder { color: var(--settings-text-tertiary); }
+.settings-nav-search:focus { background: var(--settings-field); box-shadow: 0 0 0 3px var(--settings-focus-ring); }
+.settings-nav-list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  margin: 0 -8px;
+  padding: 0 8px 16px;
+}
+.settings-nav-group { display: flex; flex-direction: column; gap: 2px; }
+.settings-nav-heading { padding: 0 8px 2px; font-size: 11px; font-weight: 600; color: var(--settings-text-tertiary); }
+.settings-nav button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  min-width: 0;
+  padding: 0 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--settings-text);
+  text-align: left;
+}
+.settings-nav button svg { flex: none; color: var(--settings-text-secondary); }
+.settings-nav button:active:not([aria-current="page"]) { background: var(--settings-fill); }
+.settings-nav button[aria-current="page"] { background: var(--settings-fill-strong); }
+:root.window-blurred .settings-nav button[aria-current="page"] { background: var(--settings-blurred-fill); }
+.settings-nav-text { display: flex; flex-direction: column; min-width: 0; }
+.settings-nav-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A search hit on a row: the page as listed, the row's title on a second line; the button grows to fit. */
+.settings-nav button:has(.settings-nav-setting) { height: auto; min-height: 28px; padding-block: 4px; }
+.settings-nav button:has(.settings-nav-setting) svg { align-self: flex-start; margin-top: 3px; }
+.settings-nav-setting { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--settings-text-secondary); }
+.settings-nav-empty { margin: 0; padding: 0 8px; color: var(--settings-text-tertiary); }
+
+/* The title sits in the strip beside the page list; only the page below it scrolls. */
+.settings-pane { display: flex; flex: 1; flex-direction: column; min-width: 0; background: var(--settings-bg); }
+.settings-pane > header { display: flex; flex: none; align-items: center; height: 36px; padding: 0 12px 0 20px; }
+.settings-pane h2 { margin: 0; font-size: 15px; font-weight: 700; color: var(--settings-text-strong); }
+.settings-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 24px;
+  min-height: 0;
+  padding: 8px 20px 24px;
+  scrollbar-gutter: stable;
+}
+/* One line under the title: what the page is for. */
+.settings-intro { margin: 0; line-height: 1.4; color: var(--settings-text-secondary); }
+
+/* An inset group: a quiet-fill card under its heading. */
+.settings-group { display: flex; flex-direction: column; gap: 4px; scroll-margin-top: 8px; }
+.settings-group h3 { margin: 0 0 0 16px; font-size: 13px; font-weight: 600; color: var(--settings-text); }
+.settings-group-desc { margin: 0 0 0 16px; font-size: 11px; line-height: 1.35; color: var(--settings-text-secondary); text-wrap: pretty; }
+.settings-card { margin-top: 4px; padding: 0 16px; border-radius: 12px; background: var(--settings-fill-quiet); }
+.settings-row { position: relative; isolation: isolate; display: flex; align-items: center; gap: 16px; min-height: 48px; padding: 14px 0; scroll-margin-top: 8px; }
+.settings-row + .settings-row { border-top: 1px solid var(--settings-hairline); }
+/* The row or group Settings was opened at (a search hit, a link): an accent wash that fades once. */
+.settings-row.found::before {
+  content: "";
+  position: absolute;
+  inset: 2px -8px;
+  z-index: -1;
+  border-radius: 8px;
+  pointer-events: none;
+  animation: settings-found var(--motion-highlight) var(--ease-out);
+}
+.settings-group.found > .settings-card { animation: settings-found var(--motion-highlight) var(--ease-out); }
+/* No end stop: the wash fades into each element's own background. */
+@keyframes settings-found {
+  0%, 35% { background: color-mix(in srgb, var(--accent) 15%, var(--settings-fill-quiet)); }
+}
+.settings-row.stacked { flex-direction: column; align-items: stretch; gap: 12px; }
+.settings-row.stacked .settings-row-control { justify-content: flex-start; }
+.settings-row.disabled .settings-row-text { opacity: 0.5; }
+.settings-row-text { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; }
+.settings-row-label { color: var(--settings-text); }
+.settings-row-desc { max-width: 420px; font-size: 11px; line-height: 1.35; color: var(--settings-text-secondary); text-wrap: pretty; }
+/* The control keeps its size; a long value shrinks and truncates, a button never does. */
+.settings-row-control { display: flex; flex: none; justify-content: flex-end; align-items: center; gap: 8px; min-width: 0; max-width: 60%; }
+/* A read-only value, e.g. the version or a folder. */
+.settings-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--settings-text-secondary);
+  user-select: text;
+  -webkit-user-select: text;
+}
+.settings-empty { margin: 0; color: var(--settings-text-tertiary); }
+/* System Settings' push buttons: 28px, an 8px radius. */
+.settings-pane .btn { flex: none; height: 28px; border-radius: 8px; }
+.settings-pane .btn:active:not(:disabled) { background: var(--settings-control-pressed); }
+.settings-pane .btn:focus-visible { box-shadow: var(--control-shadow), 0 0 0 3px var(--settings-focus-ring); }
+:root.window-blurred .settings-pane .btn-primary:not(:disabled) { background: var(--settings-control); color: var(--settings-text); }
+
+/* Settings → Appearance: a miniature window per mode, Automatic split into light and dark; the chosen one ringed. */
+.scheme-picker { display: flex; gap: 16px; }
+.scheme-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--settings-text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+}
+.scheme-option[aria-pressed="true"] { color: var(--settings-text); }
+.scheme-tile {
+  position: relative;
+  width: 80px;
+  height: 52px;
+  overflow: hidden;
+  border-radius: 6px;
+  box-shadow: 0 0 0 0.5px var(--settings-field-line);
+  transition: box-shadow var(--motion-fast) var(--ease-out);
+}
+.scheme-option[aria-pressed="true"] .scheme-tile { box-shadow: 0 0 0 2px var(--settings-bg), 0 0 0 4px var(--accent); }
+.scheme-option:focus-visible { outline: none; }
+.scheme-option:focus-visible .scheme-tile { box-shadow: 0 0 0 2px var(--settings-bg), 0 0 0 5px var(--settings-focus-ring); }
+/* The tokens inside come from the palette its `data-scheme` names. */
+.scheme-tile-window { position: absolute; inset: 0; display: flex; background: var(--panel-bg); }
+.scheme-tile-half { clip-path: inset(0 50% 0 0); }
+.scheme-tile-sidebar { width: 34%; padding: 12px 4px 0; background: var(--window-bg); }
+.scheme-tile-entry { display: block; height: 6px; border-radius: 2px; background: var(--selection-bg); }
+.scheme-tile-content { flex: 1; padding: 8px 8px 0; border-top: 8px solid var(--window-bg); }
+.scheme-tile-block { display: block; height: 16px; border-radius: 3px; background: var(--fill-hover); }
+
+/* Settings → Shortcuts: the search, then each row's reset and remove buttons, which keep their slots, and the
+   recorder, which keeps its width in every state. */
+.settings-search {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: var(--settings-field);
+  box-shadow: inset 0 0 0 1px var(--settings-field-line);
+  color: var(--settings-text-tertiary);
+}
+.settings-search:focus-within { box-shadow: inset 0 0 0 1px var(--settings-field-line), 0 0 0 3px var(--settings-focus-ring); }
+.settings-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--settings-text); font-size: 13px; }
+.settings-search input::placeholder { color: var(--settings-text-tertiary); }
+.shortcut-control { display: flex; flex: none; align-items: center; gap: 4px; }
+.slot-hidden { visibility: hidden; }
+.shortcut-field {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 7rem;
+  height: 24px;
+  border: none;
+  border-radius: 6px;
+  background: var(--settings-field);
+  box-shadow: inset 0 0 0 1px var(--settings-field-line);
+  color: var(--settings-text);
+  font-size: 12px;
+  white-space: nowrap;
+  transition: box-shadow var(--motion-fast) var(--ease-out);
+}
+.shortcut-field:focus-visible,
+.shortcut-field.recording { outline: none; box-shadow: inset 0 0 0 1px var(--settings-field-line), 0 0 0 3px var(--settings-focus-ring); }
+.shortcut-field.recording { color: var(--settings-text-tertiary); }
+.shortcut-field.unbound { color: var(--settings-text-tertiary); font-style: italic; }
+
+/* Settings → Status: a value that copies itself on a click; a clipboard shows on hover. */
+.settings-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--settings-text-secondary);
+}
+.settings-copy .settings-value { color: inherit; }
+.settings-copy svg { flex: none; visibility: hidden; color: var(--settings-text-tertiary); }
+.settings-copy:hover svg, .settings-copy:focus-visible svg { visibility: visible; }
+
+/* Settings → About: the app's icon, name and version above the rows. */
+.about-head { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0 4px; }
+.about-head img { width: 96px; height: 96px; }
+.about-head h3 { margin: 4px 0 0; font-size: 17px; font-weight: 700; color: var(--settings-text-strong); }
+.about-head p { margin: 0; color: var(--settings-text-secondary); }

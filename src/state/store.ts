@@ -32,6 +32,10 @@ export interface Store {
   sidebarHidden: boolean;
   toggleSidebar: () => void;
 
+  /** The command palette (⌘K) is open. */
+  paletteOpen: boolean;
+  setPaletteOpen: (open: boolean) => void;
+
   toasts: Toast[];
   toast: (kind: Toast["kind"], message: string, action?: ToastAction) => void;
   dismissToast: (id: number) => void;
@@ -47,6 +51,9 @@ let nextToastId = 1;
 export const useStore = create<Store>()((set, get) => ({
   sidebarHidden: false,
   toggleSidebar: () => set((s) => ({ sidebarHidden: !s.sidebarHidden })),
+
+  paletteOpen: false,
+  setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
 
   toasts: [],
   toast(kind, message, action) {

@@ -1,13 +1,29 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { AppError, ErrorKind, LaunchEvent } from "./types.gen";
+import type { AppError, AppStatus, Appearance, ErrorKind, LaunchEvent, MenuCommand, MenuShortcut, Settings } from "./types.gen";
 
-export type { AppError, AppErrorField, ErrorKind, LaunchEvent } from "./types.gen";
+export type {
+  AppError,
+  AppErrorField,
+  AppStatus,
+  Appearance,
+  CommandLine,
+  ErrorKind,
+  LaunchEvent,
+  MenuCommand,
+  MenuShortcut,
+  Settings,
+} from "./types.gen";
 
 /** Every event Rust emits to the page (`src-tauri/src/events.rs`), with its payload. */
 export type EventPayloads = {
   launch: null;
   window_opened: null;
+  /** A page command's id (`page:<id>` without the prefix), for the main window. */
+  page_command: string;
+  /** A Settings page or row id, for the Settings window. */
+  open_settings: string;
+  settings_changed: null;
 };
 export type EventName = keyof EventPayloads;
 
@@ -17,6 +33,23 @@ export const api = {
   openUrl: (url: string) => invoke<void>("open_url", { url }),
   logError: (message: string) => invoke<void>("log_frontend_error", { message }),
   takeLaunchEvents: () => invoke<LaunchEvent[]>("take_launch_events"),
+  /** Runs a command of the Rust bus by id (ADR 0008). */
+  runCommand: (id: string) => invoke<void>("run_command", { id }),
+  /** The enabled menu items for the palette, with their current keys. */
+  menuCommands: () => invoke<MenuCommand[]>("menu_commands"),
+  /** Every menu item's default and current key, for Settings → Shortcuts. */
+  menuShortcuts: () => invoke<MenuShortcut[]>("menu_shortcuts"),
+  /** Takes the menu's keys off while a shortcut is being recorded. */
+  pauseMenuKeys: (paused: boolean) => invoke<void>("pause_menu_keys", { paused }),
+  appStatus: () => invoke<AppStatus>("app_status"),
+  getSettings: () => invoke<Settings>("get_settings"),
+  setAppearance: (appearance: Appearance) => invoke<void>("set_appearance", { appearance }),
+  /** `null` leaves the command without a key. */
+  setShortcut: (command: string, key: string | null) => invoke<void>("set_shortcut", { command, key }),
+  /** Gives `command` the key `key`, taking it from command `from`. */
+  reassignShortcut: (command: string, key: string, from: string) => invoke<void>("reassign_shortcut", { command, key, from }),
+  /** Back to the default key; `from`, which has it now, is left without one. */
+  resetShortcut: (command: string, from?: string) => invoke<void>("reset_shortcut", { command, from: from ?? null }),
   on: <E extends EventName>(event: E, handler: (payload: EventPayloads[E]) => void): Promise<UnlistenFn> =>
     listen<EventPayloads[E]>(event, (e) => handler(e.payload)),
 };

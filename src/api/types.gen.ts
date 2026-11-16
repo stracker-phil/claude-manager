@@ -14,9 +14,59 @@ field?: AppErrorField, };
  */
 export type AppErrorField = { path: string, message: string, };
 
+/**
+ * Paths start with `~` for the home folder.
+ */
+export type AppStatus = { 
+/**
+ * `Claude Manager`, or `Claude Manager (Debug)` in debug builds.
+ */
+name: string, version: string, debug: boolean, dataFolder: string, logFolder: string, 
+/**
+ * The socket the command line asks the running app through (ADR 0009).
+ */
+socket: string, commandLine: CommandLine, };
+
+/**
+ * Automatic follows macOS; Light and Dark are fixed (ADR 0026).
+ */
+export type Appearance = "system" | "light" | "dark";
+
+export type CliLink = "installed" | "notInstalled" | "notApplicable";
+
+/**
+ * The `claude-manager` command on the PATH, at `path`.
+ */
+export type CommandLine = { path: string, link: CliLink, };
+
 export type ErrorKind = "io" | "invalid" | "not_found" | "internal";
 
 /**
  * Something the page acts on once it listens: from the launch that started the app or a later one.
  */
 export type LaunchEvent = { "type": "error", message: string, } | { "type": "activate" };
+
+export type MenuCommand = { 
+/**
+ * The menu's title, the palette's section.
+ */
+menu: string, label: string, command: string, 
+/**
+ * The key the menu item has now, in the page's notation (`Mod+Ctrl+S`).
+ */
+key: string | null, };
+
+/**
+ * A menu item whose key the owner can change; keys in the page's notation (`Mod+Shift+K`).
+ */
+export type MenuShortcut = { menu: string, label: string, command: string, defaultKey: string | null, 
+/**
+ * Effective key, including the owner's override.
+ */
+key: string | null, };
+
+export type Settings = { appearance: Appearance, 
+/**
+ * The owner's key for a command id, overriding its default; `null` leaves the command without one.
+ */
+shortcuts: { [key in string]: string | null }, };

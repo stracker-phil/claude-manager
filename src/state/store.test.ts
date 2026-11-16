@@ -102,6 +102,18 @@ describe("confirm", () => {
   });
 });
 
+describe("command palette", () => {
+  it("is closed at first, opens and closes", () => {
+    expect(state().paletteOpen).toBe(false);
+
+    state().setPaletteOpen(true);
+    expect(state().paletteOpen).toBe(true);
+
+    state().setPaletteOpen(false);
+    expect(state().paletteOpen).toBe(false);
+  });
+});
+
 describe("layout", () => {
   it("shows the sidebar at first and toggles it", () => {
     expect(state().sidebarHidden).toBe(false);

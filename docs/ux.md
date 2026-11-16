@@ -55,7 +55,15 @@ Costs are estimates and show with ≈ where they appear as totals; no "~".
   contrast tests.
 
 ### Settings window
-Pages: General, Claude Code, Appearance, Shortcuts, Status, About, Privacy & Data ([ADR 0034](adr/0034-settings-is-its-own-window.md)).
+Pages: General, Claude Code, Appearance, Shortcuts, Status, About, Privacy & Data ([ADR 0034](adr/0034-settings-is-its-own-window.md)); General and
+Claude Code come with the settings they hold. 880×720 (min 760×560), page list 190px; the current page is
+filled with `--settings-fill-strong` (no accent choice). Appearance offers Automatic / Light / Dark as
+miniature windows.
+
+### Command palette
+⌘K (View → Command Palette…, `page:palette.open`): the enabled menu items under their menus while empty, best
+match first while typing; then `Settings: <page>` rows that also match their rows' titles. `>` narrows to the
+menu items. The active row uses `--hover-bg`.
 
 ## Family principles
 - Calm, light and native: it looks like the Mac apps beside it (`native-look`). The window opens at
