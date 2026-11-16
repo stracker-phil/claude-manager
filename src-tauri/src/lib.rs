@@ -20,6 +20,7 @@ pub mod launch;
 pub mod lock;
 pub mod menu;
 mod remote;
+pub mod scan;
 pub mod state;
 pub mod status;
 pub mod store;

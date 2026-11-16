@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use super::encode_project;
+use super::{ItemDirs, encode_project};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Profile {
@@ -81,6 +81,30 @@ impl Profile {
     /// The installed plugins and the folder each one lives in.
     pub fn installed_plugins(&self) -> PathBuf {
         self.plugins_dir().join("installed_plugins.json")
+    }
+
+    pub fn item_dirs(&self) -> ItemDirs {
+        ItemDirs::in_dir(&self.dir)
+    }
+
+    /// Skills synced from the claude.ai account, in one folder per origin with a `manifest.json`; read-only.
+    pub fn synced_skills_dir(&self) -> PathBuf {
+        self.skills_dir().join("synced")
+    }
+
+    /// Plugins synced from the claude.ai account: `<origin>/<plugin>/`.
+    pub fn synced_plugins_dir(&self) -> PathBuf {
+        self.plugins_dir().join("synced")
+    }
+
+    /// Settings the organization pushes to this profile from its server.
+    pub fn remote_settings(&self) -> PathBuf {
+        self.dir.join("remote-settings.json")
+    }
+
+    /// Features the organization allows or blocks for this profile.
+    pub fn policy_limits(&self) -> PathBuf {
+        self.dir.join("policy-limits.json")
     }
 
     /// One folder per project Claude Code ran in, named by `encode_project`.

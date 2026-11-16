@@ -29,6 +29,7 @@ uuid = { version = "1", features = ["v4"] }
 url = "2"
 ts-rs = { version = "12", features = ["serde-compat", "serde-json-impl", "no-serde-warnings"] }
 libc = "0.2"
+serde_yaml_ng = "0.10"
 tempfile = { version = "3", optional = true }
 
 [features]

@@ -3,11 +3,13 @@
 //! debug builds point into the demo world in their own data folder (ADR 0022) unless
 //! `CLAUDE_MANAGER_REAL_CLAUDE=1`, which reads the real places read-only.
 
+mod item_dirs;
 mod profile;
 mod project;
 
 use std::path::{Path, PathBuf};
 
+pub use item_dirs::{ItemDirs, PluginPaths};
 pub use profile::Profile;
 pub use project::{ManagedPaths, ProjectPaths};
 
@@ -22,6 +24,9 @@ pub struct ClaudePaths {
     home: PathBuf,
     managed: PathBuf,
     read_only: bool,
+    /// Where the search for CLAUDE.md files in a project's parent folders stops: a made-up world's root, so
+    /// it never reaches the real home folder.
+    ceiling: Option<PathBuf>,
 }
 
 impl ClaudePaths {
@@ -31,6 +36,7 @@ impl ClaudePaths {
             home: home.to_path_buf(),
             managed: PathBuf::from(MANAGED_DIR),
             read_only: false,
+            ceiling: None,
         }
     }
 
@@ -40,6 +46,7 @@ impl ClaudePaths {
             home: root.join("home"),
             managed: root.join("managed"),
             read_only: false,
+            ceiling: Some(root.to_path_buf()),
         }
     }
 
@@ -83,7 +90,7 @@ impl ClaudePaths {
     }
 
     pub fn project(&self, root: &Path) -> ProjectPaths {
-        ProjectPaths::new(root.to_path_buf())
+        ProjectPaths::new(root.to_path_buf(), self.ceiling.clone())
     }
 
     /// Folders the app only reads: the managed settings and each profile's plugins.
@@ -231,6 +238,49 @@ mod tests {
         ] {
             assert_eq!(actual, p(expected));
         }
+    }
+
+    #[test]
+    fn a_profile_names_its_synced_and_organization_files() {
+        let profile = real().profile(Path::new("/p"));
+
+        for (actual, expected) in [
+            (profile.synced_skills_dir(), "/p/skills/synced"),
+            (profile.synced_plugins_dir(), "/p/plugins/synced"),
+            (profile.remote_settings(), "/p/remote-settings.json"),
+            (profile.policy_limits(), "/p/policy-limits.json"),
+        ] {
+            assert_eq!(actual, p(expected));
+        }
+    }
+
+    #[test]
+    fn item_folders_sit_inside_the_folder_they_are_made_for() {
+        let profile = real().profile(Path::new("/p"));
+        let plugin = PluginPaths::new(Path::new("/plugins/demo"));
+
+        assert_eq!(profile.item_dirs(), ItemDirs::in_dir(Path::new("/p")));
+        assert_eq!(
+            plugin.item_dirs(),
+            ItemDirs::in_dir(Path::new("/plugins/demo"))
+        );
+        assert_eq!(
+            ItemDirs::in_dir(Path::new("/x")),
+            ItemDirs {
+                rules: p("/x/rules"),
+                skills: p("/x/skills"),
+                agents: p("/x/agents"),
+                commands: p("/x/commands"),
+                output_styles: p("/x/output-styles"),
+            }
+        );
+        assert_eq!(plugin.root(), Path::new("/plugins/demo"));
+        assert_eq!(
+            plugin.manifest(),
+            p("/plugins/demo/.claude-plugin/plugin.json")
+        );
+        assert_eq!(plugin.hooks_json(), p("/plugins/demo/hooks/hooks.json"));
+        assert_eq!(plugin.mcp_json(), p("/plugins/demo/.mcp.json"));
     }
 
     #[test]

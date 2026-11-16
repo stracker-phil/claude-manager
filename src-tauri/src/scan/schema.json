@@ -1,0 +1,44 @@
+{
+  "version": "2026.11.17",
+  "types": {
+    "skill": [
+      { "key": "name", "label": "Name", "kind": "string", "required": true, "maxLength": 64, "description": "How the skill is addressed, e.g. /review-pr." },
+      { "key": "description", "label": "Description", "kind": "text", "required": true, "description": "What it does and when Claude should use it. Listed in every session." },
+      { "key": "argument-hint", "label": "Argument hint", "kind": "string", "description": "Shown when you type the slash command." },
+      { "key": "allowed-tools", "label": "Allowed tools", "kind": "csv", "description": "Tools the skill may use without asking." },
+      { "key": "model", "label": "Model", "kind": "enum", "options": ["inherit", "opus", "sonnet", "haiku"], "allowCustom": true, "description": "Model to use while the skill runs." },
+      { "key": "disable-model-invocation", "label": "Only run manually", "kind": "boolean", "description": "Claude can't pick it; only /name runs it." },
+      { "key": "user-invocable", "label": "Show as slash command", "kind": "boolean", "default": true, "description": "Whether you can run it with /name." }
+    ],
+    "agent": [
+      { "key": "name", "label": "Name", "kind": "string", "required": true, "maxLength": 64, "description": "How Claude refers to the agent." },
+      { "key": "description", "label": "Description", "kind": "text", "required": true, "description": "When Claude should hand work to this agent. Listed in every session." },
+      { "key": "tools", "label": "Tools", "kind": "csv", "description": "Leave empty to inherit all tools." },
+      { "key": "disallowedTools", "label": "Disallowed tools", "kind": "csv", "description": "Tools the agent may never use." },
+      { "key": "model", "label": "Model", "kind": "enum", "options": ["inherit", "opus", "sonnet", "haiku"], "allowCustom": true, "description": "Model the agent runs on." },
+      { "key": "permissionMode", "label": "Permission mode", "kind": "string", "description": "How the agent asks for permission." },
+      { "key": "skills", "label": "Skills", "kind": "csv", "description": "Skills loaded into the agent's context." },
+      { "key": "color", "label": "Color", "kind": "enum", "options": ["red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink"], "description": "Color of the agent in Claude Code's interface." }
+    ],
+    "command": [
+      { "key": "description", "label": "Description", "kind": "text", "description": "With a description, Claude can run the command too; it's then listed in every session." },
+      { "key": "argument-hint", "label": "Argument hint", "kind": "string", "description": "Shown when you type the command." },
+      { "key": "allowed-tools", "label": "Allowed tools", "kind": "csv", "description": "Tools the command may use without asking." },
+      { "key": "model", "label": "Model", "kind": "enum", "options": ["inherit", "opus", "sonnet", "haiku"], "allowCustom": true, "description": "Model to use for this command." },
+      { "key": "disable-model-invocation", "label": "Only run manually", "kind": "boolean", "description": "Claude can't run it by itself." }
+    ],
+    "rule": [
+      { "key": "paths", "label": "Applies to", "kind": "list", "description": "Glob patterns. Empty: loaded in every session." }
+    ],
+    "output-style": [
+      { "key": "name", "label": "Name", "kind": "string", "description": "Name shown in /output-style." },
+      { "key": "description", "label": "Description", "kind": "text", "description": "Shown in the output style picker." },
+      { "key": "keep-coding-instructions", "label": "Keep coding instructions", "kind": "boolean", "description": "Keep Claude Code's software-engineering instructions." }
+    ],
+    "memory": [
+      { "key": "name", "label": "Name", "kind": "string", "description": "What the note is about." },
+      { "key": "description", "label": "Description", "kind": "text", "description": "One line Claude reads to decide whether the note is relevant." },
+      { "key": "type", "label": "Kind", "kind": "string", "description": "The kind of note, e.g. project or user." }
+    ]
+  }
+}

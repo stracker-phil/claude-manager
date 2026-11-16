@@ -34,11 +34,18 @@ a 0700 dir) and goes through `JsonStore` over `JsonFile`:
   `read_only_roots(profiles)`.
 - `Profile`: a config folder (`~/.claude` is the default): `CLAUDE.md`, `settings.json`, `rules/`, `skills/`,
   `agents/`, `commands/`, `output-styles/`, `plugins/` (`installed_plugins.json`), `projects/<encoded>/memory`,
-  and `.claude.json` (in the home for the default profile, inside the folder otherwise); `config_dir_env()`.
+  synced skills and plugins (`skills/synced/`, `plugins/synced/`), `remote-settings.json`,
+  `policy-limits.json`, and `.claude.json` (in the home for the default profile, inside the folder otherwise);
+  `config_dir_env()`.
 - `ProjectPaths`: `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md`, `.claude/settings.json`,
-  `.claude/settings.local.json`, `.mcp.json`, the `.claude/` item folders.
-- `ManagedPaths`: `managed-settings.json`, `CLAUDE.md`, `managed-mcp.json`.
+  `.claude/settings.local.json`, `.mcp.json`, the `.claude/` item folders, `ancestor_claude_mds()` (parent
+  folders up to `/`, or up to a made-up world's root so the debug build never reaches the real home).
+- `ManagedPaths`: `managed-settings.json`, `managed-settings.d/`, `CLAUDE.md`, `managed-mcp.json`, `.claude/`.
+- `ItemDirs`: the rule, skill, agent, command and output-style folders of a `.claude`-shaped folder;
+  `PluginPaths`: a plugin's manifest, `hooks/hooks.json` and `.mcp.json`.
 - `encode_project`: a project folder as Claude Code names it under `projects/`.
+
+What the scan makes of these files: [scan.md](scan.md).
 
 ## Writing Claude Code's files: `edits::writer`
 
@@ -60,7 +67,7 @@ files (`WritePolicy::for_paths`). `set_policy` follows the open environment.
 ## Outside programs
 
 - `connectors::McpList`: the text of `claude mcp list` for a profile and project. `ClaudeCli` finds the
-  installed `claude` and runs it with the profile's `CLAUDE_CONFIG_DIR`; the stand-in
+  installed `claude` and runs it with the profile's `CLAUDE_CONFIG_DIR`, stopping it after 90 seconds; the stand-in
   (`test_support::fakes::StandInMcpList`) prints the demo world's connectors in the same format.
 - `terminal::TerminalLauncher`: starts a session for a `LaunchRequest`. `SystemTerminal` is the real one
   (it refuses every launch); `test_support::fakes::RecordingLauncher` records

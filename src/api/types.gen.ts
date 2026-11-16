@@ -42,6 +42,96 @@ export type CommandLine = { path: string, link: CliLink, };
 export type ErrorKind = "io" | "invalid" | "not_found" | "conflict" | "read_only" | "internal";
 
 /**
+ * One frontmatter field as written in the file.
+ */
+export type Field = { key: string, value: unknown, };
+
+export type FieldKind = "string" | "text" | "boolean" | "enum" | "csv" | "list";
+
+export type FieldSpec = { key: string, label: string, kind: FieldKind, description: string, required: boolean, options: Array<string>, 
+/**
+ * An enum that takes other values too, e.g. full model ids.
+ */
+allowCustom: boolean, maxLength: number | null, 
+/**
+ * What Claude Code assumes when the field is missing.
+ */
+default: unknown, };
+
+/**
+ * An `@path` line of a CLAUDE.md, rule or memory note, resolved; its own imports nested.
+ */
+export type Import = { 
+/**
+ * As written, without the `@`.
+ */
+reference: string, path: string, state: ImportState, 
+/**
+ * The imported file's text; empty unless `Loaded`.
+ */
+text: string, imports: Array<Import>, };
+
+export type ImportState = "loaded" | "missing" | "unreadable" | "tooDeep";
+
+/**
+ * One thing Claude Code loads, or may load, into a session.
+ */
+export type Item = { 
+/**
+ * Stable across scans: source, type and the file (plus the entry inside a JSON file).
+ */
+id: string, type: ItemType, source: Source, 
+/**
+ * What rows show: "Release notes", "PostToolUse · Edit|Write".
+ */
+name: string, 
+/**
+ * How Claude Code addresses it: `release-notes`, `review-kit:pr-checklist`, `CLAUDE.md`.
+ */
+slug: string, 
+/**
+ * The file it lives in; `None` for connectors.
+ */
+path: string | null, 
+/**
+ * A skill's other files, below its folder.
+ */
+extraFiles: Array<string>, description: string, 
+/**
+ * Frontmatter in schema order, then unknown fields in file order.
+ */
+fields: Array<Field>, 
+/**
+ * The Markdown after the frontmatter, as written.
+ */
+body: string, 
+/**
+ * The JSON entry of a hook, MCP server or settings file, or what `claude mcp list` reported.
+ */
+config: unknown, imports: Array<Import>, 
+/**
+ * A rule's `paths` globs; empty means it loads in every session.
+ */
+paths: Array<string>, readOnly: boolean, 
+/**
+ * Something Claude Code does differently from what the file suggests.
+ */
+notice: string | null, 
+/**
+ * Where a synced skill came from.
+ */
+origin: string | null, 
+/**
+ * Last change of the file, in milliseconds since the epoch; memory notes only.
+ */
+modified: number | null, };
+
+/**
+ * The kinds of things Claude Code loads; `types::TYPES` describes each.
+ */
+export type ItemType = "claudeMd" | "rule" | "skill" | "agent" | "command" | "hook" | "mcpServer" | "outputStyle" | "settings" | "memoryNote";
+
+/**
  * Something the page acts on once it listens: from the launch that started the app or a later one.
  */
 export type LaunchEvent = { "type": "error", message: string, } | { "type": "activate" };
@@ -65,8 +155,43 @@ export type MenuShortcut = { menu: string, label: string, command: string, defau
  */
 key: string | null, };
 
+/**
+ * Something wrong with one file; the scan goes on without it.
+ */
+export type Problem = { 
+/**
+ * The broken file; `None` for connectors.
+ */
+path: string | null, kind: ProblemKind, message: string, 
+/**
+ * The item it belongs to, when the file still made one.
+ */
+item: string | null, };
+
+export type ProblemKind = "unreadable" | "invalidFrontmatter" | "invalidJson" | "brokenImport" | "connectorsUnavailable";
+
+/**
+ * Every item found, in source order, and the problems met.
+ */
+export type Scan = { items: Array<Item>, problems: Array<Problem>, };
+
 export type Settings = { appearance: Appearance, 
 /**
  * The owner's key for a command id, overriding its default; `null` leaves the command without one.
  */
 shortcuts: { [key in string]: string | null }, };
+
+/**
+ * Where an item comes from.
+ */
+export type Source = { "kind": "managed" } | { "kind": "synced" } | { "kind": "user" } | { "kind": "project" } | { "kind": "projectLocal" } | { "kind": "memory" } | { "kind": "plugin", id: string, } | { "kind": "connectors" };
+
+export type TypeInfo = { type: ItemType, 
+/**
+ * Stable within item ids and on the command line: `skill`, `mcp-server`.
+ */
+id: string, label: string, plural: string, 
+/**
+ * Other names the command line accepts.
+ */
+aliases: Array<string>, };

@@ -80,16 +80,19 @@ One line per module, added with the code.
 - `store/`: private dirs, `JsonFile` and `JsonStore` with repair (`lenient.rs`); `store/settings/` the settings
   (`settings.json`, `keybindings.json`) and their Tauri commands, which announce `settings_changed`;
   `recents.rs`, `ui.rs` ([data.md](data.md)).
-- `claude_paths/`: every Claude Code location (profiles, managed settings, project files, memory, plugins);
-  the demo world in debug builds.
+- `claude_paths/`: every Claude Code location (profiles, managed settings, project files, memory, plugins,
+  synced items, item folders); the demo world in debug builds.
+- `scan/`: the item model and type table, frontmatter with the bundled schema, imports, one scanner per source
+  in `scan/sources/` ([scan.md](scan.md)).
 - `edits/writer/`: `FileWriter`, the one write path into Claude Code's files, with `Fingerprint` conflicts and
   `WritePolicy` for read-only places.
-- `connectors/`: `McpList` and `ClaudeCli` (`claude mcp list`); `terminal/`: `TerminalLauncher`.
+- `connectors/`: `McpList` and `ClaudeCli` (`claude mcp list`, with a timeout), `listing.rs` parses its
+  output; `terminal/`: `TerminalLauncher`.
 - `state.rs`: `AppState` and `Sources` (real or faked outside sources, picked in `lib.rs` `sources`).
 - `error.rs`, `events.rs`, `lock.rs`.
 - `dev.rs` (debug only): window frame, background launch, `eval`, the `CLAUDE_MANAGER_REAL_*` switches, `dev seed`.
 - `test_support/`: fixtures for unit and integration tests, `demo/` (the demo world), `fakes/` (stand-in
-  `claude mcp list`, recording terminal launcher).
+  `claude mcp list`, recording terminal launcher), `large.rs` (a generated large environment).
 
 **`src/`**
 - `api/index.ts`: the `api` object, `toAppError`, event payloads; `api/types.gen.ts` is generated.

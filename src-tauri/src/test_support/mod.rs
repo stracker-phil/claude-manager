@@ -5,6 +5,7 @@ pub mod demo;
 pub mod fakes;
 #[cfg(any(test, feature = "test-util"))]
 mod fixtures;
+pub mod large;
 
 #[cfg(any(test, feature = "test-util"))]
 pub use fixtures::*;
