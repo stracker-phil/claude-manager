@@ -59,7 +59,26 @@ These rules hold everywhere in the code. Keep them when you change things.
 
 ## Repository map
 
-Filled in as the code is added, one line per feature folder in `src-tauri/src/` and `src/`.
+One line per module, added with the code.
+
+**`src-tauri/src/`**
+- `lib.rs`: identity consts (`IDENTIFIER`, `APP_NAME`, `LINK_SCHEME`, tested against both Tauri configs),
+  `config_dir()`, `run()`; the no-network tests.
+- `app.rs`: the Tauri builder, plugins, window events, setup and the run loop.
+- `cli/`: argv parsing (`parse` → `CliOutcome`) and `reply` (text for people, `--json` as is).
+- `ipc/`: the socket protocol, server and client; `instance.rs`: handoff to a running app and the instance lock.
+- `remote/`: handles each `IpcMessage` from another process.
+- `launch.rs`: launch events queued until the page takes them.
+- `window/`: showing and hiding windows; `navigation.rs` keeps webviews on app pages.
+- `commands.rs` + `handlers.rs`: core Tauri commands and the list of every command.
+- `error.rs`, `events.rs`, `lock.rs`, `state.rs`, `store/` (private dirs).
+- `dev.rs` (debug only): window frame, background launch, `eval`.
+- `test_support/`: fixtures for unit and integration tests.
+
+**`src/`**
+- `api/index.ts`: the `api` object, `toAppError`, event payloads; `api/types.gen.ts` is generated.
+- `App.tsx`, `main.tsx`; `lib/useLaunchEvents.ts`; `state/store.ts` (UI-only zustand state).
+- `test/`: `apiMock.ts` and the boundary test.
 
 ## Webview hardening
 
