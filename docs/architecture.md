@@ -1,0 +1,73 @@
+# Architecture
+
+Claude Manager is a Tauri app that scans a Claude Code environment (profile, project, plugins, managed
+settings), resolves which items load and what they cost, and edits Claude Code's files through reviewed plans.
+Its moving parts are the scanner and resolver, the cost estimator, the file watcher, the plan-and-apply writer,
+the command bus with the CLI, and the React windows (main, Settings).
+
+## Design rules
+
+These rules hold everywhere in the code. Keep them when you change things.
+
+1. **Rust owns the logic; React only renders** ([ADR 0001](adr/0001-rust-owns-the-logic.md)). Validation, ordering,
+   filtering, grouping, dates and the CLI are Rust. The page asks, renders and forwards intent.
+2. **IPC only in `api.ts` files** ([ADR 0002](adr/0002-ipc-goes-through-the-api-files.md)). Only `src/api/index.ts` (and
+   `src/<module>/api.ts`) imports `@tauri-apps/*`. Everything else imports the `api` object, which is also
+   what UI tests mock. `src/test/boundary.test.ts` enforces it.
+3. **Errors are data** ([ADR 0003](adr/0003-errors-are-kinds-not-messages.md)). Every command returns `Result<T, AppError>`, serialized as
+   `{ kind, message, field? }`. The UI branches on `kind` only.
+4. **Types are generated** ([ADR 0004](adr/0004-ipc-types-are-generated-from-rust.md)). Every type crossing IPC derives `ts_rs::TS` and
+   exports to `src/api/types.gen.ts` (camelCase). Never edit the generated file.
+5. **Panics unwind** ([ADR 0005](adr/0005-panics-unwind.md)). A bug fails one command, not the app. Locks are taken with the
+   poison-tolerant helpers in `lock.rs`.
+6. **No color literal outside `src/styles/palettes/`** ([ADR 0025](adr/0025-every-color-is-a-palette-token.md)). A Vitest scan enforces it.
+7. **The look is native and light** ([ADR 0024](adr/0024-the-look-is-native.md), [ux.md](ux.md)).
+8. **One write path into the data** ([ADR 0007](adr/0007-one-write-path-for-app-data-and-claude-code-files.md)). Every change goes through the data layer's one
+   write function, which validates, saves and announces it as an event. No other code writes the data.
+9. **Commands live in Rust** ([ADR 0008](adr/0008-commands-live-in-rust.md)). Menus, shortcuts, the palette, the CLI and links run
+   commands of one bus by id.
+10. **Small feature modules** ([ADR 0006](adr/0006-small-feature-modules.md)): by feature, pure cores, ports only where a
+    swap is real, files under ~400 lines.
+11. **Debug is a separate app on demo data** ([ADR 0022](adr/0022-the-debug-build-is-a-separate-app-on-demo-data.md)); nothing in the repo carries
+    real data ([`demo-data.md`](../.claude/rules/demo-data.md)).
+12. **Local first** ([ADR 0016](adr/0016-claude-manager-has-no-network-code.md)): offline, with no network code at all.
+
+## Process model
+
+- One process holds the window(s); the same binary is the CLI. The first process binds `claude-manager.sock` and
+  holds `claude-manager.lock` in the config dir; a second one hands its request over and exits
+  ([ADR 0009](adr/0009-the-cli-asks-the-running-app.md)).
+- Windows are declared `visible: false` and shown by Rust, so `--hidden` never flashes them. Closing hides;
+  only Quit ends the app.
+- Launch requests are queued in Rust and pulled by the page (`take_launch_events`).
+- `claude-manager://` links arrive through `tauri-plugin-deep-link` and run an allowlist of commands.
+- The file watcher (FSEvents) watches the folders of the open environment, is supervised and restarted, and
+  emits `environment_changed` with the changed scope; scans run on blocking threads and report progress to the
+  status bar.
+
+## Data
+
+- **Input:** Claude Code's own files, read in place: the profile (`~/.claude` or another `CLAUDE_CONFIG_DIR`),
+  managed settings, the project's `CLAUDE.md`, `CLAUDE.local.md` and `.claude/`, and plugin folders. In debug
+  builds they all point into the demo world.
+- **App data:** JSON files in the config dir through `JsonStore` (atomic, 0600 in a 0700 dir, defaults for
+  missing files, unparsable files moved aside): `settings.json`, `keybindings.json`, `recents.json`, `ui.json`,
+  `cost-cache.json`, and `history/` with the before-content of each applied plan.
+- **Writes:** `edits::plan` builds a plan held by id; applying it checks the planned-against hashes and writes
+  through `edits::writer::FileWriter` (per-file serialization, temp + rename, `conflict` on change), then emits
+  `environment_changed`.
+
+## Repository map
+
+Filled in as the code is added, one line per feature folder in `src-tauri/src/` and `src/`.
+
+## Webview hardening
+
+- CSP in `src-tauri/tauri.conf.json` (`csp` and `devCsp`): `script-src 'self'`, `style-src-elem 'self'`, no
+  frames, objects, base URI or form actions, `connect-src` only to IPC ([ADR 0017](adr/0017-hardened-runtime-strict-csp-and-no-navigation.md)).
+- `window/navigation.rs` keeps every webview on the app's own pages; web links go through `open_url`.
+- The bundle is signed with the hardened runtime (`scripts/sign-app.sh`).
+
+## Platform
+
+macOS on Apple Silicon only; see [adapting.md](adapting.md) for every macOS- or name-specific place.

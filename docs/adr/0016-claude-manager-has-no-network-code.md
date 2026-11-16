@@ -1,0 +1,29 @@
+# 0016. Claude Manager has no network code
+
+## Status
+
+Accepted (2026-11-16). Inherited from the family catalog (app-blueprint: `network-policy`); reference
+implementation: TimeTracker ADR 0013.
+
+## Context
+
+The prototype counted tokens exactly through Anthropic's count-tokens endpoint with an API key and fetched a
+frontmatter schema from a URL. Both added a secret, a host and failure modes to an app whose job is to read
+local files.
+
+## Decision
+
+Claude Manager is offline: no HTTP client in the crate, no telemetry, update check or crash reporting. The
+webview never reaches the network (CSP `connect-src ipc: http://ipc.localhost`); links open in the browser
+through `tauri-plugin-opener`. Costs are local estimates (characters per token, tuned per content kind) marked
+with ≈; the frontmatter schema is bundled. Unit tests scan `Cargo.toml` and `cargo tree` for reqwest, hyper,
+ureq and updater crates. `docs/adapting.md` → Network hosts reads "None".
+
+- Rejected: listed hosts: api.anthropic.com for exact counts (needs an API key in the Keychain).
+- Rejected: a remote schema.
+- Rejected: user-configured hosts.
+
+## Consequences
+
+- No secrets, so no Keychain code (`secrets-in-keychain` does not apply).
+- Adding exact counts later needs a new ADR that supersedes this one.

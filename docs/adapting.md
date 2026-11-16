@@ -1,0 +1,61 @@
+# Adapting Claude Manager
+
+Everything that is specific to the name, to macOS or to the owner's setup, for renaming, porting or forking.
+`CLAUDE.md` points to `.claude/rules/`; the `ship-step` skill runs after every step; `.claude/agents/` hold
+the subagents for tests, suites and reviews. Every new name-, path- or platform-specific place gets a row here.
+
+## Identity
+
+| What | Release | Debug | Where |
+|---|---|---|---|
+| Product name | `Claude Manager` | `Claude Manager (Debug)` | `tauri.conf.json` `productName` and window title, `tauri.debug.conf.json`, `lib.rs` `APP_NAME`, `index.html` |
+| Bundle identifier | `com.philippstracker.claude-manager` | `com.philippstracker.claude-manager.debug` | both configs and `lib.rs` `IDENTIFIER` (tested); names the config dir and logs |
+| Binary and CLI | `claude-manager` | the same, called by path | Cargo package name (also the self dev-dependency), `cli/` |
+| Installed links | `~/Applications/Claude Manager.app`, `~/.local/bin/claude-manager` | never installed | `scripts/install.sh` |
+| URL scheme | `claude-manager://` | `claude-manager-debug://` | both configs and `lib.rs` `LINK_SCHEME` (tested) |
+| Socket and lock | `claude-manager.sock`, `claude-manager.lock` in the config dir | its own | `lib.rs`, `instance.rs`, `scripts/dev/js.sh` |
+| Config dir | `~/Library/Application Support/<identifier>/` | its own | `lib.rs` `config_dir()` |
+| Logs | `~/Library/Logs/<identifier>/` | its own | Tauri `app_log_dir` |
+| Signing | `CLAUDE_MANAGER_SIGN_IDENTITY`, else Apple Development, else `Claude Manager Local Signing` | same | `scripts/sign-app.sh` |
+| Env vars | `CLAUDE_MANAGER_SIGN_IDENTITY` | adds `CLAUDE_MANAGER_WINDOW_FRAME`, `CLAUDE_MANAGER_BACKGROUND`, `CLAUDE_MANAGER_DEV_TERMINAL`, `CLAUDE_MANAGER_REAL_CLAUDE`, `CLAUDE_MANAGER_REAL_LAUNCH` | `dev.rs`, `scripts/dev/` |
+| Dev store | — | `window.claudeManager` (`VITE_DEV_HOOKS=1`) | `src/main.tsx` |
+| Data | the owner's | the demo seed | `src-tauri/src/test_support/` |
+| Author, license | Philipp Stracker <info@philippstracker.com>, MIT | | `Cargo.toml`, `LICENSE` |
+
+## Network hosts
+
+None: the app has no network code; unit tests check `Cargo.toml` and the dependency tree
+([ADR 0016](adr/0016-claude-manager-has-no-network-code.md)). A new host or listener needs an ADR and a row here.
+
+## Platform-specific code
+
+- macOS on Apple Silicon only: the config path, Unix sockets, the overlay title bar, the Dock model,
+  codesigning (`scripts/sign-app.sh`, `scripts/create-signing-cert.sh`).
+- Dev scripts use zsh, Swift (`CGWindowList`) and `screencapture`.
+- Claude Code's locations: `~/.claude` (or `CLAUDE_CONFIG_DIR`), managed settings under
+  `/Library/Application Support/ClaudeCode/`, `~/.claude.json`; one module (`claude_paths`).
+- Launch Claude Code: a temporary `.command` script opened in the chosen terminal app (Terminal, iTerm,
+  Ghostty, Warp) with `open -a`.
+- `NSDateFormatter` for dates (`locale` module).
+
+## Common changes
+
+| Goal | Start here |
+|---|---|
+| A new command or shortcut | `src-tauri/src/bus/`, the menu table in `src-tauri/src/menu/`, `docs/ux.md` → Keys |
+| A new setting | the `Settings` model in `src-tauri/src/store/settings/`, a page in `src/registry/settingsPages.ts` |
+| A new Tauri command | the feature's `commands.rs`, `handlers.rs`, `src/api/index.ts`, `src/test/apiMock.ts` |
+| A new CLI subcommand | `src-tauri/src/cli/`, `src-tauri/src/remote/` |
+| A new color | a token in every palette under `src/styles/palettes/` |
+| A new item type | `src-tauri/src/scan/`, the type table in `src-tauri/src/items/`, its color token in every palette |
+| A new Claude Code location | `src-tauri/src/claude_paths/`, the demo world in `src-tauri/src/test_support/demo/` |
+| A new kind of edit | `src-tauri/src/edits/plan/`, its review in `src/edits/` |
+
+## Conventions to keep
+
+- Rust owns the logic; the page renders. IPC only in `api.ts` files; types generated with ts-rs.
+- Small feature modules; split files over ~400 lines.
+- No color literal outside the palettes; the native look of `ux.md`.
+- Tests through public interfaces only; test code written and run by the agents.
+- Debug is a separate app on demo data; nothing in the repo carries real data.
+- Docs by file and symbol, never by line number; an ADR for every decision, never edited once accepted.

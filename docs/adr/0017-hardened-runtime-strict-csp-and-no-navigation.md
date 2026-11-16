@@ -1,0 +1,28 @@
+# 0017. Hardened runtime, strict CSP and no navigation
+
+## Status
+
+Accepted (2026-11-16). Inherited from the family catalog (app-blueprint: `hardened-runtime`); reference
+implementation: Taskboard ADR 0049.
+
+## Context
+
+The webview renders files other people wrote (plugin skills and agents) and can call commands that write to
+the owner's Claude Code setup.
+
+## Decision
+
+`scripts/sign-app.sh` signs with `--options runtime`; no entitlements file (launching a terminal uses `open`,
+not Apple Events). The CSP in `tauri.conf.json` is strict: `script-src 'self'; frame-src 'none'; object-src
+'none'; base-uri 'none'; form-action 'none'`, `style-src-elem 'self'` in `csp`, `img-src 'self' data:`. A
+navigation-guard plugin on every webview (`window/navigation.rs`: `guard()`, `is_app_page`, tested) keeps it
+on app pages; links go through `open_url`.
+
+- Rejected: the App Sandbox (blocks reading arbitrary Claude Code folders and the socket).
+- Rejected: notarization.
+- Rejected: CSP alone.
+
+## Consequences
+
+- A script injected through a rendered file has nowhere to go.
+- A terminal app that needs AppleScript later needs an entitlement and a release-build test.

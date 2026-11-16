@@ -1,0 +1,13 @@
+{
+  "productName": "Claude Manager (Debug)",
+  "identifier": "com.philippstracker.claude-manager.debug",
+  "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": [
+          "claude-manager-debug"
+        ]
+      }
+    }
+  }
+}

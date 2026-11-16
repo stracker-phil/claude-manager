@@ -1,0 +1,161 @@
+# Claude Manager design language
+
+The family design language (from the `app-blueprint` catalog) plus Claude Manager's own windows. The full
+token lists and CSS rules are in Taskboard's `docs/ux.md` and `src/styles/`; copy from there and record Claude
+Manager's values here as they land. The Glaze prototype was a mockup: its features guide the layout, its look
+does not ([ADR 0024](adr/0024-the-look-is-native.md)).
+
+## Words
+
+One word for each thing, in every label, menu, palette title, toast and these docs:
+
+| Word | Means | Never |
+|---|---|---|
+| Profile | a Claude Code config folder (`~/.claude` or another `CLAUDE_CONFIG_DIR`) | account, user dir |
+| Project | a folder Claude Code runs in | workspace, repo |
+| Environment | a profile plus an optional project, with its plugins and managed settings | context, setup |
+| Source | where an item comes from: Managed, User, Project, Project (Only You), Plugin | layer, scope |
+| Item | one thing Claude Code loads: a CLAUDE.md file, rule, skill, agent, hook, MCP server, output style, setting | entry, asset |
+| Every session | cost an item adds to every session | baseline, always-on |
+| When used | cost an item adds only when Claude uses it | on demand, lazy |
+| Session preview | what a new session starts with, in order | context dump |
+
+Costs are estimates and show with ≈ where they appear as totals; no "~".
+
+## Claude Manager's windows
+
+### Main window
+- **Toolbar** (unified, ~52px): back and forward, the project as a pop-up button (recent projects, Open
+  Project…, No Project) and the profile as a smaller pop-up button; Launch Claude Code at the trailing end.
+- **Sidebar**: Environment (overview and insights) and Session Preview at the top; below, a segmented
+  Sources / Types / Files switch and the groups of the chosen mode, each with one count (items, or every-session
+  cost when sorted by cost). A cost summary (donut by category) sits at the bottom. The sidebar keeps its width
+  in every mode.
+- **List**: every item in the sidebar selection, grouped by the other dimension under sticky group headers
+  (Sources → by type, Types → by source); flat when sorted by cost; a tree for CLAUDE.md files and rules with
+  their imports. Rows show the item's name, its slug muted, and one number: its every-session cost. Shadowed
+  items are grayed with the winning item in the tooltip. A search field on top; a filter for every-session
+  items only.
+- **Detail**: the item's title (editable in place while editing), its description as a lead paragraph, a
+  property table that renders the same in reading and editing, then the body as rendered Markdown with
+  foldable headings; Show Source switches to the raw file. The toolbar slot order is Edit (or Cancel · Save),
+  Outline, Reveal in Finder; the slot keeps its width in both states.
+- **Editing**: Save opens the plan review (whole file as a diff, inline or side by side, the cost change in the
+  footer, Back to Editor · Apply). New Item, Duplicate, Move, Rename and Convert to Skill are sheets that end in
+  the same review.
+- **Status bar** ([ADR 0036](adr/0036-a-status-bar-for-environment-facts.md)): the environment's every-session cost (≈), the change while previewing,
+  the warning tone above the threshold, and scanning progress.
+
+### Settings window
+Pages: General, Claude Code, Appearance, Shortcuts, Status, About, Privacy & Data ([ADR 0034](adr/0034-settings-is-its-own-window.md)).
+
+## Family principles
+- Calm, light and native: it looks like the Mac apps beside it (`native-look`). The window opens at
+  once; nothing animates for show.
+- Fully keyboard-usable: every action is a command with a menu item, a palette entry and a rebindable
+  shortcut (`keyboard-first`).
+- One word for each thing, in every label, menu item, palette title, toast and the docs; accessible names
+  follow the visible labels.
+- Demo data in every picture.
+- Stable controls (below).
+- All configuration lives in Settings.
+
+## Stable controls
+- A click never changes what is under the cursor; a toggle toggles back; only closing an overlay or
+  navigating away may replace what was clicked.
+- Lists don't re-sort while in use; a removed or ticked row keeps its place (grayed) until the page is left
+  or the pointer leaves.
+- Controls keep their size: state shows by color and outline, never an added icon or text; buttons that
+  only sometimes apply keep their slot, invisible.
+- Nothing jumps, things move: fade in, glide (`useGlide`, `useListGlide`), animate height
+  (`useHeightGlide`). A window resize may move things at once.
+- Folding into "…" follows the window width only.
+- Before finishing a UI change: click every new or changed control twice and run `scripts/dev/e2e.sh`.
+
+## Text and controls never wrap
+Buttons, tabs, chips, column headers and table cells stay on one line; long text truncates with an ellipsis
+(which shows its full text in a tooltip). When space runs out the flexible element shrinks, never a button.
+Only descriptions, bodies and empty-state text wrap.
+
+## Type and metrics
+- System font (SF Pro), SF Mono only for machine text, no bundled fonts, tabular figures for numbers.
+- Baseline scale 13 (controls, body) / 11 (meta) / 15 (section) / 17+ (titles); an app with a mockup may
+  use a 14px body. Text size Small/Medium/Large with ⌘= / ⌘- / ⌘0 where reading matters.
+- 8px grid, 20px margins. Radii: 6 (chips, row hover), 7 (pills, small buttons, menu rows), 8 (sidebar rows,
+  toolbar buttons), 10–12 (groups, panels, popovers), 16 (palette), 50% (dots, avatars).
+- Unified toolbar ~50–52px with 22–30px controls; traffic lights native inside the sidebar's top strip
+  (`trafficLightPosition`); every empty strip drags the window.
+
+## Tokens
+Palettes define the same token set (`color-palettes`); groups: Surfaces (`--window-bg`, `--panel-bg`,
+`--fill-subtle`, `--fill-hover`, `--segmented-bg`, `--scrim`), Text (`--text`, `--text-secondary`,
+`--text-tertiary`, `--text-muted`, `--text-faint`, `--danger-text`, `--text-on-accent`, `--link`), Lines
+(`--border`, `--border-strong`, `--hairline`), Accent (`--accent`, `--selection-*`, `--button-primary-*`,
+`--focus-ring`), Messages (`--banner-{info,warn,error}-*`), Shadows (`--shadow-{panel,popover,palette,…}`),
+Hover (`--hover-bg`, `--row-hover-bg`), Settings (`--settings-*`), Tooltip (`--tooltip-bg`). The text
+contrast checks: 4.5:1 body, 3:1 meta and large text. An app using the scheme-per-mode option
+(`appearance`) also has sidebar tokens and opacity levels (`--o2` 68%, `--o3` 52%; see Daybook `docs/ux.md`
+→ Surfaces, Opacity levels).
+
+## Motion
+`--motion-fast` 120ms (hover, press), `--motion-base` 150ms (fades, chevrons, toggles, popover exit),
+`--motion-slow` 200ms (expand/collapse, popover entry), `--ease-out`, `--ease-in-out`; no literal durations
+elsewhere; `prefers-reduced-motion` makes movement instant and fades short. Popovers rise in and fade out
+(`usePresence`, inert while leaving). A view switch is instant. Expand/collapse via `Disclosure`: height
+animates, rows fade, what's below glides.
+
+## Scrollbars
+None are styled; every scroll box has `.scroller` (`isolation: isolate`) and starts below its title row;
+menus and modals portal to `<body>` (`overlay-scrollbars`).
+
+## Menus (`menus-in-the-page`)
+12px radius, `--border`, `--shadow-popover`, 6px padding; rows 30px, 7px radius, 13px text; optional 18px
+icon, hint or key (muted), check or ›; hover `--hover-bg`, disabled `--text-faint`, destructive
+`--danger-text`; caps caption; hairline between groups. Opens at the mouse or under its button, flips, then
+shifts inside the window. Closes on Esc, outside press, scroll, blur, resize or a choice; focus returns; a
+second press on the button closes. Keys: ↑↓ wrapping, Home/End, ↩/Space, letters jump, →/← submenus;
+command keys are off while a menu has focus. Long lists get a search field. ARIA `menu`/`menuitem`/
+`menuitemradio`/`menuitemcheckbox`.
+
+## Tooltips (`tooltip-host`)
+One host per window; `title` becomes `data-tooltip` (icon-only controls keep `aria-label`); 450ms, instant
+within 600ms, on focus; below or above, ≤420px, line breaks kept; ends with the current binding
+("Only mine (⌘⇧M)").
+
+## Overlays inside a window
+Toasts bottom right, self-dismissing (success 2.5s, info 4s, error 8s, with an action 10s), repeats count up
+(×3); errors read "Something went wrong" with Details. Sheets (`Modal`) over `--scrim` take Esc first,
+close on a scrim click, trap Tab and return focus. Anything that loses the owner's setup asks first in a
+`ConfirmSheet` that names what goes and what stays; Cancel and Esc keep it. The content never blanks: it
+keeps the previous view until the next is loaded; a skeleton only at launch, after 250ms. Empty states say
+why in few words and offer one button per narrowing to clear it. Reverting a remote write says
+"Change back to …", not "Undo".
+
+## Command palette (`palette-runs-the-menus`)
+⌘K; panel 640px, 16px radius, `--shadow-palette`, 110px from the top, over `--scrim`; input row 56px with a
+17px field; prefixes shown as footer buttons; recent searches; rows show the current key and a check for
+checked options; ↑↓ wrap, ↩ runs, Esc closes.
+
+## Settings (`settings-window`)
+Own window in System Settings layout: 190px page list on `--settings-chrome` with drag strip and search;
+page title in the strip, an optional one-line intro below it; groups (13px semibold heading 16px in, inset
+`--settings-fill-quiet`, 12px radius, 16px side padding, 24px apart) of rows (label and description left,
+control right, hairlines). No headline repeats the one above it. The current page is filled with the accent
+in apps with an accent choice, else `--settings-fill-strong`. The search lists matching pages and rows, a row
+hit as two lines (the page, then the row's title); a hit opens its page scrolled to the row and washes it in
+the accent once. Controls: TextField, NumberField, DraftField with Rust's field error in red below,
+Segmented, switches; destructive buttons ask in an alertdialog sheet. With another window in front,
+switches, primary buttons and the list turn gray (`window-blurred`). Generic pages: Appearance, Shortcuts
+(rows grouped by where the key works), Status (values only, an icon only for ok, warning and error; a click copies
+a value with a toast, and a clipboard icon shows on hover where the tone icon was), About (version, Show Data
+Folder, Open Log Folder), Privacy & Data.
+
+## Keys
+App actions are Rust commands; page keys live in the page registry, reached from menus as `page:<id>`. Menus
+in Mac order; View holds window appearance only; Help holds Open Log Folder and Show Data Folder. Bare keys
+never fire in text fields (only ⌘/⌃ combinations and Esc); plain letters stay off menu items; one binding per
+command.
+
+## Palette checks
+`colors.test.ts` keeps literals in palettes and token sets equal; `contrast.test.ts` enforces the contrast
+targets; `scripts/dev/screenshot-looks.sh` captures each look for review.

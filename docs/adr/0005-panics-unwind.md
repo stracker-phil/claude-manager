@@ -1,0 +1,25 @@
+# 0005. Panics unwind, so a bug fails one command
+
+## Status
+
+Accepted (2026-11-16). Inherited from the family catalog (app-blueprint: `panics-unwind`); reference
+implementation: Taskboard ADR 0005.
+
+## Context
+
+Claude Manager stays open beside Claude Code sessions all day and scans folders it does not control; a
+malformed plugin manifest or an odd file must not take the app down.
+
+## Decision
+
+The release profile keeps `panic = "unwind"`. Locks go through the poison-tolerant `MutexExt` / `RwLockExt` in
+`src-tauri/src/lock.rs`; stores change a copy and swap it in after the save; a reachable `unwrap()` becomes an
+`AppError`; the file watcher and other long-running tasks are supervised and restarted.
+
+- Rejected: `panic = "abort"` (the Tauri template default).
+- Rejected: manual `catch_unwind` around commands.
+
+## Consequences
+
+- One broken file fails one scan or command, logged, not the app.
+- Every new background task needs a supervisor.

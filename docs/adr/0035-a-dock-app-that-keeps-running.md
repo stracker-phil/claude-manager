@@ -1,0 +1,25 @@
+# 0035. A Dock app that keeps running when its window closes
+
+## Status
+
+Accepted (2026-11-16). Inherited from the family catalog (app-blueprint: `closing-keeps-running`); reference
+implementation: Taskboard ADR 0016.
+
+## Context
+
+Claude Manager is opened when the owner works on a Claude Code setup; it doesn't need a tray presence. The
+prototype was a regular Dock app.
+
+## Decision
+
+Closing a window (red button, ⌘W) hides it; only Quit ends the app; `RunEvent::ExitRequested` without a code
+is ignored. Windows are declared `visible: false` and shown by Rust. No tray; the Dock icon, `show` or `focus`
+brings the window back. Launch requests are queued in Rust and pulled by the page (`take_launch_events`).
+
+- Rejected: a menu-bar app with a tray icon and launch at login.
+- Rejected: quitting on last window close.
+
+## Consequences
+
+- The CLI answers instantly while the app runs.
+- No global shortcut, so `global-shortcuts-release-only` does not apply.

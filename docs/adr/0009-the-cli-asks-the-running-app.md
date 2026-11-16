@@ -1,0 +1,29 @@
+# 0009. The CLI is the app binary and asks the running app
+
+## Status
+
+Accepted (2026-11-16). Inherited from the family catalog (app-blueprint: `cli-asks-the-running-app`);
+reference implementation: Taskboard ADR 0008.
+
+## Context
+
+The prototype installed a POSIX shell script that encoded arguments into a URL and ran `open -g`; it could not
+return data, and every option had to be validated twice (script and app).
+
+## Decision
+
+The app binary is also the CLI (`claude-manager`). The first process binds `claude-manager.sock` (0600, peer-
+uid check) and holds `claude-manager.lock` in the config dir. A second process parses argv with clap, sends
+one JSON line, prints the reply (`--json` for machines) and exits. `show`, `open [<folder>] [--profile
+<dir>]`, `focus` and a bare launch start the app; other subcommands (`item <type> <name>`, `launch`, `status
+[--json]`, `quit`) exit 2 with "isn't running". `--hidden` starts without a window; debug builds accept
+`eval`.
+
+- Rejected: a shell script around `open` (the prototype).
+- Rejected: a CLI that reads Claude Code's files itself.
+- Rejected: `tauri-plugin-single-instance` (argv lands in logs).
+
+## Consequences
+
+- One implementation of every action; the CLI and the window agree.
+- `--json` output that a sibling reads is a contract (ADR 0011).
