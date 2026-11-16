@@ -3,10 +3,13 @@
 
 mod app;
 pub mod bus;
+pub mod claude_paths;
 pub mod cli;
 mod commands;
+pub mod connectors;
 #[cfg(debug_assertions)]
 mod dev;
+pub mod edits;
 pub mod error;
 pub mod events;
 mod folders;
@@ -20,15 +23,17 @@ mod remote;
 pub mod state;
 pub mod status;
 pub mod store;
+pub mod terminal;
 #[cfg(any(test, debug_assertions, feature = "test-util"))]
 pub mod test_support;
 pub mod window;
 
 use std::path::{Path, PathBuf};
 
+use crate::claude_paths::ClaudePaths;
 use crate::cli::{CliOutcome, CliRequest, LogLevel};
 use crate::ipc::IpcMessage;
-use crate::state::AppState;
+use crate::state::{AppState, Sources};
 use crate::store::create_private_dir;
 
 /// The bundle identifier and config folder name; the debug build's own keeps its data apart (ADR 0022).
@@ -56,12 +61,53 @@ pub(crate) fn socket_path(config_dir: &Path) -> PathBuf {
     config_dir.join(SOCKET_NAME)
 }
 
-/// Same directory Tauri resolves as `app_config_dir`, but available before the app starts.
-pub(crate) fn config_dir() -> PathBuf {
+fn home_dir() -> PathBuf {
     let Some(home) = std::env::home_dir() else {
         fail("Cannot locate the home directory for Claude Manager's settings");
     };
-    home.join("Library/Application Support").join(IDENTIFIER)
+    home
+}
+
+/// Same directory Tauri resolves as `app_config_dir`, but available before the app starts.
+pub(crate) fn config_dir() -> PathBuf {
+    home_dir()
+        .join("Library/Application Support")
+        .join(IDENTIFIER)
+}
+
+/// The real Claude Code files, `claude` and terminal (ADR 0022).
+#[cfg(not(debug_assertions))]
+fn sources(config_dir: &Path, home: &Path) -> Sources {
+    Sources {
+        claude: ClaudePaths::for_build(config_dir, home, false),
+        mcp: Box::new(connectors::ClaudeCli::new(home)),
+        terminal: Box::new(terminal::SystemTerminal),
+    }
+}
+
+/// The demo world, the stand-in `claude mcp list` and the recording launcher, unless
+/// `CLAUDE_MANAGER_REAL_CLAUDE=1` (real files, read-only, and the real `claude`) or `CLAUDE_MANAGER_REAL_LAUNCH=1`.
+#[cfg(debug_assertions)]
+fn sources(config_dir: &Path, home: &Path) -> Sources {
+    use crate::test_support::fakes;
+    let real_claude = dev::real_claude();
+    let mcp: Box<dyn connectors::McpList> = if real_claude {
+        Box::new(connectors::ClaudeCli::new(home))
+    } else {
+        Box::new(fakes::StandInMcpList)
+    };
+    let terminal: Box<dyn terminal::TerminalLauncher> = if dev::real_launch() {
+        Box::new(terminal::SystemTerminal)
+    } else {
+        Box::new(fakes::RecordingLauncher::to_file(
+            &config_dir.join(fakes::LAUNCHES_FILE),
+        ))
+    };
+    Sources {
+        claude: ClaudePaths::for_build(config_dir, home, real_claude),
+        mcp,
+        terminal,
+    }
 }
 
 fn fail(message: &str) -> ! {
@@ -108,8 +154,13 @@ pub fn run() {
 
     let (message, log_level, hidden) = dispatch(&socket);
     let _instance_lock = instance::forward_or_lock(&config_dir, &socket, &message);
+    #[cfg(debug_assertions)]
+    if !dev::real_claude() {
+        test_support::demo::seed_first_run(&config_dir);
+    }
+    let state = AppState::open(&config_dir, sources(&config_dir, &home_dir()));
     app::start(
-        AppState::default(),
+        state,
         socket,
         message,
         log_level.unwrap_or_default(),

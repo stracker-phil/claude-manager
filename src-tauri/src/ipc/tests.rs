@@ -137,6 +137,34 @@ fn messages_have_their_wire_shape() {
     }
 }
 
+#[cfg(debug_assertions)]
+#[test]
+fn dev_seed_has_its_wire_shape_and_kind() {
+    for (yes, wire) in [
+        (true, serde_json::json!({ "type": "devSeed", "yes": true })),
+        (
+            false,
+            serde_json::json!({ "type": "devSeed", "yes": false }),
+        ),
+    ] {
+        let message = IpcMessage::DevSeed { yes };
+        assert_eq!(serde_json::to_value(&message).unwrap(), wire, "{wire}");
+        assert_eq!(
+            serde_json::from_value::<IpcMessage>(wire.clone()).unwrap(),
+            message,
+            "{wire}"
+        );
+        assert_eq!(message.kind(), "DevSeed");
+    }
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn dev_seed_without_yes_deserializes_as_not_confirmed() {
+    let message: IpcMessage = serde_json::from_str(r#"{"type":"devSeed"}"#).unwrap();
+    assert_eq!(message, IpcMessage::DevSeed { yes: false });
+}
+
 #[test]
 fn activate_without_hidden_deserializes_as_not_hidden() {
     let message: IpcMessage = serde_json::from_str(r#"{"type":"activate"}"#).unwrap();

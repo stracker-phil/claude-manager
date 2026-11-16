@@ -1,0 +1,11 @@
+{
+  "env": { "ACME_API_PORT": "4100" },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [{ "type": "command", "command": "scripts/guard-migrations.sh" }]
+      }
+    ]
+  }
+}

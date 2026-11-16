@@ -1,7 +1,13 @@
 //! Files in the config folder: private (0700 folders, 0600 files), app data through `JsonStore`
-//! (ADR 0012, ADR 0013).
+//! (ADR 0012, ADR 0013): `settings.json` and `keybindings.json` (`settings`), `recents.json` (`recents`),
+//! `ui.json` (`ui`).
 
+pub mod json_file;
+pub mod json_store;
+pub mod lenient;
+pub mod recents;
 pub mod settings;
+pub mod ui;
 
 use std::fs;
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};

@@ -54,8 +54,8 @@ These rules hold everywhere in the code. Keep them when you change things.
   missing files, unparsable files moved aside): `settings.json`, `keybindings.json`, `recents.json`, `ui.json`,
   `cost-cache.json`, and `history/` with the before-content of each applied plan.
 - **Writes:** `edits::plan` builds a plan held by id; applying it checks the planned-against hashes and writes
-  through `edits::writer::FileWriter` (per-file serialization, temp + rename, `conflict` on change), then emits
-  `environment_changed`.
+  through `edits::writer::FileWriter` (per-file serialization, temp + rename, `conflict` on change, `read_only`
+  for managed and plugin files), then emits `environment_changed`. Details: [data.md](data.md).
 
 ## Repository map
 
@@ -77,11 +77,19 @@ One line per module, added with the code.
   `navigation.rs` keeps webviews on app pages.
 - `status.rs`: Settings → Status (`app_status`); `folders.rs`: Open Log Folder and Show Data Folder.
 - `commands.rs` + `handlers.rs`: core Tauri commands and the list of every command.
-- `store/`: private dirs; `store/settings/` the settings (appearance, shortcut overrides; in memory until
-  `JsonStore` lands) and their Tauri commands, which announce `settings_changed`.
-- `error.rs`, `events.rs`, `lock.rs`, `state.rs`.
-- `dev.rs` (debug only): window frame, background launch, `eval`.
-- `test_support/`: fixtures for unit and integration tests.
+- `store/`: private dirs, `JsonFile` and `JsonStore` with repair (`lenient.rs`); `store/settings/` the settings
+  (`settings.json`, `keybindings.json`) and their Tauri commands, which announce `settings_changed`;
+  `recents.rs`, `ui.rs` ([data.md](data.md)).
+- `claude_paths/`: every Claude Code location (profiles, managed settings, project files, memory, plugins);
+  the demo world in debug builds.
+- `edits/writer/`: `FileWriter`, the one write path into Claude Code's files, with `Fingerprint` conflicts and
+  `WritePolicy` for read-only places.
+- `connectors/`: `McpList` and `ClaudeCli` (`claude mcp list`); `terminal/`: `TerminalLauncher`.
+- `state.rs`: `AppState` and `Sources` (real or faked outside sources, picked in `lib.rs` `sources`).
+- `error.rs`, `events.rs`, `lock.rs`.
+- `dev.rs` (debug only): window frame, background launch, `eval`, the `CLAUDE_MANAGER_REAL_*` switches, `dev seed`.
+- `test_support/`: fixtures for unit and integration tests, `demo/` (the demo world), `fakes/` (stand-in
+  `claude mcp list`, recording terminal launcher).
 
 **`src/`**
 - `api/index.ts`: the `api` object, `toAppError`, event payloads; `api/types.gen.ts` is generated.

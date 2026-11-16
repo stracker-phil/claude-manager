@@ -58,5 +58,7 @@ pub async fn handle(app: AppHandle, message: IpcMessage) -> HandlerResult {
             crate::dev::eval(&app, &js);
             ack()
         }
+        #[cfg(debug_assertions)]
+        IpcMessage::DevSeed { yes } => json(crate::dev::seed(&app, yes)?),
     }
 }

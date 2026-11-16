@@ -1,15 +1,22 @@
-//! The app's settings: the appearance and the owner's shortcut keys, kept in memory by `SettingsStore`.
+//! The app's settings: the appearance in `settings.json` and the owner's shortcut keys in `keybindings.json`,
+//! both through `JsonStore` and read as one `Settings` by every window.
 
 pub mod commands;
+mod keybindings;
 
 use std::collections::BTreeMap;
-use std::sync::Mutex;
+use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use self::keybindings::Keybindings;
 use crate::error::{AppError, AppResult};
-use crate::lock::MutexExt;
+use crate::store::json_store::JsonStore;
+use crate::store::lenient::lenient;
+
+const SETTINGS_FILE: &str = "settings.json";
+const KEYBINDINGS_FILE: &str = "keybindings.json";
 
 /// Automatic follows macOS; Light and Dark are fixed (ADR 0026).
 #[derive(Serialize, Deserialize, TS, Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -33,35 +40,74 @@ pub struct Settings {
     pub shortcuts: Shortcuts,
 }
 
-/// The settings every window reads; each edit returns whether anything changed, so unchanged edits announce
-/// nothing.
-#[derive(Default)]
+/// `settings.json`; a field of the wrong shape loads as its default (ADR 0013).
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase", default)]
+struct SettingsFile {
+    #[serde(deserialize_with = "lenient")]
+    appearance: Appearance,
+}
+
+/// The settings every window reads; each edit is saved before it takes effect and returns whether anything
+/// changed, so unchanged edits announce nothing.
 pub struct SettingsStore {
-    settings: Mutex<Settings>,
+    settings: JsonStore<SettingsFile>,
+    keybindings: JsonStore<Keybindings>,
+}
+
+#[cfg(test)]
+impl Default for SettingsStore {
+    fn default() -> Self {
+        Self {
+            settings: JsonStore::in_memory(SettingsFile::default()),
+            keybindings: JsonStore::in_memory(Keybindings::default()),
+        }
+    }
 }
 
 impl SettingsStore {
+    /// The settings saved in `dir`; missing files load the defaults.
+    pub fn open(dir: &Path) -> Self {
+        Self {
+            settings: JsonStore::open(dir.join(SETTINGS_FILE)),
+            keybindings: JsonStore::open(dir.join(KEYBINDINGS_FILE)),
+        }
+    }
+
     pub fn get(&self) -> Settings {
-        self.settings.lock_unpoisoned().clone()
+        Settings {
+            appearance: self.settings.read(|s| s.appearance),
+            shortcuts: self.keybindings.read(|k| k.0.clone()),
+        }
     }
 
-    fn update(&self, edit: impl FnOnce(&mut Settings)) -> bool {
-        let mut settings = self.settings.lock_unpoisoned();
-        let before = settings.clone();
-        edit(&mut settings);
-        *settings != before
+    fn update_shortcuts(&self, edit: impl FnOnce(&mut Shortcuts)) -> AppResult<bool> {
+        self.keybindings.update(|keybindings| {
+            let before = keybindings.0.clone();
+            edit(&mut keybindings.0);
+            keybindings.0 != before
+        })
     }
 
+    /// A failed save is logged and leaves the appearance as it was.
     pub fn set_appearance(&self, appearance: Appearance) -> bool {
-        self.update(|s| s.appearance = appearance)
+        let changed = self.settings.update(|s| {
+            let changed = s.appearance != appearance;
+            s.appearance = appearance;
+            changed
+        });
+        changed.unwrap_or_else(|e| {
+            log::error!("Couldn't save the appearance: {e}");
+            false
+        })
     }
 
     pub fn set_shortcut(&self, command: &str, key: Option<String>) -> AppResult<bool> {
         let command = command_id(command)?;
         let key = key.map(|key| required_key(&key)).transpose()?;
-        Ok(self.update(|s| {
-            s.shortcuts.insert(command, key);
-        }))
+        self.update_shortcuts(|s| {
+            s.insert(command, key);
+        })
     }
 
     /// Gives `command` the key and leaves `from`, which had it, without one, in one step.
@@ -69,24 +115,24 @@ impl SettingsStore {
         let command = command_id(command)?;
         let from = command_id(from)?;
         let key = required_key(key)?;
-        Ok(self.update(|s| {
+        self.update_shortcuts(|s| {
             if from != command {
-                s.shortcuts.insert(from, None);
+                s.insert(from, None);
             }
-            s.shortcuts.insert(command, Some(key));
-        }))
+            s.insert(command, Some(key));
+        })
     }
 
     /// Back to the command's default key; `from`, which has that key now, is left without one in the same step.
     pub fn reset_shortcut(&self, command: &str, from: Option<&str>) -> AppResult<bool> {
         let command = command_id(command)?;
         let from = from.map(command_id).transpose()?;
-        Ok(self.update(|s| {
+        self.update_shortcuts(|s| {
             if let Some(from) = from.filter(|from| *from != command) {
-                s.shortcuts.insert(from, None);
+                s.insert(from, None);
             }
-            s.shortcuts.remove(&command);
-        }))
+            s.remove(&command);
+        })
     }
 }
 
@@ -297,5 +343,152 @@ mod tests {
 
         assert_eq!(shortcut(&store, "app:quit"), None);
         assert!(store.get().shortcuts.is_empty());
+    }
+
+    mod on_disk {
+        use super::*;
+        use crate::test_support::temp_config_dir;
+        use std::fs;
+        use std::os::unix::fs::PermissionsExt;
+
+        fn chmod(path: &Path, mode: u32) {
+            fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
+        }
+
+        fn corrupt_files(dir: &Path) -> Vec<String> {
+            let mut names: Vec<String> = fs::read_dir(dir)
+                .unwrap()
+                .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+                .filter(|name| name.ends_with(".corrupt"))
+                .collect();
+            names.sort();
+            names
+        }
+
+        #[test]
+        fn appearance_and_shortcuts_survive_a_reopen() {
+            let dir = temp_config_dir();
+            let store = SettingsStore::open(dir.path());
+            assert!(store.set_appearance(Appearance::Dark));
+            store
+                .set_shortcut("app:quit", Some("Mod+Q".into()))
+                .unwrap();
+            store.set_shortcut("app:logs", None).unwrap();
+
+            let reopened = SettingsStore::open(dir.path()).get();
+
+            assert_eq!(reopened, store.get());
+            assert_eq!(reopened.appearance, Appearance::Dark);
+            assert_eq!(reopened.shortcuts.len(), 2);
+        }
+
+        #[test]
+        fn appearance_and_shortcuts_are_saved_in_separate_files() {
+            let dir = temp_config_dir();
+            let store = SettingsStore::open(dir.path());
+            store.set_appearance(Appearance::Light);
+            store
+                .set_shortcut("app:quit", Some("Mod+Q".into()))
+                .unwrap();
+
+            let settings: serde_json::Value =
+                serde_json::from_slice(&fs::read(dir.path().join("settings.json")).unwrap())
+                    .unwrap();
+            let keybindings: serde_json::Value =
+                serde_json::from_slice(&fs::read(dir.path().join("keybindings.json")).unwrap())
+                    .unwrap();
+            assert_eq!(settings, serde_json::json!({ "appearance": "light" }));
+            assert_eq!(keybindings, serde_json::json!({ "app:quit": "Mod+Q" }));
+        }
+
+        #[test]
+        fn an_unknown_appearance_loads_as_system_and_leaves_the_other_files_intact() {
+            let dir = temp_config_dir();
+            fs::write(dir.path().join("settings.json"), r#"{"appearance":"neon"}"#).unwrap();
+            fs::write(
+                dir.path().join("keybindings.json"),
+                r#"{"app:quit":"Mod+Q"}"#,
+            )
+            .unwrap();
+
+            let settings = SettingsStore::open(dir.path()).get();
+
+            assert_eq!(settings.appearance, Appearance::System);
+            assert_eq!(
+                settings.shortcuts.get("app:quit"),
+                Some(&Some("Mod+Q".to_string()))
+            );
+            assert!(corrupt_files(dir.path()).is_empty());
+        }
+
+        #[test]
+        fn a_corrupt_keybindings_file_is_moved_aside_and_settings_stay() {
+            let dir = temp_config_dir();
+            fs::write(dir.path().join("settings.json"), r#"{"appearance":"dark"}"#).unwrap();
+            fs::write(dir.path().join("keybindings.json"), "{ nope").unwrap();
+
+            let settings = SettingsStore::open(dir.path()).get();
+
+            assert_eq!(settings.appearance, Appearance::Dark);
+            assert!(settings.shortcuts.is_empty());
+            assert!(!dir.path().join("keybindings.json").exists());
+            let corrupt = corrupt_files(dir.path());
+            assert_eq!(corrupt.len(), 1);
+            assert!(corrupt[0].starts_with("keybindings.json."), "{corrupt:?}");
+        }
+
+        #[test]
+        fn keybindings_entries_are_repaired_on_load() {
+            let dir = temp_config_dir();
+            fs::write(
+                dir.path().join("keybindings.json"),
+                r#"{"app:count":5,"  app:logs ":"  Mod+L ","":"Mod+X","app:blank":"   ","app:none":null,"app:list":["a"]}"#,
+            )
+            .unwrap();
+
+            let shortcuts = SettingsStore::open(dir.path()).get().shortcuts;
+
+            assert_eq!(
+                serde_json::to_value(shortcuts).unwrap(),
+                serde_json::json!({ "app:logs": "Mod+L", "app:none": null })
+            );
+        }
+
+        #[test]
+        fn a_keybindings_file_that_is_no_object_loads_empty() {
+            let dir = temp_config_dir();
+            fs::write(dir.path().join("keybindings.json"), r#"["Mod+Q"]"#).unwrap();
+
+            assert!(SettingsStore::open(dir.path()).get().shortcuts.is_empty());
+        }
+
+        #[test]
+        fn a_failed_shortcut_save_returns_an_error_and_keeps_the_old_value() {
+            let dir = temp_config_dir();
+            let store = SettingsStore::open(dir.path());
+            store
+                .set_shortcut("app:quit", Some("Mod+Q".into()))
+                .unwrap();
+            chmod(dir.path(), 0o500);
+
+            let result = store.set_shortcut("app:quit", Some("Mod+W".into()));
+
+            chmod(dir.path(), 0o700);
+            assert_eq!(result.unwrap_err().kind(), crate::error::ErrorKind::Io);
+            assert_eq!(shortcut(&store, "app:quit"), key("Mod+Q"));
+        }
+
+        #[test]
+        fn set_appearance_reports_false_when_the_save_fails() {
+            let dir = temp_config_dir();
+            let store = SettingsStore::open(dir.path());
+            chmod(dir.path(), 0o500);
+
+            let changed = store.set_appearance(Appearance::Dark);
+
+            chmod(dir.path(), 0o700);
+            assert!(!changed);
+            assert_eq!(store.get().appearance, Appearance::System);
+        }
     }
 }

@@ -53,9 +53,11 @@ The debug app, the tests and the README screenshots share one made-up data set i
 `src-tauri/src/test_support/` ([ADR 0022](adr/0022-the-debug-build-is-a-separate-app-on-demo-data.md), [`demo-data.md`](../.claude/rules/demo-data.md)).
 The debug app seeds it on its first launch with an empty data folder; `claude-manager dev seed --yes` (the debug
 binary) starts over. Outside sources are faked by default: the Claude Code roots point into the demo world,
-`claude mcp list` is a stand-in, and Launch Claude Code records the request and shows a toast.
-`CLAUDE_MANAGER_REAL_CLAUDE=1` reads the real roots read-only; `CLAUDE_MANAGER_REAL_LAUNCH=1` opens a real
-terminal.
+`claude mcp list` is a stand-in (`test_support::fakes::StandInMcpList`), and Launch Claude Code records the
+request (`RecordingLauncher`, one JSON line per launch in `launches.jsonl` in the data folder) and shows a toast.
+The world is described in [data.md](data.md#the-demo-world).
+`CLAUDE_MANAGER_REAL_CLAUDE=1` reads the real roots read-only (the writer refuses every write) and runs the
+real `claude mcp list`; `CLAUDE_MANAGER_REAL_LAUNCH=1` opens a real terminal.
 
 ## Driving the app
 

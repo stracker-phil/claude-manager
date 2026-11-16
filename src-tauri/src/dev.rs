@@ -1,5 +1,5 @@
 //! Debug-build conveniences for driving the app from scripts/dev without disturbing the owner: window
-//! placement, background launches and running JavaScript (ADR 0023). Only compiled into debug builds
+//! placement, background launches, running JavaScript, the demo-source switches and `dev seed` (ADR 0023). Only compiled into debug builds
 //! (`#[cfg(debug_assertions)]` on the module and its call sites).
 
 /// `CLAUDE_MANAGER_WINDOW_FRAME="x,y,width,height"` (logical points) places the main window.
@@ -10,6 +10,40 @@ pub fn window_frame() -> Option<(f64, f64, f64, f64)> {
 /// `CLAUDE_MANAGER_BACKGROUND=1` keeps the windows from taking focus.
 pub fn background() -> bool {
     std::env::var("CLAUDE_MANAGER_BACKGROUND").is_ok_and(|v| v == "1")
+}
+
+/// `CLAUDE_MANAGER_REAL_CLAUDE=1` reads the real Claude Code files, read-only, instead of the demo world.
+pub fn real_claude() -> bool {
+    std::env::var("CLAUDE_MANAGER_REAL_CLAUDE").is_ok_and(|v| v == "1")
+}
+
+/// `CLAUDE_MANAGER_REAL_LAUNCH=1` opens a real terminal instead of recording the launch.
+pub fn real_launch() -> bool {
+    std::env::var("CLAUDE_MANAGER_REAL_LAUNCH").is_ok_and(|v| v == "1")
+}
+
+/// `claude-manager dev seed --yes`: a fresh demo world and its recents. Refused without `yes`, and while the
+/// app reads the real Claude Code files.
+pub fn seed(app: &tauri::AppHandle, yes: bool) -> crate::error::AppResult<String> {
+    use crate::error::AppError;
+    use tauri::Manager;
+    if !yes {
+        return Err(AppError::Invalid(
+            "Seeding replaces the demo world; pass --yes to seed".into(),
+        ));
+    }
+    let state = app.state::<crate::state::AppState>();
+    if state.claude.read_only() {
+        return Err(AppError::ReadOnly(
+            "The app reads the real Claude Code files (CLAUDE_MANAGER_REAL_CLAUDE=1); restart it without".into(),
+        ));
+    }
+    let world = crate::test_support::demo::seed(&crate::config_dir())?;
+    state.recents.replace(world.recents())?;
+    Ok(format!(
+        "Seeded the demo world in {}",
+        world.root().display()
+    ))
 }
 
 /// Runs JavaScript sent by `scripts/dev/js.sh` in the main window, or in another one named by a first

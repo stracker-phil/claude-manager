@@ -74,6 +74,21 @@ enum Command {
         /// The script; a first line `@<label>` targets another window
         js: String,
     },
+    /// Developer tools of the debug build
+    #[cfg(debug_assertions)]
+    #[command(subcommand)]
+    Dev(DevCommand),
+}
+
+#[cfg(debug_assertions)]
+#[derive(Subcommand, Debug)]
+enum DevCommand {
+    /// Replace the demo world with a fresh one and reset the recent projects
+    Seed {
+        /// Confirm that the demo world is replaced
+        #[arg(long)]
+        yes: bool,
+    },
 }
 
 /// A message for the running app and how to print its reply.
@@ -139,6 +154,8 @@ fn message(command: Command) -> IpcMessage {
         Command::Quit => IpcMessage::Quit,
         #[cfg(debug_assertions)]
         Command::Eval { js } => IpcMessage::Eval { js },
+        #[cfg(debug_assertions)]
+        Command::Dev(DevCommand::Seed { yes }) => IpcMessage::DevSeed { yes },
     }
 }
 

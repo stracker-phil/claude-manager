@@ -1,0 +1,97 @@
+//! A profile: one Claude Code config folder with its user-level files.
+
+use std::path::{Path, PathBuf};
+
+use super::encode_project;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Profile {
+    dir: PathBuf,
+    is_default: bool,
+    /// Where the default profile keeps `.claude.json`; other profiles keep it inside their folder.
+    home: PathBuf,
+}
+
+impl Profile {
+    pub(super) fn new(home: &Path, dir: PathBuf) -> Self {
+        Self {
+            is_default: dir == home.join(".claude"),
+            dir,
+            home: home.to_path_buf(),
+        }
+    }
+
+    pub fn dir(&self) -> &Path {
+        &self.dir
+    }
+
+    /// `~/.claude`, which Claude Code uses without `CLAUDE_CONFIG_DIR`.
+    pub fn is_default(&self) -> bool {
+        self.is_default
+    }
+
+    /// `CLAUDE_CONFIG_DIR` for a session on this profile; `None` for the default profile.
+    pub fn config_dir_env(&self) -> Option<&Path> {
+        (!self.is_default).then_some(self.dir.as_path())
+    }
+
+    /// `.claude.json`: user and local MCP servers and per-project state.
+    pub fn global_config(&self) -> PathBuf {
+        if self.is_default {
+            self.home.join(".claude.json")
+        } else {
+            self.dir.join(".claude.json")
+        }
+    }
+
+    pub fn claude_md(&self) -> PathBuf {
+        self.dir.join("CLAUDE.md")
+    }
+
+    pub fn settings(&self) -> PathBuf {
+        self.dir.join("settings.json")
+    }
+
+    pub fn rules_dir(&self) -> PathBuf {
+        self.dir.join("rules")
+    }
+
+    pub fn skills_dir(&self) -> PathBuf {
+        self.dir.join("skills")
+    }
+
+    pub fn agents_dir(&self) -> PathBuf {
+        self.dir.join("agents")
+    }
+
+    /// Legacy commands, which Claude Code merges into skills.
+    pub fn commands_dir(&self) -> PathBuf {
+        self.dir.join("commands")
+    }
+
+    pub fn output_styles_dir(&self) -> PathBuf {
+        self.dir.join("output-styles")
+    }
+
+    /// Installed plugins and marketplaces; read-only for the app.
+    pub fn plugins_dir(&self) -> PathBuf {
+        self.dir.join("plugins")
+    }
+
+    /// The installed plugins and the folder each one lives in.
+    pub fn installed_plugins(&self) -> PathBuf {
+        self.plugins_dir().join("installed_plugins.json")
+    }
+
+    /// One folder per project Claude Code ran in, named by `encode_project`.
+    pub fn projects_dir(&self) -> PathBuf {
+        self.dir.join("projects")
+    }
+
+    /// The memory notes Claude keeps for `project` on this profile.
+    pub fn memory_dir(&self, project: &Path) -> PathBuf {
+        self.projects_dir()
+            .join(encode_project(project))
+            .join("memory")
+    }
+}

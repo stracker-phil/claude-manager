@@ -31,6 +31,12 @@ pub enum IpcMessage {
     Eval {
         js: String,
     },
+    /// Replaces the demo world (`claude-manager dev seed`); refused without `yes`.
+    #[cfg(debug_assertions)]
+    DevSeed {
+        #[serde(default)]
+        yes: bool,
+    },
 }
 
 impl IpcMessage {
@@ -44,6 +50,8 @@ impl IpcMessage {
             IpcMessage::Status => "Status",
             #[cfg(debug_assertions)]
             IpcMessage::Eval { .. } => "Eval",
+            #[cfg(debug_assertions)]
+            IpcMessage::DevSeed { .. } => "DevSeed",
         }
     }
 }

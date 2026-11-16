@@ -1,0 +1,24 @@
+{
+  "model": "opus",
+  "outputStyle": "Concise",
+  "permissions": {
+    "allow": ["Bash(git status)", "Bash(bun test:*)", "Read"],
+    "deny": ["Read(./.env)"]
+  },
+  "env": { "EXAMPLE_LOG_LEVEL": "info" },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [{ "type": "command", "command": "bunx prettier --write \"$CLAUDE_FILE_PATHS\"" }]
+      }
+    ],
+    "Stop": [
+      { "hooks": [{ "type": "command", "command": "say done" }] }
+    ]
+  },
+  "enabledPlugins": {
+    "review-kit@example-tools": true,
+    "lint-helpers@example-tools": false
+  }
+}

@@ -187,6 +187,58 @@ fn eval_without_a_script_is_a_usage_error() {
     assert_eq!(exit_code(parse_args(&["eval"])), 2);
 }
 
+#[cfg(debug_assertions)]
+#[test]
+fn dev_seed_asks_the_running_app_and_only_confirms_with_yes() {
+    assert_eq!(
+        parse_args(&["dev", "seed"]),
+        ask(IpcMessage::DevSeed { yes: false }, false)
+    );
+    assert_eq!(
+        parse_args(&["dev", "seed", "--yes"]),
+        ask(IpcMessage::DevSeed { yes: true }, false)
+    );
+    assert_eq!(
+        parse_args(&["dev", "seed", "--yes", "--json"]),
+        ask(IpcMessage::DevSeed { yes: true }, true)
+    );
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn dev_without_a_subcommand_or_with_an_unknown_one_is_a_usage_error() {
+    for args in [&["dev"][..], &["dev", "wipe"], &["dev", "seed", "--maybe"]] {
+        assert_eq!(exit_code(parse_args(args)), 2, "{args:?}");
+    }
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn the_dev_seed_reply_renders_as_its_text() {
+    for yes in [false, true] {
+        let text = "Seeded the demo world";
+        assert_eq!(
+            reply::render(&IpcMessage::DevSeed { yes }, &serde_json::json!(text)),
+            Ok(Some(text.to_string())),
+            "{yes}"
+        );
+    }
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn a_dev_seed_reply_that_is_not_text_is_an_error() {
+    let err = reply::render(
+        &IpcMessage::DevSeed { yes: true },
+        &serde_json::json!({ "a": 1 }),
+    )
+    .unwrap_err();
+    assert!(
+        err.starts_with("The running Claude Manager sent an unexpected reply: "),
+        "{err}"
+    );
+}
+
 #[test]
 fn status_renders_version_and_window_state() {
     for (visible, text) in [

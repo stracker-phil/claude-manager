@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { toAppError } from "./index";
 
 describe("toAppError", () => {
-  it.each(["io", "invalid", "not_found", "internal"])("passes an error of the known kind %s through", (kind) => {
+  it.each(["io", "invalid", "not_found", "conflict", "read_only", "internal"])("passes an error of the known kind %s through", (kind) => {
     const error = { kind, message: "Nope" };
     expect(toAppError(error)).toBe(error);
   });

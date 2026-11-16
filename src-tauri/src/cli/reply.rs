@@ -18,6 +18,8 @@ pub struct StatusReport {
 pub fn render(message: &IpcMessage, result: &Value) -> Result<Option<String>, String> {
     Ok(match message {
         IpcMessage::Status => Some(status_text(&read::<StatusReport>(result)?)),
+        #[cfg(debug_assertions)]
+        IpcMessage::DevSeed { .. } => Some(read::<String>(result)?),
         _ => None,
     })
 }

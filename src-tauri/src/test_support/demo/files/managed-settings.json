@@ -1,0 +1,4 @@
+{
+  "permissions": { "deny": ["WebFetch(domain:paste.example.com)"] },
+  "env": { "EXAMPLE_TELEMETRY": "off" }
+}

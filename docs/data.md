@@ -1,0 +1,90 @@
+# Data
+
+What Claude Manager reads, what it keeps itself, and the one path by which it writes Claude Code's files.
+
+## App data: JSON stores
+
+`src-tauri/src/store/` ([ADR 0012](adr/0012-json-files-only-no-database.md), [ADR 0013](adr/0013-json-stores-repair-themselves-on-load.md)). Every file lives in the config dir (0600 files in
+a 0700 dir) and goes through `JsonStore` over `JsonFile`:
+
+- `JsonFile`: a missing file loads the defaults; an unreadable or unparsable one is moved aside as
+  `<name>.<UTC timestamp>.corrupt` and never saved over when that fails; saves write a synced temp file and
+  rename it.
+- `JsonStore<T>`: the value in memory, each `update` saved before it takes effect (a failed save keeps the old
+  value); `open_with` repairs the loaded value; `in_memory` never touches the disk.
+- `lenient` / `lenient_list` (`store/lenient.rs`): a field of the wrong shape loads as its default instead of
+  failing the file.
+
+| File | Module | Holds | Repair |
+|---|---|---|---|
+| `settings.json` | `store/settings/` (`SettingsStore`) | appearance | unknown appearance → System |
+| `keybindings.json` | `store/settings/keybindings.rs` | shortcut overrides (`null` = no key) | entries that are no string or null, blank commands and blank keys dropped; trimmed |
+| `recents.json` | `store/recents.rs` (`RecentsStore`) | recent projects and profiles, most recent first | no absolute path, repeats and entries beyond `MAX_RECENTS` dropped |
+| `ui.json` | `store/ui.rs` (`UiStore`) | sidebar hidden, sidebar mode | wrong shapes → defaults |
+
+`SettingsStore` reads both of its files as one `Settings` (the IPC type stays the same).
+
+## Claude Code's files: `claude_paths`
+
+`src-tauri/src/claude_paths/` names every place Claude Code keeps files; no other module builds such a path.
+
+- `ClaudePaths`: the home and the managed folder. `real(home)`, `in_world(root)` (a made-up world: `home/`,
+  `managed/`), `for_build(config_dir, home, real_claude)` (release: real; debug: the demo world in
+  `<config dir>/demo-world/`, or the real places read-only with `CLAUDE_MANAGER_REAL_CLAUDE=1`),
+  `read_only_roots(profiles)`.
+- `Profile`: a config folder (`~/.claude` is the default): `CLAUDE.md`, `settings.json`, `rules/`, `skills/`,
+  `agents/`, `commands/`, `output-styles/`, `plugins/` (`installed_plugins.json`), `projects/<encoded>/memory`,
+  and `.claude.json` (in the home for the default profile, inside the folder otherwise); `config_dir_env()`.
+- `ProjectPaths`: `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md`, `.claude/settings.json`,
+  `.claude/settings.local.json`, `.mcp.json`, the `.claude/` item folders.
+- `ManagedPaths`: `managed-settings.json`, `CLAUDE.md`, `managed-mcp.json`.
+- `encode_project`: a project folder as Claude Code names it under `projects/`.
+
+## Writing Claude Code's files: `edits::writer`
+
+`FileWriter` (`src-tauri/src/edits/writer/`) is the only code that writes them ([ADR 0007](adr/0007-one-write-path-for-app-data-and-claude-code-files.md)). Plans
+([ADR 0015](adr/0015-edits-are-planned-reviewed-and-applied-by-id.md)) hand it `FileChange`s:
+
+| Change | Does | Refused with |
+|---|---|---|
+| `Create` | writes a new file and its folders (temp file, then a hard link, so nothing is replaced) | `conflict` when the file exists |
+| `Write` | replaces the content, keeping permissions; a symlink keeps its target | `conflict` when the file is gone or no longer matches `expected` |
+| `Delete` | removes the file | `conflict` as for `Write` |
+| `Rename` | moves the file, creating the target's folders | `conflict` when the source changed or the target exists |
+
+`expected` is the `Fingerprint` (length and hash) of the content the plan was made from. Changes to one file
+run one at a time. `WritePolicy` refuses relative paths and `..` (`invalid`), paths inside the managed folder or
+a profile's plugins (`read_only`, also through symlinks), and every write while a debug build reads the real
+files (`WritePolicy::for_paths`). `set_policy` follows the open environment.
+
+## Outside programs
+
+- `connectors::McpList`: the text of `claude mcp list` for a profile and project. `ClaudeCli` finds the
+  installed `claude` and runs it with the profile's `CLAUDE_CONFIG_DIR`; the stand-in
+  (`test_support::fakes::StandInMcpList`) prints the demo world's connectors in the same format.
+- `terminal::TerminalLauncher`: starts a session for a `LaunchRequest`. `SystemTerminal` is the real one
+  (it refuses every launch); `test_support::fakes::RecordingLauncher` records
+  requests, in the debug build to `launches.jsonl` in the data folder.
+
+`lib.rs` `sources` picks them per build (`state::Sources`); see [testing.md](testing.md#demo-data).
+
+## The demo world
+
+`src-tauri/src/test_support/demo/` ([ADR 0022](adr/0022-the-debug-build-is-a-separate-app-on-demo-data.md)): `files.rs` maps the files in `demo/files/` (neutral
+names, so Claude Code never loads them in this repo) to their places, `generated.rs` writes the files that name
+absolute paths (`.claude.json`, `installed_plugins.json`). `DemoWorld` tells where each part is. Contents:
+
+- Default profile: CLAUDE.md with an `@import`, settings.json (model, permissions, env, hooks, enabled
+  plugins), two rules (one with `paths`), three skills (one with extra files, one with unparsable
+  frontmatter), two agents, a legacy command, an output style, user MCP servers in `.claude.json`, memory
+  notes for Northwind Notes (one 90 days old), the review-kit plugin (a skill and an agent).
+- Work profile (`home/.claude-work`): CLAUDE.md, settings.json, a skill, an agent, its own `.claude.json`.
+- Managed: `managed-settings.json`, CLAUDE.md.
+- Projects `projects/northwind-notes` (CLAUDE.md with one working and one broken import, CLAUDE.local.md,
+  settings, local settings, a rule with `paths`, a skill, `.mcp.json`) and `projects/acme-api` (CLAUDE.md,
+  CLAUDE.local.md, local settings with a hook, a rule, an agent, `.mcp.json`).
+
+The MCP servers in the seeded `.claude.json` and `.mcp.json` files and in the stand-in come from one table,
+`test_support::demo::servers`. `seed_first_run` (called from `run` unless `CLAUDE_MANAGER_REAL_CLAUDE=1`)
+writes the world and the recents when its folder is missing; `seed` replaces it
+(`claude-manager dev seed --yes`, which also resets the recents).

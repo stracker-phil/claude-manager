@@ -60,6 +60,8 @@ const ERROR_KINDS: Record<ErrorKind, true> = {
   io: true,
   invalid: true,
   not_found: true,
+  conflict: true,
+  read_only: true,
   internal: true,
 };
 

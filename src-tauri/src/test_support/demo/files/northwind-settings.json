@@ -1,0 +1,4 @@
+{
+  "permissions": { "allow": ["Bash(bun run docs)"] },
+  "enabledMcpjsonServers": ["notes-index"]
+}

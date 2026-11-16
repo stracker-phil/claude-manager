@@ -1,0 +1,2 @@
+- [Test database](test-database.md): the tests need the local database on port 5433
+- [Old deploy steps](deploy-steps.md): how deploys worked before the pipeline

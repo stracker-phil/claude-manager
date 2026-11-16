@@ -1,0 +1,6 @@
+{
+  "name": "review-kit",
+  "version": "1.2.0",
+  "description": "Checklists and an auditor for pull requests",
+  "author": { "name": "Example Tools", "email": "plugins@example.com" }
+}

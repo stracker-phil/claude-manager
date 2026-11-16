@@ -1,0 +1,5 @@
+{
+  "model": "sonnet",
+  "permissions": { "allow": ["Read"], "ask": ["Bash(kubectl:*)"] },
+  "enabledPlugins": { "review-kit@example-tools": true }
+}

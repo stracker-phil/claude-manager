@@ -39,7 +39,7 @@ export type CliLink = "installed" | "notInstalled" | "notApplicable";
  */
 export type CommandLine = { path: string, link: CliLink, };
 
-export type ErrorKind = "io" | "invalid" | "not_found" | "internal";
+export type ErrorKind = "io" | "invalid" | "not_found" | "conflict" | "read_only" | "internal";
 
 /**
  * Something the page acts on once it listens: from the launch that started the app or a later one.

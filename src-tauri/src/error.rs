@@ -18,6 +18,12 @@ pub enum AppError {
     InvalidField { field: String, message: String },
     #[error("{0}")]
     NotFound(String),
+    /// The file changed since the edit was planned, or a file to be created already exists (ADR 0007).
+    #[error("{0}")]
+    Conflict(String),
+    /// The place may not be written: managed settings, plugins, or the real Claude Code files in a debug build.
+    #[error("{0}")]
+    ReadOnly(String),
     /// A bug or a broken invariant; the message is for the log and a bug report.
     #[error("{0}")]
     Internal(String),
@@ -29,6 +35,8 @@ impl AppError {
             AppError::Io(_) => ErrorKind::Io,
             AppError::Invalid(_) | AppError::InvalidField { .. } => ErrorKind::Invalid,
             AppError::NotFound(_) => ErrorKind::NotFound,
+            AppError::Conflict(_) => ErrorKind::Conflict,
+            AppError::ReadOnly(_) => ErrorKind::ReadOnly,
             AppError::Internal(_) => ErrorKind::Internal,
         }
     }
@@ -82,6 +90,8 @@ pub enum ErrorKind {
     Io,
     Invalid,
     NotFound,
+    Conflict,
+    ReadOnly,
     Internal,
 }
 
@@ -116,6 +126,14 @@ mod tests {
             (
                 AppError::NotFound("Session abc".into()),
                 json!({ "kind": "not_found", "message": "Session abc" }),
+            ),
+            (
+                AppError::Conflict("Changed on disk".into()),
+                json!({ "kind": "conflict", "message": "Changed on disk" }),
+            ),
+            (
+                AppError::ReadOnly("Managed settings".into()),
+                json!({ "kind": "read_only", "message": "Managed settings" }),
             ),
             (
                 AppError::Internal("broken".into()),
@@ -156,6 +174,8 @@ mod tests {
                 ErrorKind::Invalid,
             ),
             (AppError::NotFound(String::new()), ErrorKind::NotFound),
+            (AppError::Conflict(String::new()), ErrorKind::Conflict),
+            (AppError::ReadOnly(String::new()), ErrorKind::ReadOnly),
             (AppError::Internal(String::new()), ErrorKind::Internal),
         ];
         for (err, kind) in cases {
