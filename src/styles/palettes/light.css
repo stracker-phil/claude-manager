@@ -1,0 +1,91 @@
+/* The light palette: every color of every window (docs/ux.md → Tokens). `.scheme-look` previews it in
+   Settings → Appearance. */
+:root[data-scheme="light"],
+.scheme-look[data-scheme="light"] {
+  color-scheme: light;
+
+  /* Surfaces */
+  --window-bg: #f5f5f7;
+  --panel-bg: #ffffff;
+  --panel-subtle-bg: #fafafa;
+  --fill-subtle: #f4f4f5;
+  --fill-hover: #e4e4e8;
+  --segmented-bg: #eeeef1;
+  --hover-bg: #f0f0f2;
+  --row-hover-bg: #f5f5f7;
+  --scrim: rgba(20, 20, 22, 0.38);
+
+  /* Text */
+  --text: #18181b;
+  --text-secondary: #3f3f46;
+  --text-tertiary: #52525b;
+  --text-muted: #71717a;
+  --text-faint: #a1a1aa;
+  --danger-text: #c81e1e;
+  --text-on-accent: #ffffff;
+  --link: var(--accent-text);
+
+  /* Lines */
+  --border: #e4e4e7;
+  --border-strong: #d4d4d8;
+  --hairline: #ececee;
+
+  /* Accent and selection */
+  --accent: #0a64d6;
+  --accent-text: #0058b8;
+  --selection-bg: color-mix(in srgb, var(--accent) 13%, var(--panel-bg));
+  --selection-text: var(--accent-text);
+  --button-primary-bg: var(--accent);
+  --button-primary-text: #ffffff;
+  --focus-ring: color-mix(in srgb, var(--accent) 60%, transparent);
+  /* Controls (AppKit bezels) */
+  --control-bg: #ffffff;
+  --control-pressed: #ececee;
+  --control-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.14), 0 1px 1px rgba(0, 0, 0, 0.06);
+  --field-bg: #ffffff;
+  --field-line: rgba(0, 0, 0, 0.14);
+
+  /* Messages */
+  --banner-info-bg: #eff5ff;
+  --banner-info-text: #1d4ed8;
+  --banner-warn-bg: #fffbeb;
+  --banner-warn-text: #92400e;
+  --banner-error-bg: #fef2f2;
+  --banner-error-text: #b91c1c;
+  --banner-error-dot: #dc2626;
+  --success-icon: #15803d;
+
+  /* Shadows */
+  --shadow-raised: 0 2px 8px rgba(0, 0, 0, 0.16);
+  --shadow-panel: 0 0 0 0.5px rgba(0, 0, 0, 0.1), 0 8px 24px rgba(0, 0, 0, 0.12);
+  --shadow-popover: 0 0 0 0.5px rgba(0, 0, 0, 0.14), 0 8px 24px rgba(0, 0, 0, 0.16);
+  --shadow-palette: 0 0 0 0.5px rgba(0, 0, 0, 0.14), 0 24px 64px rgba(0, 0, 0, 0.24);
+
+  /* Tooltip: small and dark in both schemes */
+  --tooltip-bg: #27272a;
+  --tooltip-text: #fafafa;
+  --tooltip-border: transparent;
+
+  /* Settings window (System Settings layout) */
+  --settings-bg: #ffffff;
+  --settings-chrome: #f5f5f5;
+  --settings-fill: rgba(0, 0, 0, 0.055);
+  --settings-fill-quiet: rgba(0, 0, 0, 0.035);
+  --settings-fill-strong: rgba(0, 0, 0, 0.1);
+  --settings-line: rgba(0, 0, 0, 0.12);
+  --settings-hairline: rgba(38, 38, 38, 0.06);
+  --settings-text: #262626;
+  --settings-text-strong: #000000;
+  --settings-text-secondary: rgba(38, 38, 38, 0.68);
+  --settings-text-tertiary: rgba(38, 38, 38, 0.52);
+  --settings-field: #ffffff;
+  --settings-field-line: rgba(0, 0, 0, 0.16);
+  --settings-control: #ffffff;
+  --settings-control-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.1);
+  --settings-control-pressed: #ebebeb;
+  --settings-knob: #ffffff;
+  --settings-knob-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 0.5px 2px rgba(0, 0, 0, 0.2);
+  --settings-focus-ring: color-mix(in srgb, var(--accent) 45%, transparent);
+  /* Checked switches, primary buttons and the current page while another window is in front. */
+  --settings-blurred-fill: rgba(38, 38, 38, 0.2);
+}

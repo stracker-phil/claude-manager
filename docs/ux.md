@@ -46,6 +46,14 @@ Costs are estimates and show with ≈ where they appear as totals; no "~".
 - **Status bar** ([ADR 0036](adr/0036-a-status-bar-for-environment-facts.md)): the environment's every-session cost (≈), the change while previewing,
   the warning tone above the threshold, and scanning progress.
 
+- **Metrics** (`src/styles/shell.css`): sidebar 248px on `--window-bg`, the traffic lights in its 52px top
+  strip; toolbar 52px above the content panel; the panel inset (12px radius, `--shadow-panel`, 8px from the
+  window edge) with the list 320px and the detail at least 420px, each under a 44px strip; status bar 32px
+  below the panel. Hiding the sidebar moves the toolbar's content right of the traffic lights; the rows keep
+  their heights (`scripts/dev/e2e.sh`).
+- **Accent**: the macOS accent color (`src/styles/accent.css`); the palettes' own accent stands in for the
+  contrast tests.
+
 ### Settings window
 Pages: General, Claude Code, Appearance, Shortcuts, Status, About, Privacy & Data ([ADR 0034](adr/0034-settings-is-its-own-window.md)).
 

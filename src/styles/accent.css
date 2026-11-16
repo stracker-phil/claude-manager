@@ -1,0 +1,4 @@
+/* The macOS accent color (ADR 0026). The palettes' own accent stands in where `AccentColor` can't resolve (the
+   contrast tests); the accent as text stays in each palette's lightness range so it reads on its panels. */
+:root[data-scheme="light"] { --accent: AccentColor; --accent-text: oklch(from AccentColor clamp(0, l, 0.48) c h); }
+:root[data-scheme="dark"] { --accent: AccentColor; --accent-text: oklch(from AccentColor clamp(0.78, l, 1) c h); }

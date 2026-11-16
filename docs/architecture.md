@@ -77,7 +77,13 @@ One line per module, added with the code.
 
 **`src/`**
 - `api/index.ts`: the `api` object, `toAppError`, event payloads; `api/types.gen.ts` is generated.
-- `App.tsx`, `main.tsx`; `lib/useLaunchEvents.ts`; `state/store.ts` (UI-only zustand state).
+- `App.tsx` (the main window's frame and overlays), `main.tsx`; `shell/Shell.tsx` (the frame).
+- `components/`: `TooltipHost`, `Toasts`, `Modal`, `ConfirmSheet`.
+- `lib/`: `theme.ts` (scheme from the appearance), `motion.ts` (glides and presence), `focus.ts`,
+  `useLaunchEvents.ts`.
+- `state/store.ts` (UI-only zustand state: sidebar, toasts, the open question), `state/attempt.ts`.
+- `styles/`: `palettes/` (every color), `accent.css`, `motion.css`, `base.css`, `controls.css`, `shell.css`,
+  `overlays.css`; `index.ts` is the cascade.
 - `test/`: `apiMock.ts` and the boundary test.
 
 ## Webview hardening
