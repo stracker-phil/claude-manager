@@ -1,6 +1,6 @@
 [package]
 name = "claude-manager"
-version = "0.20.0"
+version = "0.21.0"
 description = "See and shape what Claude Code loads into a session, and what it costs"
 authors = ["Philipp Stracker <info@philippstracker.com>"]
 edition = "2024"
