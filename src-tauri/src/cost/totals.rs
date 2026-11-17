@@ -13,6 +13,32 @@ pub const CONTEXT_WINDOWS: [u32; 2] = [200_000, 1_000_000];
 /// Every-session total above which a session is flagged: half the smaller window.
 pub const WARNING_TOKENS: u32 = CONTEXT_WINDOWS[0] / 2;
 
+/// How Claude Code marks a model that runs with the 1M window: `sonnet[1m]`.
+const EXTENDED_CONTEXT_SUFFIX: &str = "[1m]";
+
+/// The window a session most likely gets: the largest for a `[1m]` model, else the smallest.
+fn primary_window(model: Option<&str>) -> u32 {
+    if model.is_some_and(|model| model.ends_with(EXTENDED_CONTEXT_SUFFIX)) {
+        CONTEXT_WINDOWS[CONTEXT_WINDOWS.len() - 1]
+    } else {
+        CONTEXT_WINDOWS[0]
+    }
+}
+
+/// `2.6% of context`, `31% of context`: the share of the primary window, one decimal below ten percent.
+fn context_share(tokens: u32, window: u32) -> String {
+    let percent = f64::from(tokens) / f64::from(window) * 100.0;
+    let shown = if tokens > 0 && percent < 0.1 {
+        "<0.1".to_string()
+    } else if percent < 10.0 {
+        let text = format!("{percent:.1}");
+        text.strip_suffix(".0").map(str::to_string).unwrap_or(text)
+    } else {
+        format!("{}", percent.round())
+    };
+    format!("{shown}% of context")
+}
+
 /// What the every-session tokens are spent on.
 #[derive(Serialize, TS, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[ts(export, export_to = "src/api/types.gen.ts")]
@@ -119,7 +145,19 @@ pub struct Totals {
     /// Every category in list order, the core first; categories at 0 stay.
     pub categories: Vec<CategoryTotal>,
     pub windows: Vec<WindowShare>,
+    /// The share of the primary window: `2.6% of context` (`for_model` picks the window; the smallest until then).
+    pub context: String,
     pub warning: bool,
+}
+
+impl Totals {
+    /// The totals with `context` as a share of the window `model` most likely gets.
+    pub fn for_model(self, model: Option<&str>) -> Self {
+        Self {
+            context: context_share(self.every_session, primary_window(model)),
+            ..self
+        }
+    }
 }
 
 /// The totals of the items that load (their type and cost) plus Claude Code's `core` tokens.
@@ -155,6 +193,7 @@ pub fn totals(loaded: impl IntoIterator<Item = (ItemType, Cost)>, core: u32) -> 
             .iter()
             .map(|window| window_share(every_session, *window))
             .collect(),
+        context: context_share(every_session, CONTEXT_WINDOWS[0]),
         warning: every_session > WARNING_TOKENS,
     }
 }
@@ -389,8 +428,66 @@ mod tests {
                     { "window": 200000, "label": "200k", "share": 0.0, "percent": "0%" },
                     { "window": 1000000, "label": "1M", "share": 0.0, "percent": "0%" },
                 ],
+                "context": "0% of context",
                 "warning": false,
             })
+        );
+    }
+
+    #[test]
+    fn the_primary_window_is_the_1m_one_only_for_a_1m_model() {
+        for (model, expected) in [
+            (Some("sonnet[1m]"), 1_000_000),
+            (Some("opus"), 200_000),
+            (Some("claude-sonnet-4-5"), 200_000),
+            (None, 200_000),
+        ] {
+            assert_eq!(primary_window(model), expected, "{model:?}");
+        }
+    }
+
+    #[test]
+    fn the_context_share_shows_one_decimal_below_ten_percent_and_whole_numbers_above() {
+        for (tokens, window, expected) in [
+            (5_200, 200_000, "2.6% of context"),
+            (62_000, 200_000, "31% of context"),
+            (0, 200_000, "0% of context"),
+            (1, 200_000, "<0.1% of context"),
+            (4_000, 200_000, "2% of context"),
+            (20_000, 200_000, "10% of context"),
+            (20_000, 1_000_000, "2% of context"),
+            (300_000, 200_000, "150% of context"),
+        ] {
+            assert_eq!(
+                context_share(tokens, window),
+                expected,
+                "{tokens} of {window}"
+            );
+        }
+    }
+
+    #[test]
+    fn totals_start_with_the_share_of_the_smaller_window() {
+        assert_eq!(totals([], 5_200).context, "2.6% of context");
+    }
+
+    #[test]
+    fn for_model_recomputes_only_the_context_share_for_the_models_window() {
+        let base = totals([], 20_000);
+
+        let extended = base.clone().for_model(Some("sonnet[1m]"));
+        let standard = base.clone().for_model(Some("opus"));
+        let unset = base.clone().for_model(None);
+
+        assert_eq!(extended.context, "2% of context");
+        assert_eq!(standard.context, "10% of context");
+        assert_eq!(unset.context, "10% of context");
+        assert_eq!(
+            Totals {
+                context: base.context.clone(),
+                ..extended
+            },
+            base
         );
     }
 

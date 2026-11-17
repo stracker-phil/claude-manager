@@ -37,6 +37,8 @@ pub struct SessionPreview {
     /// `−6k` while a layer is off.
     pub delta: Option<String>,
     pub windows: Vec<WindowShare>,
+    /// The preview's share of the primary window: `2.1% of context`.
+    pub context: String,
     /// The preview's total is above the warning threshold.
     pub warning: bool,
 }
@@ -79,6 +81,7 @@ pub fn build(scan: &Scan, context: &ResolveContext, off: &[String], home: &Path)
         }),
         delta: any_off.then(|| delta(actual, tokens)),
         windows: shown.totals.windows.clone(),
+        context: shown.totals.context.clone(),
         warning: shown.totals.warning,
     }
 }
@@ -749,6 +752,25 @@ mod tests {
     }
 
     #[test]
+    fn the_context_share_follows_the_shown_totals_with_layers_off() {
+        let scan = scan_of(vec![
+            claude_md(10_000),
+            rule(Source::Project, "api", 30_000),
+        ]);
+        let context = context(70_000);
+        let build_off = |off: &[&str]| {
+            let off: Vec<String> = off.iter().map(|key| key.to_string()).collect();
+            build(&scan, &context, &off, Path::new(HOME))
+        };
+
+        let full = build_off(&[]);
+        let trimmed = build_off(&["project"]);
+
+        assert_eq!(full.context, "55% of context");
+        assert_eq!(trimmed.context, "40% of context");
+    }
+
+    #[test]
     fn a_preview_serializes_with_the_names_the_page_reads() {
         let value = serde_json::to_value(preview(&user_and_project(), &["project"])).unwrap();
 
@@ -765,6 +787,7 @@ mod tests {
                 "actualTokens",
                 "blocks",
                 "change",
+                "context",
                 "delta",
                 "layers",
                 "tokens",

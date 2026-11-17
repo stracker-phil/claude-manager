@@ -537,6 +537,15 @@ export type ItemState = "active" | "shadowed" | "needsApproval" | "inactiveStyle
 export type ItemType = "claudeMd" | "rule" | "skill" | "agent" | "command" | "hook" | "mcpServer" | "outputStyle" | "settings" | "memoryNote";
 
 /**
+ * A key with what it does, in the page's notation (`Mod+Shift+K`).
+ */
+export type KeyHint = { label: string, key: string, 
+/**
+ * The command the key runs, for the hint's tooltip and click.
+ */
+command: string, };
+
+/**
  * Where the result of a plan shows once it is applied: the file it made and the environment that lists it.
  */
 export type Landing = { path: string, profile: string, project: string | null, 
@@ -960,6 +969,10 @@ change: string | null,
  */
 delta: string | null, windows: Array<WindowShare>, 
 /**
+ * The preview's share of the primary window: `2.1% of context`.
+ */
+context: string, 
+/**
  * The preview's total is above the warning threshold.
  */
 warning: boolean, };
@@ -1043,7 +1056,11 @@ label: string,
 /**
  * Every category in list order, the core first; categories at 0 stay.
  */
-categories: Array<CategoryTotal>, windows: Array<WindowShare>, warning: boolean, };
+categories: Array<CategoryTotal>, windows: Array<WindowShare>, 
+/**
+ * The share of the primary window: `2.6% of context` (`for_model` picks the window; the smallest until then).
+ */
+context: string, warning: boolean, };
 
 /**
  * What the operation's sheet starts from.

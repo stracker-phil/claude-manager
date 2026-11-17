@@ -118,20 +118,35 @@ describe("Toolbar", () => {
   });
 
   describe("the project button", () => {
-    it("shows the open project's name", async () => {
+    it("shows the open project's name with its path beside it", async () => {
       renderToolbar();
 
       expect(await screen.findByText("northwind-notes")).toBeInTheDocument();
-      expect(projectButton()).toHaveAttribute("title", "~/work/northwind-notes");
+      expect(projectButton()).toHaveTextContent("northwind-notes");
+      expect(screen.getByText("~/work/northwind-notes")).toBeInTheDocument();
     });
 
-    it("shows No Project when none is open", async () => {
+    it("shows No Project and that only the profile's items load when none is open", async () => {
       mocked.getEnvironment.mockResolvedValue(environment({ project: null }));
 
       renderToolbar();
 
-      await waitFor(() => expect(projectButton()).toHaveAttribute("title", "No project: only the profile's items load"));
+      expect(await screen.findByText("Only the profile's items load")).toBeInTheDocument();
       expect(projectButton()).toHaveTextContent("No Project");
+    });
+
+    it("shows Switch Project with its key in the tooltip", async () => {
+      mocked.menuShortcuts.mockResolvedValue([shortcut("page:palette.projects", "Switch Project…", "Mod+Ctrl+P")]);
+
+      renderToolbar();
+
+      await waitFor(() => expect(projectButton()).toHaveAttribute("title", "Switch Project (⌃⌘P)"));
+    });
+
+    it("shows just Switch Project in the tooltip while no key is known", () => {
+      renderToolbar();
+
+      expect(projectButton()).toHaveAttribute("title", "Switch Project");
     });
 
     it("lists the recent projects with the open one checked, then No Project, Open Project and Switch Project", async () => {
@@ -279,10 +294,17 @@ describe("Toolbar", () => {
   });
 
   describe("the profile button", () => {
-    it("shows the open profile's name", async () => {
+    it("shows the Profile caption and the open profile's name", async () => {
       renderToolbar();
 
-      await waitFor(() => expect(screen.getByRole("button", { name: "Profile" })).toHaveTextContent("Default"));
+      await waitFor(() => expect(screen.getByRole("button", { name: "Profile" })).toHaveTextContent("ProfileDefault"));
+    });
+
+    it("comes after the launch button", () => {
+      renderToolbar();
+
+      const order = launchButton().compareDocumentPosition(screen.getByRole("button", { name: "Profile" }));
+      expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
     it("lists the profiles with the open one checked and opens the one that is chosen", async () => {

@@ -19,7 +19,7 @@ import { CommandPalette } from "./palette/CommandPalette";
 import { createQueryClient } from "./queries/queryClient";
 import { useEvents } from "./queries/useEvents";
 import { useSettings } from "./queries/useSettings";
-import { EnvironmentTotal } from "./shell/EnvironmentTotal";
+import { StatusBar } from "./shell/StatusBar";
 import { Shell } from "./shell/Shell";
 import { useClaudeLaunched } from "./shell/useClaudeLaunched";
 import { useStore } from "./state/store";
@@ -46,7 +46,7 @@ function MainRoot() {
   useLaunchEvents(onLaunch);
   return (
     <>
-      <Shell status={<EnvironmentTotal />} />
+      <Shell status={<StatusBar />} />
       <CommandPalette />
       <MenuHost />
       <ReviewHost />

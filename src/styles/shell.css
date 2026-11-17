@@ -6,8 +6,11 @@
   --detail-min-width: 420px;
   --toolbar-height: 52px;
   --status-height: 32px;
-  /* The traffic lights (tauri.conf.json `trafficLightPosition`) end at x 80. */
+  --toolbar-button: 28px;
+  /* The traffic lights (tauri.conf.json `trafficLightPosition`) end at x 80; Back and Forward follow them. */
   --traffic-lights-end: 80px;
+  --history-end: calc(var(--traffic-lights-end) + 8px + 2 * var(--toolbar-button) + 2px);
+  position: relative;
   display: grid;
   grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
   height: 100%;
@@ -22,8 +25,8 @@
 .shell__content { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 
 .toolbar { flex: none; display: flex; align-items: center; gap: 8px; height: var(--toolbar-height); padding: 0 12px 0 8px; }
-/* Without the sidebar the traffic lights sit over the toolbar. */
-.shell--sidebar-hidden .toolbar { padding-left: calc(var(--traffic-lights-end) + 20px); }
+/* Without the sidebar the traffic lights and Back and Forward sit over the toolbar. */
+.shell--sidebar-hidden .toolbar { padding-left: calc(var(--history-end) + 12px); }
 
 .content-panel {
   display: grid;
@@ -37,6 +40,10 @@
   box-shadow: var(--shadow-panel);
 }
 .shell--sidebar-hidden .content-panel { margin-left: 8px; }
+/* Default appearance: the light content side runs to the window's edges (ADR 0039). */
+:root[data-scheme="light"][data-chrome="dark"] .content-panel { margin-right: 0; border-radius: 12px 0 0 0; }
+:root[data-scheme="light"][data-chrome="dark"] .shell--sidebar-hidden .content-panel { margin-left: 0; border-radius: 0; }
+:root[data-scheme="light"][data-chrome="dark"] .status-bar { border-top: 1px solid var(--hairline); background: var(--panel-bg); }
 
 .pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .pane__strip { flex: none; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px; }
@@ -46,33 +53,60 @@
 /* Empty states wrap and center in their pane (docs/ux.md → Overlays inside a window). */
 .empty-state { margin: 0; padding: 32px 24px; color: var(--text-muted); text-align: center; text-wrap: balance; }
 
-/* App facts only (ADR 0036); its items end at the panel's right edge. */
+/* ADR 0038. The hints fold away from the end by window width only, then the summary truncates. */
 .status-bar {
   flex: none;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 4px;
+  gap: 16px;
   height: var(--status-height);
-  padding: 0 8px;
+  padding: 0 12px 0 8px;
+  background: var(--window-bg);
   color: var(--text-tertiary);
   font-size: 12px;
 }
 .status-bar__item { padding: 0 4px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.status-bar__total { animation: fade-in var(--motion-base) var(--ease-out); }
+.status-bar__summary { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text-secondary); }
+.status-bar__total { flex: none; color: var(--text-secondary); animation: fade-in var(--motion-base) var(--ease-out); }
 .status-bar__total--warning { color: var(--warning-text); }
+.status-bar__hints { flex: none; display: flex; align-items: center; gap: 12px; }
+.status-hint { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.status-hint__keys { display: inline-flex; gap: 2px; }
+.key-cap {
+  min-width: 16px;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--panel-bg);
+  font-family: var(--font-ui);
+  font-size: 10px;
+  line-height: 14px;
+  text-align: center;
+  color: var(--text-tertiary);
+}
+@media (max-width: 1379px) { .status-hint:nth-child(n + 4) { display: none; } }
+@media (max-width: 1279px) { .status-hint:nth-child(n + 3) { display: none; } }
+@media (max-width: 1199px) { .status-hint:nth-child(n + 2) { display: none; } }
+@media (max-width: 1139px) { .status-bar__hints { display: none; } }
 
-/* Toolbar controls (docs/ux.md → Main window): Back and Forward, then the project and the profile as pop-up buttons. */
-.toolbar__history { display: flex; gap: 2px; }
+/* Toolbar controls (docs/ux.md → Main window); Back and Forward keep their place whether the sidebar shows or not. */
+.toolbar__history {
+  position: absolute;
+  z-index: 1;
+  top: calc((var(--toolbar-height) - var(--toolbar-button)) / 2);
+  left: calc(var(--traffic-lights-end) + 8px);
+  display: flex;
+  gap: 2px;
+}
 .toolbar__spacer { flex: 1; align-self: stretch; }
-.toolbar__btn { width: 28px; height: 28px; border-radius: 8px; }
+.toolbar__btn { width: var(--toolbar-button); height: var(--toolbar-button); border-radius: 8px; }
 .toolbar__btn:disabled { color: var(--text-faint); }
 .toolbar__popup {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
-  height: 28px;
+  height: var(--toolbar-button);
   padding: 0 8px;
   border: none;
   border-radius: 8px;
@@ -84,5 +118,8 @@
 .toolbar__popup:hover { background: var(--hover-bg); }
 .toolbar__popup svg { flex: none; color: var(--text-tertiary); }
 .toolbar__popup-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.toolbar__project { max-width: 280px; font-weight: 600; }
-.toolbar__profile { max-width: 180px; height: 24px; font-size: 12px; color: var(--text-secondary); }
+.toolbar__project { flex: none; max-width: 40%; height: 32px; gap: 8px; font-size: 17px; font-weight: 600; }
+/* The path shrinks first and then the title; the controls never do. */
+.toolbar__path { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--text-tertiary); }
+.toolbar__profile { flex: none; max-width: 220px; height: 26px; font-size: 12px; font-weight: 600; }
+.toolbar__caption { flex: none; font-weight: 400; color: var(--text-tertiary); }

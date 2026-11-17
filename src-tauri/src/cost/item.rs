@@ -72,7 +72,8 @@ fn context_tokens(item: &Item) -> u32 {
     estimate(&item.body, ContentKind::Prose) + imports_tokens(&item.imports)
 }
 
-fn imports_tokens(imports: &[Import]) -> u32 {
+/// What the loaded files among `imports` add, their own imports included.
+pub fn imports_tokens(imports: &[Import]) -> u32 {
     imports
         .iter()
         .filter(|import| import.state == ImportState::Loaded)

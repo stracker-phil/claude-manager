@@ -1,8 +1,10 @@
 /* The light palette: every color of every window (docs/ux.md → Tokens). `.scheme-look` previews it in
-   Settings → Appearance. Under the Default appearance's dark chrome (chrome.css) the content panel takes it back. */
+   Settings → Appearance. Under the Default appearance's dark chrome (chrome.css) the content side takes it back:
+   the content panel and the status bar below it. */
 :root[data-scheme="light"],
 .scheme-look[data-scheme="light"],
 :root[data-scheme="light"][data-chrome="dark"] .content-panel,
+:root[data-scheme="light"][data-chrome="dark"] .status-bar,
 .scheme-look[data-scheme="light"][data-chrome="dark"] .scheme-tile-content {
   color-scheme: light;
 

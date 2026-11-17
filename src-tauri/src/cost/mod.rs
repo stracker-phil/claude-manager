@@ -8,7 +8,7 @@ mod totals;
 use serde::Serialize;
 use ts_rs::TS;
 
-pub use item::{CostContext, item_cost};
+pub use item::{CostContext, imports_tokens, item_cost};
 pub use totals::{
     CATEGORIES, CONTEXT_WINDOWS, CORE_NOTE, Category, CategoryTotal, Totals, WARNING_TOKENS,
     WindowShare, category_of, totals,

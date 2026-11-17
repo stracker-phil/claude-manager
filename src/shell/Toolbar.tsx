@@ -84,8 +84,9 @@ function profileMenu(profiles: ProfileInfo[], open: string | undefined): MenuEnt
   }));
 }
 
-/** The main window's toolbar (docs/ux.md → Main window): Back and Forward, the project and the profile as pop-up
- *  buttons, Launch Claude Code at the trailing end. */
+const NO_PROJECT_NOTE = "Only the profile's items load";
+
+/** The main window's toolbar (docs/ux.md → Main window). */
 export function Toolbar() {
   const { data: shortcuts } = useMenuShortcuts();
   const { data: environment } = useEnvironment();
@@ -96,6 +97,7 @@ export function Toolbar() {
   const openProjects = (e: MouseEvent<HTMLButtonElement>) =>
     openMenu(projectMenu(projects ?? [], project?.path ?? null, shortcuts), e.currentTarget, "Project");
   const openProfiles = (e: MouseEvent<HTMLButtonElement>) => openMenu(profileMenu(profiles ?? [], profile?.path), e.currentTarget, "Profile");
+  const path = project?.displayPath ?? NO_PROJECT_NOTE;
   return (
     <>
       <HistoryButtons shortcuts={shortcuts} />
@@ -104,13 +106,18 @@ export function Toolbar() {
         className="toolbar__popup toolbar__project"
         aria-label="Project"
         aria-haspopup="menu"
-        title={project?.displayPath ?? "No project: only the profile's items load"}
+        title={withKey(shortcuts, "Switch Project", "page:palette.projects")}
         onClick={openProjects}
       >
-        <GlyphIcon icon="project" size={15} />
+        <GlyphIcon icon="project" size={18} />
         <span className="toolbar__popup-label">{project?.name ?? "No Project"}</span>
-        <ChevronDown size={13} aria-hidden />
+        <ChevronDown size={14} aria-hidden />
       </button>
+      <span className="toolbar__path" title={path} data-tauri-drag-region>
+        {path}
+      </span>
+      <div className="toolbar__spacer" data-tauri-drag-region />
+      <LaunchButton shortcuts={shortcuts} />
       <button
         type="button"
         className="toolbar__popup toolbar__profile"
@@ -120,11 +127,10 @@ export function Toolbar() {
         onClick={openProfiles}
       >
         <GlyphIcon icon="user" size={14} />
-        <span className="toolbar__popup-label">{profile?.name ?? "Profile"}</span>
+        <span className="toolbar__caption">Profile</span>
+        <span className="toolbar__popup-label">{profile?.name ?? "None"}</span>
         <ChevronDown size={12} aria-hidden />
       </button>
-      <div className="toolbar__spacer" data-tauri-drag-region />
-      <LaunchButton shortcuts={shortcuts} />
     </>
   );
 }

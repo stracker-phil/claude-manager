@@ -80,5 +80,5 @@ Both run on a blocking thread (`environment::commands::with_scan`, `with_resolve
 - `preview/SessionPreviewView.tsx`: the total with the window shares and the delta, the layer switches (state
   by color; Turn All On keeps its slot) and the blocks. `preview/state.ts` (`usePreview`) holds the layers that are
   off for the app's lifetime; nothing is saved.
-- `shell/EnvironmentTotal.tsx`: while a layer is off the status bar shows the preview's `change` instead of the
-  total; the warning tone (`--warning-text`) follows the shown total.
+- `shell/EnvironmentTotal.tsx`: while a layer is off the status bar shows the preview's `change` and `delta`
+  instead of the total and its `context` share; the warning tone (`--warning-text`) follows the shown total.

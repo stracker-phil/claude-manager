@@ -70,6 +70,11 @@ sleep 1
       if (!element) throw new Error('nothing matches ' + selector.replace(/\"/g, ''));
       element.click();
     };
+    // A screenshot run may have left the sidebar hidden in ui.json.
+    if (store.getState().sidebarHidden) {
+      store.setState({ sidebarHidden: false });
+      await wait(400);
+    }
     const frame = ['sidebar', 'toolbar', 'panel', 'listStrip', 'detailStrip', 'status', 'modeSwitch', 'search'];
     // An item stays selected throughout, so the detail is measured too.
     const readableRow = () => document.querySelector('.list-row[aria-label=\"Release notes\"]') ?? document.querySelector('.list-row:not(.list-row--folder)');

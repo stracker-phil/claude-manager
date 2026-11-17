@@ -15,7 +15,7 @@ unknown (`not_found`) and disabled (`invalid`) ids. The app is the host (`bus::a
 | Id | Does |
 |---|---|
 | `app:settings` | Opens Settings where it was |
-| `app:settings:<page>` | Opens Settings at a page or row id (hidden) |
+| `app:settings:<page>` | Opens Settings at a page or row id (hidden); Help → Keyboard Shortcuts… (⇧⌘K) runs `app:settings:shortcuts` |
 | `page:<id>` | Shows the main window and emits `page_command` with `<id>` (hidden) |
 | `window:close` | Hides the window in front (hidden) |
 | `app:logs`, `app:data` | Open Log Folder, Show Data Folder |
@@ -60,6 +60,10 @@ Edit and Window hold standard items only; View holds window appearance only. Onl
 `menu::install` builds the bar once. `menu::refresh` compares the keys and pause state the bar was built with:
 the same → each item's enabled state is set in place; different → the bar is built again. Settings changes and
 `pause_menu_keys` (while Settings → Shortcuts records a key) call it.
+
+The status bar's key hints (`menu/hints.rs`, `status_hints`) are Go to Item…, Find…, Command Palette… and Keyboard
+Shortcuts… with their effective keys (labels Go to, Search, Commands, Shortcuts); a hint whose key was removed is
+left out, and `settings_changed` makes them stale.
 
 Keys are stored in the page's notation (`Mod+Shift+K`); `keys::Combo` parses both that and Tauri's
 (`CmdOrCtrl+Shift+K`). `effective_accelerator` applies the owner's override, falling back to the default when a

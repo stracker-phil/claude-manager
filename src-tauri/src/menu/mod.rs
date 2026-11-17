@@ -6,6 +6,7 @@
 //! The bar is built once and then updated in place; it is built again only when its keys change (ADR 0032).
 
 mod build;
+pub mod hints;
 mod items;
 pub mod keys;
 pub mod palette;

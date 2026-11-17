@@ -673,6 +673,7 @@ mod tests {
             change: None,
             delta: None,
             windows: windows(),
+            context: "6% of context".into(),
             warning: true,
         };
 

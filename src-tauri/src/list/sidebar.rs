@@ -166,6 +166,7 @@ fn counted(
             tally.count.to_string()
         },
         tooltip,
+        tokens: tally.cost,
     }
 }
 

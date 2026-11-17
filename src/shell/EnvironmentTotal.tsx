@@ -3,7 +3,8 @@ import { useEnvironment } from "../queries/useEnvironment";
 import { useGlossary } from "../queries/useNavigation";
 import { useSessionPreview } from "../queries/useOverview";
 
-/** The every-session cost in the status bar (ADR 0036), or its change while the preview leaves sources out. */
+/** The every-session cost with its share of the context window in the status bar (ADR 0038), or its change while
+ *  the preview leaves sources out. */
 export function EnvironmentTotal() {
   const { data: environment } = useEnvironment();
   const off = usePreview((s) => s.off);
@@ -14,13 +15,13 @@ export function EnvironmentTotal() {
   const previewing = off.length > 0 && preview?.change ? preview : null;
   const shown = previewing
     ? {
-        label: previewing.change,
+        label: `${previewing.change} tokens every session (${previewing.delta}) in preview`,
         windows: previewing.windows,
         warning: previewing.warning,
-        title: `Estimated tokens a new session would start with while the session preview leaves sources out (${previewing.delta})`,
+        title: "Estimated tokens a new session would start with while the session preview leaves sources out",
       }
     : {
-        label: totals.label,
+        label: `${totals.label} tokens every session · ${totals.context}`,
         windows: totals.windows,
         warning: totals.warning,
         title: "Estimated tokens every new session starts with, Claude Code core included",
@@ -33,7 +34,7 @@ export function EnvironmentTotal() {
       className={shown.warning ? "status-bar__item status-bar__total status-bar__total--warning" : "status-bar__item status-bar__total"}
       title={estimate ? `${details.join(". ")}\n${estimate}` : details.join(". ")}
     >
-      {shown.label} tokens
+      {shown.label}
     </span>
   );
 }

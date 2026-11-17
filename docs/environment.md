@@ -53,7 +53,9 @@ for structured text (JSON, command lines); blank text is 0, anything else at lea
 `totals(loaded, core) -> Totals`: the every-session sum with the core share, the when-used sum, every
 `Category` in list order (Claude Code core, Context files, Memory, Skills, Agents, Output style, MCP; categories
 at 0 stay), the share of each `CONTEXT_WINDOWS` (200k, 1M) and `warning` above `WARNING_TOKENS` (half the 200k
-window). Only `Active` items count. Rust formats the
+window). Only `Active` items count. `Totals::for_model` sets `context`, the share of the window the model most likely
+gets (`primary_window`: 1M for a `[1m]` model such as `sonnet[1m]`, else 200k), as `context_share` words it
+(`2.6% of context`, one decimal below ten percent); `resolve` applies the winning `model` setting. Rust formats the
 numbers: `format_tokens` (`≈ 9.9k`, `≈ 18k`), `compact` (`200k`, `1M`), window percentages (`9%`, `<1%`). The core share
 is `coreTokens` in `settings.json` (default `DEFAULT_CORE_TOKENS`, 16 000; at most `MAX_CORE_TOKENS`;
 `set_core_tokens`). The overview, the donut and the session preview build on these totals
@@ -125,6 +127,7 @@ after a reviewed change was written, [editing.md](editing.md)) and emits `enviro
 | `recent_projects` | Recent projects that still exist |
 | `reload_environment` | Scans again |
 | `list_view(query)` | The sidebar's groups and the list's sections |
+| `selection_summary(query, sidebar, row \| null)` | The status bar's line about the shown row, else the sidebar's page or group |
 | `get_ui_state` / `save_ui_state(ui)` | How the main window was left |
 
 Bus commands: `project:open` (Open Project…, ⌘O in File; the folder panel starts in the demo world's projects in
@@ -160,6 +163,14 @@ locations' folders in Files mode and runs it; `list_view` calls that on a blocki
   item's own and extra files. Hidden and dependency folders and `.jsonl` logs are left out. Folders come first;
   a file no item stands for says "Not loaded automatically; Claude reads it only when pointed to it".
 
+- **Summary** (`summary.rs`, [ADR 0038](adr/0038-the-status-bar-shows-the-selection-and-key-hints.md)): `selection_summary` words the status bar's line. An item:
+  its every-session tokens and "+x when used" ("+x in its own context" for an agent), a CLAUDE.md file, rule or
+  memory note with imports its own tokens "(+x imported)" and the side it loads on, an item that doesn't load the
+  reason (as its row); an import its own tokens or problem and "imported by" the file that imports it; a file its
+  location and what its items cost; a folder its location and file count; a sidebar group its every-session
+  cost (`SidebarGroup.tokens`, not sent to the page) and count with the search and the filter; Environment and
+  Session Preview the total with the core share.
+
 `ui.json` keeps the mode, the sidebar selection, the selected row, the filter and the sort (`get_ui_state`,
 `save_ui_state`).
 
@@ -167,6 +178,7 @@ locations' folders in Files mode and runs it; `list_view` calls that on a blocki
 
 `src/queries/useEnvironment.ts`: `useEnvironment`, `useProfiles`, `useRecentProjects`; `useListView.ts` keeps
 the last list while the next loads. `useEvents.ts` makes all four stale on `environment_changed` and the
-environment and the list on `settings_changed`. The status bar shows the
-every-session total (`shell/EnvironmentTotal.tsx`, the window shares and the model in its tooltip; the warning tone
-above the threshold; the session preview's change while it leaves sources out).
+environment and the list on `settings_changed`. The status bar (`shell/StatusBar.tsx`) shows the selection's summary
+(`queries/useStatusBar.ts`, read again on both events), the every-session total with its share of the context
+(`shell/EnvironmentTotal.tsx`, the window shares and the model in its tooltip; the warning tone above the threshold;
+the session preview's change while it leaves sources out) and the key hints (`status_hints`, [commands.md](commands.md)).

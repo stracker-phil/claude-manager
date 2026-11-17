@@ -13,6 +13,9 @@ import { EnvironmentTotal } from "./EnvironmentTotal";
 
 const mocked = vi.mocked(api, true);
 
+const TOTAL = "≈ 18.4k tokens every session · 9.2% of context";
+const PREVIEW = "≈ 18.4k → 12k tokens every session (−6.4k) in preview";
+
 function renderTotal() {
   return render(
     <QueryClientProvider client={createQueryClient()}>
@@ -31,7 +34,7 @@ describe("EnvironmentTotal", () => {
   it("shows the every-session estimate once the environment is read", async () => {
     renderTotal();
 
-    expect(await screen.findByText("≈ 18.4k tokens")).toBeInTheDocument();
+    expect(await screen.findByText(TOTAL)).toBeInTheDocument();
   });
 
   it("renders nothing before the environment is read", () => {
@@ -45,7 +48,7 @@ describe("EnvironmentTotal", () => {
   it("explains the window shares and the model in its tooltip", async () => {
     renderTotal();
 
-    const total = await screen.findByText("≈ 18.4k tokens");
+    const total = await screen.findByText(TOTAL);
 
     expect(total).toHaveAttribute("title", expect.stringContaining("9% of a 200k window, 2% of a 1M window"));
     expect(total).toHaveAttribute("title", expect.stringContaining("Model: opus"));
@@ -56,13 +59,13 @@ describe("EnvironmentTotal", () => {
 
     renderTotal();
 
-    expect(await screen.findByText("≈ 18.4k tokens")).toHaveClass("status-bar__total--warning");
+    expect(await screen.findByText(TOTAL)).toHaveClass("status-bar__total--warning");
   });
 
   it("leaves a total under the threshold unmarked", async () => {
     renderTotal();
 
-    expect(await screen.findByText("≈ 18.4k tokens")).not.toHaveClass("status-bar__total--warning");
+    expect(await screen.findByText(TOTAL)).not.toHaveClass("status-bar__total--warning");
   });
 
   describe("while the session preview leaves sources out", () => {
@@ -77,9 +80,8 @@ describe("EnvironmentTotal", () => {
 
       renderTotal();
 
-      const total = await screen.findByText("≈ 18.4k → 12k tokens");
+      const total = await screen.findByText(PREVIEW);
       expect(total).toHaveAttribute("title", expect.stringContaining("6% of a 200k window"));
-      expect(total).toHaveAttribute("title", expect.stringContaining("−6.4k"));
       expect(mocked.sessionPreview).toHaveBeenCalledWith(["user"]);
     });
 
@@ -89,7 +91,16 @@ describe("EnvironmentTotal", () => {
 
       renderTotal();
 
-      expect(await screen.findByText("≈ 18.4k → 12k tokens")).toHaveClass("status-bar__total--warning");
+      expect(await screen.findByText(PREVIEW)).toHaveClass("status-bar__total--warning");
+    });
+
+    it("leaves the context share out of the change", async () => {
+      previewing();
+      resetPreview({ off: ["user"] });
+
+      renderTotal();
+
+      expect(await screen.findByText(PREVIEW)).not.toHaveTextContent("of context");
     });
 
     it("keeps the total when the preview reports no change", async () => {
@@ -98,7 +109,7 @@ describe("EnvironmentTotal", () => {
 
       renderTotal();
 
-      expect(await screen.findByText("≈ 18.4k tokens")).toBeInTheDocument();
+      expect(await screen.findByText(TOTAL)).toBeInTheDocument();
     });
 
     it("keeps the total and asks for no preview while every source is on", async () => {
@@ -106,7 +117,7 @@ describe("EnvironmentTotal", () => {
 
       renderTotal();
 
-      expect(await screen.findByText("≈ 18.4k tokens")).toBeInTheDocument();
+      expect(await screen.findByText(TOTAL)).toBeInTheDocument();
       expect(mocked.sessionPreview).not.toHaveBeenCalled();
     });
   });
@@ -116,7 +127,7 @@ describe("EnvironmentTotal", () => {
 
     renderTotal();
 
-    const total = await screen.findByText("≈ 18.4k tokens");
+    const total = await screen.findByText(TOTAL);
     expect(total.getAttribute("title")).not.toContain("Model:");
   });
 });

@@ -107,6 +107,7 @@ mod tests {
         "page:item.showSource",
         "page:item.revealInFinder",
         "page:item.copyPath",
+        "app:settings:shortcuts",
         "app:logs",
         "app:data",
     ];
@@ -198,6 +199,7 @@ mod tests {
                 "page:item.showSource",
                 "page:item.revealInFinder",
                 "page:item.copyPath",
+                "app:settings:shortcuts",
                 "app:logs",
                 "app:data",
             ]
@@ -295,6 +297,7 @@ mod tests {
             ("page:item.showSource", Some("Mod+Alt+U")),
             ("page:item.revealInFinder", Some("Mod+Alt+R")),
             ("page:item.copyPath", Some("Mod+Alt+C")),
+            ("app:settings:shortcuts", Some("Mod+Shift+K")),
             ("app:logs", None),
             ("app:data", None),
         ] {

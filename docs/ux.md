@@ -28,11 +28,14 @@ Costs are estimates and show with ≈ where they appear as totals; no "~".
 ## Claude Manager's windows
 
 ### Main window
-- **Toolbar** (unified, ~52px, `shell/Toolbar.tsx`): Back and Forward (28px chevrons that turn off, never go
-  away), the project as a pop-up button (semibold name; menu: Recent Projects with the open one checked, No Project,
-  Open Project…, Switch Project…) and the profile as a smaller pop-up button (the profiles, the open one checked);
-  Launch Claude Code at the trailing end (a 28px icon button that turns off, the reason in its tooltip, while
-  `claude` isn't found). Tooltips end with the command's current key.
+- **Toolbar** (unified, ~52px, `shell/Toolbar.tsx`): Back and Forward right after the traffic lights (28px
+  chevrons that turn off, never go away; over the sidebar's strip while it shows, in the same place while it
+  hides), then the project as the window's title: a pop-up button with the name at 17px semibold (menu: Recent
+  Projects with the open one checked, No Project, Open Project…, Switch Project…) and the project's path in
+  tertiary 12px after it ("Only the profile's items load" without a project); the path truncates first, then the
+  name. At the trailing end Launch Claude Code (a 28px icon button that turns off, the reason in its tooltip, while
+  `claude` isn't found) and the profile as a smaller pop-up button with a muted "Profile" caption before the
+  semibold name (the profiles, the open one checked). Tooltips end with the command's current key.
 - **Sidebar**: Environment (overview and insights) and Session Preview at the top; below, a segmented
   Sources / Types / Files switch and the groups of the chosen mode, each with one count (items, or every-session
   cost when sorted by cost; a group at 0 stays). Rows 28px with an 18px icon, a type's icon in its type color
@@ -75,9 +78,17 @@ Costs are estimates and show with ≈ where they appear as totals; no "~".
 - **Session Preview** (detail): the total with the window shares and the delta, the sources as switches (filled
   when on, outlined when off, the same size; Turn All On keeps its slot), then the blocks in session order (a
   category dot, title, amount, where it comes from, its imports or listed items).
-- **Status bar** ([ADR 0038](adr/0038-the-status-bar-shows-the-selection-and-key-hints.md)): the environment's every-session cost (≈), the change while previewing
-  (`≈ 18k → 12k tokens`), the warning tone (`--warning-text`) above the threshold, and scanning progress. ADR 0038
-  adds the selection's summary on the left and key hints (a later plan step).
+- **Status bar** ([ADR 0038](adr/0038-the-status-bar-shows-the-selection-and-key-hints.md), `shell/StatusBar.tsx`): on the left, one line about the shown
+  row, else the sidebar's page or group, worded in Rust (`list::summary`): "Code reviewer · 29 tokens every session
+  · +53 in its own context" (agents; "+x when used" for the others), "CLAUDE.md · 51 tokens (+31 imported) · every
+  session", "architecture.md · 31 tokens · imported by CLAUDE.md", a file "CLAUDE.md · Project · 82 tokens every
+  session", a group "Project · 117 tokens every session · 5 items", "Environment · 17k tokens every session, incl.
+  16k for Claude Code itself". On the right the environment's total, "≈ 17k tokens every session · 8.3% of context"
+  (the share of the window the model most likely gets: 1M for a `[1m]` model, else 200k), the change while
+  previewing (`≈ 18k → 12k tokens every session (−6k) in preview`), the warning tone (`--warning-text`) above the
+  threshold; then the key hints as key caps with their current keys (⌘P Go to, ⌘F Search, ⌘K Commands, ⇧⌘K
+  Shortcuts; a hint without a key goes away). As the window narrows the hints fold away from the end (by window
+  width only, `shell.css`), then the summary truncates.
 - **Type colors** (`lib/icons.tsx`, `styles/icons.css`): `GlyphIcon` draws an item type's icon in its
   `--type-<type>` token, the hue of its cost category in the donut: context files and rules blue, memory notes
   yellow, skills and commands purple, agents green, output styles orange, MCP servers magenta. Hooks and settings
@@ -87,8 +98,10 @@ Costs are estimates and show with ≈ where they appear as totals; no "~".
 - **Metrics** (`src/styles/shell.css`): sidebar 248px on `--window-bg`, the traffic lights in its 52px top
   strip; toolbar 52px above the content panel; the panel inset (12px radius, `--shadow-panel`, 8px from the
   window edge) with the list 320px and the detail at least 420px, each under a 44px strip; status bar 32px
-  below the panel. Hiding the sidebar moves the toolbar's content right of the traffic lights; the rows keep
-  their heights (`scripts/dev/e2e.sh`).
+  below the panel. Under the Default appearance the panel runs to the window's right edge (only its top-left corner
+  rounded) and the status bar below it is light, on `--panel-bg` under a hairline. Hiding the sidebar moves the
+  toolbar's content right of the traffic lights and Back and Forward; the rows keep their heights
+  (`scripts/dev/e2e.sh`).
 - **Accent**: the macOS accent color (`src/styles/accent.css`); the palettes' own accent stands in for the
   contrast tests.
 
@@ -97,7 +110,7 @@ Pages: General, Claude Code, Appearance, Shortcuts, Status, About, Privacy & Dat
 Claude Code come with the settings they hold. 880×720 (min 760×560), page list 190px; the current page is
 filled with `--settings-fill-strong` (no accent choice). Appearance offers Default / Automatic / Light / Dark as
 miniature windows ([ADR 0039](adr/0039-default-appearance-dark-chrome-light-content.md)); Default, the setting of a new install, draws the main window's
-chrome (toolbar strip, sidebar with the cost summary, status bar) dark beside the light content panel. Claude Code offers the terminal app as a segmented control (apps that aren't installed are
+chrome (toolbar strip, sidebar with the cost summary) dark beside the light content panel and status bar. Claude Code offers the terminal app as a segmented control (apps that aren't installed are
 off) and the core share as a number field.
 
 ### Command palette
@@ -166,7 +179,8 @@ contrast checks: 4.5:1 body, 3:1 meta and large text, 3:1 for tinted icons on ev
 chrome's surfaces and selection. `lib/theme.ts` sets `data-scheme` (the content's palette) and `data-chrome` (the
 chrome's) on `<html>`: Default is light content with a dark chrome, Automatic, Light and Dark use one palette for
 both. When the two differ, `dark.css` and then `chrome.css` apply to `.shell` and `light.css` applies again to
-`.content-panel`; `accent.css` keeps the accent text in each part's range.
+`.content-panel` and `.status-bar` (the content side, as the prototype draws it); `accent.css` keeps the accent
+text in each part's range.
 
 | Hue | Light | Dark and chrome | Categories and types |
 |---|---|---|---|
@@ -183,7 +197,7 @@ selection; the dark ones are Apple's dark-mode system colors.
 
 | Chrome surface | Value |
 |---|---|
-| `--window-bg` (toolbar strip, sidebar, status bar) | `#1e1e1e` |
+| `--window-bg` (toolbar strip, sidebar) | `#1e1e1e` |
 | `--fill-hover`, `--segmented-bg`, `--hover-bg` | `#333333`, `#2c2c2c`, `#2f2f2f` |
 | `--selection-bg` | the accent at 30% over `--window-bg` |
 
@@ -243,7 +257,7 @@ Folder, Open Log Folder), Privacy & Data.
 ## Keys
 App actions are Rust commands; page keys live in the page registry, reached from menus as `page:<id>`. Menus
 in Mac order (App, File, Edit, View, Go, List, Item, Window, Help); View holds window appearance only, Go moves
-between modes and types, List holds the list toolbar's actions, Item the selected row's reading actions; Help holds Open Log Folder and Show Data Folder. Bare keys
+between modes and types, List holds the list toolbar's actions, Item the selected row's reading actions; Help holds Keyboard Shortcuts… (⇧⌘K, Settings → Shortcuts), Open Log Folder and Show Data Folder. Bare keys
 never fire in text fields (only ⌘/⌃ combinations and Esc); plain letters stay off menu items; one binding per
 command.
 

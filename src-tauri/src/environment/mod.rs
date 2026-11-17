@@ -98,7 +98,8 @@ pub fn resolve(scan: &Scan, context: &ResolveContext) -> Environment {
             .filter(|item| item.state == ItemState::Active)
             .map(|item| (item.item_type, item.cost)),
         context.core_tokens,
-    );
+    )
+    .for_model(model.as_deref());
     Environment {
         profile: context.profile.clone(),
         project: context.project.clone(),
@@ -227,6 +228,23 @@ mod tests {
 
         assert_eq!(environment.model.as_deref(), Some("sonnet[1m]"));
         assert_eq!(environment.output_style.as_deref(), Some("Concise"));
+    }
+
+    #[test]
+    fn the_context_share_uses_the_window_of_the_winning_model() {
+        let with_model = |model: Option<&str>| {
+            let items = model
+                .map(|model| settings(Source::User, json!({ "model": model })))
+                .into_iter()
+                .collect();
+            let mut ctx = context(None, None);
+            ctx.core_tokens = 20_000;
+            resolve(&scan_of(items), &ctx).totals.context
+        };
+
+        assert_eq!(with_model(None), "10% of context");
+        assert_eq!(with_model(Some("opus")), "10% of context");
+        assert_eq!(with_model(Some("sonnet[1m]")), "2% of context");
     }
 
     #[test]

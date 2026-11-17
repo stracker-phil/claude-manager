@@ -20,6 +20,7 @@ import type {
   LandingRow,
   LaunchEvent,
   LaunchOutcome,
+  KeyHint,
   ListQuery,
   ListView,
   MenuCommand,
@@ -38,6 +39,7 @@ import type {
   ReviewLayout,
   SessionPreview,
   Settings,
+  SidebarSelection,
   TerminalApp,
   TerminalInfo,
   TransferForm,
@@ -88,6 +90,7 @@ export type {
   InsightKind,
   InsightTone,
   ItemDetail,
+  KeyHint,
   ItemState,
   ItemType,
   Landing,
@@ -174,6 +177,8 @@ export const api = {
   /** The enabled menu items for the palette, with their current keys. */
   menuCommands: () => invoke<MenuCommand[]>("menu_commands"),
   /** Every menu item's default and current key, for Settings → Shortcuts. */
+  /** The status bar's key hints with their current keys. */
+  statusHints: () => invoke<KeyHint[]>("status_hints"),
   menuShortcuts: () => invoke<MenuShortcut[]>("menu_shortcuts"),
   /** Takes the menu's keys off while a shortcut is being recorded. */
   pauseMenuKeys: (paused: boolean) => invoke<void>("pause_menu_keys", { paused }),
@@ -211,6 +216,9 @@ export const api = {
   /** The sidebar's groups and the list's rows for a mode, a sidebar group, a search and the filter. */
   listView: (query: ListQuery) => invoke<ListView>("list_view", { query }),
   /** How the main window was left: sidebar, mode, selection, filter and sort. */
+  /** The status bar's line about the selection: the shown row (`null`: none), else the sidebar's page or group. */
+  selectionSummary: (query: ListQuery, sidebar: SidebarSelection, row: string | null) =>
+    invoke<string>("selection_summary", { query, sidebar, row }),
   getUiState: () => invoke<UiState>("get_ui_state"),
   saveUiState: (ui: UiState) => invoke<void>("save_ui_state", { ui }),
   /** What the detail pane shows for a list row (an item, `file:<path>` or `import:<parent>:<path>`). */

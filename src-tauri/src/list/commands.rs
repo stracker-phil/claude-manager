@@ -1,19 +1,40 @@
-//! Tauri commands of the main window's sidebar and list: the list for a query, the window's remembered state
-//! and the review's layout (`ui.json`).
+//! Tauri commands of the main window's sidebar and list: the list for a query, the status bar's summary of the
+//! selection, the window's remembered state and the review's layout (`ui.json`).
 
 use tauri::{AppHandle, State};
 
-use super::{ListQuery, ListView, view_for};
+use super::{ListQuery, ListView, locations, summary, view_for};
 use crate::environment::commands::with_scan;
 use crate::error::AppResult;
 use crate::state::AppState;
-use crate::store::ui::{ReviewLayout, UiState};
+use crate::store::ui::{ReviewLayout, SidebarSelection, UiState};
 
 /// The sidebar's groups and the list's rows for `query`; Files mode reads the locations' folders.
 #[tauri::command]
 pub async fn list_view(app: AppHandle, query: ListQuery) -> AppResult<ListView> {
     with_scan(app, move |paths, environment, scan, selection| {
         view_for(paths, selection, &environment, scan, &query)
+    })
+    .await
+}
+
+/// The status bar's line about the selection (`summary::selection_summary`).
+#[tauri::command]
+pub async fn selection_summary(
+    app: AppHandle,
+    query: ListQuery,
+    sidebar: SidebarSelection,
+    row: Option<String>,
+) -> AppResult<String> {
+    with_scan(app, move |paths, environment, scan, selection| {
+        summary::selection_summary(
+            &environment,
+            scan,
+            || locations(paths, selection, scan),
+            &query,
+            &sidebar,
+            row.as_deref(),
+        )
     })
     .await
 }

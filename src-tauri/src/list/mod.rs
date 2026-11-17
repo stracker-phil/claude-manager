@@ -8,6 +8,7 @@ mod filter;
 mod rows;
 mod sections;
 mod sidebar;
+pub mod summary;
 
 use std::path::PathBuf;
 
@@ -73,6 +74,10 @@ pub struct SidebarGroup {
     /// What the row shows: the count, or the every-session cost while sorted by cost.
     pub count_label: String,
     pub tooltip: Option<String>,
+    /// The every-session cost of its matching rows, for the status bar's summary.
+    #[serde(skip)]
+    #[ts(skip)]
+    pub tokens: u32,
 }
 
 /// One sticky group header and its rows; sorted by cost the list is one section without a title.

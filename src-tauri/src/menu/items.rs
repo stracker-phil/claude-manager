@@ -120,6 +120,12 @@ pub const LAUNCH_CLAUDE: Item = item(
 );
 pub const RELOAD: Item = item("Reload", "environment:reload", "CmdOrCtrl+R");
 pub const PALETTE: Item = item("Command Palette…", "page:palette.open", "CmdOrCtrl+K");
+/// Settings → Shortcuts, from the status bar's hint as from the menu.
+pub const KEYBOARD_SHORTCUTS: Item = item(
+    "Keyboard Shortcuts…",
+    "app:settings:shortcuts",
+    "CmdOrCtrl+Shift+K",
+);
 pub const HELP: &[Item] = &[
     plain("Open Log Folder", "app:logs"),
     plain("Show Data Folder", "app:data"),
@@ -157,7 +163,7 @@ pub const LIST_MENU: MenuDef = ("List", &[&[FIND, EVERY_SESSION_ONLY, SORT_BY_CO
 pub const ITEM_MENU: MenuDef = ("Item", &[ITEM_EDIT, ITEM_FILE_OPS, ITEM_VIEW, ITEM_FILE]);
 /// macOS's standard window items only.
 pub const WINDOW_MENU: MenuDef = ("Window", &[]);
-pub const HELP_MENU: MenuDef = ("Help", &[HELP]);
+pub const HELP_MENU: MenuDef = ("Help", &[&[KEYBOARD_SHORTCUTS], HELP]);
 /// Every menu in menu bar order; the bar is built from this list.
 pub const MENUS: &[MenuDef] = &[
     APP_MENU,
@@ -605,8 +611,39 @@ mod tests {
                 ("Item", "page:item.showSource"),
                 ("Item", "page:item.revealInFinder"),
                 ("Item", "page:item.copyPath"),
+                ("Help", "app:settings:shortcuts"),
                 ("Help", "app:logs"),
                 ("Help", "app:data"),
+            ]
+        );
+    }
+
+    #[test]
+    fn the_help_menu_opens_with_keyboard_shortcuts_above_the_log_and_data_folders() {
+        let (title, groups) = HELP_MENU;
+
+        let shown: Vec<Vec<(&str, &str, Option<&str>)>> = groups
+            .iter()
+            .map(|group| {
+                group
+                    .iter()
+                    .map(|item| (item.label, item.command, item.accelerator))
+                    .collect()
+            })
+            .collect();
+        assert_eq!(title, "Help");
+        assert_eq!(
+            shown,
+            [
+                vec![(
+                    "Keyboard Shortcuts…",
+                    "app:settings:shortcuts",
+                    Some("CmdOrCtrl+Shift+K")
+                )],
+                vec![
+                    ("Open Log Folder", "app:logs", None),
+                    ("Show Data Folder", "app:data", None),
+                ],
             ]
         );
     }

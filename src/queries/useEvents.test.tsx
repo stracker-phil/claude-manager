@@ -24,8 +24,10 @@ import { useMenuCommands } from "./useMenuCommands";
 import { useMenuShortcuts } from "./useMenuShortcuts";
 import { useOverview, useSessionPreview } from "./useOverview";
 import { useSettings } from "./useSettings";
+import { useSelectionSummary, useStatusHints } from "./useStatusBar";
 
 const mocked = vi.mocked(api, true);
+const SUMMARY_QUERY = { mode: "sources", group: null, search: "", everySessionOnly: false, sortByCost: false } as const;
 const emit = <E extends EventName>(event: E, payload: EventPayloads[E] = null as EventPayloads[E]) =>
   act(async () => (api as ReturnType<typeof createApiMock>).emit(event, payload));
 
@@ -54,6 +56,8 @@ function renderReads() {
         fileHistory: useFileHistory(SKILL_PATH).data,
         historyInfo: useHistoryInfo().data,
         launchUnavailable: useLaunchUnavailable().data,
+        summary: useSelectionSummary(SUMMARY_QUERY, { kind: "environment" }, null, true).data,
+        hints: useStatusHints().data,
       };
     },
     { wrapper },
@@ -176,6 +180,43 @@ describe("useEvents", () => {
 
     await waitFor(() => expect(result.current.overview?.everySession).toBe("≈ 20.0k"));
     await waitFor(() => expect(result.current.preview?.total).toBe("≈ 20.0k"));
+  });
+
+  it.each<[EventName, EventPayloads[EventName]]>([
+    ["settings_changed", null],
+    ["environment_changed", "files"],
+  ])("reads the status bar's selection summary again on %s", async (event, payload) => {
+    mocked.selectionSummary.mockResolvedValue("4 items · ≈ 420");
+    const { result } = renderReads();
+    await waitFor(() => expect(result.current.summary).toBe("4 items · ≈ 420"));
+    mocked.selectionSummary.mockResolvedValue("5 items · ≈ 510");
+
+    await emit(event, payload);
+
+    await waitFor(() => expect(result.current.summary).toBe("5 items · ≈ 510"));
+  });
+
+  it("reads the status bar's key hints again on settings_changed", async () => {
+    mocked.statusHints.mockResolvedValue([{ label: "Palette", key: "Mod+K", command: "page:palette.open" }]);
+    const { result } = renderReads();
+    await waitFor(() => expect(result.current.hints?.[0].key).toBe("Mod+K"));
+    mocked.statusHints.mockResolvedValue([{ label: "Palette", key: "Mod+J", command: "page:palette.open" }]);
+
+    await emit("settings_changed");
+
+    await waitFor(() => expect(result.current.hints?.[0].key).toBe("Mod+J"));
+  });
+
+  it("leaves the status bar's key hints alone on environment_changed", async () => {
+    mocked.statusHints.mockResolvedValue([{ label: "Palette", key: "Mod+K", command: "page:palette.open" }]);
+    const { result } = renderReads();
+    await waitFor(() => expect(result.current.hints?.[0].key).toBe("Mod+K"));
+    mocked.statusHints.mockResolvedValue([{ label: "Palette", key: "Mod+J", command: "page:palette.open" }]);
+
+    await emit("environment_changed", "files");
+    await waitFor(() => expect(result.current.environment).toBeDefined());
+
+    expect(result.current.hints?.[0].key).toBe("Mod+K");
   });
 
   it("asks again why Launch Claude Code is off on environment_changed", async () => {

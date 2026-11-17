@@ -79,7 +79,7 @@ One line per module, added with the code.
 - `bus/`: the command bus (`CommandBus<H: Host>`, `Command`, families) and the app's own commands; `run_command`
   for the page ([commands.md](commands.md)).
 - `menu/`: the `MENUS` table (`items.rs`), building the bar (`build.rs`), updating it in place (`refresh`), key
-  notations (`keys.rs`), Settings → Shortcuts (`shortcuts.rs`) and the palette's items (`palette.rs`).
+  notations (`keys.rs`), Settings → Shortcuts (`shortcuts.rs`), the status bar's key hints (`hints.rs`) and the palette's items (`palette.rs`).
 - `window/`: showing and hiding windows, ⌘W, `page:<id>` commands; `settings.rs` the Settings window;
   `navigation.rs` keeps webviews on app pages.
 - `status.rs`: Settings → Status (`app_status`); `folders.rs`: Open Log Folder and Show Data Folder.
@@ -97,7 +97,8 @@ One line per module, added with the code.
   ([environment.md](environment.md)).
 - `list/`: the main window's sidebar groups and list sections for a `ListQuery` (mode, sidebar group, search,
   every-session filter, sort by cost): grouping, the context tree (imports below CLAUDE.md files, rules and memory
-  notes), Files mode's locations and folder trees (`files.rs`), counts that follow the filters; `list_view`,
+  notes), Files mode's locations and folder trees (`files.rs`), counts that follow the filters, the status bar's
+  summary of the selection (`summary.rs`, `selection_summary`); `list_view`,
   `get_ui_state`, `save_ui_state` ([environment.md](environment.md#the-list)).
 - `detail/`: the detail pane's content for a list row (`for_row`): title, lead, property table, the Markdown body
   as a block tree (`markdown.rs`, `blocks.rs`), readable settings, MCP servers and hooks with secrets masked, imports,
@@ -135,9 +136,11 @@ One line per module, added with the code.
 **`src/`**
 - `api/index.ts`: the `api` object, `toAppError`, event payloads; `api/types.gen.ts` is generated.
 - `App.tsx` (the main window's frame, palette and overlays), `main.tsx`; `shell/Shell.tsx` (the frame),
-  `shell/Toolbar.tsx` (Back, Forward, the project and profile pop-ups, Launch Claude Code),
+  `shell/Toolbar.tsx` (Back and Forward beside the traffic lights, the project as the title with its path, Launch
+  Claude Code, the profile pop-up),
   `shell/useClaudeLaunched.ts` (the launch's toast),
-  `shell/EnvironmentTotal.tsx` (the status bar's every-session total, or the session preview's change).
+  `shell/StatusBar.tsx` (the selection's summary and the key hints), `shell/EnvironmentTotal.tsx` (the status
+  bar's every-session total with its share of the context, or the session preview's change).
 - `sidebar/Sidebar.tsx`: Environment, Session Preview, the Sources / Types / Files switch and the mode's groups;
   `sidebar/CostSummary.tsx`: the donut by category with its legend and the category highlight.
 - `overview/`: the Environment entry's detail (`OverviewView.tsx`, `InsightList.tsx`, `Breakdown.tsx`,
@@ -176,7 +179,7 @@ One line per module, added with the code.
   Shortcuts, Status, Privacy & Data, About; `pages.ts` registers them).
 - `windows/settings/`: the Settings window's entry (`index.html`, `SettingsApp.tsx`).
 - `queries/`: TanStack Query reads (`useEnvironment`, `useProfiles`, `useRecentProjects`, `useGoToItems`,
-  `useGlossary`, `useListView`,
+  `useGlossary`, `useListView`, `useSelectionSummary`, `useStatusHints`,
   `useItemDetail`, `useOverview`, `useSessionPreview`, `useFileHistory`, `useHistoryInfo`, settings, menus) and
   `useEvents` (which event makes which read stale).
 - `components/`: `TooltipHost`, `Toasts`, `Modal`, `ConfirmSheet`; `menu/` the in-page menu (`openMenu`,
