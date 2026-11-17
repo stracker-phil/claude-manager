@@ -1,9 +1,14 @@
 /* The main window's frame (docs/ux.md → Main window): the sidebar on the window background beside the inset
-   content panel, the toolbar above the panel and the status bar below it. Every empty strip drags the window. */
+   content panel, the toolbar above the panel and the status bar below it. Every empty strip drags the window.
+   The sidebar's and the list's widths follow their drag handles (Shell.tsx sets them; these are Rust's defaults). */
 .shell {
   --sidebar-width: 248px;
-  --list-width: 320px;
+  --list-width: 420px;
+  /* The main window reads at 14px (ADR 0037); Settings keeps 13px. */
+  font-size: 14px;
   --detail-min-width: 420px;
+  /* The list as dragged, but never leaving the detail under its minimum. */
+  --list-shown-width: min(var(--list-width), 100% - var(--detail-min-width));
   --toolbar-height: 52px;
   --status-height: 32px;
   --toolbar-button: 28px;
@@ -29,8 +34,10 @@
 .shell--sidebar-hidden .toolbar { padding-left: calc(var(--history-end) + 12px); }
 
 .content-panel {
+  position: relative;
   display: grid;
-  grid-template-columns: var(--list-width) minmax(var(--detail-min-width), 1fr);
+  /* A narrowed window takes the room from the list before the detail goes below its minimum. */
+  grid-template-columns: var(--list-shown-width) minmax(var(--detail-min-width), 1fr);
   flex: 1;
   min-height: 0;
   margin-right: 8px;
@@ -46,9 +53,15 @@
 :root[data-scheme="light"][data-chrome="dark"] .status-bar { border-top: 1px solid var(--hairline); background: var(--panel-bg); }
 
 .pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.pane__strip { flex: none; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px; }
+.pane__strip { flex: none; display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 16px; }
 .pane__body { flex: 1; min-height: 0; }
 .list-pane { border-right: 1px solid var(--hairline); }
+
+/* The drag handles on the sidebar's and the list's trailing edges: a 6px hit area over the hairline. */
+.pane-splitter { position: absolute; z-index: 3; top: 0; bottom: 0; width: 6px; cursor: col-resize; touch-action: none; }
+.pane-splitter--sidebar { left: calc(var(--sidebar-width) - 3px); }
+.pane-splitter--list { left: calc(var(--list-shown-width) - 3px); }
+.is-resizing, .is-resizing * { cursor: col-resize !important; }
 
 /* Empty states wrap and center in their pane (docs/ux.md → Overlays inside a window). */
 .empty-state { margin: 0; padding: 32px 24px; color: var(--text-muted); text-align: center; text-wrap: balance; }

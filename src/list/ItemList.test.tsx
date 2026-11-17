@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -234,7 +234,8 @@ describe("ItemList", () => {
     });
 
     it("offers a folder outside Files mode only Reveal in Finder and Copy Path and leaves it unselected", () => {
-      renderWithMenu(filesView());
+      const folder = row({ id: FOLDER_ID, path: "/Users/demo/.claude/skills", kind: "folder", icon: "folder", name: "skills" });
+      renderWithMenu(listView({ sections: [section({ rows: [folder] })] }));
 
       fireEvent.contextMenu(option("skills"));
 
@@ -356,6 +357,34 @@ describe("ItemList", () => {
 
       expect(screen.getByText("No items here.")).toBeInTheDocument();
       expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    });
+  });
+
+  describe("scrolling", () => {
+    const renderScrolled = () => {
+      let top = 200;
+      const { container } = render(<ItemList view={listView()} />);
+      Object.assign(container, { scrollTo: ({ top: to }: { top: number }) => (top = to) });
+      return () => top;
+    };
+
+    it.each([
+      ["the mode", () => useList.getState().setMode("files")],
+      ["the sidebar group", () => useList.getState().selectSidebar({ kind: "group", key: "user" })],
+    ])("goes back to the top when %s changes", (_name, change) => {
+      const scrollTop = renderScrolled();
+
+      act(change);
+
+      expect(scrollTop()).toBe(0);
+    });
+
+    it("stays where it is when only the search changes", () => {
+      const scrollTop = renderScrolled();
+
+      act(() => useList.getState().setSearch("style"));
+
+      expect(scrollTop()).toBe(200);
     });
   });
 

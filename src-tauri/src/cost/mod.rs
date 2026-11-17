@@ -95,9 +95,38 @@ pub fn compact(count: u32) -> String {
     format!("{text}{unit}")
 }
 
+/// `440 B`, `2.9 KB`, `1.2 MB`, in the decimal units Finder uses; a size that rounds to 1000 KB reads in MB.
+pub fn format_size(bytes: u64) -> String {
+    if bytes < 1_000 {
+        return format!("{bytes} B");
+    }
+    let kilobytes = (bytes as f64 / 100.0).round() / 10.0;
+    if kilobytes < 1_000.0 {
+        format!("{kilobytes:.1} KB")
+    } else {
+        format!("{:.1} MB", bytes as f64 / 1_000_000.0)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sizes_read_in_decimal_units() {
+        for (bytes, expected) in [
+            (0, "0 B"),
+            (440, "440 B"),
+            (999, "999 B"),
+            (1_000, "1.0 KB"),
+            (2_900, "2.9 KB"),
+            (999_949, "999.9 KB"),
+            (999_999, "1.0 MB"),
+            (1_200_000, "1.2 MB"),
+        ] {
+            assert_eq!(format_size(bytes), expected, "{bytes}");
+        }
+    }
 
     #[test]
     fn blank_text_costs_nothing() {

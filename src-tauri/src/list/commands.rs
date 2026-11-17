@@ -1,5 +1,5 @@
 //! Tauri commands of the main window's sidebar and list: the list for a query, the status bar's summary of the
-//! selection, the window's remembered state and the review's layout (`ui.json`).
+//! selection, the window's remembered state, the pane widths and the review's layout (`ui.json`).
 
 use tauri::{AppHandle, State};
 
@@ -7,6 +7,7 @@ use super::{ListQuery, ListView, locations, summary, view_for};
 use crate::environment::commands::with_scan;
 use crate::error::AppResult;
 use crate::state::AppState;
+use crate::store::panes::{PaneLayout, PaneWidths};
 use crate::store::ui::{ReviewLayout, SidebarSelection, UiState};
 
 /// The sidebar's groups and the list's rows for `query`; Files mode reads the locations' folders.
@@ -49,6 +50,18 @@ pub fn get_ui_state(state: State<'_, AppState>) -> UiState {
 #[tauri::command]
 pub fn save_ui_state(state: State<'_, AppState>, ui: UiState) -> AppResult<()> {
     state.ui.update(|saved| *saved = ui).map(|_| ())
+}
+
+/// The sidebar's and the list's widths as they were left, with their limits.
+#[tauri::command]
+pub fn pane_layout(state: State<'_, AppState>) -> PaneLayout {
+    state.ui.pane_layout()
+}
+
+/// Remembers the pane widths in `ui.json`, each within its limits; the layout as saved.
+#[tauri::command]
+pub fn set_pane_widths(state: State<'_, AppState>, widths: PaneWidths) -> AppResult<PaneLayout> {
+    state.ui.set_pane_widths(widths)
 }
 
 /// How the review shows a change: inline or side by side, as it was left.

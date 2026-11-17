@@ -5,6 +5,10 @@
 pub mod commands;
 mod files;
 mod filter;
+mod header;
+mod labels;
+mod lines;
+mod roles;
 mod rows;
 mod sections;
 mod sidebar;
@@ -24,9 +28,10 @@ use crate::scan::{Scan, Source};
 use crate::store::ui::SidebarMode;
 
 pub use files::{Location, locations};
+pub use labels::{source_icon, type_icon};
+pub use roles::{NOT_LOADED, file_role};
 pub use rows::{
-    NOT_LOADED, NestedImport, file_id, import_problem, import_row_id, item_places, nested_imports,
-    source_icon, state_reason, type_icon,
+    NestedImport, file_id, import_problem, import_row_id, item_places, nested_imports, state_reason,
 };
 
 /// What the list shows.
@@ -47,6 +52,10 @@ pub struct ListQuery {
 #[ts(export, export_to = "src/api/types.gen.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct ListView {
+    /// The list header's title: the sidebar selection's name ("All Items", "Skills", "All Locations").
+    pub title: String,
+    /// What the selection holds: "9 of 16 load every session · 5.3k tokens", "12 items", "268 files".
+    pub subtitle: String,
     /// All Items (All Locations in Files mode): the row above the groups, counting everything they count.
     pub all: SidebarGroup,
     pub sidebar: Vec<SidebarSection>,
@@ -95,10 +104,11 @@ pub struct ListSection {
     pub rows: Vec<ListRow>,
 }
 
-#[derive(Serialize, Deserialize, TS, Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, TS, Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[ts(export, export_to = "src/api/types.gen.ts")]
 #[serde(rename_all = "camelCase")]
 pub enum RowKind {
+    #[default]
     Item,
     /// A file a CLAUDE.md, rule or memory note imports, nested below it.
     Import,
@@ -107,8 +117,17 @@ pub enum RowKind {
     File,
 }
 
+/// When a file's content reaches the context: the Files mode dot.
+#[derive(Serialize, Deserialize, TS, Debug, Clone, Copy, PartialEq, Eq)]
+#[ts(export, export_to = "src/api/types.gen.ts")]
+#[serde(rename_all = "camelCase")]
+pub enum Load {
+    EverySession,
+    WhenUsed,
+}
+
 /// Which icon a sidebar group or a row shows.
-#[derive(Serialize, TS, Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Serialize, TS, Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[ts(export, export_to = "src/api/types.gen.ts")]
 #[serde(rename_all = "camelCase")]
 pub enum Icon {
@@ -133,6 +152,7 @@ pub enum Icon {
     Settings,
     MemoryNote,
     Folder,
+    #[default]
     File,
     Import,
 }
@@ -152,7 +172,7 @@ pub struct Places {
     pub file: Option<String>,
 }
 
-#[derive(Serialize, TS, Debug, Clone, PartialEq)]
+#[derive(Serialize, TS, Debug, Clone, PartialEq, Default)]
 #[ts(export, export_to = "src/api/types.gen.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct ListRow {
@@ -163,8 +183,23 @@ pub struct ListRow {
     pub kind: RowKind,
     pub icon: Icon,
     pub name: String,
-    /// The muted text after the name: the slug, why the row is grayed, or what a file is.
+    /// The muted text after the name: the slug (sorted by cost, the source first), a flat file's folder, or what an
+    /// import is.
     pub detail: String,
+    /// The second line: why it is grayed, then its description, status, keys, load or role (`lines.rs`, `roles.rs`).
+    pub description: String,
+    /// The second line reads as a warning: a connector that failed to connect.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[ts(as = "Option<bool>", optional)]
+    pub warning: bool,
+    /// Files mode: whether the file puts tokens into every session or only when used; none for neither.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub load: Option<Load>,
+    /// Files mode: New File… can start here (a folder or file of yours, in a folder Claude Code reads).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[ts(as = "Option<bool>", optional)]
+    pub new_file: bool,
     /// Nesting below the section (imports, folders).
     pub depth: u32,
     /// The one number: the every-session cost (a folder: its file count); empty for none.
@@ -173,6 +208,10 @@ pub struct ListRow {
     pub when_used: Option<String>,
     /// Shadowed, waiting for approval, not the chosen style, a broken import.
     pub dimmed: bool,
+    /// Why it is dimmed, for the command line's reports.
+    #[serde(skip)]
+    #[ts(skip)]
+    pub reason: Option<String>,
     pub tooltip: Option<String>,
     pub places: Places,
     /// The file operations its menus offer, Convert to Skill only for a legacy command; none for folders and
@@ -238,11 +277,18 @@ pub fn build(
         ),
     };
     let all = sidebar::all_group(query.mode, &sidebar, query.sort_by_cost);
+    let title = header::title(&all, &sidebar, query.group.as_deref());
+    let subtitle = match query.mode {
+        SidebarMode::Files => header::file_subtitle(locations, query.group.as_deref()),
+        mode => header::item_subtitle(environment, mode, query.group.as_deref()),
+    };
     let empty = sections
         .iter()
         .all(|section| section.rows.is_empty())
         .then(|| empty_list(environment, query));
     ListView {
+        title,
+        subtitle,
         all,
         sidebar,
         sections: sections
@@ -266,7 +312,7 @@ fn empty_list(environment: &Environment, query: &ListQuery) -> EmptyList {
     let text = if !search.is_empty() {
         format!("No {things} match “{search}”.")
     } else if awaits_connectors {
-        rows::CONNECTORS_PENDING.into()
+        labels::CONNECTORS_PENDING.into()
     } else if query.every_session_only {
         "Nothing here loads into every session.".into()
     } else {
@@ -592,8 +638,8 @@ mod tests {
         assert_eq!(
             sections,
             [
-                ("user", Some("User"), Some("~/.claude"), 4),
-                ("project", Some("Project"), Some("~/projects/app"), 2),
+                ("user", Some("User"), None, 4),
+                ("project", Some("Project"), None, 2),
                 (
                     "project-local",
                     Some("Project (Only You)"),
@@ -630,30 +676,10 @@ mod tests {
         assert_eq!(
             sections,
             [
-                (
-                    "claude-md",
-                    Some("Context Files"),
-                    Some("Load every session"),
-                    1
-                ),
-                (
-                    "rule",
-                    Some("Rules"),
-                    Some("Load every session, or when matching files are read"),
-                    1
-                ),
-                (
-                    "skill",
-                    Some("Skills"),
-                    Some("Descriptions load every session, the rest when used"),
-                    1
-                ),
-                (
-                    "output-style",
-                    Some("Output Styles"),
-                    Some("The chosen style loads every session"),
-                    1
-                ),
+                ("claude-md", Some("Context Files"), None, 1),
+                ("rule", Some("Rules"), None, 1),
+                ("skill", Some("Skills"), None, 1),
+                ("output-style", Some("Output Styles"), None, 1),
             ]
         );
         assert_eq!(item_ids(&view), [CLAUDE_MD, COMMIT_RULE, USER_SKILL, STYLE]);
@@ -685,8 +711,8 @@ mod tests {
         assert_eq!(
             sources,
             [
-                ("user", Some("User"), Some("~/.claude")),
-                ("project", Some("Project"), Some("~/projects/app")),
+                ("user", Some("User"), None),
+                ("project", Some("Project"), None),
             ]
         );
         assert_eq!(item_ids(&skills), [USER_SKILL, PROJECT_SKILL]);
@@ -839,7 +865,8 @@ mod tests {
     fn an_item_row_says_why_it_is_grayed_and_what_it_costs() {
         let view = view(&query(SidebarMode::Sources));
 
-        let rows: Vec<(&str, &str, bool, &str, Option<&str>)> = [
+        type Shown<'a> = (&'a str, &'a str, &'a str, bool, &'a str, Option<&'a str>);
+        let rows: Vec<Shown> = [
             CLAUDE_MD,
             COMMIT_RULE,
             USER_SKILL,
@@ -855,49 +882,73 @@ mod tests {
             (
                 id,
                 row.detail.as_str(),
+                row.description.as_str(),
                 row.dimmed,
                 row.figure.as_str(),
                 row.when_used.as_deref(),
             )
         })
         .collect();
-        assert_eq!(
-            rows,
-            [
-                (CLAUDE_MD, "", false, "200", None),
-                (COMMIT_RULE, "commit-messages", false, "120", None),
-                (
-                    USER_SKILL,
-                    "Shadowed by Release notes (Project)",
-                    true,
-                    "30",
-                    Some("+900 when used")
-                ),
-                (STYLE, "Not the chosen output style", true, "15", None),
-                (
-                    PROJECT_SKILL,
-                    "release-notes",
-                    false,
-                    "30",
-                    Some("+1.2k when used")
-                ),
-                (
-                    SERVER,
-                    "Waiting for approval in Claude Code",
-                    true,
-                    "80",
-                    None
-                ),
-                (LOCAL_SETTINGS, "", false, "", None),
-                (
-                    AGENT,
-                    "review-kit:security-auditor",
-                    false,
-                    "25",
-                    Some("+600 when used")
-                ),
-            ]
-        );
+        let expected: [Shown; 8] = [
+            (CLAUDE_MD, "", "Loads every session", false, "200", None),
+            (
+                COMMIT_RULE,
+                "commit-messages",
+                "Loads every session",
+                false,
+                "120",
+                None,
+            ),
+            (
+                USER_SKILL,
+                "release-notes",
+                "Shadowed by Release notes (Project) · Draft release notes from merged changes",
+                true,
+                "30",
+                Some("+900 when used"),
+            ),
+            (
+                STYLE,
+                "",
+                "Not the chosen output style · Loads every session while it is the chosen style",
+                true,
+                "15",
+                None,
+            ),
+            (
+                PROJECT_SKILL,
+                "release-notes",
+                DRAFT,
+                false,
+                "30",
+                Some("+1.2k when used"),
+            ),
+            (
+                SERVER,
+                "",
+                "Waiting for approval in Claude Code · Its tools load every session",
+                true,
+                "80",
+                None,
+            ),
+            (
+                LOCAL_SETTINGS,
+                "",
+                "Not loaded into context",
+                false,
+                "",
+                None,
+            ),
+            (
+                AGENT,
+                "review-kit:security-auditor",
+                "Its description loads every session; it runs in its own context",
+                false,
+                "25",
+                Some("+600 when used"),
+            ),
+        ];
+        assert_eq!(rows, expected);
     }
 
     #[test]
@@ -918,7 +969,10 @@ mod tests {
         let view = build(&environment, &scan, &[], &query(SidebarMode::Sources));
 
         let row = row(&view, "user/skill/lost");
-        assert_eq!(row.detail, "Shadowed");
+        assert_eq!(
+            row.description,
+            "Shadowed · Its description loads every session, the rest when used"
+        );
         assert!(row.dimmed);
     }
 
@@ -1746,9 +1800,9 @@ mod tests {
                 (COMMIT_RULE, "User · commit-messages"),
                 (PROJECT_SKILL, "Project · release-notes"),
                 (AGENT, "review-kit · review-kit:security-auditor"),
-                (SERVER, "Project · Waiting for approval in Claude Code"),
-                (STYLE, "User · Not the chosen output style"),
-                (USER_SKILL, "User · Shadowed by Release notes (Project)"),
+                (SERVER, "Project"),
+                (STYLE, "User"),
+                (USER_SKILL, "User · release-notes"),
                 (LOCAL_SETTINGS, "Project (Only You)"),
             ]
         );
@@ -1902,6 +1956,7 @@ mod tests {
                 "icon": "skill",
                 "name": "Release notes",
                 "detail": "release-notes",
+                "description": DRAFT,
                 "depth": 0,
                 "figure": "30",
                 "whenUsed": "+1.2k when used",
@@ -2125,6 +2180,7 @@ mod tests {
             display_root: tildify(Path::new(HOME), Path::new(root)),
             files,
             home: PathBuf::from(HOME),
+            sizes: Default::default(),
         }
     }
 
@@ -2300,8 +2356,10 @@ mod tests {
         let notes = row(&view, "file:/w/home/.claude/notes.txt");
         assert_eq!(notes.kind, RowKind::File);
         assert_eq!(notes.icon, Icon::File);
-        assert_eq!(notes.detail, super::rows::NOT_LOADED);
-        assert_eq!(notes.tooltip.as_deref(), Some(super::rows::NOT_LOADED));
+        assert_eq!(notes.detail, "");
+        assert_eq!(notes.description, super::NOT_LOADED);
+        assert_eq!(notes.load, None);
+        assert_eq!(notes.tooltip.as_deref(), Some(super::NOT_LOADED));
         assert_eq!(notes.figure, "");
         assert!(!notes.dimmed);
         assert_eq!(
@@ -2325,10 +2383,19 @@ mod tests {
             (
                 claude_md.icon,
                 claude_md.detail.as_str(),
+                claude_md.description.as_str(),
+                claude_md.load,
                 claude_md.figure.as_str(),
                 claude_md.dimmed
             ),
-            (Icon::ClaudeMd, "Context file", "200", false)
+            (
+                Icon::ClaudeMd,
+                "",
+                "Context file · Every session",
+                Some(Load::EverySession),
+                "200",
+                false
+            )
         );
         assert_eq!(
             claude_md.places,
@@ -2345,10 +2412,19 @@ mod tests {
             (
                 settings.icon,
                 settings.detail.as_str(),
+                settings.description.as_str(),
+                settings.load,
                 settings.figure.as_str(),
                 settings.dimmed
             ),
-            (Icon::Settings, "Settings file, Hook", "10", false)
+            (
+                Icon::Settings,
+                "",
+                "Settings file, Hook · Every session",
+                Some(Load::EverySession),
+                "10",
+                false
+            )
         );
     }
 
@@ -2359,7 +2435,9 @@ mod tests {
         let skill = row(&view, "file:/w/home/.claude/skills/release-notes/SKILL.md");
 
         assert!(skill.dimmed);
-        assert_eq!(skill.detail, "Shadowed");
+        assert_eq!(skill.detail, "");
+        assert_eq!(skill.description, "Shadowed");
+        assert_eq!(skill.load, None);
         assert_eq!(skill.figure, "");
         assert_eq!(skill.when_used, None);
         assert_eq!(skill.tooltip.as_deref(), Some("Shadowed"));
@@ -2512,7 +2590,7 @@ mod tests {
     }
 
     #[test]
-    fn sorted_by_cost_files_are_one_flat_list_and_files_without_items_show_their_folder() {
+    fn sorted_by_cost_files_are_one_flat_list_and_every_file_shows_its_folder() {
         let view = files_view(&[user_place()], &by_cost(SidebarMode::Files));
 
         assert_eq!(view.sections.len(), 1);
@@ -2533,13 +2611,13 @@ mod tests {
         assert_eq!(
             rows,
             [
-                ("CLAUDE.md", 0, "Context file"),
-                ("commit-messages.md", 0, "Rule"),
-                ("settings.json", 0, "Settings file, Hook"),
+                ("CLAUDE.md", 0, "~/.claude"),
+                ("commit-messages.md", 0, "~/.claude/rules"),
+                ("settings.json", 0, "~/.claude"),
                 ("notes.txt", 0, "~/.claude"),
                 ("Zeta.md", 0, "~/.claude/rules"),
                 ("alpha.md", 0, "~/.claude/rules"),
-                ("SKILL.md", 0, "Shadowed"),
+                ("SKILL.md", 0, "~/.claude/skills/release-notes"),
                 ("collect.sh", 0, "~/.claude/skills/release-notes/scripts"),
                 ("CLAUDE.md", 0, "~/shared"),
             ]
@@ -2554,5 +2632,947 @@ mod tests {
         );
 
         assert_eq!(count_labels(&view), ["330", "0"]);
+    }
+
+    #[test]
+    fn the_header_title_is_the_selected_group_or_all_items() {
+        for (query, title) in [
+            (query(SidebarMode::Sources), "All Items"),
+            (query(SidebarMode::Types), "All Items"),
+            (grouped(SidebarMode::Sources, "user"), "User (Default)"),
+            (grouped(SidebarMode::Sources, "project"), "Project"),
+            (
+                grouped(SidebarMode::Sources, "plugin:review-kit@example-tools"),
+                "review-kit",
+            ),
+            (grouped(SidebarMode::Types, "skill"), "Skills"),
+            (grouped(SidebarMode::Types, "claude-md"), "Context Files"),
+            (grouped(SidebarMode::Sources, "nowhere"), "All Items"),
+        ] {
+            assert_eq!(view(&query).title, title, "{query:?}");
+        }
+    }
+
+    #[test]
+    fn the_files_header_title_is_the_selected_location_or_all_locations() {
+        let places = [user_place(), project_place()];
+
+        for (query, title) in [
+            (query(SidebarMode::Files), "All Locations"),
+            (grouped(SidebarMode::Files, "user"), "User (Default)"),
+            (grouped(SidebarMode::Files, "project"), "Project"),
+        ] {
+            assert_eq!(files_view(&places, &query).title, title, "{query:?}");
+        }
+    }
+
+    #[test]
+    fn the_item_subtitle_counts_what_loads_every_session_and_its_tokens() {
+        for (query, subtitle) in [
+            (
+                query(SidebarMode::Sources),
+                "4 of 8 load every session · 375 tokens",
+            ),
+            (
+                query(SidebarMode::Types),
+                "4 of 8 load every session · 375 tokens",
+            ),
+            (
+                grouped(SidebarMode::Sources, "user"),
+                "2 of 4 load every session · 320 tokens",
+            ),
+            (
+                grouped(SidebarMode::Sources, "project"),
+                "1 of 2 load every session · 30 tokens",
+            ),
+            (
+                grouped(SidebarMode::Sources, "plugin:review-kit@example-tools"),
+                "1 of 1 load every session · 25 tokens",
+            ),
+            (
+                grouped(SidebarMode::Types, "skill"),
+                "1 of 2 load every session · 30 tokens",
+            ),
+            (
+                grouped(SidebarMode::Types, "claude-md"),
+                "1 of 1 load every session · 200 tokens",
+            ),
+        ] {
+            assert_eq!(view(&query).subtitle, subtitle, "{query:?}");
+        }
+    }
+
+    #[test]
+    fn the_subtitle_counts_the_whole_scope_whatever_the_search_and_the_filter_show() {
+        let everything = "4 of 8 load every session · 375 tokens";
+
+        for query in [
+            searching(SidebarMode::Sources, "release"),
+            searching(SidebarMode::Sources, "zzz"),
+            every_session(SidebarMode::Sources),
+            by_cost(SidebarMode::Types),
+        ] {
+            assert_eq!(view(&query).subtitle, everything, "{query:?}");
+        }
+        assert_eq!(
+            view(&searching(SidebarMode::Sources, "zzz")).sections.len(),
+            0
+        );
+    }
+
+    #[test]
+    fn a_scope_of_only_hooks_or_settings_counts_items_with_no_tokens() {
+        let hook = |event: &str| {
+            spec(
+                item(Source::User, ItemType::Hook, event, event),
+                0,
+                0,
+                ItemState::Active,
+            )
+        };
+        let settings = spec(
+            item(
+                Source::ProjectLocal,
+                ItemType::Settings,
+                "settings.local.json",
+                "settings.local.json",
+            ),
+            0,
+            0,
+            ItemState::Active,
+        );
+        for (specs, query, subtitle) in [
+            (
+                vec![hook("Stop"), hook("PreToolUse")],
+                query(SidebarMode::Sources),
+                "2 items",
+            ),
+            (vec![hook("Stop")], query(SidebarMode::Sources), "1 item"),
+            (
+                vec![hook("Stop"), hook("PreToolUse")],
+                grouped(SidebarMode::Types, "hook"),
+                "2 items",
+            ),
+            (
+                vec![settings],
+                grouped(SidebarMode::Sources, "project-local"),
+                "1 item",
+            ),
+            (vec![], query(SidebarMode::Sources), "0 items"),
+        ] {
+            let (environment, scan) = environment(true, specs);
+
+            let view = build(&environment, &scan, &[], &query);
+
+            assert_eq!(view.subtitle, subtitle, "{query:?}");
+        }
+    }
+
+    #[test]
+    fn a_hook_among_items_that_cost_tokens_counts_as_one_of_them() {
+        let (environment, scan) = environment(
+            true,
+            vec![
+                spec(
+                    item(Source::User, ItemType::Hook, "Stop", "Stop"),
+                    0,
+                    0,
+                    ItemState::Active,
+                ),
+                spec(
+                    item(Source::User, ItemType::Rule, "r", "R"),
+                    7,
+                    0,
+                    ItemState::Active,
+                ),
+            ],
+        );
+
+        let view = build(&environment, &scan, &[], &query(SidebarMode::Sources));
+
+        assert_eq!(view.subtitle, "1 of 2 load every session · 7 tokens");
+    }
+
+    #[test]
+    fn the_files_subtitle_counts_files_in_the_location_or_in_all_of_them() {
+        let places = [user_place(), project_place()];
+
+        for (query, subtitle) in [
+            (query(SidebarMode::Files), "10 files"),
+            (grouped(SidebarMode::Files, "user"), "9 files"),
+            (grouped(SidebarMode::Files, "project"), "1 file"),
+            (searching(SidebarMode::Files, "alpha"), "10 files"),
+            (every_session(SidebarMode::Files), "10 files"),
+        ] {
+            assert_eq!(files_view(&places, &query).subtitle, subtitle, "{query:?}");
+        }
+        assert_eq!(
+            files_view(&[], &query(SidebarMode::Files)).subtitle,
+            "0 files"
+        );
+    }
+
+    #[test]
+    fn a_list_view_serializes_its_title_and_subtitle() {
+        let json = serde_json::to_value(view(&query(SidebarMode::Sources))).unwrap();
+
+        assert_eq!(json["title"], "All Items");
+        assert_eq!(json["subtitle"], "4 of 8 load every session · 375 tokens");
+    }
+
+    fn rule(slug: &str) -> Spec {
+        spec(
+            item(Source::User, ItemType::Rule, slug, slug),
+            1,
+            0,
+            ItemState::Active,
+        )
+    }
+
+    fn descriptions(section: &ListSection) -> Vec<&str> {
+        section
+            .rows
+            .iter()
+            .map(|row| row.description.as_str())
+            .collect()
+    }
+
+    #[test]
+    fn a_rule_without_a_description_says_when_it_loads() {
+        let scoped = Item {
+            paths: vec!["src/**/*.ts".into(), "docs/**".into()],
+            ..item(Source::User, ItemType::Rule, "scoped", "scoped")
+        };
+        let (environment, scan) = environment(
+            false,
+            vec![rule("always"), spec(scoped, 1, 0, ItemState::Active)],
+        );
+
+        let view = build(
+            &environment,
+            &scan,
+            &[],
+            &grouped(SidebarMode::Sources, "user"),
+        );
+
+        assert_eq!(
+            descriptions(&view.sections[0]),
+            [
+                "Loads every session",
+                "Loads when Claude works with src/**/*.ts, docs/**"
+            ]
+        );
+        assert_eq!(view.sections[0].note, None);
+    }
+
+    #[test]
+    fn rows_that_share_their_load_text_leave_it_to_the_group_note() {
+        let own = spec(
+            described(
+                item(Source::User, ItemType::Rule, "own", "own"),
+                "Keeps commit messages short",
+            ),
+            1,
+            0,
+            ItemState::Active,
+        );
+        let gone = shadowed(
+            spec(
+                item(Source::User, ItemType::Rule, "gone", "gone"),
+                1,
+                0,
+                ItemState::Shadowed,
+            ),
+            "project/rule/gone",
+        );
+        let (environment, scan) = environment(false, vec![rule("a"), rule("b"), own, gone]);
+
+        for query in [
+            grouped(SidebarMode::Sources, "user"),
+            query(SidebarMode::Types),
+        ] {
+            let view = build(&environment, &scan, &[], &query);
+
+            let section = view
+                .sections
+                .iter()
+                .find(|section| section.key == "rule")
+                .unwrap();
+            assert_eq!(section.note.as_deref(), Some("Loads every session"));
+            assert_eq!(
+                descriptions(section),
+                ["", "", "Keeps commit messages short", "Shadowed"],
+                "{query:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn one_row_or_different_texts_share_no_group_note() {
+        let (one, one_scan) = environment(false, vec![rule("a")]);
+        let (mixed, mixed_scan) = environment(
+            false,
+            vec![
+                rule("a"),
+                spec(
+                    item(Source::User, ItemType::Skill, "s", "s"),
+                    1,
+                    0,
+                    ItemState::Active,
+                ),
+            ],
+        );
+
+        let alone = build(&one, &one_scan, &[], &query(SidebarMode::Types));
+        let apart = build(&mixed, &mixed_scan, &[], &query(SidebarMode::Types));
+
+        assert_eq!(alone.sections[0].note, None);
+        assert_eq!(descriptions(&alone.sections[0]), ["Loads every session"]);
+        assert!(apart.sections.iter().all(|section| section.note.is_none()));
+    }
+
+    fn note_of(source: Source, item_type: ItemType, count: usize) -> Option<String> {
+        let specs = (0..count)
+            .map(|n| {
+                let slug = format!("i{n}");
+                spec(
+                    item(source.clone(), item_type, &slug, &slug),
+                    1,
+                    0,
+                    ItemState::Active,
+                )
+            })
+            .collect();
+        let (environment, scan) = environment(true, specs);
+
+        build(&environment, &scan, &[], &query(SidebarMode::Sources)).sections[0]
+            .note
+            .clone()
+    }
+
+    #[test]
+    fn a_source_section_notes_what_the_source_is_except_user_and_project() {
+        for (source, item_type, expected) in [
+            (Source::User, ItemType::Rule, None),
+            (Source::Project, ItemType::Rule, None),
+            (
+                Source::Managed,
+                ItemType::Rule,
+                Some("Set by your organization · read-only"),
+            ),
+            (
+                Source::Synced,
+                ItemType::Rule,
+                Some("From your Claude account · read-only"),
+            ),
+            (
+                Source::ProjectLocal,
+                ItemType::Rule,
+                Some("Only you · not shared"),
+            ),
+            (
+                Source::Memory,
+                ItemType::Rule,
+                Some("Notes Claude keeps for this project"),
+            ),
+            (plugin(), ItemType::Rule, Some("Plugin · read-only")),
+            (
+                Source::Connectors,
+                ItemType::McpServer,
+                Some("From claude mcp list"),
+            ),
+        ] {
+            assert_eq!(
+                note_of(source.clone(), item_type, 1).as_deref(),
+                expected,
+                "{source:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_source_section_adds_the_text_its_rows_share_to_its_own_note() {
+        for (source, item_type, expected) in [
+            (Source::User, ItemType::Rule, "Loads every session"),
+            (
+                Source::ProjectLocal,
+                ItemType::Settings,
+                "Only you · not shared · Not loaded into context",
+            ),
+            (
+                plugin(),
+                ItemType::Agent,
+                "Plugin · read-only · Its description loads every session; it runs in its own context",
+            ),
+        ] {
+            assert_eq!(
+                note_of(source.clone(), item_type, 2).as_deref(),
+                Some(expected),
+                "{source:?}"
+            );
+        }
+    }
+
+    fn connector_row(config: serde_json::Value) -> ListRow {
+        let connector = Item {
+            config: Some(config),
+            ..item(Source::Connectors, ItemType::McpServer, "notion", "notion")
+        };
+        let (environment, scan) =
+            environment(false, vec![spec(connector, 10, 0, ItemState::Active)]);
+        let view = build(&environment, &scan, &[], &query(SidebarMode::Sources));
+
+        row(&view, "connectors/mcp-server/notion").clone()
+    }
+
+    #[test]
+    fn a_connector_row_says_what_kind_it_is_its_status_and_its_issue() {
+        for (config, text, warning) in [
+            (
+                json!({ "transport": "connector", "status": "Connected", "health": "ok" }),
+                "claude.ai connector · Connected",
+                false,
+            ),
+            (
+                json!({ "transport": "stdio", "status": "Connected" }),
+                "Built-in · Connected",
+                false,
+            ),
+            (
+                json!({ "transport": "connector" }),
+                "claude.ai connector",
+                false,
+            ),
+            (json!({}), "Built-in", false),
+            (
+                json!({
+                    "transport": "http",
+                    "status": "Failed to connect",
+                    "health": "failed",
+                    "issue": "timeout",
+                }),
+                "Built-in · Failed to connect · timeout",
+                true,
+            ),
+            (
+                json!({
+                    "transport": "connector",
+                    "status": "Needs authentication",
+                    "health": "warning",
+                    "issue": "sign in again",
+                }),
+                "claude.ai connector · Needs authentication · sign in again",
+                false,
+            ),
+        ] {
+            let row = connector_row(config.clone());
+
+            assert_eq!(
+                (row.description.as_str(), row.warning),
+                (text, warning),
+                "{config}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_row_serializes_warning_only_when_it_is_one() {
+        let failed = connector_row(json!({ "status": "Failed", "health": "failed" }));
+        let fine = connector_row(json!({ "status": "Connected", "health": "ok" }));
+
+        assert_eq!(serde_json::to_value(&failed).unwrap()["warning"], true);
+        assert!(
+            serde_json::to_value(&fine)
+                .unwrap()
+                .get("warning")
+                .is_none()
+        );
+    }
+
+    const FORMAT_SH: &str = "/w/home/.claude/hooks/format.sh";
+
+    fn hook(event: &str, command: &str, state: ItemState) -> Spec {
+        spec(
+            described(item(Source::User, ItemType::Hook, event, event), command),
+            1,
+            0,
+            state,
+        )
+    }
+
+    fn user_files(files: &[&str]) -> Location {
+        place_in("user", "User", Icon::User, "/w/home/.claude", files)
+    }
+
+    fn role_of(specs: Vec<Spec>, place: Location, file: &str) -> (String, Option<Load>) {
+        let (environment, scan) = environment(true, specs);
+        let view = build(&environment, &scan, &[place], &query(SidebarMode::Files));
+        let row = row(&view, &format!("file:{file}"));
+
+        (row.description.clone(), row.load)
+    }
+
+    #[test]
+    fn a_script_a_hook_command_names_is_run_by_that_hook_however_the_path_is_written() {
+        for command in [
+            FORMAT_SH,
+            "~/.claude/hooks/format.sh",
+            "$HOME/.claude/hooks/format.sh",
+            "${HOME}/.claude/hooks/format.sh",
+            "\"$HOME/.claude/hooks/format.sh\" --fast",
+            "'${HOME}/.claude/hooks/format.sh'",
+            "bash /w/home/.claude/hooks/format.sh; echo done",
+        ] {
+            let role = role_of(
+                vec![hook("Stop", command, ItemState::Active)],
+                user_files(&[FORMAT_SH]),
+                FORMAT_SH,
+            );
+
+            assert_eq!(
+                role,
+                ("Run by the Stop hook".to_string(), None),
+                "{command}"
+            );
+        }
+    }
+
+    #[test]
+    fn project_and_plugin_roots_resolve_in_hook_commands_of_their_own_location_only() {
+        let project = |key: &str| {
+            place_in(
+                key,
+                "Project",
+                Icon::Project,
+                PROJECT,
+                &["/w/home/projects/app/scripts/lint.sh"],
+            )
+        };
+        let plugin_place = place_in(
+            "plugin:review-kit@example-tools",
+            "review-kit",
+            Icon::Plugin,
+            "/w/home/.claude/plugins/review-kit",
+            &["/w/home/.claude/plugins/review-kit/scripts/check.sh"],
+        );
+        let lint = "/w/home/projects/app/scripts/lint.sh";
+        let check = "/w/home/.claude/plugins/review-kit/scripts/check.sh";
+        let run = ("Run by the Stop hook".to_string(), None);
+        let none = (super::NOT_LOADED.to_string(), None);
+
+        for (command, place, file, expected) in [
+            (
+                "$CLAUDE_PROJECT_DIR/scripts/lint.sh",
+                project("project"),
+                lint,
+                &run,
+            ),
+            (
+                "\"${CLAUDE_PROJECT_DIR}/scripts/lint.sh\"",
+                project("project-local"),
+                lint,
+                &run,
+            ),
+            (
+                "$CLAUDE_PLUGIN_ROOT/scripts/check.sh",
+                plugin_place.clone(),
+                check,
+                &run,
+            ),
+            (
+                "${CLAUDE_PLUGIN_ROOT}/scripts/check.sh",
+                plugin_place.clone(),
+                check,
+                &run,
+            ),
+            (
+                "$CLAUDE_PLUGIN_ROOT/scripts/lint.sh",
+                project("project"),
+                lint,
+                &none,
+            ),
+            (
+                "$CLAUDE_PROJECT_DIR/scripts/check.sh",
+                plugin_place,
+                check,
+                &none,
+            ),
+            (
+                "$CLAUDE_PROJECT_DIR/hooks/format.sh",
+                user_files(&[FORMAT_SH]),
+                FORMAT_SH,
+                &none,
+            ),
+        ] {
+            let role = role_of(vec![hook("Stop", command, ItemState::Active)], place, file);
+
+            assert_eq!(&role, expected, "{command}");
+        }
+    }
+
+    #[test]
+    fn a_script_only_a_longer_path_or_an_inactive_hook_names_is_not_run_by_any_hook() {
+        for (command, state) in [
+            ("/w/home/.claude/hooks/format.sh.bak", ItemState::Active),
+            ("/w/home/.claude/hooks/format.sh2 --fast", ItemState::Active),
+            ("/w/home/.claude/hooks/other.sh", ItemState::Active),
+            (FORMAT_SH, ItemState::Shadowed),
+            (FORMAT_SH, ItemState::NeedsApproval),
+        ] {
+            let role = role_of(
+                vec![hook("Stop", command, state)],
+                user_files(&[FORMAT_SH]),
+                FORMAT_SH,
+            );
+
+            assert_eq!(
+                role,
+                (super::NOT_LOADED.to_string(), None),
+                "{command} {state:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_hook_names_the_event_it_runs_on() {
+        let role = role_of(
+            vec![
+                hook("Stop", "/w/home/.claude/hooks/other.sh", ItemState::Active),
+                hook("PostToolUse", FORMAT_SH, ItemState::Active),
+            ],
+            user_files(&[FORMAT_SH]),
+            FORMAT_SH,
+        );
+
+        assert_eq!(role.0, "Run by the PostToolUse hook");
+    }
+
+    #[test]
+    fn a_file_a_loaded_import_names_says_which_item_imports_it_and_how_that_loads() {
+        for (state, every_session, when_used, text, load) in [
+            (
+                ItemState::Active,
+                200,
+                0,
+                "Imported by Commit messages · Every session",
+                Some(Load::EverySession),
+            ),
+            (
+                ItemState::Active,
+                0,
+                40,
+                "Imported by Commit messages · When used",
+                Some(Load::WhenUsed),
+            ),
+            (
+                ItemState::Shadowed,
+                5,
+                0,
+                "Imported by Commit messages · Not in context",
+                None,
+            ),
+        ] {
+            let importer = Item {
+                imports: vec![import("docs/a.md", ImportState::Loaded, "x", vec![])],
+                ..item(
+                    Source::User,
+                    ItemType::Rule,
+                    "commit-messages",
+                    "Commit messages",
+                )
+            };
+
+            let role = role_of(
+                vec![spec(importer, every_session, when_used, state)],
+                user_files(&["/w/home/.claude/docs/a.md"]),
+                "/w/home/.claude/docs/a.md",
+            );
+
+            assert_eq!(role, (text.to_string(), load), "{state:?} {every_session}");
+        }
+    }
+
+    #[test]
+    fn nested_imports_belong_to_the_item_and_broken_ones_to_nobody() {
+        let claude_md = Item {
+            imports: vec![import(
+                "docs/glossary.md",
+                ImportState::Loaded,
+                "x",
+                vec![
+                    import("docs/deep.md", ImportState::Loaded, "x", vec![]),
+                    import("docs/missing.md", ImportState::Missing, "", vec![]),
+                ],
+            )],
+            ..item(Source::User, ItemType::ClaudeMd, "CLAUDE.md", "CLAUDE.md")
+        };
+        let files = [
+            "/w/home/.claude/docs/glossary.md",
+            "/w/home/.claude/docs/deep.md",
+            "/w/home/.claude/docs/missing.md",
+        ];
+
+        for (file, text) in [
+            (files[0], "Imported by CLAUDE.md · Every session"),
+            (files[1], "Imported by CLAUDE.md · Every session"),
+            (files[2], super::NOT_LOADED),
+        ] {
+            let role = role_of(
+                vec![spec(claude_md.clone(), 200, 0, ItemState::Active)],
+                user_files(&files),
+                file,
+            );
+
+            assert_eq!(role.0, text, "{file}");
+        }
+    }
+
+    #[test]
+    fn a_skills_text_files_load_when_used_and_its_other_files_do_not_load() {
+        let folder = "/w/home/.claude/skills/release-notes";
+        let skill = Item {
+            extra_files: vec![
+                PathBuf::from(format!("{folder}/template.md")),
+                PathBuf::from(format!("{folder}/REFERENCE.TXT")),
+                PathBuf::from(format!("{folder}/scripts/collect.sh")),
+            ],
+            ..at(
+                item(
+                    Source::User,
+                    ItemType::Skill,
+                    "release-notes",
+                    "Release notes",
+                ),
+                &format!("{folder}/SKILL.md"),
+            )
+        };
+        let files = [
+            format!("{folder}/SKILL.md"),
+            format!("{folder}/template.md"),
+            format!("{folder}/REFERENCE.TXT"),
+            format!("{folder}/scripts/collect.sh"),
+        ];
+        let files: Vec<&str> = files.iter().map(String::as_str).collect();
+        let read = (
+            "Part of skill Release notes · read when the skill needs it".to_string(),
+            Some(Load::WhenUsed),
+        );
+        let run = (
+            "Part of skill Release notes · used when the skill runs it".to_string(),
+            None,
+        );
+
+        let item_file = (
+            "Skill · Every session".to_string(),
+            Some(Load::EverySession),
+        );
+
+        for (file, expected) in [
+            (files[1], &read),
+            (files[2], &read),
+            (files[3], &run),
+            (files[0], &item_file),
+        ] {
+            let role = role_of(
+                vec![spec(skill.clone(), 30, 900, ItemState::Active)],
+                user_files(&files),
+                file,
+            );
+
+            assert_eq!(&role, expected, "{file}");
+        }
+    }
+
+    fn sized(location: Location, sizes: &[(&str, u64)]) -> Location {
+        Location {
+            sizes: sizes
+                .iter()
+                .map(|(path, bytes)| (PathBuf::from(*path), *bytes))
+                .collect(),
+            ..location
+        }
+    }
+
+    #[test]
+    fn a_file_no_item_stands_for_shows_its_size_and_a_file_with_items_its_tokens() {
+        let place = sized(
+            user_place(),
+            &[
+                ("/w/home/.claude/notes.txt", 440),
+                (
+                    "/w/home/.claude/skills/release-notes/scripts/collect.sh",
+                    2_900,
+                ),
+                ("/w/home/shared/CLAUDE.md", 1_200_000),
+                ("/w/home/.claude/CLAUDE.md", 5_000),
+            ],
+        );
+
+        let view = files_view(&[place], &query(SidebarMode::Files));
+
+        for (id, figure) in [
+            ("file:/w/home/.claude/notes.txt", "440 B"),
+            (
+                "file:/w/home/.claude/skills/release-notes/scripts/collect.sh",
+                "2.9 KB",
+            ),
+            ("file:/w/home/shared/CLAUDE.md", "1.2 MB"),
+            ("file:/w/home/.claude/CLAUDE.md", "200"),
+            ("file:/w/home/.claude/rules/alpha.md", ""),
+        ] {
+            assert_eq!(row(&view, id).figure, figure, "{id}");
+        }
+    }
+
+    #[test]
+    fn a_files_row_serializes_its_load_only_when_a_file_has_one() {
+        let view = files_view(&[user_place()], &query(SidebarMode::Files));
+
+        let loading = serde_json::to_value(row(&view, "file:/w/home/.claude/CLAUDE.md")).unwrap();
+        let idle = serde_json::to_value(row(&view, "file:/w/home/.claude/notes.txt")).unwrap();
+
+        assert_eq!(loading["load"], "everySession");
+        assert!(idle.get("load").is_none());
+        assert_eq!(idle["description"], super::NOT_LOADED);
+        assert_eq!(idle["detail"], "");
+        assert_eq!(
+            [Load::EverySession, Load::WhenUsed].map(|load| serde_json::to_value(load).unwrap()),
+            [json!("everySession"), json!("whenUsed")]
+        );
+    }
+
+    #[test]
+    fn files_and_folders_of_the_owners_locations_offer_new_file_and_others_do_not() {
+        let project = place_in(
+            "project",
+            "Project",
+            Icon::Project,
+            PROJECT,
+            &[
+                "/w/home/projects/app/CLAUDE.md",
+                "/w/home/projects/app/.claude/rules/style.md",
+            ],
+        );
+        let managed = place_in(
+            "managed",
+            "Managed",
+            Icon::Managed,
+            "/w/managed",
+            &["/w/managed/managed-settings.json"],
+        );
+
+        let view = files_view(
+            &[user_place(), project, managed],
+            &query(SidebarMode::Files),
+        );
+
+        for (id, expected) in [
+            ("file:/w/home/.claude/notes.txt", true),
+            ("file:/w/home/.claude/rules/alpha.md", true),
+            ("folder:/w/home/.claude/rules", true),
+            ("file:/w/home/shared/CLAUDE.md", false),
+            ("file:/w/home/projects/app/CLAUDE.md", false),
+            ("folder:/w/home/projects/app/.claude", true),
+            ("folder:/w/home/projects/app/.claude/rules", true),
+            ("file:/w/home/projects/app/.claude/rules/style.md", true),
+            ("file:/w/managed/managed-settings.json", false),
+        ] {
+            assert_eq!(row(&view, id).new_file, expected, "{id}");
+        }
+    }
+
+    #[test]
+    fn a_row_serializes_new_file_only_when_true() {
+        let view = files_view(&[user_place()], &query(SidebarMode::Files));
+
+        let offering = serde_json::to_value(row(&view, "folder:/w/home/.claude/rules")).unwrap();
+        let outside = serde_json::to_value(row(&view, "file:/w/home/shared/CLAUDE.md")).unwrap();
+
+        assert_eq!(offering["newFile"], true);
+        assert!(outside.get("newFile").is_none());
+    }
+
+    #[test]
+    fn item_and_import_rows_never_offer_new_file() {
+        for mode in [SidebarMode::Sources, SidebarMode::Types] {
+            let view = view(&query(mode));
+
+            let rows: Vec<&ListRow> = view
+                .sections
+                .iter()
+                .flat_map(|section| &section.rows)
+                .collect();
+            assert!(!rows.is_empty());
+            assert!(rows.iter().all(|row| !row.new_file), "{mode:?}");
+        }
+    }
+
+    #[test]
+    fn a_source_note_gives_the_folder_of_user_and_project_and_a_section_note_leaves_them_out() {
+        let (environment, _) = sample();
+        let (closed, _) = environment_without_project();
+        let mut pending = environment.clone();
+        pending.connectors_pending = true;
+
+        for (source, note, section) in [
+            (Source::User, "~/.claude", None),
+            (Source::Project, "~/projects/app", None),
+            (
+                Source::Managed,
+                "Set by your organization · read-only",
+                Some("Set by your organization · read-only"),
+            ),
+            (
+                Source::Synced,
+                "From your Claude account · read-only",
+                Some("From your Claude account · read-only"),
+            ),
+            (
+                Source::ProjectLocal,
+                "Only you · not shared",
+                Some("Only you · not shared"),
+            ),
+            (
+                Source::Memory,
+                "Notes Claude keeps for this project",
+                Some("Notes Claude keeps for this project"),
+            ),
+            (plugin(), "Plugin · read-only", Some("Plugin · read-only")),
+            (
+                Source::Connectors,
+                "From claude mcp list",
+                Some("From claude mcp list"),
+            ),
+        ] {
+            assert_eq!(
+                labels::source_note(&source, &environment),
+                note,
+                "{source:?}"
+            );
+            assert_eq!(
+                labels::section_note(&source, &environment).as_deref(),
+                section,
+                "{source:?}"
+            );
+        }
+        assert_eq!(labels::source_note(&Source::Project, &closed), "");
+        assert_eq!(
+            labels::section_note(&Source::Connectors, &pending).as_deref(),
+            Some("Checking MCP servers…")
+        );
+    }
+
+    fn environment_without_project() -> (Environment, Scan) {
+        environment(false, vec![])
+    }
+
+    #[test]
+    fn folders_and_imports_have_no_second_line() {
+        let sources = view(&query(SidebarMode::Sources));
+        let files = files_view(&[user_place()], &query(SidebarMode::Files));
+
+        let glossary = format!("import:{CLAUDE_MD}:/w/home/.claude/docs/glossary.md");
+        assert_eq!(row(&sources, &glossary).description, "");
+        assert_eq!(row(&files, "folder:/w/home/.claude/rules").description, "");
     }
 }

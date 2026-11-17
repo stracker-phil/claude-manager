@@ -2,12 +2,15 @@
 //! skill subfolders, files beside the items), not only the files that make items. Reading the folders happens
 //! here; what the list makes of them is pure.
 
+use std::collections::HashMap;
 use std::ffi::OsStr;
+use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::Icon;
 use super::filter::Filter;
-use super::rows::{RowContext, source_icon};
+use super::labels::source_icon;
+use super::rows::RowContext;
 use crate::claude_paths::{ClaudePaths, Profile, ProjectPaths};
 use crate::environment::profiles::tildify;
 use crate::environment::selection::Selection;
@@ -33,12 +36,22 @@ pub struct Location {
     pub files: Vec<PathBuf>,
     /// The home folder, for `~` paths.
     pub home: PathBuf,
+    /// Each file's size in bytes, as the walk found it.
+    pub sizes: HashMap<PathBuf, u64>,
 }
 
 impl Location {
     fn new(paths: &ClaudePaths, source: &Source, root: &Path, mut files: Vec<PathBuf>) -> Self {
         files.sort();
         files.dedup();
+        let sizes = files
+            .iter()
+            .filter_map(|file| {
+                fs::metadata(file)
+                    .ok()
+                    .map(|meta| (file.clone(), meta.len()))
+            })
+            .collect();
         Self {
             key: source.key(),
             label: source.label(),
@@ -47,7 +60,13 @@ impl Location {
             display_root: tildify(paths.home(), root),
             files,
             home: paths.home().to_path_buf(),
+            sizes,
         }
+    }
+
+    /// The file's size in bytes; none when it couldn't be read.
+    pub fn size(&self, path: &Path) -> Option<u64> {
+        self.sizes.get(path).copied()
     }
 
     pub fn is_plugin(&self) -> bool {
@@ -65,6 +84,18 @@ impl Location {
             .unwrap_or(path)
             .display()
             .to_string()
+    }
+
+    /// Whether New File… may add a file to `folder`: one of the owner's, in the profile, a project's `.claude` or the
+    /// memory folder (`edits::ops::new_file` checks it again).
+    pub fn takes_new_files(&self, folder: &Path) -> bool {
+        let project = [Source::Project.key(), Source::ProjectLocal.key()];
+        let base = if project.contains(&self.key) {
+            self.root.join(".claude")
+        } else {
+            self.root.clone()
+        };
+        !self.is_read_only() && folder.starts_with(base)
     }
 
     /// The files the search and the filter keep.
@@ -285,6 +316,107 @@ mod tests {
             assert!(
                 files.iter().any(|file| file == name),
                 "`{name}` missing in {} files: {files:?}",
+                location.key
+            );
+        }
+    }
+
+    fn bare(key: &str, icon: Icon, root: &str) -> Location {
+        Location {
+            key: key.into(),
+            label: key.into(),
+            icon,
+            root: PathBuf::from(root),
+            display_root: root.into(),
+            files: Vec::new(),
+            home: PathBuf::from("/w/home"),
+            sizes: HashMap::new(),
+        }
+    }
+
+    #[test]
+    fn new_files_go_into_the_owners_folders_only() {
+        let plugin = Source::Plugin {
+            id: "review-kit@example-tools".into(),
+        };
+        let project_root = "/w/home/projects/app";
+        let memory_root = "/w/home/.claude/projects/app/memory";
+        for (location, folder, expected) in [
+            (
+                bare("user", Icon::User, "/w/home/.claude"),
+                "/w/home/.claude",
+                true,
+            ),
+            (
+                bare("user", Icon::User, "/w/home/.claude"),
+                "/w/home/.claude/rules",
+                true,
+            ),
+            (
+                bare("user", Icon::User, "/w/home/.claude"),
+                "/w/home/shared",
+                false,
+            ),
+            (
+                bare("managed", Icon::Managed, "/w/managed"),
+                "/w/managed",
+                false,
+            ),
+            (
+                bare("synced", Icon::Synced, "/w/home/.claude"),
+                "/w/home/.claude/skills",
+                false,
+            ),
+            (
+                bare(
+                    &plugin.key(),
+                    Icon::Plugin,
+                    "/w/home/.claude/plugins/review-kit",
+                ),
+                "/w/home/.claude/plugins/review-kit/skills",
+                false,
+            ),
+            (
+                bare("project", Icon::Project, project_root),
+                "/w/home/projects/app/.claude",
+                true,
+            ),
+            (
+                bare("project", Icon::Project, project_root),
+                "/w/home/projects/app/.claude/rules",
+                true,
+            ),
+            (
+                bare("project", Icon::Project, project_root),
+                project_root,
+                false,
+            ),
+            (
+                bare("project", Icon::Project, project_root),
+                "/w/home/projects/app/docs",
+                false,
+            ),
+            (
+                bare("project", Icon::Project, project_root),
+                "/w/home/projects/app/.claudex",
+                false,
+            ),
+            (
+                bare("project-local", Icon::ProjectLocal, project_root),
+                "/w/home/projects/app/.claude",
+                true,
+            ),
+            (
+                bare("project-local", Icon::ProjectLocal, project_root),
+                project_root,
+                false,
+            ),
+            (bare("memory", Icon::Memory, memory_root), memory_root, true),
+        ] {
+            assert_eq!(
+                location.takes_new_files(Path::new(folder)),
+                expected,
+                "{} {folder}",
                 location.key
             );
         }

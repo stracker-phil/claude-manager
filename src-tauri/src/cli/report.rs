@@ -77,13 +77,27 @@ impl RowReport {
             id: row.id.clone(),
             kind: row.kind,
             name: row.name.clone(),
-            detail: row.detail.clone(),
+            detail: cli_detail(row),
             depth: row.depth,
             figure: row.figure.clone(),
             path: row.path.clone(),
             dimmed: row.dimmed,
         }
     }
+}
+
+/// Why the row is grayed, else its muted text, else its second line.
+fn cli_detail(row: &ListRow) -> String {
+    let texts = [
+        row.reason.as_deref().unwrap_or(""),
+        &row.detail,
+        &row.description,
+    ];
+    texts
+        .into_iter()
+        .find(|text| !text.is_empty())
+        .unwrap_or("")
+        .to_string()
 }
 
 /// The reply to `item` and `file`: the row's detail without its body.
@@ -387,10 +401,15 @@ mod tests {
             icon: Icon::ClaudeMd,
             name: name.into(),
             detail: "user".into(),
+            description: String::new(),
+            warning: false,
+            load: None,
+            new_file: false,
             depth: 1,
             figure: figure.into(),
             when_used: Some("+1k when used".into()),
             dimmed: true,
+            reason: None,
             tooltip: Some("tip".into()),
             places: Places::default(),
             operations: Vec::new(),
@@ -400,6 +419,8 @@ mod tests {
 
     fn view(sections: Vec<ListSection>, empty: Option<EmptyList>) -> ListView {
         ListView {
+            title: "All Items".into(),
+            subtitle: String::new(),
             all: SidebarGroup {
                 key: "all".into(),
                 label: "All Items".into(),
@@ -462,6 +483,35 @@ mod tests {
                 "empty": null,
             })
         );
+    }
+
+    #[test]
+    fn a_row_reports_why_it_is_grayed_else_its_muted_text_else_its_second_line() {
+        for (reason, detail, description, expected) in [
+            (
+                Some("Shadowed"),
+                "release-notes",
+                "Drafts notes",
+                "Shadowed",
+            ),
+            (None, "release-notes", "Drafts notes", "release-notes"),
+            (None, "", "Drafts notes", "Drafts notes"),
+            (Some(""), "release-notes", "", "release-notes"),
+            (None, "", "", ""),
+        ] {
+            let row = ListRow {
+                reason: reason.map(String::from),
+                detail: detail.into(),
+                description: description.into(),
+                ..list_row("user/skill/release-notes", "Release notes", "30")
+            };
+
+            assert_eq!(
+                RowReport::new(&row).detail,
+                expected,
+                "{reason:?} {detail:?} {description:?}"
+            );
+        }
     }
 
     #[test]

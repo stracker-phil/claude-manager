@@ -342,6 +342,7 @@ mod tests {
             display_root: root.into(),
             files: files.iter().map(PathBuf::from).collect(),
             home: PathBuf::from("/w/home"),
+            sizes: Default::default(),
         }
     }
 

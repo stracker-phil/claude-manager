@@ -4,7 +4,7 @@
 .link-row {
   display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; height: 26px;
   padding: 0 8px 0 calc(8px + var(--depth-indent, 0px));
-  border: 0; border-radius: 6px; background: transparent; color: var(--text); font-size: 13px; text-align: left; white-space: nowrap;
+  border: 0; border-radius: 6px; background: transparent; color: var(--text); font-size: 14px; text-align: left; white-space: nowrap;
   transition: background-color var(--motion-fast) var(--ease-out);
 }
 .link-row:hover:not(:disabled) { background: var(--row-hover-bg); }
@@ -34,7 +34,7 @@
 .insight--attention .insight__icon { color: var(--warning-text); }
 .insight--fine .insight__icon { color: var(--success-icon); }
 .insight__body { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; }
-.insight__text { margin: 0; font-size: 13px; line-height: 1.4; user-select: text; -webkit-user-select: text; }
+.insight__text { margin: 0; font-size: 14px; line-height: 1.4; user-select: text; -webkit-user-select: text; }
 .insight__links { display: flex; flex-direction: column; margin: 0 -8px; }
 .insight__links .link-row { height: 24px; font-size: 12px; }
 
@@ -43,7 +43,7 @@
 .breakdown__category + .breakdown__category { border-top: 1px solid var(--hairline); }
 .breakdown__row {
   display: flex; align-items: center; gap: 6px; width: 100%; height: 28px; padding: 0 8px 0 0;
-  border: 0; border-radius: 6px; background: transparent; color: var(--text); font-size: 13px; text-align: left; white-space: nowrap;
+  border: 0; border-radius: 6px; background: transparent; color: var(--text); font-size: 14px; text-align: left; white-space: nowrap;
   transition: background-color var(--motion-fast) var(--ease-out);
 }
 .breakdown__row[aria-expanded]:hover { background: var(--row-hover-bg); }

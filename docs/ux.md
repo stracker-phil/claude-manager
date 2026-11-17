@@ -54,17 +54,28 @@ Costs are estimates and show with ≈ where they appear as totals; no "~".
   into room the ring leaves (nothing else moves), the center shows its amount and label, the other segments, rows
   and bar parts fade. A click on either highlights the category: its legend row takes `--selection-bg` and the
   list fades the rows of the other categories; a second click ends it. The panel keeps its height.
-- **List**: every item in the sidebar selection, grouped by the other dimension under sticky group headers
-  (Sources → by type, Types → by source; All Items, Environment and Session Preview list everything by the mode's
-  own) with
-  the shared note under the title; flat when sorted by cost; a tree for CLAUDE.md files, rules and memory notes
-  with their imports. Rows (28px) show the item's name, its slug muted, and one number: its every-session cost;
-  "+x when used" fades in on the selected row only. Grayed rows say why in the slug's place (the winner named for
-  a shadowed item). Files mode shows each location as a folder tree; a folder row folds what is below it. The
-  strip holds the search (⌘F, Esc clears it) and two toggles that show their state by color only: Every Session
-  Only (⌥⌘A) and Sort by Cost. ↑↓ move the selection; letters typed while the list has the focus select the next
-  row starting with them. The selection survives a mode switch (the sidebar selects the group that holds it). An
-  empty list says why and offers Clear Search / Show All.
+- **List**: a header (`list/ListStrip.tsx`) with the sidebar selection's name at 15px semibold ("All Items",
+  "Skills", "All Locations") over its subtitle in tertiary 12px ("9 of 16 load every session · 5.3k tokens", "268
+  files"), then four round 28px buttons in fixed slots: New Item… (New File… in Files mode, off without a file or
+  folder to start from; a subtle fill), Search, Every Session Only (⌥⌘A) and Sort by Cost; the last three show their
+  state by color only. Search (⌘F) opens the field in the titles' place, so nothing beside it moves; Esc or the
+  button again clears and closes it, and it stays open while it holds text. Typing asks Rust once it pauses
+  (120ms). Below, every item in the selection, grouped by the other dimension under sticky group headers (Sources →
+  by type, Types → by source; All Items, Environment and Session Preview list everything by the mode's own); a
+  group note shows only when it adds something (what a source is; the load text several rows share); flat when
+  sorted by cost; a tree for CLAUDE.md files, rules and memory notes with their imports. Item and file rows take
+  two lines (50px): the type icon, the name at 14px with the slug muted, and below it the second line in tertiary
+  12px (why it is grayed first, then its description, an MCP connector's status, a settings file's keys, or how it
+  loads; a failed connector in `--warning-text`); on the right the every-session figure with "+x when used" fading
+  in below it on the selected row. Imports and folders take one line (32px). ↑↓ move the selection; letters typed
+  while the list has the focus select the next row starting with them. The selection survives a mode switch (the
+  sidebar selects the group that holds it); another mode or group starts at the top. An empty list says why and
+  offers Clear Search / Show All.
+- **Files mode**: each location as a folder tree (a folder row folds what is below it, its file count on the
+  right). A file row has its load dot in the chevron's slot (● every session, ◌ when used, none for neither), the
+  file's role on the second line ("Skill · Every session", "Run by the Stop hook", "Part of skill Release notes ·
+  read when the skill needs it", "Not loaded automatically; …"), and on the right its tokens (an item's file) or
+  its size ("2.4 KB"). A footer under the list explains the dots.
 - **Detail**: the item's title (editable in place while editing), its description as a lead paragraph, a
   property table that renders the same in reading and editing, then the body as rendered Markdown with
   foldable headings (the chevron in the left gutter on hover, so the text never moves); settings files, MCP
@@ -104,10 +115,13 @@ Costs are estimates and show with ≈ where they appear as totals; no "~".
   files cost nothing in context and stay neutral, as do source, folder and file icons. They show in sidebar rows,
   list rows (a dimmed row dims its icon), the detail's kind line, the editor and the palette's `@` rows.
 
-- **Metrics** (`src/styles/shell.css`): sidebar 248px on `--window-bg`, the traffic lights in its 52px top
-  strip; toolbar 52px above the content panel; the panel inset (12px radius, `--shadow-panel`, 8px from the
-  window edge) with the list 320px and the detail at least 420px, each under a 44px strip; status bar 32px
-  below the panel. Under the Default appearance the panel runs to the window's right edge (only its top-left corner
+- **Metrics** (`src/styles/shell.css`): body text 14px in the main window ([ADR 0037](adr/0037-the-main-window-follows-the-prototype.md); Settings, menus,
+  sheets and the palette keep 13px); sidebar 248px on `--window-bg`, the traffic lights in its 52px top strip;
+  toolbar 52px above the content panel; the panel inset (12px radius, `--shadow-panel`, 8px from the window edge)
+  with the list 420px and the detail at least 420px, each under a 52px strip; status bar 32px below the panel.
+  The sidebar (200–360px) and the list (300–640px, never leaving the detail under 420px) resize by dragging their
+  trailing edge (a 6px hit area, `col-resize`); a double-click puts the default back; the widths are kept in
+  `ui.json` through Rust (`pane_layout`, `set_pane_widths`). A narrowed window takes the room from the list. Under the Default appearance the panel runs to the window's right edge (only its top-left corner
   rounded) and the status bar below it is light, on `--panel-bg` under a hairline. Hiding the sidebar moves the
   toolbar's content right of the traffic lights and Back and Forward; the rows keep their heights
   (`scripts/dev/e2e.sh`).

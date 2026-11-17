@@ -16,8 +16,8 @@ const entryNamed = (entries: MenuEntry[], text: string) => items(entries).find((
 const OPERATIONS: Operation[] = ["duplicate", "move", "rename"];
 const skill = () => row({ id: SKILL_ID, path: "/Users/demo/.claude/skills/release-notes/SKILL.md", icon: "skill", operations: OPERATIONS });
 const command = () => row({ id: "command:deploy", path: "/Users/demo/.claude/commands/deploy.md", icon: "command", operations: [...OPERATIONS, "convert"] });
-const folder = () => row({ id: FOLDER_ID, path: FOLDER_PATH, kind: "folder", icon: "folder" });
-const file = () => row({ id: FILE_ID, path: "/Users/demo/.claude/skills/notes.md", kind: "file", icon: "file", operations: OPERATIONS });
+const folder = () => row({ id: FOLDER_ID, path: FOLDER_PATH, kind: "folder", icon: "folder", newFile: true });
+const file = () => row({ id: FILE_ID, path: "/Users/demo/.claude/skills/notes.md", kind: "file", icon: "file", operations: OPERATIONS, newFile: true });
 const unlisted = () => row({ id: "mcp:docs", path: "/Users/demo/.claude.json" });
 const importRow = () => row({ id: IMPORT_ID, path: "/Users/demo/.claude/docs/style.md", kind: "import", icon: "import" });
 
@@ -31,16 +31,13 @@ describe("operationEntries", () => {
     expect(labels(operationEntries(skill()))).toEqual(["-", "Duplicate", "Move…", "Rename…", "Convert to Skill"]);
   });
 
-  it("gives a file the same operations, with New File in Files mode", () => {
-    resetList({ mode: "files" });
-
+  it("gives a file the same operations, with New File where Rust offers it", () => {
     expect(labels(operationEntries(file()))).toEqual(["-", "Duplicate", "Move…", "Rename…", "Convert to Skill", "New File…"]);
   });
 
-  it("gives a folder New File in Files mode only", () => {
-    expect(operationEntries(folder())).toEqual([]);
+  it("gives a folder New File only where Rust offers it", () => {
+    expect(operationEntries({ ...folder(), newFile: false })).toEqual([]);
 
-    resetList({ mode: "files" });
     expect(labels(operationEntries(folder()))).toEqual(["-", "New File…"]);
   });
 
@@ -50,11 +47,10 @@ describe("operationEntries", () => {
     expect(operationEntries(importRow())).toEqual([]);
   });
 
-  it("gives a row Rust lists no operations for nothing, or only New File in Files mode", () => {
+  it("gives a row Rust lists no operations for nothing, or only New File where Rust offers it", () => {
     expect(operationEntries(unlisted())).toEqual([]);
 
-    resetList({ mode: "files" });
-    expect(labels(operationEntries(unlisted()))).toEqual(["-", "New File…"]);
+    expect(labels(operationEntries({ ...unlisted(), newFile: true }))).toEqual(["-", "New File…"]);
   });
 
   it("turns Convert to Skill on only when Rust lists it", () => {

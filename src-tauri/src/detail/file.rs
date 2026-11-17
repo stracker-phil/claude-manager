@@ -9,7 +9,7 @@ use super::{DetailContext, ItemDetail, SourceText, item, markdown, not_found};
 use crate::environment::EnvItem;
 use crate::environment::profiles::tildify;
 use crate::error::AppResult;
-use crate::list::{Icon, Location, NOT_LOADED, import_problem, locations};
+use crate::list::{Icon, Location, file_role, import_problem, locations};
 use crate::scan::{Import, Item, ItemType, Scan};
 
 /// Larger files show a note instead of their text.
@@ -30,11 +30,12 @@ pub fn file_row(context: &DetailContext, id: &str, path: &Path) -> AppResult<Ite
     if location.is_none() && !in_scan(context.scan, path) {
         return Err(not_found(id));
     }
+    let role = file_role(context.environment, context.scan, path, location.as_ref());
     Ok(file_detail(
         context,
         id,
         path,
-        Some(NOT_LOADED.into()),
+        Some(role),
         location.as_ref(),
     ))
 }

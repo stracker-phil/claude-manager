@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import type { Api, AppStatus, EventName, EventPayloads, Operation, Settings, TerminalInfo, UiState } from "../api";
+import type { Api, AppStatus, EventName, EventPayloads, Operation, PaneLayout, PaneWidths, Settings, TerminalInfo, UiState } from "../api";
 import { editForm, fileDiff, noErrors, planView } from "./editing";
 import { environment } from "./environment";
 import { itemDetail } from "./itemDetail";
@@ -10,6 +10,13 @@ import { overview, sessionPreview } from "./overview";
 type Handler = (payload: unknown) => void;
 
 /** The settings a fresh install starts with. */
+/** Rust's default pane widths and limits (`store/ui.rs`). */
+export const PANE_LAYOUT: PaneLayout = {
+  widths: { sidebar: 248, list: 420 },
+  sidebar: { min: 200, max: 360, default: 248 },
+  list: { min: 300, max: 640, default: 420 },
+};
+
 export const DEFAULT_SETTINGS: Settings = { appearance: "default", shortcuts: {}, coreTokens: 16000, terminal: "terminal" };
 
 /** The terminal apps of a Mac that has only Terminal. */
@@ -104,6 +111,8 @@ export function createApiMock(): Api & { emit: <E extends EventName>(event: E, p
     clearHistory: vi.fn().mockResolvedValue(undefined),
     reviewLayout: vi.fn().mockResolvedValue("inline"),
     setReviewLayout: vi.fn().mockResolvedValue(undefined),
+    paneLayout: vi.fn().mockResolvedValue(PANE_LAYOUT),
+    setPaneWidths: vi.fn().mockImplementation(async (widths: PaneWidths) => ({ ...PANE_LAYOUT, widths })),
     setUnsavedChanges: vi.fn().mockResolvedValue(undefined),
     on: vi.fn(async (event: string, handler: Handler) => {
       const handlers = byEvent.get(event) ?? new Set<Handler>();

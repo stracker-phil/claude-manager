@@ -18,8 +18,8 @@ const select = (selected: ListRow | null, mode: "sources" | "files" = "sources")
 const OPERATIONS: Operation[] = ["duplicate", "move", "rename"];
 const skill = () => row({ id: SKILL_ID, path: "/Users/demo/.claude/skills/release-notes/SKILL.md", icon: "skill", operations: OPERATIONS });
 const command = () => row({ id: "command:deploy", path: "/Users/demo/.claude/commands/deploy.md", icon: "command", operations: [...OPERATIONS, "convert"] });
-const file = () => row({ id: FILE_ID, path: "/Users/demo/.claude/skills/notes.md", kind: "file", icon: "file", operations: OPERATIONS });
-const folder = () => row({ id: FOLDER_ID, path: "/Users/demo/.claude/skills", kind: "folder", icon: "folder" });
+const file = () => row({ id: FILE_ID, path: "/Users/demo/.claude/skills/notes.md", kind: "file", icon: "file", operations: OPERATIONS, newFile: true });
+const folder = () => row({ id: FOLDER_ID, path: "/Users/demo/.claude/skills", kind: "folder", icon: "folder", newFile: true });
 const connector = () => row({ id: "import:x", kind: "import", path: null });
 
 const ITEM_OPERATIONS = ["item.duplicate", "item.move", "item.rename"];
@@ -106,8 +106,8 @@ describe("operation commands", () => {
   });
 
   describe("file.new", () => {
-    it("is off outside Files mode", () => {
-      select(file(), "sources");
+    it("is off for a row Rust doesn't offer it on", () => {
+      select({ ...file(), newFile: false }, "files");
 
       expect(enabled("file.new")).toBe(false);
     });

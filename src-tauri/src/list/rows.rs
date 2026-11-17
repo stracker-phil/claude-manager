@@ -4,20 +4,22 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
+use super::files::Location;
+use super::labels::type_icon;
+use super::lines::{Line, item_line, row_text};
+use super::roles::{FileRoles, load_label, load_of};
 use super::{Icon, ListRow, Places, RowKind};
-use crate::cost::{self, Category, ContentKind};
+use crate::cost::{self, Category, ContentKind, format_size};
 use crate::edits::ops::offered;
 use crate::environment::{EnvItem, Environment, ItemState};
-use crate::scan::{Import, ImportState, Item, ItemType, MAX_IMPORT_HOPS, Scan, Source, type_info};
+use crate::scan::{Import, ImportState, Item, MAX_IMPORT_HOPS, Scan, Source, type_info};
 
-/// What a file that no item stands for says.
-pub const NOT_LOADED: &str = "Not loaded automatically; Claude reads it only when pointed to it";
-
-/// The environment's items, looked up by id and by file.
+/// The environment's items, looked up by id and by file, and what the files no item stands for are.
 pub struct RowContext<'a> {
     pub environment: &'a Environment,
     scanned: HashMap<&'a str, &'a Item>,
     by_path: HashMap<&'a Path, Vec<&'a EnvItem>>,
+    roles: FileRoles<'a>,
 }
 
 impl<'a> RowContext<'a> {
@@ -32,6 +34,7 @@ impl<'a> RowContext<'a> {
             environment,
             scanned: scan.by_id(),
             by_path,
+            roles: FileRoles::new(environment, scan),
         }
     }
 
@@ -44,9 +47,20 @@ impl<'a> RowContext<'a> {
         self.environment.items.iter().find(|item| item.id == id)
     }
 
-    /// The item's row, then (for CLAUDE.md files, rules and memory notes) its imports nested below it.
-    pub fn item_rows(&self, item: &EnvItem, with_imports: bool) -> Vec<ListRow> {
-        let mut rows = vec![self.item_row(item)];
+    /// What the item's row says below its name, before the group note takes what rows share.
+    pub fn line(&self, item: &EnvItem) -> Line {
+        item_line(item, self.scanned.get(item.id.as_str()).copied())
+    }
+
+    /// The item's row, then (for CLAUDE.md files, rules and memory notes) its imports nested below it; `shared` is
+    /// the group note, which the row doesn't repeat.
+    pub fn item_rows(
+        &self,
+        item: &EnvItem,
+        with_imports: bool,
+        shared: Option<&str>,
+    ) -> Vec<ListRow> {
+        let mut rows = vec![self.item_row(item, shared)];
         if with_imports && let Some(scanned) = self.scanned.get(item.id.as_str()) {
             let places = Places {
                 item: None,
@@ -62,23 +76,27 @@ impl<'a> RowContext<'a> {
         rows
     }
 
-    pub fn item_row(&self, item: &EnvItem) -> ListRow {
+    pub fn item_row(&self, item: &EnvItem, shared: Option<&str>) -> ListRow {
         let reason = self.reason(item);
+        let line = self.line(item);
         ListRow {
             id: item.id.clone(),
             path: item.path.clone(),
             kind: RowKind::Item,
             icon: type_icon(item.item_type),
             name: item.name.clone(),
-            detail: reason.clone().unwrap_or_else(|| slug_unless_name(item)),
-            depth: 0,
+            detail: slug_unless_name(item),
+            description: row_text(reason.as_deref(), &line, shared),
+            warning: line.warning,
             figure: figure(item.cost.every_session, item.cost.when_used),
             when_used: when_used(item.cost.when_used),
             dimmed: reason.is_some(),
             tooltip: tooltip(&[&item.description, reason.as_deref().unwrap_or("")]),
+            reason,
             places: item_places(item),
             operations: offered(Some(item.item_type)),
             category: cost::category_of(item.item_type),
+            ..ListRow::default()
         }
     }
 
@@ -90,21 +108,23 @@ impl<'a> RowContext<'a> {
         )
     }
 
-    /// A file of the tree: what its items cost, or the note that nothing loads it.
-    pub fn file_row(&self, path: &Path, name: String, depth: u32, location: &str) -> ListRow {
+    /// A file of `location`'s tree: its items' types and what they cost, or what Claude Code does with it.
+    pub fn file_row(&self, path: &Path, name: String, depth: u32, location: &Location) -> ListRow {
         let items = self.items_in(path);
         let id = file_id(path);
         let Some(first) = items.first() else {
-            return unlisted_file_row(path, name, depth, location);
+            return self.unlisted_file_row(path, name, depth, location);
         };
         let (every_session, when_used_sum) = path_cost(self, path);
         let reasons: Vec<String> = items.iter().filter_map(|item| self.reason(item)).collect();
-        let dimmed = reasons.len() == items.len();
+        // Grayed only when none of its items loads; it then says why the first doesn't.
+        let reason = (reasons.len() == items.len()).then(|| reasons[0].clone());
         let mut labels: Vec<&str> = items
             .iter()
             .map(|item| type_info(item.item_type).label)
             .collect();
         labels.dedup();
+        let load = load_of(true, every_session, when_used_sum);
         let descriptions: Vec<&str> = items.iter().map(|item| item.description.as_str()).collect();
         ListRow {
             id: id.clone(),
@@ -112,15 +132,15 @@ impl<'a> RowContext<'a> {
             kind: RowKind::File,
             icon: type_icon(first.item_type),
             name,
-            detail: if dimmed {
-                reasons[0].clone()
-            } else {
-                labels.join(", ")
-            },
+            description: reason
+                .clone()
+                .unwrap_or_else(|| format!("{} · {}", labels.join(", "), load_label(load))),
+            load,
             depth,
             figure: figure(every_session, when_used_sum),
             when_used: when_used(when_used_sum),
-            dimmed,
+            dimmed: reason.is_some(),
+            reason,
             tooltip: tooltip(&[&descriptions.join("\n"), &reasons.join("\n")]),
             places: Places {
                 file: Some(id),
@@ -128,33 +148,42 @@ impl<'a> RowContext<'a> {
             },
             operations: offered(Some(first.item_type)),
             category: cost::category_of(first.item_type),
+            new_file: takes_new_file(path, location),
+            ..ListRow::default()
         }
     }
-}
 
-/// A file no item stands for: no cost, and the note that nothing loads it.
-fn unlisted_file_row(path: &Path, name: String, depth: u32, location: &str) -> ListRow {
-    let id = file_id(path);
-    ListRow {
-        id: id.clone(),
-        path: Some(path.to_path_buf()),
-        kind: RowKind::File,
-        icon: Icon::File,
-        name,
-        detail: NOT_LOADED.into(),
-        depth,
-        figure: String::new(),
-        when_used: None,
-        dimmed: false,
-        tooltip: Some(NOT_LOADED.into()),
-        places: Places {
-            sources: Some(location.into()),
-            files: Some(location.into()),
-            file: Some(id),
-            ..Places::default()
-        },
-        operations: offered(None),
-        category: None,
+    /// A file no item stands for: its size, and what Claude Code does with it.
+    fn unlisted_file_row(
+        &self,
+        path: &Path,
+        name: String,
+        depth: u32,
+        location: &Location,
+    ) -> ListRow {
+        let id = file_id(path);
+        let role = self.roles.of(path, Some(location));
+        ListRow {
+            id: id.clone(),
+            path: Some(path.to_path_buf()),
+            kind: RowKind::File,
+            icon: Icon::File,
+            name,
+            tooltip: Some(role.text.clone()),
+            description: role.text,
+            load: role.load,
+            depth,
+            figure: location.size(path).map(format_size).unwrap_or_default(),
+            places: Places {
+                sources: Some(location.key.clone()),
+                files: Some(location.key.clone()),
+                file: Some(id),
+                ..Places::default()
+            },
+            operations: offered(None),
+            new_file: takes_new_file(path, location),
+            ..ListRow::default()
+        }
     }
 }
 
@@ -176,22 +205,29 @@ pub fn active_cost(item: &EnvItem) -> (u32, u32) {
     }
 }
 
-pub fn folder_row(path: &Path, name: String, depth: u32, files: u32) -> ListRow {
+/// Whether New File… can add a file beside the file at `path`.
+fn takes_new_file(path: &Path, location: &Location) -> bool {
+    path.parent()
+        .is_some_and(|folder| location.takes_new_files(folder))
+}
+
+pub fn folder_row(
+    path: &Path,
+    name: String,
+    depth: u32,
+    files: u32,
+    location: &Location,
+) -> ListRow {
     ListRow {
         id: format!("folder:{}", path.display()),
         path: Some(path.to_path_buf()),
         kind: RowKind::Folder,
         icon: Icon::Folder,
         name,
-        detail: String::new(),
         depth,
         figure: files.to_string(),
-        when_used: None,
-        dimmed: false,
-        tooltip: None,
-        places: Places::default(),
-        operations: Vec::new(),
-        category: None,
+        new_file: location.takes_new_files(path),
+        ..ListRow::default()
     }
 }
 
@@ -278,18 +314,18 @@ fn import_row(nested: &NestedImport, places: &Places, category: Option<Category>
         } else {
             cost::compact(tokens)
         },
-        when_used: None,
         dimmed: problem.is_some(),
         tooltip: tooltip(&[
             &import.path.display().to_string(),
             problem.as_deref().unwrap_or(""),
         ]),
+        reason: problem,
         places: Places {
             file: Some(file_id(&import.path)),
             ..places.clone()
         },
-        operations: Vec::new(),
         category,
+        ..ListRow::default()
     }
 }
 
@@ -345,72 +381,6 @@ fn tooltip(parts: &[&str]) -> Option<String> {
         .filter(|part| !part.is_empty())
         .collect();
     (!text.is_empty()).then(|| text.join("\n"))
-}
-
-pub fn type_icon(item_type: ItemType) -> Icon {
-    match item_type {
-        ItemType::ClaudeMd => Icon::ClaudeMd,
-        ItemType::Rule => Icon::Rule,
-        ItemType::Skill => Icon::Skill,
-        ItemType::Agent => Icon::Agent,
-        ItemType::Command => Icon::Command,
-        ItemType::Hook => Icon::Hook,
-        ItemType::McpServer => Icon::McpServer,
-        ItemType::OutputStyle => Icon::OutputStyle,
-        ItemType::Settings => Icon::Settings,
-        ItemType::MemoryNote => Icon::MemoryNote,
-    }
-}
-
-pub fn source_icon(source: &Source) -> Icon {
-    match source {
-        Source::Managed => Icon::Managed,
-        Source::Synced => Icon::Synced,
-        Source::User => Icon::User,
-        Source::Project => Icon::Project,
-        Source::ProjectLocal => Icon::ProjectLocal,
-        Source::Memory => Icon::Memory,
-        Source::Plugin { .. } => Icon::Plugin,
-        Source::Connectors => Icon::Connectors,
-    }
-}
-
-/// How a type's items load, shared by its rows under the group header.
-pub fn type_note(item_type: ItemType) -> &'static str {
-    match item_type {
-        ItemType::ClaudeMd => "Load every session",
-        ItemType::Rule => "Load every session, or when matching files are read",
-        ItemType::Skill | ItemType::Agent | ItemType::Command => {
-            "Descriptions load every session, the rest when used"
-        }
-        ItemType::Hook => "Run on events; not loaded into context",
-        ItemType::McpServer => "Tool lists load every session",
-        ItemType::OutputStyle => "The chosen style loads every session",
-        ItemType::Settings => "Not loaded into context",
-        ItemType::MemoryNote => "The index loads every session, notes when used",
-    }
-}
-
-/// The Connectors' note while `claude mcp list` hasn't answered.
-pub const CONNECTORS_PENDING: &str = "Checking MCP servers…";
-
-/// What a source is, shared by its rows under the group header.
-pub fn source_note(source: &Source, environment: &Environment) -> String {
-    match source {
-        Source::Managed => "Set by your organization · read-only".into(),
-        Source::Synced => "From your Claude account · read-only".into(),
-        Source::User => environment.profile.display_path.clone(),
-        Source::Project => environment
-            .project
-            .as_ref()
-            .map(|project| project.display_path.clone())
-            .unwrap_or_default(),
-        Source::ProjectLocal => "Only you · not shared".into(),
-        Source::Memory => "Notes Claude keeps for this project".into(),
-        Source::Plugin { .. } => "Plugin · read-only".into(),
-        Source::Connectors if environment.connectors_pending => CONNECTORS_PENDING.into(),
-        Source::Connectors => "From claude mcp list".into(),
-    }
 }
 
 /// `path` relative to `root`; `None` outside it.

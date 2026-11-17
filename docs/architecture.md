@@ -98,8 +98,9 @@ One line per module, added with the code.
 - `list/`: the main window's sidebar groups and list sections for a `ListQuery` (mode, sidebar group, search,
   every-session filter, sort by cost): grouping, the context tree (imports below CLAUDE.md files, rules and memory
   notes), Files mode's locations and folder trees (`files.rs`), counts that follow the filters, the status bar's
-  summary of the selection (`summary.rs`, `selection_summary`); `list_view`,
-  `get_ui_state`, `save_ui_state` ([environment.md](environment.md#the-list)).
+  summary of the selection (`summary.rs`, `selection_summary`), the header (`header.rs`), the rows' second lines
+  (`lines.rs`) and file roles (`roles.rs`); `list_view`, `get_ui_state`, `save_ui_state`, `pane_layout`,
+  `set_pane_widths` ([environment.md](environment.md#the-list)).
 - `detail/`: the detail pane's content for a list row (`for_row`): title, lead, property table, the Markdown body
   as a block tree (`markdown.rs`, `blocks.rs`), readable settings, MCP servers and hooks with secrets masked, imports,
   the raw source, a file's text; `item_detail`, `reveal_in_finder` ([reading.md](reading.md)).
@@ -150,9 +151,11 @@ One line per module, added with the code.
   detail (`SessionPreviewView.tsx`) and its switched-off layers (`state.ts`) ([overview.md](overview.md)).
 - `list/`: the list pane: `state.ts` (the `useList` store: mode, sidebar selection, selected row, filter, sort,
   search, folded folders), `useUiStateSync.ts` (restores and saves `ui.json`), `rows.ts` (pure: folding, the
-  rows ↑↓ move through, the selection after a mode switch, the query), `ItemList.tsx`, `ListRowView.tsx`,
-  `ListStrip.tsx` (search and toggles), `useListKeys.ts` (↑↓, type-to-select), `useCurrentListView.ts`; a row's
-  right-click opens its reading actions.
+  rows ↑↓ move through, the selection after a mode switch, the query), `ItemList.tsx`, `ListRowView.tsx` (two-line
+  rows), `ListStrip.tsx` (the header: title, subtitle, New, Search, the toggles), `LoadDot.tsx` (Files mode's dots and
+  legend), `useListKeys.ts` (↑↓, type-to-select), `useCurrentListView.ts` (the search waits 120ms for the next
+  keystroke, `lib/useDebounced.ts`); a row's right-click opens its reading actions. `shell/PaneSplitter.tsx` and
+  `shell/usePaneLayout.ts`: the sidebar's and the list's drag handles and their widths in `ui.json`.
 - `editing/`: the item editor ([editing.md](editing.md)): `state.ts` (`useEditor`), `actions.ts` (Edit, Cancel,
   Save, Apply, the unsaved-changes questions), `useEditorSync.ts`, `ItemEditor.tsx`, `EditableProperties.tsx`,
   `controls.tsx`, `TokenField.tsx`, `ReviewHost.tsx` (the editor's review).

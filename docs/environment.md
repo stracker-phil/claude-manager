@@ -92,7 +92,7 @@ watched, `lifecycle::open` also scans it again on its own thread (`revalidate`) 
 The read never waits for `claude mcp list`. `Listings` keeps the answers of the last `KEPT_LISTINGS` (8)
 selections, most recently used first, and which selections are being asked for. A scan of a selection with a
 kept answer adds its Connectors at once; without one they are pending (`Environment::connectors_pending`): the
-sidebar lists Connectors with the note "Checking MCP servers…" (`list::rows::CONNECTORS_PENDING`), selecting it
+sidebar lists Connectors with the note "Checking MCP servers…" (`list::labels::CONNECTORS_PENDING`), selecting it
 shows that note instead of "No items here.", and the totals leave the Connectors out. `lifecycle::list_connectors`
 (on start for the restored selection, on every `open` and on Reload) takes a claim (`claim_listing`: none while an
 answer is kept or one is on its way, so at most one ask per selection) and runs
@@ -150,22 +150,41 @@ locations' folders in Files mode and runs it; `list_view` calls that on a blocki
   "Plugins"; Types lists the types of `TYPES` the environment has items of, plus the selected one (the Go
   jumps address types by id, so a hidden type is still reachable); Files lists the locations. Counts follow the
   search and the filter and stay at 0; sorted by cost they show the every-session cost instead.
+- **Header** (`header.rs`): `ListView.title` is the selected group's label, else the All row's ("All Items",
+  "All Locations"); `subtitle` counts the selection's scope before the search and the filter narrow it, so it stays
+  put while typing: "9 of 16 load every session · 5.3k tokens" ("3 items" when only hooks and settings files are
+  in it), "268 files" in Files mode.
 - **Sections** (`sections.rs`): a group's items by the other dimension (Sources → by type, Types → by source),
-  everything by the mode's own; each with a shared note (how the type loads, what the source is). Sorted by cost,
+  everything by the mode's own. A group note shows only when it adds something: what a source is
+  (`labels::section_note`; none for User and Project, whose folders the title bar and Files mode show), and the
+  load text two or more rows without their own description share (`lines::shared_note`), which those rows then
+  leave out. Sorted by cost,
   one flat section, most expensive first, ties by name ignoring case. CLAUDE.md files, rules and memory notes nest their imports below them.
   `nested_imports` walks an item's imports depth first with their row ids (`import_row_id`); the detail pane, the
   overview and the session preview walk them the same way.
 - **Rows** (`rows.rs`): the file or folder it stands for (`path`), the cost `category` (an import's is its parent's,
   a file's its first item's; none for folders, hooks, settings and files nothing loads; the donut's highlight
-  dims by it), name, the slug muted (left out when it repeats the name), one figure (every session; none
-  for what never reaches the context), `whenUsed` for the selected row, and grayed rows with the reason (the
-  winner named for a shadowed item). `places` says which group and row stand for the row in each mode, so the
+  dims by it), name, the slug muted (left out when it repeats the name; sorted by cost the source first), one figure
+  (every session; none for what never reaches the context), `whenUsed` for the selected row, and `dimmed` for rows
+  that don't load. `description` is the second line (`lines.rs`): the reason first (the winner named for a shadowed
+  item), then the description, an MCP connector's status from `claude mcp list` ("claude.ai connector · Connected",
+  "Built-in · Failed to connect · <issue>", `warning` set for a failed one), a settings file's top-level keys (its
+  scan description), or how the type loads ("Loads when Claude works with src/**/*.ts"). Imports and folders have
+  no second line. `reason` (not sent) feeds the command line's reports. `newFile` marks the Files mode file and
+  folder rows New File… can start from (`Location::takes_new_files`: the owner's profile, a project's `.claude` or the
+  memory folder; `edits::ops::new_file` checks again); the list's + button, File → New File… and the row menu follow it. `places` says which group and row stand for the row in each mode, so the
   selection follows a mode switch.
 - **Files** (`files.rs`, reads folders): each source's folder with every file in it that matters: Managed, Synced
   (`skills/synced`, `plugins/synced`), User (the profile's top files, item folders and `hooks/`), Project (`CLAUDE.md`,
   `.mcp.json`, `.claude/` but the local settings), Project (Only You), Memory, each enabled plugin, plus every
-  item's own and extra files. Hidden and dependency folders and `.jsonl` logs are left out. Folders come first;
-  a file no item stands for says "Not loaded automatically; Claude reads it only when pointed to it".
+  item's own and extra files, with each file's size. Hidden and dependency folders and `.jsonl` logs are left out.
+  Folders come first; sorted by cost, every file names its folder. A file row's `load` (`Load::EverySession` / `WhenUsed`, none for neither) is the Files mode
+  dot. An item's file says "Skill · Every session" (its types and how it loads) and shows its tokens; a file no
+  item stands for shows its size and its role (`roles.rs`, `FileRoles`): "Imported by CLAUDE.md · Every session",
+  "Run by the PreToolUse hook" (an active hook's command names it whole, below `~`, `$HOME`, `$CLAUDE_PROJECT_DIR` or
+  `$CLAUDE_PLUGIN_ROOT`), "Part of skill Release notes · read when the skill needs it" (text; ◌) or "· used when
+  the skill runs it", else "Not loaded automatically; Claude reads it only when pointed to it" (`NOT_LOADED`). The
+  detail of such a file says the same (`list::file_role`).
 
 - **Summary** (`summary.rs`, [ADR 0038](adr/0038-the-status-bar-shows-the-selection-and-key-hints.md)): `selection_summary` words the status bar's line. An item:
   its every-session tokens and "+x when used" ("+x in its own context" for an agent), a CLAUDE.md file, rule or

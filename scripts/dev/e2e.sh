@@ -87,8 +87,9 @@ sleep 1
     const modeButton = (label) => '.mode-switch button:nth-child(' + label + ')';
     await toggleTwice('types mode', () => document.querySelector(modeButton(list.getState().mode === 'types' ? 1 : 2)).click(), frame);
     await toggleTwice('files mode', () => document.querySelector(modeButton(list.getState().mode === 'files' ? 1 : 3)).click(), frame);
-    await toggleTwice('every session only', click('.list-toggle:nth-of-type(1)'), frame);
-    await toggleTwice('sort by cost', click('.list-toggle:nth-of-type(2)'), frame);
+    await toggleTwice('every session only', click('.list-pane__strip [aria-label=\"Every Session Only\"]'), frame);
+    await toggleTwice('search', click('.list-pane__strip button[aria-label=\"Search\"]'), frame.filter((part) => part !== 'search'));
+    await toggleTwice('sort by cost', click('.list-pane__strip [aria-label=\"Sort by Cost\"]'), frame);
     await toggleTwice('sidebar group', () => {
       // A selected group goes back to All Items; otherwise the first group is selected.
       const allRow = [...document.querySelectorAll('.sidebar-row')].find((row) => row.textContent.startsWith('All '));

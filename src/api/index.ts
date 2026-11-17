@@ -28,6 +28,8 @@ import type {
   NewFileForm,
   NewFileRequest,
   NewItemForm,
+  PaneLayout,
+  PaneWidths,
   NewItemHint,
   NewItemRequest,
   Operation,
@@ -105,6 +107,7 @@ export type {
   ListRow,
   ListSection,
   ListView,
+  Load,
   MenuCommand,
   MenuShortcut,
   NewFileForm,
@@ -117,6 +120,8 @@ export type {
   OutlineEntry,
   Overview,
   Pair,
+  PaneLayout,
+  PaneWidths,
   PlaceInfo,
   PlaceKind,
   PlaceRef,
@@ -146,6 +151,7 @@ export type {
   TransferRequest,
   TypeChoice,
   UiState,
+  WidthLimits,
   WindowShare,
 } from "./types.gen";
 
@@ -278,6 +284,10 @@ export const api = {
   /** How the review shows a change, as it was left. */
   reviewLayout: () => invoke<ReviewLayout>("review_layout"),
   setReviewLayout: (layout: ReviewLayout) => invoke<void>("set_review_layout", { layout }),
+  /** The sidebar's and the list's widths as they were left, with their limits. */
+  paneLayout: () => invoke<PaneLayout>("pane_layout"),
+  /** Remembers the pane widths; Rust brings each within its limits and returns them as saved. */
+  setPaneWidths: (widths: PaneWidths) => invoke<PaneLayout>("set_pane_widths", { widths }),
   /** The page holds unsaved changes: closing the window or Open Project… asks the page first. */
   setUnsavedChanges: (unsaved: boolean) => invoke<void>("set_unsaved_changes", { unsaved }),
   on: <E extends EventName>(event: E, handler: (payload: EventPayloads[E]) => void): Promise<UnlistenFn> =>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type MouseEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, type MouseEvent } from "react";
 import type { ListRow, ListView } from "../api";
 import { openContextMenu } from "../components/menu";
 import { rowMenu } from "../detail/actions";
@@ -44,6 +44,9 @@ export function ItemList({ view }: { view: ListView | undefined }) {
   const showSelected = useList((s) => s.showSelected);
   const toggleFolded = useList((s) => s.toggleFolded);
   const highlight = useList((s) => s.highlight);
+  const mode = useList((s) => s.mode);
+  const sidebarKind = useList((s) => s.sidebar.kind);
+  const groupKey = useList((s) => (s.sidebar.kind === "group" ? s.sidebar.key : null));
   const list = useRef<HTMLDivElement>(null);
   const shown = useMemo(() => shownSections(view?.sections ?? [], folded), [view, folded]);
   const rows = useMemo(() => selectableRows(shown), [shown]);
@@ -55,6 +58,11 @@ export function ItemList({ view }: { view: ListView | undefined }) {
     if (row.kind !== "folder") select(row);
     openContextMenu(e, [...rowMenu(row), ...operationEntries(row)], row.name);
   };
+
+  // Another mode or group is another list: it starts at the top, then the selected row scrolls into view.
+  useLayoutEffect(() => {
+    list.current?.parentElement?.scrollTo?.({ top: 0 });
+  }, [mode, sidebarKind, groupKey]);
 
   useEffect(() => {
     const row = findRow(view, selected);

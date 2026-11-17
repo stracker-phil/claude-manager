@@ -4,9 +4,8 @@
 
 use super::files::Location;
 use super::filter::Filter;
-use super::rows::{
-    RowContext, active_cost, path_cost, source_icon, source_note, type_icon, type_note,
-};
+use super::labels::{source_icon, source_note, type_icon, type_note};
+use super::rows::{RowContext, active_cost, path_cost};
 use super::{Icon, SidebarGroup, SidebarSection};
 use crate::cost;
 use crate::environment::{EnvItem, Environment};

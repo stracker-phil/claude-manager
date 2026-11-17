@@ -14,6 +14,16 @@ where
     Ok(T::deserialize(value).unwrap_or_default())
 }
 
+/// Like `lenient`, but a value that doesn't parse falls back to `fallback` (a field whose default isn't the type's).
+pub fn lenient_or<'de, D, T>(deserializer: D, fallback: T) -> Result<T, D::Error>
+where
+    D: Deserializer<'de>,
+    T: DeserializeOwned,
+{
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(T::deserialize(value).unwrap_or(fallback))
+}
+
 /// `#[serde(deserialize_with = "lenient_list")]`: the entries that parse; a value that is no list is empty.
 pub fn lenient_list<'de, D, T>(deserializer: D) -> Result<Vec<T>, D::Error>
 where

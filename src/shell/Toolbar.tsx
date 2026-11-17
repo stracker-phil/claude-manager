@@ -1,10 +1,10 @@
 import { ChevronDown, ChevronLeft, ChevronRight, SquareTerminal } from "lucide-react";
 import type { MouseEvent } from "react";
 import { api, type MenuShortcut, type ProfileInfo, type ProjectInfo } from "../api";
-import { bindingLabel } from "../commands/registry";
 import { openMenu, type MenuEntry, type MenuItem } from "../components/menu";
 import { leaveEditing } from "../editing/actions";
 import { GlyphIcon } from "../lib/icons";
+import { shortcutLabel, withKey } from "../lib/withKey";
 import { useHistory } from "../navigation/history";
 import { canGoBack, canGoForward, goBack, goForward } from "../navigation/travel";
 import { OPEN_PROJECT_COMMAND, PROJECTS_SECTION, projectChoices, type ProjectChoice } from "../palette/goTo";
@@ -13,18 +13,6 @@ import { useLaunchUnavailable } from "../queries/useLaunch";
 import { useMenuShortcuts } from "../queries/useMenuShortcuts";
 import { attempt } from "../state/attempt";
 import { openPalette } from "../state/store";
-
-/** The command's current key, as the menus show it. */
-function shortcutLabel(shortcuts: MenuShortcut[] | undefined, command: string): string | undefined {
-  const key = shortcuts?.find((shortcut) => shortcut.command === command)?.key;
-  return key ? bindingLabel(key) : undefined;
-}
-
-/** `label (⌘[)`: a tooltip ends with the command's current key (ADR 0029). */
-function withKey(shortcuts: MenuShortcut[] | undefined, label: string, command: string): string {
-  const key = shortcutLabel(shortcuts, command);
-  return key ? `${label} (${key})` : label;
-}
 
 /** Back and Forward through the window's selections; each turns off rather than going away. */
 function HistoryButtons({ shortcuts }: { shortcuts: MenuShortcut[] | undefined }) {

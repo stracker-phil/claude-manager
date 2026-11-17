@@ -12,6 +12,7 @@ export function row(patch: Partial<ListRow> = {}): ListRow {
     icon: "claudeMd",
     name: "Demo",
     detail: "",
+    description: "",
     depth: 0,
     figure: "",
     whenUsed: null,
@@ -40,6 +41,8 @@ export const SKILL_PATH = "/Users/demo/.claude/skills/release-notes/SKILL.md";
 /** Sources mode: User (an item with an import, a skill with a when-used cost, a shadowed rule) and Project. */
 export function listView(patch: Partial<ListView> = {}): ListView {
   return {
+    title: "All Items",
+    subtitle: "3 of 5 load every session · 1.1k tokens",
     all: { key: "all", label: "All Items", icon: "all", count: 5, countLabel: "5", tooltip: null },
     sidebar: [
       {
@@ -121,8 +124,8 @@ export function filesView(patch: Partial<ListView> = {}): ListView {
         key: "user",
         title: "User",
         rows: [
-          row({ id: FOLDER_ID, path: FOLDER_PATH, kind: "folder", icon: "folder", name: "skills", figure: "1", places: NO_PLACES }),
-          row({ id: FILE_ID, path: "/Users/demo/.claude/skills/notes.md", kind: "file", icon: "file", name: "notes.md", depth: 1, detail: "Not loaded", places: { ...NO_PLACES, file: FILE_ID } }),
+          row({ id: FOLDER_ID, path: FOLDER_PATH, kind: "folder", icon: "folder", name: "skills", figure: "1", newFile: true, places: NO_PLACES }),
+          row({ id: FILE_ID, path: "/Users/demo/.claude/skills/notes.md", kind: "file", icon: "file", name: "notes.md", depth: 1, detail: "Not loaded", newFile: true, places: { ...NO_PLACES, file: FILE_ID } }),
           row({ id: "file:/Users/demo/.claude/CLAUDE.md", path: CLAUDE_MD_PATH, kind: "file", icon: "file", name: "CLAUDE.md", figure: "≈ 420", places: { ...NO_PLACES, file: "file:/Users/demo/.claude/CLAUDE.md" } }),
         ],
       }),

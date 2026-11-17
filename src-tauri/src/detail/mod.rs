@@ -175,7 +175,7 @@ mod tests {
     use crate::environment::session::EnvironmentState;
     use crate::environment::{EnvItem, ItemState, ProfileInfo};
     use crate::error::ErrorKind;
-    use crate::list::{NOT_LOADED, file_id};
+    use crate::list::file_id;
     use crate::scan::{Field, Import, ImportState, Item, ItemType, Source};
     use crate::test_support::demo::{DemoWorld, seed};
     use crate::test_support::listed_environment;
@@ -1433,14 +1433,17 @@ mod tests {
     }
 
     #[test]
-    fn a_file_no_item_stands_for_says_nothing_loads_it_and_renders_markdown_with_its_source() {
+    fn a_file_no_item_stands_for_says_who_imports_it_and_renders_markdown_with_its_source() {
         let demo = demo(Project::None);
         let file = demo.profile().join("notes/writing-style.md");
         let text = read(&file);
 
         let detail = demo.detail(&file_id(&file));
 
-        assert_eq!(detail.state_note.as_deref(), Some(NOT_LOADED));
+        assert_eq!(
+            detail.state_note.as_deref(),
+            Some("Imported by CLAUDE.md · Every session")
+        );
         assert_eq!(
             (
                 detail.title.as_str(),
@@ -1494,7 +1497,10 @@ mod tests {
             }]
         );
         assert_eq!(detail.source, None);
-        assert_eq!(detail.state_note.as_deref(), Some(NOT_LOADED));
+        assert_eq!(
+            detail.state_note.as_deref(),
+            Some("Part of skill Release notes · used when the skill runs it")
+        );
         assert_eq!(detail.outline, Vec::<OutlineEntry>::new());
     }
 
@@ -1556,7 +1562,10 @@ mod tests {
         let detail = demo.detail(&id);
 
         assert_eq!(detail.notice.as_deref(), Some("The file is missing."));
-        assert_eq!(detail.state_note.as_deref(), Some(NOT_LOADED));
+        assert_eq!(
+            detail.state_note.as_deref(),
+            Some("Part of skill Release notes · used when the skill runs it")
+        );
         assert_eq!(detail.body, Vec::<Block>::new());
     }
 
@@ -1569,7 +1578,10 @@ mod tests {
 
         assert_eq!(detail.notice.as_deref(), Some("Not a text file."));
         assert_eq!(detail.body, Vec::<Block>::new());
-        assert_eq!(detail.state_note.as_deref(), Some(NOT_LOADED));
+        assert_eq!(
+            detail.state_note.as_deref(),
+            Some("Part of skill Release notes · used when the skill runs it")
+        );
     }
 
     #[test]

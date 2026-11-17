@@ -2,7 +2,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
@@ -10,6 +10,7 @@ import { api } from "../api";
 import { resetList } from "../list/state";
 import { createQueryClient } from "../queries/queryClient";
 import { resetStore, useStore } from "../state/store";
+import { PANE_LAYOUT } from "../test/apiMock";
 import { listView } from "../test/listView";
 import { Shell } from "./Shell";
 
@@ -26,6 +27,7 @@ const renderShell = (props: ComponentProps<typeof Shell> = {}) =>
 beforeEach(() => {
   vi.clearAllMocks();
   mocked.listView.mockResolvedValue(listView());
+  mocked.paneLayout.mockResolvedValue(PANE_LAYOUT);
   resetStore();
   resetList({ restored: true });
 });
@@ -41,10 +43,13 @@ describe("Shell", () => {
     expect(screen.getByRole("contentinfo", { name: "Status" })).toBeInTheDocument();
   });
 
-  it("gives the list pane its search, toggles and item list", () => {
+  it("gives the list pane its search, toggles and item list", async () => {
     renderShell();
 
     const items = screen.getByRole("region", { name: "Items" });
+    expect(items).toContainElement(screen.getByRole("button", { name: "Search" }));
+    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Search" }));
     expect(items).toContainElement(screen.getByRole("searchbox", { name: "Search" }));
     expect(items).toContainElement(screen.getByRole("button", { name: "Every Session Only" }));
     expect(items).toContainElement(screen.getByRole("button", { name: "Sort by Cost" }));
@@ -103,6 +108,7 @@ describe("Shell", () => {
     renderShell();
     await screen.findByRole("option", { name: "CLAUDE.md" });
 
+    await userEvent.click(screen.getByRole("button", { name: "Search" }));
     await userEvent.type(screen.getByRole("searchbox", { name: "Search" }), "style");
 
     await vi.waitFor(() => expect(mocked.listView).toHaveBeenLastCalledWith({ mode: "sources", group: null, search: "style", everySessionOnly: false, sortByCost: false }));
@@ -154,5 +160,88 @@ describe("Shell", () => {
 
     act(() => useStore.getState().toggleSidebar());
     expect(sidebar()).toBeInTheDocument();
+  });
+
+  it("shows the selection's title and subtitle above the list", async () => {
+    renderShell();
+
+    const items = screen.getByRole("region", { name: "Items" });
+    expect(await within(items).findByText("3 of 5 load every session · 1.1k tokens")).toBeInTheDocument();
+    expect(within(items).getByText("All Items")).toBeInTheDocument();
+  });
+
+  describe("load legend", () => {
+    it("shows what the dots mean in Files mode", () => {
+      resetList({ restored: true, mode: "files" });
+
+      renderShell();
+
+      expect(screen.getByLabelText("Legend")).toBeInTheDocument();
+    });
+
+    it.each(["sources", "types"] as const)("is left out in %s mode", (mode) => {
+      resetList({ restored: true, mode });
+
+      renderShell();
+
+      expect(screen.queryByLabelText("Legend")).not.toBeInTheDocument();
+    });
+  });
+
+  describe("pane widths", () => {
+    const shell = () => sidebar()!.parentElement!;
+    const clientWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientWidth");
+
+    beforeEach(() => {
+      Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get: () => 1400 });
+      HTMLElement.prototype.setPointerCapture = () => {};
+    });
+
+    afterEach(() => {
+      if (clientWidth) Object.defineProperty(HTMLElement.prototype, "clientWidth", clientWidth);
+      else Reflect.deleteProperty(HTMLElement.prototype, "clientWidth");
+    });
+
+    it("sizes the sidebar and the list from the saved widths", async () => {
+      mocked.paneLayout.mockResolvedValue({ ...PANE_LAYOUT, widths: { sidebar: 230, list: 500 } });
+
+      renderShell();
+
+      await screen.findByRole("separator", { name: "List Width" });
+      expect(shell().style.getPropertyValue("--sidebar-width")).toBe("230px");
+      expect(shell().style.getPropertyValue("--list-width")).toBe("500px");
+    });
+
+    it("widens the list by dragging its edge and saves both widths", async () => {
+      renderShell();
+      const handle = await screen.findByRole("separator", { name: "List Width" });
+
+      await userEvent.pointer([
+        { keys: "[MouseLeft>]", target: handle, coords: { clientX: 700 } },
+        { coords: { clientX: 760 } },
+        { keys: "[/MouseLeft]" },
+      ]);
+
+      expect(mocked.setPaneWidths).toHaveBeenCalledWith({ sidebar: 248, list: 480 });
+      await vi.waitFor(() => expect(screen.getByRole("separator", { name: "List Width" })).toHaveAttribute("aria-valuenow", "480"));
+    });
+
+    it("puts the default sidebar width back on a double-click of its edge", async () => {
+      mocked.paneLayout.mockResolvedValue({ ...PANE_LAYOUT, widths: { sidebar: 330, list: 420 } });
+      renderShell();
+
+      await userEvent.dblClick(await screen.findByRole("separator", { name: "Sidebar Width" }));
+
+      expect(mocked.setPaneWidths).toHaveBeenCalledWith({ sidebar: 248, list: 420 });
+    });
+
+    it("has no sidebar edge while the sidebar is hidden", async () => {
+      resetStore({ sidebarHidden: true });
+
+      renderShell();
+
+      expect(await screen.findByRole("separator", { name: "List Width" })).toBeInTheDocument();
+      expect(screen.queryByRole("separator", { name: "Sidebar Width" })).not.toBeInTheDocument();
+    });
   });
 });

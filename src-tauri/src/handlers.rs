@@ -48,6 +48,8 @@ pub fn handlers() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         list::save_ui_state,
         list::review_layout,
         list::set_review_layout,
+        list::pane_layout,
+        list::set_pane_widths,
         detail::item_detail,
         detail::reveal_in_finder,
         edits::item_draft,

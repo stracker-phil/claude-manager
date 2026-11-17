@@ -6,9 +6,9 @@ use std::path::{Path, PathBuf};
 
 use super::files::Location;
 use super::filter::Filter;
-use super::rows::{
-    RowContext, active_cost, file_name, folder_row, path_cost, relative, source_note, type_note,
-};
+use super::labels::section_note;
+use super::lines::shared_note;
+use super::rows::{RowContext, active_cost, file_name, folder_row, path_cost, relative};
 use super::{ListQuery, ListRow, ListSection};
 use crate::environment::EnvItem;
 use crate::environment::profiles::tildify;
@@ -19,16 +19,11 @@ const COST_SECTION: &str = "cost";
 
 /// Sources or Types mode.
 pub fn item_sections(context: &RowContext, filter: &Filter, query: &ListQuery) -> Vec<ListSection> {
-    let in_group = |item: &EnvItem| match (&query.group, query.mode) {
-        (None, _) => true,
-        (Some(key), SidebarMode::Types) => type_info(item.item_type).id == key,
-        (Some(key), _) => item.source.key() == *key,
-    };
     let items: Vec<&EnvItem> = context
         .environment
         .items
         .iter()
-        .filter(|item| in_group(item) && filter.item(item))
+        .filter(|item| in_group(item, query.mode, query.group.as_deref()) && filter.item(item))
         .collect();
     if query.sort_by_cost {
         vec![flat(cost_rows(context, items))]
@@ -36,6 +31,15 @@ pub fn item_sections(context: &RowContext, filter: &Filter, query: &ListQuery) -
         by_type(context, &items)
     } else {
         by_source(context, &items)
+    }
+}
+
+/// Whether the sidebar group `group` (everything for `None`) of `mode` holds `item`.
+pub fn in_group(item: &EnvItem, mode: SidebarMode, group: Option<&str>) -> bool {
+    match (group, mode) {
+        (None, _) => true,
+        (Some(key), SidebarMode::Types) => type_info(item.item_type).id == key,
+        (Some(key), _) => item.source.key() == key,
     }
 }
 
@@ -56,7 +60,7 @@ fn cost_rows(context: &RowContext, mut items: Vec<&EnvItem>) -> Vec<ListRow> {
     items
         .iter()
         .map(|item| {
-            let mut row = context.item_row(item);
+            let mut row = context.item_row(item, None);
             row.detail = match row.detail.as_str() {
                 "" => item.source_label.clone(),
                 detail => format!("{} · {detail}", item.source_label),
@@ -76,12 +80,13 @@ fn by_type(context: &RowContext, items: &[&EnvItem]) -> Vec<ListSection> {
                 .copied()
                 .filter(|item| item.item_type == info.item_type)
                 .collect();
+            let (note, rows) = noted_rows(context, &of_type, None);
             section(
                 info.id.into(),
                 info.plural.into(),
-                type_note(info.item_type).into(),
+                note,
                 of_type.len(),
-                item_rows(context, &of_type),
+                rows,
             )
         })
         .collect()
@@ -103,22 +108,34 @@ fn by_source(context: &RowContext, items: &[&EnvItem]) -> Vec<ListSection> {
                 .copied()
                 .filter(|item| item.source == *source)
                 .collect();
-            section(
-                source.key(),
-                source.label(),
-                source_note(source, context.environment),
-                of_source.len(),
-                item_rows(context, &of_source),
-            )
+            let (note, rows) = noted_rows(
+                context,
+                &of_source,
+                section_note(source, context.environment),
+            );
+            section(source.key(), source.label(), note, of_source.len(), rows)
         })
         .collect()
 }
 
-fn item_rows(context: &RowContext, items: &[&EnvItem]) -> Vec<ListRow> {
-    items
+/// The group's note (`own`, then what two or more of its rows share) and its rows, which leave the shared text out.
+fn noted_rows(
+    context: &RowContext,
+    items: &[&EnvItem],
+    own: Option<String>,
+) -> (String, Vec<ListRow>) {
+    let lines: Vec<_> = items.iter().map(|item| context.line(item)).collect();
+    let shared = shared_note(&lines);
+    let rows = items
         .iter()
-        .flat_map(|item| context.item_rows(item, nests_imports(item.item_type)))
-        .collect()
+        .flat_map(|item| context.item_rows(item, nests_imports(item.item_type), shared.as_deref()))
+        .collect();
+    let note = [own, shared]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join(" · ");
+    (note, rows)
 }
 
 /// The context tree: CLAUDE.md files, rules and memory notes show what they import below them.
@@ -154,10 +171,9 @@ pub fn file_sections(
         let rows = files
             .into_iter()
             .map(|(location, path, _)| {
-                let mut row = context.file_row(path, file_name(path), 0, &location.key);
-                if context.items_in(path).is_empty() {
-                    row.detail = folder_text(&location.home, path);
-                }
+                // Without the tree, the folder tells two files of the same name apart.
+                let mut row = context.file_row(path, file_name(path), 0, location);
+                row.detail = folder_text(&location.home, path);
                 row
             })
             .collect();
@@ -223,7 +239,7 @@ fn tree_rows(context: &RowContext, location: &Location, files: &[&PathBuf]) -> V
     }
     let mut rows: Vec<ListRow> = outside
         .into_iter()
-        .map(|path| context.file_row(path, tildify(&location.home, path), 0, &location.key))
+        .map(|path| context.file_row(path, tildify(&location.home, path), 0, location))
         .collect();
     push_folder(context, location, &tree, &location.root, 0, &mut rows);
     rows
@@ -247,11 +263,12 @@ fn push_folder(
             file_name(&sub_dir),
             depth,
             sub.file_count(),
+            location,
         ));
         push_folder(context, location, sub, &sub_dir, depth + 1, rows);
     }
     for path in folder.files.values() {
-        rows.push(context.file_row(path, file_name(path), depth, &location.key));
+        rows.push(context.file_row(path, file_name(path), depth, location));
     }
 }
 

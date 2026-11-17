@@ -1,5 +1,5 @@
 //! `ui.json`: how the main window was left (sidebar shown or hidden, its mode and selection, the selected row, the
-//! list's filter and sort), restored on the next start. A field of the wrong shape loads as its default (ADR 0013).
+//! list's filter and sort, the pane widths), restored on the next start. A field of the wrong shape loads as its default (ADR 0013).
 
 use std::path::Path;
 
@@ -8,6 +8,7 @@ use ts_rs::TS;
 
 use super::json_store::JsonStore;
 use super::lenient::lenient;
+use super::panes::{PaneLayout, PaneWidths};
 use crate::error::AppResult;
 
 const UI_FILE: &str = "ui.json";
@@ -70,7 +71,7 @@ pub struct UiState {
     pub sort_by_cost: bool,
 }
 
-/// `ui.json`: the main window's state as the page saves it, and the review's layout beside it.
+/// `ui.json`: the main window's state as the page saves it, and the review's layout and the pane widths beside it.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
 #[serde(rename_all = "camelCase", default)]
 struct UiFile {
@@ -78,6 +79,8 @@ struct UiFile {
     state: UiState,
     #[serde(deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
     review_layout: Option<ReviewLayout>,
+    #[serde(deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
+    pane_widths: Option<PaneWidths>,
 }
 
 pub struct UiStore {
@@ -107,6 +110,22 @@ impl UiStore {
     pub fn review_layout(&self) -> ReviewLayout {
         self.store
             .read(|file| file.review_layout.unwrap_or_default())
+    }
+
+    /// The pane widths as they were left (within their limits), with the limits.
+    pub fn pane_layout(&self) -> PaneLayout {
+        PaneLayout::new(self.store.read(|file| file.pane_widths.unwrap_or_default()))
+    }
+
+    /// Saves the pane widths, each brought within its limits; the layout as saved.
+    pub fn set_pane_widths(&self, widths: PaneWidths) -> AppResult<PaneLayout> {
+        let layout = PaneLayout::new(widths);
+        self.store.update(|file| {
+            let changed = file.pane_widths != Some(layout.widths);
+            file.pane_widths = Some(layout.widths);
+            changed
+        })?;
+        Ok(layout)
     }
 
     /// Saves the review's layout; whether it changed.
@@ -472,5 +491,152 @@ mod tests {
                 "sortByCost": false
             })
         );
+    }
+
+    fn widths(sidebar: u32, list: u32) -> PaneWidths {
+        PaneWidths { sidebar, list }
+    }
+
+    #[test]
+    fn the_panes_start_at_their_default_widths_with_their_limits() {
+        let dir = temp_config_dir();
+
+        let layout = UiStore::open(dir.path()).pane_layout();
+
+        assert_eq!(layout.widths, widths(248, 420));
+        assert_eq!(
+            serde_json::to_value(layout).unwrap(),
+            serde_json::json!({
+                "widths": { "sidebar": 248, "list": 420 },
+                "sidebar": { "min": 200, "max": 360, "default": 248 },
+                "list": { "min": 300, "max": 640, "default": 420 },
+            })
+        );
+        assert!(!dir.path().join("ui.json").exists());
+    }
+
+    #[test]
+    fn setting_the_pane_widths_clamps_them_and_returns_what_was_saved() {
+        for (asked, expected) in [
+            (widths(300, 500), widths(300, 500)),
+            (widths(10, 10), widths(200, 300)),
+            (widths(5_000, 5_000), widths(360, 640)),
+            (widths(200, 640), widths(200, 640)),
+        ] {
+            let dir = temp_config_dir();
+            let store = UiStore::open(dir.path());
+
+            let layout = store.set_pane_widths(asked).unwrap();
+
+            assert_eq!(layout.widths, expected, "{asked:?}");
+            assert_eq!(store.pane_layout(), layout, "{asked:?}");
+        }
+    }
+
+    #[test]
+    fn pane_widths_persist_across_a_reopen_under_pane_widths() {
+        let dir = temp_config_dir();
+        UiStore::open(dir.path())
+            .set_pane_widths(widths(300, 500))
+            .unwrap();
+
+        assert_eq!(
+            UiStore::open(dir.path()).pane_layout().widths,
+            widths(300, 500)
+        );
+        assert_eq!(
+            saved_file(dir.path())["paneWidths"],
+            serde_json::json!({ "sidebar": 300, "list": 500 })
+        );
+    }
+
+    #[test]
+    fn a_file_without_pane_widths_loads_the_defaults_and_keeps_its_state() {
+        let dir = temp_config_dir();
+        fs::write(
+            dir.path().join("ui.json"),
+            r#"{"sidebarHidden":true,"sidebarMode":"files"}"#,
+        )
+        .unwrap();
+        let store = UiStore::open(dir.path());
+
+        assert_eq!(store.pane_layout().widths, widths(248, 420));
+        assert!(store.get().sidebar_hidden);
+    }
+
+    #[test]
+    fn pane_widths_of_the_wrong_shape_load_as_the_defaults_and_the_state_stays() {
+        let dir = temp_config_dir();
+
+        for bad in [r#""wide""#, "7", "null", "true"] {
+            fs::write(
+                dir.path().join("ui.json"),
+                format!(r#"{{"sidebarHidden":true,"paneWidths":{bad}}}"#),
+            )
+            .unwrap();
+
+            let store = UiStore::open(dir.path());
+
+            assert_eq!(store.pane_layout().widths, widths(248, 420), "{bad}");
+            assert!(store.get().sidebar_hidden, "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_pane_width_of_the_wrong_shape_loads_as_its_default_and_the_other_stays() {
+        let dir = temp_config_dir();
+        fs::write(
+            dir.path().join("ui.json"),
+            r#"{"paneWidths":{"sidebar":"wide","list":500}}"#,
+        )
+        .unwrap();
+
+        assert_eq!(
+            UiStore::open(dir.path()).pane_layout().widths,
+            widths(248, 500)
+        );
+    }
+
+    #[test]
+    fn saved_widths_outside_the_limits_read_back_within_them() {
+        let dir = temp_config_dir();
+        fs::write(
+            dir.path().join("ui.json"),
+            r#"{"paneWidths":{"sidebar":1,"list":9999}}"#,
+        )
+        .unwrap();
+
+        assert_eq!(
+            UiStore::open(dir.path()).pane_layout().widths,
+            widths(200, 640)
+        );
+    }
+
+    #[test]
+    fn setting_the_pane_widths_leaves_the_other_fields_unchanged() {
+        let dir = temp_config_dir();
+        let store = UiStore::open(dir.path());
+        let saved = UiState {
+            sidebar_mode: SidebarMode::Files,
+            selected: Some("file:/demo/a.md".into()),
+            sort_by_cost: true,
+            ..UiState::default()
+        };
+        store.update(|ui| *ui = saved.clone()).unwrap();
+        store.set_review_layout(ReviewLayout::SideBySide).unwrap();
+
+        store.set_pane_widths(widths(300, 500)).unwrap();
+        store.update(|ui| ui.sidebar_hidden = true).unwrap();
+
+        let reopened = UiStore::open(dir.path());
+        assert_eq!(
+            reopened.get(),
+            UiState {
+                sidebar_hidden: true,
+                ..saved
+            }
+        );
+        assert_eq!(reopened.review_layout(), ReviewLayout::SideBySide);
+        assert_eq!(reopened.pane_layout().widths, widths(300, 500));
     }
 }

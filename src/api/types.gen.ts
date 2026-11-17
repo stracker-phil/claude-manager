@@ -637,9 +637,26 @@ id: string,
  */
 path: string | null, kind: RowKind, icon: Icon, name: string, 
 /**
- * The muted text after the name: the slug, why the row is grayed, or what a file is.
+ * The muted text after the name: the slug (sorted by cost, the source first), a flat file's folder, or what an
+ * import is.
  */
 detail: string, 
+/**
+ * The second line: why it is grayed, then its description, status, keys, load or role (`lines.rs`, `roles.rs`).
+ */
+description: string, 
+/**
+ * The second line reads as a warning: a connector that failed to connect.
+ */
+warning?: boolean, 
+/**
+ * Files mode: whether the file puts tokens into every session or only when used; none for neither.
+ */
+load?: Load, 
+/**
+ * Files mode: New File… can start here (a folder or file of yours, in a folder Claude Code reads).
+ */
+newFile?: boolean, 
 /**
  * Nesting below the section (imports, folders).
  */
@@ -680,6 +697,14 @@ note: string | null, count: number, rows: Array<ListRow>, };
  */
 export type ListView = { 
 /**
+ * The list header's title: the sidebar selection's name ("All Items", "Skills", "All Locations").
+ */
+title: string, 
+/**
+ * What the selection holds: "9 of 16 load every session · 5.3k tokens", "12 items", "268 files".
+ */
+subtitle: string, 
+/**
  * All Items (All Locations in Files mode): the row above the groups, counting everything they count.
  */
 all: SidebarGroup, sidebar: Array<SidebarSection>, sections: Array<ListSection>, 
@@ -687,6 +712,11 @@ all: SidebarGroup, sidebar: Array<SidebarSection>, sections: Array<ListSection>,
  * Set when no row shows: why, and which narrowing to clear.
  */
 empty: EmptyList | null, };
+
+/**
+ * When a file's content reaches the context: the Files mode dot.
+ */
+export type Load = "everySession" | "whenUsed";
 
 export type MenuCommand = { 
 /**
@@ -799,6 +829,16 @@ export type Pair = { key: string, value: string,
  * The value is a secret and shows as `MASK`.
  */
 masked: boolean, };
+
+/**
+ * The pane widths with their limits, for the drag handles.
+ */
+export type PaneLayout = { widths: PaneWidths, sidebar: WidthLimits, list: WidthLimits, };
+
+/**
+ * The sidebar's and the list's widths in points, as dragged; the detail takes the rest.
+ */
+export type PaneWidths = { sidebar: number, list: number, };
 
 /**
  * A place as pickers show it.
@@ -1145,6 +1185,11 @@ everySessionOnly: boolean,
  * The list is one flat list, most expensive first.
  */
 sortByCost: boolean, };
+
+/**
+ * How narrow and wide a pane may be dragged, and the width a double-click on its edge resets it to.
+ */
+export type WidthLimits = { min: number, max: number, default: number, };
 
 /**
  * How much of one context window a new session fills, by category.
