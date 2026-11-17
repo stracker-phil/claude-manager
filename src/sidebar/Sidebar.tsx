@@ -3,6 +3,8 @@ import { LayoutDashboard, ListStart } from "lucide-react";
 import type { ListView, SidebarGroup, SidebarMode, SidebarSelection } from "../api";
 import { GlyphIcon } from "../lib/icons";
 import { useList } from "../list/state";
+import { groupTerm, tooltip } from "../navigation/glossary";
+import { useGlossary } from "../queries/useNavigation";
 
 const MODES: { mode: SidebarMode; label: string }[] = [
   { mode: "sources", label: "Sources" },
@@ -54,13 +56,16 @@ function ModeSwitch() {
 }
 
 function GroupRow({ group }: { group: SidebarGroup }) {
+  const mode = useList((s) => s.mode);
+  const define = useGlossary();
+  const term = groupTerm(mode, group.key);
   return (
     <SidebarRow
       selection={{ kind: "group", key: group.key }}
       icon={<GlyphIcon icon={group.icon} />}
       label={group.label}
       count={group.countLabel}
-      tooltip={group.tooltip}
+      tooltip={tooltip(group.tooltip, term && define(term))}
     />
   );
 }
@@ -68,11 +73,12 @@ function GroupRow({ group }: { group: SidebarGroup }) {
 /** The environment overview and session preview, the mode switch and the mode's groups with their counts
  *  (docs/ux.md → Main window). Until the first list arrives the groups are left out, the rest stays. */
 export function Sidebar({ view }: { view: ListView | undefined }) {
+  const define = useGlossary();
   return (
     <div className="sidebar-content">
       <div className="sidebar-section">
-        <SidebarRow selection={{ kind: "environment" }} icon={<LayoutDashboard size={16} aria-hidden />} label="Environment" />
-        <SidebarRow selection={{ kind: "sessionPreview" }} icon={<ListStart size={16} aria-hidden />} label="Session Preview" />
+        <SidebarRow selection={{ kind: "environment" }} icon={<LayoutDashboard size={16} aria-hidden />} label="Environment" tooltip={define("environment")} />
+        <SidebarRow selection={{ kind: "sessionPreview" }} icon={<ListStart size={16} aria-hidden />} label="Session Preview" tooltip={define("session-preview")} />
       </div>
       <ModeSwitch />
       {view?.sidebar.map((section) => (

@@ -34,7 +34,9 @@ export interface Store {
 
   /** The command palette (⌘K) is open. */
   paletteOpen: boolean;
-  setPaletteOpen: (open: boolean) => void;
+  /** What the palette's field starts with: a prefix such as `@` for Go To (⌘P) or `:` for the projects (⌃⌘P). */
+  paletteText: string;
+  setPaletteOpen: (open: boolean, text?: string) => void;
 
   toasts: Toast[];
   toast: (kind: Toast["kind"], message: string, action?: ToastAction) => void;
@@ -53,7 +55,8 @@ export const useStore = create<Store>()((set, get) => ({
   toggleSidebar: () => set((s) => ({ sidebarHidden: !s.sidebarHidden })),
 
   paletteOpen: false,
-  setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
+  paletteText: "",
+  setPaletteOpen: (paletteOpen, paletteText = "") => set({ paletteOpen, paletteText }),
 
   toasts: [],
   toast(kind, message, action) {
@@ -89,4 +92,9 @@ const initialState = useStore.getState();
 /** Restores the initial state, then applies `patch`; for tests. */
 export function resetStore(patch: Partial<Store> = {}) {
   useStore.setState({ ...initialState, ...patch }, true);
+}
+
+/** Opens the palette with `text` typed, such as a prefix (`@`, `:`). */
+export function openPalette(text = "") {
+  useStore.getState().setPaletteOpen(true, text);
 }

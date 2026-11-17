@@ -1,4 +1,4 @@
-import { api, type MenuCommand } from "../api";
+import { api, type Icon, type MenuCommand } from "../api";
 import { getCommand } from "../commands/registry";
 import { settingsPages, type SettingsPage } from "../registry/settingsPages";
 import { attempt } from "../state/attempt";
@@ -15,6 +15,14 @@ export interface PaletteCommand {
   binding?: string;
   /** A Settings page rather than a menu command; `>` leaves these out. */
   settings?: boolean;
+  /** The icon Rust names for an item; commands show the command icon. */
+  glyph?: Icon;
+  /** Muted after the label: an item's slug, a project's folder. */
+  note?: string;
+  /** At the right instead of the section: an item's type and source. */
+  meta?: string;
+  /** The current choice, such as the open project. */
+  checked?: boolean;
   run: () => void;
 }
 

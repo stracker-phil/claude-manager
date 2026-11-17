@@ -1,17 +1,35 @@
-import { render, screen } from "@testing-library/react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
+
+import { api, type ListView } from "../api";
 import { resetList, useList } from "../list/state";
+import { createQueryClient } from "../queries/queryClient";
+import { glossaryEntry } from "../test/goTo";
 import { listView } from "../test/listView";
 import { Sidebar } from "./Sidebar";
 
+const mocked = vi.mocked(api, true);
 const group = (label: string) => screen.getByRole("button", { name: new RegExp(`^${label}`) });
 
-beforeEach(() => resetList());
+const renderSidebar = (view: ListView | null = listView()) =>
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <Sidebar view={view ?? undefined} />
+    </QueryClientProvider>,
+  );
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  resetList();
+});
 
 describe("Sidebar", () => {
   it("lists the mode's groups with their counts", () => {
-    render(<Sidebar view={listView()} />);
+    renderSidebar();
 
     expect(group("User")).toHaveTextContent("4");
     expect(group("Project")).toHaveTextContent("1");
@@ -19,7 +37,7 @@ describe("Sidebar", () => {
   });
 
   it("puts the plugin groups under a Plugins caption", () => {
-    render(<Sidebar view={listView()} />);
+    renderSidebar();
 
     const plugins = screen.getByRole("group", { name: "Plugins" });
     expect(plugins).toHaveTextContent("Plugins");
@@ -27,13 +45,13 @@ describe("Sidebar", () => {
   });
 
   it("shows no caption when no section has a title", () => {
-    render(<Sidebar view={listView({ sidebar: [{ title: null, groups: listView().sidebar[0].groups }] })} />);
+    renderSidebar(listView({ sidebar: [{ title: null, groups: listView().sidebar[0].groups }] }));
 
     expect(screen.queryByRole("group", { name: "Plugins" })).not.toBeInTheDocument();
   });
 
   it("keeps the environment, session preview and mode switch before the list has arrived", () => {
-    render(<Sidebar view={undefined} />);
+    renderSidebar(null);
 
     expect(group("Environment")).toBeInTheDocument();
     expect(group("Session Preview")).toBeInTheDocument();
@@ -42,7 +60,7 @@ describe("Sidebar", () => {
   });
 
   it("marks the group that is clicked as current", async () => {
-    render(<Sidebar view={listView()} />);
+    renderSidebar();
 
     await userEvent.click(group("Project"));
 
@@ -52,7 +70,7 @@ describe("Sidebar", () => {
 
   it("clears the selection when Environment is clicked", async () => {
     resetList({ sidebar: { kind: "group", key: "user" }, selected: "claude-md:user" });
-    render(<Sidebar view={listView()} />);
+    renderSidebar();
 
     await userEvent.click(group("Environment"));
 
@@ -62,7 +80,7 @@ describe("Sidebar", () => {
   });
 
   it("selects the session preview", async () => {
-    render(<Sidebar view={listView()} />);
+    renderSidebar();
 
     await userEvent.click(group("Session Preview"));
 
@@ -70,12 +88,58 @@ describe("Sidebar", () => {
   });
 
   it("shows the current mode as pressed and switches mode on click", async () => {
-    render(<Sidebar view={listView()} />);
+    renderSidebar();
     expect(screen.getByRole("button", { name: "Sources" })).toHaveAttribute("aria-pressed", "true");
 
     await userEvent.click(screen.getByRole("button", { name: "Files" }));
 
     expect(screen.getByRole("button", { name: "Files" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: "Sources" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  describe("glossary tooltips", () => {
+    beforeEach(() => {
+      mocked.glossary.mockResolvedValue([
+        glossaryEntry("environment", "Everything one session loads."),
+        glossaryEntry("session-preview", "What the session starts with."),
+        glossaryEntry("source:user", "Your profile's own items."),
+        glossaryEntry("source:plugin", "Items an installed plugin brings."),
+      ]);
+    });
+
+    it("explains the Environment and Session Preview rows", async () => {
+      renderSidebar();
+
+      await waitFor(() => expect(group("Environment")).toHaveAttribute("title", "Everything one session loads."));
+      expect(group("Session Preview")).toHaveAttribute("title", "What the session starts with.");
+    });
+
+    it("explains a group in Sources mode, after the group's own tooltip", async () => {
+      renderSidebar();
+
+      await waitFor(() => expect(group("User")).toHaveAttribute("title", "Your profile's own items."));
+      expect(group("Project")).toHaveAttribute("title", "northwind-notes");
+    });
+
+    it("gives every plugin group the plugin explanation", async () => {
+      renderSidebar();
+
+      await waitFor(() => expect(group("acme-tools")).toHaveAttribute("title", "Items an installed plugin brings."));
+    });
+
+    it("explains the groups in Files mode as well", async () => {
+      resetList({ mode: "files" });
+      renderSidebar();
+
+      await waitFor(() => expect(group("User")).toHaveAttribute("title", "Your profile's own items."));
+    });
+
+    it("leaves the groups of Types mode without an explanation", async () => {
+      resetList({ mode: "types" });
+      renderSidebar();
+      await waitFor(() => expect(group("Environment")).toHaveAttribute("title"));
+
+      expect(group("User")).not.toHaveAttribute("title");
+    });
   });
 });

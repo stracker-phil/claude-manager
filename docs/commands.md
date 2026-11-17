@@ -23,6 +23,10 @@ unknown (`not_found`) and disabled (`invalid`) ids. The app is the host (`bus::a
 | `project:open` | Open Project…: the folder panel, then opens the chosen project ([environment.md](environment.md)) |
 | `environment:reload` | Reload: scans the open environment again |
 
+Navigation is page commands too (`src/commands/navigationCommands.ts`, [navigation.md](navigation.md)): Go → Back
+(⌘[) and Forward (⌘]), enabled while the history has a place that way, and Go to Item… (⌘P, the palette with `@`);
+File → Switch Project… (⌃⌘P, the palette with `:`).
+
 The list's actions are page commands with menu items: Go → Environment, Session Preview (⌘0), Sources (⌘1),
 Types (⌘2), Files (⌘3), then each type (⌥⌘1–9, `page:go.type.<type id>`); List → Find… (⌘F, the list's search),
 Every Session Only (⌥⌘A), Sort by Cost. They live in `src/commands/listCommands.ts`.
@@ -60,7 +64,10 @@ commands carry no binding of their own, since the menu item holds the key.
 
 `src/palette/`: `api.menuCommands()` lists the enabled menu items with their current keys (Command Palette…
 left out); a `page:` item runs the page command directly, any other runs on the bus. Settings pages follow as
-`Settings: <page>`, found by their rows' titles too. Ranking is `lib/rank.ts`: label starts with → a word starts
+`Settings: <page>`, found by their rows' titles too. Prefixes (`prefixes.ts`): `>` the menu commands, `@` Go To's
+items (`api.goToItems()`, recently opened first under Recently Opened), `:` the recent projects with the open one
+checked, No Project and Open Project. Without a prefix a query also finds items (at most `MIXED_ITEM_LIMIT`) and
+recent projects below the commands (`sections.ts`). `openPalette(text)` opens it with a prefix typed. Ranking is `lib/rank.ts`: label starts with → a word starts
 with → every word → letters in order.
 
 ## Settings

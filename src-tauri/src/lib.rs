@@ -23,6 +23,7 @@ pub mod launch;
 pub mod list;
 pub mod lock;
 pub mod menu;
+pub mod navigation;
 pub mod overview;
 pub mod preview;
 mod remote;

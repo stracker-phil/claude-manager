@@ -9,6 +9,7 @@ import { api } from "../api";
 import { resetList, useList } from "../list/state";
 import { createQueryClient } from "../queries/queryClient";
 import { DEMO_PROFILE, DEMO_PROJECT, environment } from "../test/environment";
+import { glossaryEntry } from "../test/goTo";
 import { CLAUDE_MD_ID, filesView, listView } from "../test/listView";
 import { CLAUDE_MD_LINK, HIDDEN_LINK, insight, overview } from "../test/overview";
 import { OverviewView } from "./OverviewView";
@@ -47,6 +48,22 @@ describe("OverviewView", () => {
 
       expect(await screen.findByRole("heading", { name: DEMO_PROJECT.name })).toBeInTheDocument();
       expect(screen.getByText(`${DEMO_PROFILE.displayPath} · ${DEMO_PROJECT.displayPath}`)).toBeInTheDocument();
+    });
+
+    it("explains the tiles and the window shares with the glossary", async () => {
+      mocked.glossary.mockResolvedValue([
+        glossaryEntry("every-session", "Loads at the start of every session."),
+        glossaryEntry("when-used", "Loads only when Claude uses the item."),
+        glossaryEntry("model", "The model the session runs."),
+        glossaryEntry("context-window", "How much one session can hold."),
+      ]);
+
+      renderOverview();
+
+      await vi.waitFor(() => expect(screen.getByText("Every session", { selector: "dt" })).toHaveAttribute("title", "Loads at the start of every session."));
+      expect(screen.getByText("When used", { selector: "dt" })).toHaveAttribute("title", "Loads only when Claude uses the item.");
+      expect(screen.getByText("Model", { selector: "dt" })).toHaveAttribute("title", "The model the session runs.");
+      expect(screen.getByText(/200k window/)).toHaveAttribute("title", "How much one session can hold.");
     });
 
     it("names the profile when no project is chosen", async () => {

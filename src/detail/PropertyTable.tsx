@@ -1,13 +1,15 @@
 import type { Property, PropertyValue } from "../api";
+import { useGlossary } from "../queries/useNavigation";
 
 /** Labelled values: the frontmatter's properties, or a settings file's, server's or hook's rows. */
 export function PropertyTable({ rows, label }: { rows: Property[]; label: string }) {
+  const define = useGlossary();
   return (
     <table className="properties" aria-label={label}>
       <tbody>
         {rows.map((row) => (
           <tr key={row.key}>
-            <th scope="row" className="properties__label">
+            <th scope="row" className="properties__label" title={define(`property:${row.key}`)}>
               {row.label}
             </th>
             <td className="properties__value">

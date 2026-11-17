@@ -2,6 +2,8 @@ import { useState } from "react";
 import type { Category, DonutSegment, Overview } from "../api";
 import { CATEGORY_COLOR, CategoryDot } from "../lib/categories";
 import { useList } from "../list/state";
+import { tooltip } from "../navigation/glossary";
+import { useGlossary } from "../queries/useNavigation";
 import { useOverview } from "../queries/useOverview";
 
 const SIZE = 76;
@@ -49,6 +51,7 @@ function Summary({ overview }: { overview: Overview }) {
   const [hovered, setHovered] = useState<Category | null>(null);
   const highlight = useList((s) => s.highlight);
   const toggleHighlight = useList((s) => s.toggleHighlight);
+  const define = useGlossary();
   const focus = hovered ?? highlight;
   return (
     <div className="cost-summary" aria-label="Cost by category" role="group">
@@ -73,7 +76,10 @@ function Summary({ overview }: { overview: Overview }) {
               type="button"
               className={`cost-legend__row${hovered === segment.category ? " cost-legend__row--hovered" : ""}`}
               aria-pressed={highlight === segment.category}
-              title={`${segment.percent} of every session. Click to highlight its items in the list.`}
+              title={tooltip(
+                segment.category === "core" ? define("core") : null,
+                `${segment.percent} of every session. Click to highlight its items in the list.`,
+              )}
               onMouseEnter={() => setHovered(segment.category)}
               onMouseLeave={() => setHovered(null)}
               onClick={() => toggleHighlight(segment.category)}

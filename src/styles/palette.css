@@ -41,3 +41,8 @@
 }
 .palette__prefix:hover, .palette__prefix--on { color: var(--text); }
 .palette__prefix--on .palette__prefix-key { background: var(--hover-bg); color: var(--text); }
+.palette__note { margin-left: 8px; font-size: 12px; color: var(--text-muted); }
+/* The check keeps its slot on every row of a choice, so the rows line up (docs/ux.md → Stable controls). */
+.palette__check { flex: none; color: var(--accent); }
+.palette__option svg.palette__check { color: var(--accent); }
+.palette__check--off { visibility: hidden; }

@@ -27,6 +27,9 @@ sleep 1
   const parts = () => ({
     sidebar: rect('.sidebar'),
     toolbar: rect('.toolbar'),
+    history: rect('.toolbar__history'),
+    project: rect('.toolbar__project'),
+    profile: rect('.toolbar__profile'),
     panel: rect('.content-panel'),
     listStrip: rect('.list-pane .pane__strip'),
     detailStrip: rect('.detail-pane .pane__strip'),
@@ -88,9 +91,25 @@ sleep 1
       ? window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
       : readableRow().dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 120, clientY: 200 }));
     await toggleTwice('row menu', rowMenu, Object.keys(parts()));
-    // The palette lies over the window: nothing under it moves.
-    const palette = () => store.getState().setPaletteOpen(!store.getState().paletteOpen);
-    await toggleTwice('palette', palette, Object.keys(parts()));
+    // The palette lies over the window: nothing under it moves, also when it opens as Go To (@) or the projects (:).
+    const palette = (text) => () => store.getState().setPaletteOpen(!store.getState().paletteOpen, text);
+    await toggleTwice('palette', palette(''), Object.keys(parts()));
+    await toggleTwice('go to', palette('@'), Object.keys(parts()));
+    await toggleTwice('projects', palette(':'), Object.keys(parts()));
+    // The toolbar: the project pop-up's menu lies over the window; Back and Forward keep the frame and the toolbar.
+    await toggleTwice('project menu', click('.toolbar__project'), Object.keys(parts()));
+    const rows = [...document.querySelectorAll('.list-row:not(.list-row--folder)')];
+    rows[rows.length > 1 ? 1 : 0].click();
+    // Longer than a quick run of selections, so the two rows are two steps.
+    await wait(1000);
+    readableRow().click();
+    await wait(800);
+    let backNext = true;
+    const travel = () => {
+      document.querySelector(backNext ? '.toolbar [aria-label=\"Back\"]' : '.toolbar [aria-label=\"Forward\"]').click();
+      backNext = !backNext;
+    };
+    await toggleTwice('back and forward', travel, [...frame, 'history', 'project', 'profile']);
     // The donut's legend highlights a category in the list: only colors change.
     await toggleTwice('category highlight', click('.cost-legend__row'), [...frame, 'legend', 'firstLegend', 'firstRow']);
     // The session preview: switching a layer off and on again keeps the switches and the head in place.

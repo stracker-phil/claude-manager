@@ -8,6 +8,7 @@ vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await impo
 import { api } from "../api";
 import { resetList, useList } from "../list/state";
 import { createQueryClient } from "../queries/queryClient";
+import { glossaryEntry } from "../test/goTo";
 import { overview } from "../test/overview";
 import { CostSummary } from "./CostSummary";
 
@@ -46,6 +47,27 @@ describe("CostSummary", () => {
 
     await vi.waitFor(() => expect(mocked.getOverview).toHaveBeenCalled());
     expect(container).toBeEmptyDOMElement();
+  });
+
+  describe("tooltips", () => {
+    it("explains the Claude Code row with the glossary before its share", async () => {
+      mocked.glossary.mockResolvedValue([glossaryEntry("core", "What Claude Code itself loads.")]);
+      renderSummary();
+
+      const core = await legendRow(/Claude Code/);
+
+      await vi.waitFor(() => expect(core.title).toMatch(/^What Claude Code itself loads\.\n/));
+      expect(core.title).toContain("of every session");
+    });
+
+    it("gives the other rows their share only", async () => {
+      mocked.glossary.mockResolvedValue([glossaryEntry("core", "What Claude Code itself loads.")]);
+      renderSummary();
+
+      const row = await legendRow(/Context files/);
+
+      expect(row.title).toMatch(/^\d+% of every session/);
+    });
   });
 
   describe("highlighting", () => {

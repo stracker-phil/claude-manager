@@ -9,6 +9,7 @@ import { api, type ImportEntry, type ItemDetail } from "../api";
 import { resetList, useList } from "../list/state";
 import { resetPreview } from "../preview/state";
 import { createQueryClient } from "../queries/queryClient";
+import { glossaryEntry } from "../test/goTo";
 import { heading, itemDetail, paragraph } from "../test/itemDetail";
 import { CLAUDE_MD_ID, FILE_ID, IMPORT_ID, SKILL_ID, filesView, listView, row, section } from "../test/listView";
 import { DetailPane } from "./DetailPane";
@@ -230,6 +231,22 @@ describe("DetailPane", () => {
       expect(screen.getAllByLabelText("Hidden")).toHaveLength(1);
     });
 
+    it("explains the Paths label and leaves the other labels without a tooltip", async () => {
+      mocked.glossary.mockResolvedValue([glossaryEntry("property:paths", "Files the rule applies to.")]);
+      showDetail({
+        properties: [
+          { key: "paths", label: "Paths", value: { kind: "list", items: ["src/**"], code: true } },
+          { key: "model", label: "Model", value: { kind: "text", text: "opus" } },
+        ],
+      });
+
+      renderPane();
+
+      const table = await screen.findByRole("table", { name: "Properties" });
+      await vi.waitFor(() => expect(within(table).getByRole("rowheader", { name: "Paths" })).toHaveAttribute("title", "Files the rule applies to."));
+      expect(within(table).getByRole("rowheader", { name: "Model" })).not.toHaveAttribute("title");
+    });
+
     it("shows no table for an item without properties", async () => {
       showDetail({});
 
@@ -296,6 +313,15 @@ describe("DetailPane", () => {
   });
 
   describe("imports", () => {
+    it("explains what an import is in the section's title", async () => {
+      mocked.glossary.mockResolvedValue([glossaryEntry("import", "A file a CLAUDE.md pulls in with @.")]);
+      showDetail({ imports: [importEntry()] }, claudeMd());
+
+      renderPane();
+
+      await vi.waitFor(() => expect(screen.getByRole("heading", { name: "Imports" })).toHaveAttribute("title", "A file a CLAUDE.md pulls in with @."));
+    });
+
     it("lists each import with what is wrong with it, or its path", async () => {
       showDetail(
         {

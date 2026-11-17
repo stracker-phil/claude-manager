@@ -34,6 +34,13 @@ pub const TOGGLE_SIDEBAR: Item = item(
     "page:view.toggleSidebar",
     "CmdOrCtrl+Ctrl+S",
 );
+/// Back and forward through the window's selections.
+pub const HISTORY: &[Item] = &[
+    item("Back", "page:history.back", "CmdOrCtrl+BracketLeft"),
+    item("Forward", "page:history.forward", "CmdOrCtrl+BracketRight"),
+];
+/// The palette narrowed to the items (`@`).
+pub const GO_TO_ITEM: Item = item("Go to Item…", "page:palette.goTo", "CmdOrCtrl+P");
 pub const ENVIRONMENT: Item = plain("Environment", "page:view.environment");
 pub const SESSION_PREVIEW: Item =
     item("Session Preview", "page:view.sessionPreview", "CmdOrCtrl+0");
@@ -82,6 +89,12 @@ pub const ITEM_FILE: &[Item] = &[
     item("Copy Path", "page:item.copyPath", "CmdOrCtrl+Alt+C"),
 ];
 pub const OPEN_PROJECT: Item = item("Open Project…", "project:open", "CmdOrCtrl+O");
+/// The palette narrowed to the recent projects (`:`).
+pub const SWITCH_PROJECT: Item = item(
+    "Switch Project…",
+    "page:palette.projects",
+    "CmdOrCtrl+Ctrl+P",
+);
 pub const RELOAD: Item = item("Reload", "environment:reload", "CmdOrCtrl+R");
 pub const PALETTE: Item = item("Command Palette…", "page:palette.open", "CmdOrCtrl+K");
 pub const HELP: &[Item] = &[
@@ -94,7 +107,7 @@ pub type MenuDef = (&'static str, &'static [&'static [Item]]);
 
 /// macOS's standard items (About, Services, Hide, …) go around these: Settings above Services, Quit below Hide.
 pub const APP_MENU: MenuDef = (crate::APP_NAME, &[&[SETTINGS], &[QUIT]]);
-pub const FILE_MENU: MenuDef = ("File", &[&[OPEN_PROJECT], &[CLOSE]]);
+pub const FILE_MENU: MenuDef = ("File", &[&[OPEN_PROJECT, SWITCH_PROJECT], &[CLOSE]]);
 /// macOS's standard editing items only.
 pub const EDIT_MENU: MenuDef = ("Edit", &[]);
 /// The window's appearance only, above macOS's Enter Full Screen; what the list shows lives in Go and List.
@@ -102,6 +115,8 @@ pub const VIEW_MENU: MenuDef = ("View", &[&[TOGGLE_SIDEBAR], &[RELOAD], &[PALETT
 pub const GO_MENU: MenuDef = (
     "Go",
     &[
+        HISTORY,
+        &[GO_TO_ITEM],
         &[ENVIRONMENT, SESSION_PREVIEW, SOURCES, TYPES, FILES],
         TYPE_JUMPS,
     ],
@@ -260,8 +275,12 @@ mod tests {
         assert_eq!(
             page_commands,
             [
+                "page:palette.projects",
                 "page:view.toggleSidebar",
                 "page:palette.open",
+                "page:history.back",
+                "page:history.forward",
+                "page:palette.goTo",
                 "page:view.environment",
                 "page:view.sessionPreview",
                 "page:view.sources",
@@ -305,15 +324,18 @@ mod tests {
     }
 
     #[test]
-    fn the_go_menu_starts_with_the_overview_pages_and_modes() {
+    fn the_go_menu_starts_with_history_go_to_item_then_the_pages_and_modes() {
         let go: Vec<(&str, Option<&str>)> = menu_items()
             .filter(|(menu, _)| *menu == "Go")
             .map(|(_, item)| (item.label, item.accelerator))
-            .take(5)
+            .take(8)
             .collect();
         assert_eq!(
             go,
             [
+                ("Back", Some("CmdOrCtrl+BracketLeft")),
+                ("Forward", Some("CmdOrCtrl+BracketRight")),
+                ("Go to Item…", Some("CmdOrCtrl+P")),
                 ("Environment", None),
                 ("Session Preview", Some("CmdOrCtrl+0")),
                 ("Sources", Some("CmdOrCtrl+1")),
@@ -327,7 +349,7 @@ mod tests {
     fn the_go_menu_jumps_to_each_type_with_a_key_for_the_first_nine() {
         let go: Vec<(&str, Option<&str>)> = menu_items()
             .filter(|(menu, _)| *menu == "Go")
-            .skip(5)
+            .skip(8)
             .map(|(_, item)| (item.command, item.accelerator))
             .collect();
         let expected: Vec<(String, Option<String>)> = crate::scan::TYPES
@@ -345,6 +367,36 @@ mod tests {
             .map(|(command, key)| (command.as_str(), key.as_deref()))
             .collect();
         assert_eq!(go, expected);
+    }
+
+    #[test]
+    fn the_file_menu_opens_and_switches_projects_above_close() {
+        let (title, groups) = FILE_MENU;
+
+        let shown: Vec<Vec<(&str, &str, Option<&str>)>> = groups
+            .iter()
+            .map(|group| {
+                group
+                    .iter()
+                    .map(|item| (item.label, item.command, item.accelerator))
+                    .collect()
+            })
+            .collect();
+        assert_eq!(title, "File");
+        assert_eq!(
+            shown,
+            [
+                vec![
+                    ("Open Project…", "project:open", Some("CmdOrCtrl+O")),
+                    (
+                        "Switch Project…",
+                        "page:palette.projects",
+                        Some("CmdOrCtrl+Ctrl+P")
+                    ),
+                ],
+                vec![("Close Window", "window:close", Some("CmdOrCtrl+W"))],
+            ]
+        );
     }
 
     #[test]
@@ -446,10 +498,14 @@ mod tests {
                 (crate::APP_NAME, "app:settings"),
                 (crate::APP_NAME, "app:quit"),
                 ("File", "project:open"),
+                ("File", "page:palette.projects"),
                 ("File", "window:close"),
                 ("View", "page:view.toggleSidebar"),
                 ("View", "environment:reload"),
                 ("View", "page:palette.open"),
+                ("Go", "page:history.back"),
+                ("Go", "page:history.forward"),
+                ("Go", "page:palette.goTo"),
                 ("Go", "page:view.environment"),
                 ("Go", "page:view.sessionPreview"),
                 ("Go", "page:view.sources"),

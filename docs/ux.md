@@ -25,8 +25,10 @@ Costs are estimates and show with ≈ where they appear as totals; no "~".
 ## Claude Manager's windows
 
 ### Main window
-- **Toolbar** (unified, ~52px): back and forward, the project as a pop-up button (recent projects, Open
-  Project…, No Project) and the profile as a smaller pop-up button; Launch Claude Code at the trailing end.
+- **Toolbar** (unified, ~52px, `shell/Toolbar.tsx`): Back and Forward (28px chevrons that turn off, never go
+  away), the project as a pop-up button (semibold name; menu: Recent Projects with the open one checked, No Project,
+  Open Project…, Switch Project…) and the profile as a smaller pop-up button (the profiles, the open one checked);
+  Launch Claude Code at the trailing end (step 15). Tooltips end with the command's current key.
 - **Sidebar**: Environment (overview and insights) and Session Preview at the top; below, a segmented
   Sources / Types / Files switch and the groups of the chosen mode, each with one count (items, or every-session
   cost when sorted by cost; a group at 0 stays). Rows 28px with an 18px icon; the selected row on
@@ -82,7 +84,16 @@ miniature windows.
 ### Command palette
 ⌘K (View → Command Palette…, `page:palette.open`): the enabled menu items under their menus while empty, best
 match first while typing; then `Settings: <page>` rows that also match their rows' titles. `>` narrows to the
-menu items. The active row uses `--hover-bg`.
+menu items. The active row uses `--hover-bg`. `@` (Go to Item…, ⌘P) lists the items: icon, name, slug muted,
+type · source at the right, recently opened first; choosing one selects it in the current mode. `:` (Switch
+Project…, ⌃⌘P) lists the recent projects with a check on the open one (every row keeps the check's slot), then No
+Project and Open Project.
+
+### Glossary
+Terms are explained in the tooltips of the labels that use them ([ADR 0029](adr/0029-one-tooltip-host-per-window.md)), from Rust's glossary
+([navigation.md](navigation.md#glossary)): Environment and Session Preview in the sidebar, the sources (Sources and Files
+mode), Every session / When used / Model tiles, the context-window meters, Claude Code core in the legend, the
+estimate in the status bar, Imports and Applies to in the detail.
 
 ## Family principles
 - Calm, light and native: it looks like the Mac apps beside it (`native-look`). The window opens at

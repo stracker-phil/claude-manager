@@ -20,6 +20,7 @@ a 0700 dir) and goes through `JsonStore` over `JsonFile`:
 | `settings.json` | `store/settings/` (`SettingsStore`) | appearance, Claude Code's core share (`coreTokens`) | unknown appearance → System; a core share of the wrong shape → 16 000, above `MAX_CORE_TOKENS` → the maximum |
 | `keybindings.json` | `store/settings/keybindings.rs` | shortcut overrides (`null` = no key) | entries that are no string or null, blank commands and blank keys dropped; trimmed |
 | `recents.json` | `store/recents.rs` (`RecentsStore`) | recent projects and profiles, most recent first | no absolute path, repeats and entries beyond `MAX_RECENTS` dropped |
+| `recent-items.json` | `store/recent_items.rs` (`RecentItemsStore`) | per environment (profile + project) the item ids opened last, most recent first, for Go To | environments without an absolute profile or without items, repeats, blank ids and entries beyond `MAX_ITEMS` / `MAX_ENVIRONMENTS` dropped |
 | `ui.json` | `store/ui.rs` (`UiStore`) | sidebar hidden, sidebar mode and selection, selected row, every-session filter, sort by cost (`get_ui_state`, `save_ui_state`) | wrong shapes → defaults |
 | `environment.json` | `store/open_environment.rs` (`OpenEnvironmentStore`) | the open profile and project, reopened on start ([environment.md](environment.md)) | paths that are not absolute → none |
 

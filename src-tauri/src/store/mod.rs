@@ -1,11 +1,12 @@
 //! Files in the config folder: private (0700 folders, 0600 files), app data through `JsonStore`
 //! (ADR 0012, ADR 0013): `settings.json` and `keybindings.json` (`settings`), `recents.json` (`recents`),
-//! `ui.json` (`ui`), `environment.json` (`open_environment`).
+//! `recent-items.json` (`recent_items`), `ui.json` (`ui`), `environment.json` (`open_environment`).
 
 pub mod json_file;
 pub mod json_store;
 pub mod lenient;
 pub mod open_environment;
+pub mod recent_items;
 pub mod recents;
 pub mod settings;
 pub mod ui;

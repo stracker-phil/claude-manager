@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api } from "../api";
-import { resetStore, useStore } from "./store";
+import { openPalette, resetStore, useStore } from "./store";
 
 const mocked = vi.mocked(api, true);
 const state = () => useStore.getState();
@@ -111,6 +111,20 @@ describe("command palette", () => {
 
     state().setPaletteOpen(false);
     expect(state().paletteOpen).toBe(false);
+  });
+
+  it("openPalette opens it with the prefix typed", () => {
+    openPalette(":");
+
+    expect(state()).toMatchObject({ paletteOpen: true, paletteText: ":" });
+  });
+
+  it("opens with the text it is given and with none when it is opened plainly afterwards", () => {
+    state().setPaletteOpen(true, "@");
+    expect(state().paletteText).toBe("@");
+
+    state().setPaletteOpen(true);
+    expect(state().paletteText).toBe("");
   });
 });
 

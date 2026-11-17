@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Info } from "lucide-react";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,12 +8,21 @@ vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await impo
 
 import { api, type MenuCommand } from "../api";
 import { clearCommands, registerCommands } from "../commands/registry";
+import { resetList, useList } from "../list/state";
 import { createQueryClient } from "../queries/queryClient";
 import { registerSettingsPage } from "../registry/settingsPages";
 import { resetStore, useStore } from "../state/store";
+import { DEMO_PROJECT, environment } from "../test/environment";
+import { goToItem } from "../test/goTo";
 import { CommandPalette } from "./CommandPalette";
 
 const mocked = vi.mocked(api, true);
+
+const OTHER_PROJECT = { path: "/Users/demo/work/orchard-api", name: "orchard-api", displayPath: "~/work/orchard-api" };
+const ITEMS = [
+  goToItem({ recent: true }),
+  goToItem({ id: "rule:style", name: "style", slug: "", detail: "Rule · User", icon: "rule", places: { sources: "user", types: "rule", files: "user", item: "rule:style", file: null } }),
+];
 
 const MENU: MenuCommand[] = [
   { menu: "File", label: "Open Folder…", command: "app:open", key: "Mod+O" },
@@ -48,8 +57,11 @@ beforeAll(() => {
 beforeEach(() => {
   vi.clearAllMocks();
   resetStore({ paletteOpen: true });
+  resetList({ restored: true });
   clearCommands();
   mocked.menuCommands.mockResolvedValue(MENU);
+  mocked.goToItems.mockResolvedValue(ITEMS);
+  mocked.recentProjects.mockResolvedValue([DEMO_PROJECT, OTHER_PROJECT]);
 });
 
 describe("CommandPalette", () => {
@@ -163,6 +175,168 @@ describe("CommandPalette", () => {
       expect(field()).toHaveValue("");
       expect(button).toHaveAttribute("aria-pressed", "false");
       expect(screen.getByRole("option", { name: /Settings: Look/ })).toBeInTheDocument();
+    });
+  });
+
+  describe("searching everything", () => {
+    it("asks for commands, settings, items and projects in its placeholder", async () => {
+      await openPalette();
+
+      expect(field()).toHaveAttribute("placeholder", "Search commands, settings, items and projects");
+    });
+
+    it("finds an item and a recent project below the commands", async () => {
+      await openPalette();
+
+      await userEvent.type(field(), "r");
+
+      const items = await screen.findByRole("region", { name: "Items" });
+      expect(within(items).getByRole("option", { name: /Release Notes/ })).toBeInTheDocument();
+      const projects = await screen.findByRole("region", { name: "Projects" });
+      expect(within(projects).getByRole("option", { name: /northwind-notes/ })).toBeInTheDocument();
+      expect(within(projects).getByRole("option", { name: /orchard-api/ })).toBeInTheDocument();
+    });
+
+    it("leaves the project actions to the File menu", async () => {
+      await openPalette();
+
+      await userEvent.type(field(), "no project");
+
+      await screen.findByRole("option", { name: /northwind-notes/ });
+      expect(screen.queryByRole("option", { name: /No Project/ })).not.toBeInTheDocument();
+    });
+  });
+
+  describe("the footer's prefix buttons", () => {
+    it("offers one button per prefix", async () => {
+      await openPalette();
+
+      expect(["Commands", "Items", "Projects"].map((name) => screen.getByRole("button", { name: new RegExp(name) }))).toHaveLength(3);
+    });
+
+    it("types @ and lists the items when Items is clicked", async () => {
+      await openPalette();
+
+      await userEvent.click(screen.getByRole("button", { name: /Items/ }));
+
+      expect(field()).toHaveValue("@");
+      expect(field()).toHaveAttribute("placeholder", "Go to an item");
+      expect(await screen.findByRole("region", { name: "Recently Opened" })).toHaveTextContent("Release Notes");
+    });
+
+    it("switches from one prefix to another", async () => {
+      await openPalette();
+      await userEvent.click(screen.getByRole("button", { name: /Items/ }));
+
+      await userEvent.click(screen.getByRole("button", { name: /Projects/ }));
+
+      expect(field()).toHaveValue(":");
+      expect(screen.getByRole("button", { name: /Items/ })).toHaveAttribute("aria-pressed", "false");
+    });
+  });
+
+  describe("Go To, the @ prefix", () => {
+    beforeEach(() => resetStore({ paletteOpen: true, paletteText: "@" }));
+
+    it("opens with @ typed, the recently opened items first", async () => {
+      renderPalette();
+
+      expect(await screen.findByRole("region", { name: "Recently Opened" })).toHaveTextContent("Release Notes");
+      expect(field()).toHaveValue("@");
+      expect(within(screen.getByRole("region", { name: "Items" })).getAllByRole("option")).toHaveLength(1);
+    });
+
+    it("shows an item's slug, type and source", async () => {
+      renderPalette();
+
+      const option = await screen.findByRole("option", { name: /Release Notes/ });
+
+      expect(option).toHaveTextContent("release-notes");
+      expect(option).toHaveTextContent("Skill · User");
+    });
+
+    it("selects the chosen item in the list under its group and closes", async () => {
+      resetList({ restored: true, sidebar: { kind: "group", key: "project" } });
+      renderPalette();
+
+      await userEvent.type(await screen.findByRole("combobox"), "style{Enter}");
+
+      expect(useList.getState()).toMatchObject({ selected: "rule:style", sidebar: { kind: "group", key: "user" } });
+      expect(useStore.getState().paletteOpen).toBe(false);
+    });
+
+    it("says No results when no item matches", async () => {
+      renderPalette();
+      await screen.findByRole("option", { name: /Release Notes/ });
+
+      await userEvent.type(field(), "zzzz");
+
+      expect(screen.getByText("No results")).toBeInTheDocument();
+    });
+  });
+
+  describe("the project switcher, the : prefix", () => {
+    beforeEach(() => resetStore({ paletteOpen: true, paletteText: ":" }));
+
+    it("lists the recent projects with the open one checked, then No Project and Open Project", async () => {
+      renderPalette();
+
+      const recent = await screen.findByRole("region", { name: "Recent Projects" });
+
+      expect(within(recent).getAllByRole("option")).toHaveLength(2);
+      expect(within(screen.getByRole("region", { name: "Project" })).getAllByRole("option").map((o) => o.textContent)).toEqual(["No Project", "Open Project"]);
+      await vi.waitFor(() => expect(within(recent).getByRole("option", { name: /northwind-notes/ })).toHaveAttribute("aria-current", "true"));
+      expect(within(recent).getByRole("option", { name: /orchard-api/ })).not.toHaveAttribute("aria-current");
+    });
+
+    it("checks No Project once the environment has no project", async () => {
+      mocked.getEnvironment.mockResolvedValue(environment({ project: null }));
+      renderPalette();
+      await screen.findByRole("option", { name: /northwind-notes/ });
+
+      await vi.waitFor(() => expect(mocked.getEnvironment).toHaveBeenCalled());
+      expect(await screen.findByRole("option", { name: /No Project/ })).toHaveAttribute("aria-current", "true");
+      expect(screen.getByRole("option", { name: /northwind-notes/ })).not.toHaveAttribute("aria-current");
+    });
+
+    it("opens the chosen project", async () => {
+      renderPalette();
+
+      await userEvent.click(await screen.findByRole("option", { name: /orchard-api/ }));
+
+      expect(mocked.selectProject).toHaveBeenCalledWith(OTHER_PROJECT.path);
+      expect(useStore.getState().paletteOpen).toBe(false);
+    });
+
+    it("closes the project on No Project", async () => {
+      renderPalette();
+
+      await userEvent.click(await screen.findByRole("option", { name: /No Project/ }));
+
+      expect(mocked.selectProject).toHaveBeenCalledWith(null);
+    });
+
+    it("runs Open Project and shows its key", async () => {
+      mocked.menuCommands.mockResolvedValue([...MENU, { menu: "File", label: "Open Project…", command: "project:open", key: "Mod+Shift+O" }]);
+      renderPalette();
+
+      const option = await screen.findByRole("option", { name: /Open Project/ });
+      await vi.waitFor(() => expect(option).toHaveTextContent("⇧⌘O"));
+      await userEvent.click(option);
+
+      expect(mocked.runCommand).toHaveBeenCalledWith("project:open");
+    });
+  });
+
+  describe("opening it again", () => {
+    it("starts over with the other prefix when it is opened with one", async () => {
+      renderPalette();
+      await screen.findByRole("option", { name: /Open Folder/ });
+      await userEvent.type(field(), "side");
+
+      act(() => useStore.getState().setPaletteOpen(true, "@"));
+
+      await waitFor(() => expect(field()).toHaveValue("@"));
     });
   });
 

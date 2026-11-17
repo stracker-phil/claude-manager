@@ -7,6 +7,7 @@ import { useCurrentListView } from "../list/useCurrentListView";
 import { CostSummary } from "../sidebar/CostSummary";
 import { Sidebar } from "../sidebar/Sidebar";
 import { useStore } from "../state/store";
+import { Toolbar } from "./Toolbar";
 
 /** The main window's frame; every empty strip drags the window. `status` fills the status bar. */
 export function Shell({ status }: { status?: ReactNode }) {
@@ -24,7 +25,9 @@ export function Shell({ status }: { status?: ReactNode }) {
         </aside>
       )}
       <div className="shell__content">
-        <header className="toolbar" aria-label="Toolbar" data-tauri-drag-region />
+        <header className="toolbar" aria-label="Toolbar" data-tauri-drag-region>
+          <Toolbar />
+        </header>
         <main className="content-panel">
           <section className="pane list-pane" aria-label="Items">
             <div className="pane__strip list-pane__strip" data-tauri-drag-region>

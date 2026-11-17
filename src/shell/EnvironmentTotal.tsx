@@ -1,5 +1,6 @@
 import { usePreview } from "../preview/state";
 import { useEnvironment } from "../queries/useEnvironment";
+import { useGlossary } from "../queries/useNavigation";
 import { useSessionPreview } from "../queries/useOverview";
 
 /** The every-session cost in the status bar (ADR 0036), or its change while the preview leaves sources out. */
@@ -7,6 +8,7 @@ export function EnvironmentTotal() {
   const { data: environment } = useEnvironment();
   const off = usePreview((s) => s.off);
   const { data: preview } = useSessionPreview(off, off.length > 0);
+  const define = useGlossary();
   if (!environment) return null;
   const { totals, model } = environment;
   const previewing = off.length > 0 && preview?.change ? preview : null;
@@ -25,10 +27,11 @@ export function EnvironmentTotal() {
       };
   const shares = shown.windows.map((window) => `${window.percent} of a ${window.label} window`).join(", ");
   const details = [`${shown.title}: ${shares}`, model ? `Model: ${model}` : null].filter(Boolean);
+  const estimate = define("estimate");
   return (
     <span
       className={shown.warning ? "status-bar__item status-bar__total status-bar__total--warning" : "status-bar__item status-bar__total"}
-      title={details.join(". ")}
+      title={estimate ? `${details.join(". ")}\n${estimate}` : details.join(". ")}
     >
       {shown.label} tokens
     </span>

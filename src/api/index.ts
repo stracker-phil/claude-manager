@@ -7,6 +7,8 @@ import type {
   Environment,
   EnvironmentChange,
   ErrorKind,
+  GlossaryEntry,
+  GoToItem,
   ItemDetail,
   LaunchEvent,
   ListQuery,
@@ -40,6 +42,8 @@ export type {
   Environment,
   EnvironmentChange,
   ErrorKind,
+  GlossaryEntry,
+  GoToItem,
   Icon,
   ImportEntry,
   Inline,
@@ -143,6 +147,12 @@ export const api = {
   getOverview: () => invoke<Overview>("get_overview"),
   /** What a new session starts with, with the sources keyed in `off` switched off; nothing is written. */
   sessionPreview: (off: string[]) => invoke<SessionPreview>("session_preview", { off }),
+  /** Every item of the open environment for Go To, the ones opened last first. */
+  goToItems: () => invoke<GoToItem[]>("go_to_items"),
+  /** Remembers that an item was opened, so Go To lists it first. */
+  noteItemOpened: (id: string) => invoke<void>("note_item_opened", { id }),
+  /** The terms the labels explain in their tooltips. */
+  glossary: () => invoke<GlossaryEntry[]>("glossary"),
   on: <E extends EventName>(event: E, handler: (payload: EventPayloads[E]) => void): Promise<UnlistenFn> =>
     listen<EventPayloads[E]>(event, (e) => handler(e.payload)),
 };

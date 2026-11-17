@@ -1,47 +1,64 @@
-import { Search, Settings, Zap } from "lucide-react";
+import { Check, Search, Settings, Zap } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { bindingLabel } from "../commands/registry";
-import { ranked } from "../lib/rank";
+import { GlyphIcon } from "../lib/icons";
+import { useEnvironment, useRecentProjects } from "../queries/useEnvironment";
 import { useMenuCommands } from "../queries/useMenuCommands";
+import { useGoToItems } from "../queries/useNavigation";
 import { useStore } from "../state/store";
 import { collectCommands, type PaletteCommand } from "./commands";
+import { itemCommands, OPEN_PROJECT_COMMAND, projectCommands } from "./goTo";
 import { parsePrefix, PREFIXES, type Prefix } from "./prefixes";
+import { paletteSections } from "./sections";
 
-interface Section {
-  heading: string;
-  commands: PaletteCommand[];
-}
-
-const searchText = (c: PaletteCommand): [string, string] => [c.label, `${c.section} ${c.detail ?? ""}`];
-
-/** Grouped under their menus while nothing is typed, else one list, best match first (ADR 0031). */
-function sectionsFor(commands: PaletteCommand[], query: string): Section[] {
-  if (query) {
-    const matches = ranked(commands, query, searchText);
-    return matches.length > 0 ? [{ heading: "Commands", commands: matches }] : [];
-  }
-  const sections = new Map<string, PaletteCommand[]>();
-  for (const command of commands) sections.set(command.section, [...(sections.get(command.section) ?? []), command]);
-  return [...sections].map(([heading, list]) => ({ heading, commands: list }));
-}
-
-/** ⌘K over the dimmed window: the menus' commands and the Settings pages; `>` narrows to the commands. */
+/** ⌘K over the dimmed window: the menus' commands and the Settings pages; `>` narrows to the commands, `@` goes to
+ *  an item (⌘P), `:` switches the project (⌃⌘P). */
 export function CommandPalette() {
   const open = useStore((s) => s.paletteOpen);
-  return open ? <Palette /> : null;
+  const start = useStore((s) => s.paletteText);
+  // Opening it again with another prefix starts over.
+  return open ? <Palette key={start} start={start} /> : null;
+}
+
+function RowIcon({ command }: { command: PaletteCommand }) {
+  if (command.glyph) return <GlyphIcon icon={command.glyph} />;
+  const Icon = command.settings ? Settings : Zap;
+  return <Icon size={16} strokeWidth={1.8} aria-hidden="true" />;
 }
 
 function CommandRow({ command, showSection }: { command: PaletteCommand; showSection: boolean }) {
-  const Icon = command.settings ? Settings : Zap;
-  const meta = showSection ? command.section : undefined;
+  const meta = command.meta ?? (showSection ? command.section : undefined);
   return (
     <>
-      <Icon size={16} strokeWidth={1.8} aria-hidden="true" />
-      <span className="palette__summary">{command.label}</span>
+      <RowIcon command={command} />
+      <span className="palette__summary">
+        {command.label}
+        {command.note && <span className="palette__note">{command.note}</span>}
+      </span>
       {meta && <span className="palette__meta">{meta}</span>}
       {command.binding && <kbd className="palette__shortcut">{bindingLabel(command.binding)}</kbd>}
+      {command.checked !== undefined && (
+        <Check className={command.checked ? "palette__check" : "palette__check palette__check--off"} size={15} aria-hidden="true" />
+      )}
     </>
   );
+}
+
+/** Every row the palette can show, for each prefix. */
+function usePaletteRows() {
+  const { data: menu } = useMenuCommands();
+  const { data: items } = useGoToItems();
+  const { data: projects } = useRecentProjects();
+  const { data: environment } = useEnvironment();
+  const open = environment?.project?.path ?? null;
+  return useMemo(() => {
+    const openProjectKey = menu?.find((item) => item.command === OPEN_PROJECT_COMMAND)?.key ?? undefined;
+    return {
+      commands: collectCommands(menu ?? []),
+      items: itemCommands(items ?? []),
+      ...projectCommands(projects ?? [], open, openProjectKey),
+    };
+  }, [menu, items, projects, open]);
 }
 
 /** One button per prefix; the active one clears it again. */
@@ -65,18 +82,16 @@ function PrefixButtons({ active, onPick }: { active: Prefix | null; onPick: (tex
   });
 }
 
-function Palette() {
+function Palette({ start }: { start: string }) {
   const setOpen = useStore((s) => s.setPaletteOpen);
-  const [text, setText] = useState("");
+  const [text, setText] = useState(start);
   const [active, setActive] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const { data: menu } = useMenuCommands();
-  const commands = useMemo(() => collectCommands(menu ?? []), [menu]);
+  const rows = usePaletteRows();
 
   const { prefix, query } = parsePrefix(text);
-  const shown = prefix?.mode === "commands" ? commands.filter((c) => !c.settings) : commands;
-  const sections = sectionsFor(shown, query);
+  const sections = paletteSections(prefix?.mode ?? null, query, rows);
   const all = sections.flatMap((section) => section.commands);
   const indexOf = new Map(all.map((command, i) => [command.id, i]));
 
@@ -116,7 +131,7 @@ function Palette() {
     }
   };
 
-  const placeholder = prefix?.placeholder ?? "Search commands and settings";
+  const placeholder = prefix?.placeholder ?? "Search commands, settings, items and projects";
   return (
     <div className="palette-scrim" onMouseDown={(e) => e.target === e.currentTarget && dismiss()}>
       <div className="palette" role="dialog" aria-label="Command palette" onKeyDown={onKeyDown}>
@@ -146,6 +161,7 @@ function Palette() {
                     key={command.id}
                     role="option"
                     aria-selected={at === active}
+                    aria-current={command.checked || undefined}
                     className={at === active ? "palette__option palette__option--active" : "palette__option"}
                     onMouseMove={() => setActive(at)}
                     onClick={() => run(command)}

@@ -51,8 +51,8 @@ These rules hold everywhere in the code. Keep them when you change things.
   managed settings, the project's `CLAUDE.md`, `CLAUDE.local.md` and `.claude/`, and plugin folders. In debug
   builds they all point into the demo world.
 - **App data:** JSON files in the config dir through `JsonStore` (atomic, 0600 in a 0700 dir, defaults for
-  missing files, unparsable files moved aside): `settings.json`, `keybindings.json`, `recents.json`, `ui.json`,
-  `environment.json`, and `history/` with the before-content of each applied plan.
+  missing files, unparsable files moved aside): `settings.json`, `keybindings.json`, `recents.json`, `recent-items.json`,
+  `ui.json`, `environment.json`, and `history/` with the before-content of each applied plan.
 - **Writes:** `edits::plan` builds a plan held by id; applying it checks the planned-against hashes and writes
   through `edits::writer::FileWriter` (per-file serialization, temp + rename, `conflict` on change, `read_only`
   for managed and plugin files), then emits `environment_changed`. Details: [data.md](data.md).
@@ -79,7 +79,7 @@ One line per module, added with the code.
 - `commands.rs` + `handlers.rs`: core Tauri commands and the list of every command.
 - `store/`: private dirs, `JsonFile` and `JsonStore` with repair (`lenient.rs`); `store/settings/` the settings
   (`settings.json`, `keybindings.json`) and their Tauri commands, which announce `settings_changed`;
-  `recents.rs`, `ui.rs`, `open_environment.rs` ([data.md](data.md)).
+  `recents.rs`, `recent_items.rs`, `ui.rs`, `open_environment.rs` ([data.md](data.md)).
 - `claude_paths/`: every Claude Code location (profiles, managed settings, project files, memory, plugins,
   synced items, item folders); the demo world in debug builds.
 - `scan/`: the item model and type table, frontmatter with the bundled schema, imports, one scanner per source
@@ -100,6 +100,8 @@ One line per module, added with the code.
   ([overview.md](overview.md)).
 - `preview/`: the session preview: the blocks a new session starts with (`blocks.rs`) and the layers that resolve
   the scan again without a source; `session_preview` ([overview.md](overview.md)).
+- `navigation/`: Go To's items with the recently opened first (`go_to.rs`) and the glossary (`glossary.rs`);
+  `go_to_items`, `note_item_opened`, `glossary` ([navigation.md](navigation.md)).
 - `cost/`: the token estimate per content kind, each item's every-session / when-used cost, the totals by
   category with the core share and the context-window shares.
 - `edits/writer/`: `FileWriter`, the one write path into Claude Code's files, with `Fingerprint` conflicts and
@@ -115,6 +117,7 @@ One line per module, added with the code.
 **`src/`**
 - `api/index.ts`: the `api` object, `toAppError`, event payloads; `api/types.gen.ts` is generated.
 - `App.tsx` (the main window's frame, palette and overlays), `main.tsx`; `shell/Shell.tsx` (the frame),
+  `shell/Toolbar.tsx` (Back, Forward, the project and profile pop-ups),
   `shell/EnvironmentTotal.tsx` (the status bar's every-session total, or the session preview's change).
 - `sidebar/Sidebar.tsx`: Environment, Session Preview, the Sources / Types / Files switch and the mode's groups;
   `sidebar/CostSummary.tsx`: the donut by category with its legend and the category highlight.
@@ -133,12 +136,16 @@ One line per module, added with the code.
 - `commands/`: the page key registry (`registry.ts`), each window's page commands, key routing
   (`useShortcuts`, `useShortcutOverrides`).
 - `palette/`: the ⌘K palette (`CommandPalette.tsx`), its rows from the menus and Settings pages (`commands.ts`),
-  prefixes.
+  Go To's items and the projects (`goTo.ts`), the sections per prefix (`sections.ts`), prefixes.
+- `navigation/`: the back and forward history (`history.ts`, pure, and its `useHistory` store), moving through it
+  and Go To (`travel.ts`), recording moves and opened items (`useNavigationSync.ts`), glossary keys (`glossary.ts`)
+  ([navigation.md](navigation.md)).
 - `registry/settingsPages.ts`: Settings pages by id and the search over their rows.
 - `settings/`: the Settings window (`SettingsWindow.tsx`), row controls, the generic pages (Appearance,
   Shortcuts, Status, Privacy & Data, About; `pages.ts` registers them).
 - `windows/settings/`: the Settings window's entry (`index.html`, `SettingsApp.tsx`).
-- `queries/`: TanStack Query reads (`useEnvironment`, `useProfiles`, `useRecentProjects`, `useListView`,
+- `queries/`: TanStack Query reads (`useEnvironment`, `useProfiles`, `useRecentProjects`, `useGoToItems`,
+  `useGlossary`, `useListView`,
   `useItemDetail`, `useOverview`, `useSessionPreview`, settings, menus) and
   `useEvents` (which event makes which read stale).
 - `components/`: `TooltipHost`, `Toasts`, `Modal`, `ConfirmSheet`; `menu/` the in-page menu (`openMenu`,

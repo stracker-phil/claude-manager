@@ -174,6 +174,44 @@ allowCustom: boolean, maxLength: number | null,
 default: unknown, };
 
 /**
+ * A term and what it means.
+ */
+export type GlossaryEntry = { key: string, 
+/**
+ * The word as labels show it.
+ */
+term: string, text: string, };
+
+/**
+ * An item as Go To lists it.
+ */
+export type GoToItem = { 
+/**
+ * The item's id, its row in Sources and Types mode.
+ */
+id: string, name: string, 
+/**
+ * The slug, unless it only repeats the name.
+ */
+slug: string, 
+/**
+ * Its type and source: `Skill · User`.
+ */
+detail: string, icon: Icon, 
+/**
+ * Where its row lives in each mode.
+ */
+places: Places, 
+/**
+ * It loads into every session, so "Every Session Only" keeps it.
+ */
+everySession: boolean, 
+/**
+ * One of the items opened last in this environment.
+ */
+recent: boolean, };
+
+/**
  * Which icon a sidebar group or a row shows.
  */
 export type Icon = "managed" | "synced" | "user" | "project" | "projectLocal" | "memory" | "plugin" | "connectors" | "claudeMd" | "rule" | "skill" | "agent" | "command" | "hook" | "mcpServer" | "outputStyle" | "settings" | "memoryNote" | "folder" | "file" | "import";

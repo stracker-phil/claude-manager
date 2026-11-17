@@ -1,0 +1,218 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
+
+import { api, type MenuShortcut } from "../api";
+import { MenuHost } from "../components/menu";
+import { resetList, useList } from "../list/state";
+import { resetHistory, useHistory } from "../navigation/history";
+import { createQueryClient } from "../queries/queryClient";
+import { resetStore, useStore } from "../state/store";
+import { DEMO_PROFILE, DEMO_PROJECT, environment } from "../test/environment";
+import { Toolbar } from "./Toolbar";
+
+const mocked = vi.mocked(api, true);
+
+const OTHER_PROJECT = { path: "/Users/demo/work/orchard-api", name: "orchard-api", displayPath: "~/work/orchard-api" };
+const OTHER_PROFILE = { path: "/Users/demo/.claude-work", name: "Work", displayPath: "~/.claude-work", isDefault: false };
+
+const shortcut = (command: string, label: string, key: string): MenuShortcut => ({ menu: "Go", label, command, defaultKey: key, key });
+
+function renderToolbar() {
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <Toolbar />
+      <MenuHost />
+    </QueryClientProvider>,
+  );
+}
+
+const back = () => screen.getByRole("button", { name: "Back" });
+const forward = () => screen.getByRole("button", { name: "Forward" });
+const projectButton = () => screen.getByRole("button", { name: "Project" });
+
+async function openProjectMenu() {
+  renderToolbar();
+  await screen.findByText(DEMO_PROJECT.name);
+  await waitFor(() => expect(mocked.recentProjects).toHaveBeenCalled());
+  await userEvent.click(projectButton());
+  return screen.getByRole("menu", { name: "Project" });
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  resetStore();
+  resetList({ restored: true });
+  resetHistory();
+  mocked.menuShortcuts.mockResolvedValue([]);
+  mocked.getEnvironment.mockResolvedValue(environment());
+  mocked.recentProjects.mockResolvedValue([DEMO_PROJECT, OTHER_PROJECT]);
+  mocked.listProfiles.mockResolvedValue([DEMO_PROFILE, OTHER_PROFILE]);
+});
+
+describe("Toolbar", () => {
+  describe("Back and Forward", () => {
+    it("are disabled until the history has places behind and ahead", () => {
+      renderToolbar();
+
+      expect(back()).toBeDisabled();
+      expect(forward()).toBeDisabled();
+    });
+
+    it("enable as the history gets places", () => {
+      renderToolbar();
+
+      act(() => useHistory.setState({ back: [{ mode: "sources", sidebar: { kind: "environment" }, selected: null }] }));
+
+      expect(back()).toBeEnabled();
+      expect(forward()).toBeDisabled();
+    });
+
+    it("go back to the place before and forward again on click", async () => {
+      const before = { mode: "types", sidebar: { kind: "group", key: "skill" }, selected: null } as const;
+      const now = { mode: "sources", sidebar: { kind: "group", key: "user" }, selected: null } as const;
+      resetList({ restored: true, ...now });
+      useHistory.setState({ back: [before], current: now, forward: [], visitedAt: 0 }, true);
+      renderToolbar();
+
+      await userEvent.click(back());
+      expect(useList.getState().mode).toBe("types");
+      expect(forward()).toBeEnabled();
+      expect(back()).toBeDisabled();
+
+      await userEvent.click(forward());
+      expect(useList.getState().mode).toBe("sources");
+    });
+
+    it("show their key in the tooltip", async () => {
+      mocked.menuShortcuts.mockResolvedValue([shortcut("page:history.back", "Back", "Mod+["), shortcut("page:history.forward", "Forward", "Mod+]")]);
+
+      renderToolbar();
+
+      await waitFor(() => expect(back()).toHaveAttribute("title", "Back (⌘[)"));
+      expect(forward()).toHaveAttribute("title", "Forward (⌘])");
+    });
+
+    it("show just their name in the tooltip while no key is known", () => {
+      renderToolbar();
+
+      expect(back()).toHaveAttribute("title", "Back");
+    });
+  });
+
+  describe("the project button", () => {
+    it("shows the open project's name", async () => {
+      renderToolbar();
+
+      expect(await screen.findByText("northwind-notes")).toBeInTheDocument();
+      expect(projectButton()).toHaveAttribute("title", "~/work/northwind-notes");
+    });
+
+    it("shows No Project when none is open", async () => {
+      mocked.getEnvironment.mockResolvedValue(environment({ project: null }));
+
+      renderToolbar();
+
+      await waitFor(() => expect(projectButton()).toHaveAttribute("title", "No project: only the profile's items load"));
+      expect(projectButton()).toHaveTextContent("No Project");
+    });
+
+    it("lists the recent projects with the open one checked, then No Project, Open Project and Switch Project", async () => {
+      mocked.menuShortcuts.mockResolvedValue([
+        shortcut("page:history.back", "Back", "Mod+["),
+        shortcut("project:open", "Open Project…", "Mod+O"),
+        shortcut("page:palette.projects", "Switch Project…", "Mod+Ctrl+P"),
+      ]);
+      renderToolbar();
+      await screen.findByText(DEMO_PROJECT.name);
+      await waitFor(() => expect(back()).toHaveAttribute("title", "Back (⌘[)"));
+      await userEvent.click(projectButton());
+      const menu = screen.getByRole("menu", { name: "Project" });
+
+      expect(within(menu).getAllByRole("menuitemradio").map((item) => [item.textContent, item.getAttribute("aria-checked")])).toEqual([
+        ["northwind-notes", "true"],
+        ["orchard-api", "false"],
+        ["No Project", "false"],
+      ]);
+      expect(within(menu).getByRole("menuitem", { name: /Open Project…/ })).toHaveTextContent("⌘O");
+      expect(within(menu).getByRole("menuitem", { name: /Switch Project…/ })).toHaveTextContent("⌃⌘P");
+    });
+
+    it("leaves out the recent projects section when there are none", async () => {
+      mocked.recentProjects.mockResolvedValue([]);
+
+      const menu = await openProjectMenu();
+
+      expect(within(menu).queryByRole("group", { name: "Recent Projects" })).not.toBeInTheDocument();
+      expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Open Project…", "Switch Project…"]);
+      expect(within(menu).queryByRole("menuitemradio", { name: "northwind-notes" })).not.toBeInTheDocument();
+    });
+
+    it("opens the project that is chosen", async () => {
+      const menu = await openProjectMenu();
+
+      await userEvent.click(within(menu).getByRole("menuitemradio", { name: "orchard-api" }));
+
+      expect(mocked.selectProject).toHaveBeenCalledWith(OTHER_PROJECT.path);
+    });
+
+    it("closes the project on No Project", async () => {
+      const menu = await openProjectMenu();
+
+      await userEvent.click(within(menu).getByRole("menuitemradio", { name: "No Project" }));
+
+      expect(mocked.selectProject).toHaveBeenCalledWith(null);
+    });
+
+    it("runs Open Project on the Rust bus", async () => {
+      const menu = await openProjectMenu();
+
+      await userEvent.click(within(menu).getByRole("menuitem", { name: /Open Project…/ }));
+
+      expect(mocked.runCommand).toHaveBeenCalledWith("project:open");
+    });
+
+    it("opens the palette at the projects on Switch Project", async () => {
+      const menu = await openProjectMenu();
+
+      await userEvent.click(within(menu).getByRole("menuitem", { name: /Switch Project…/ }));
+
+      expect(useStore.getState()).toMatchObject({ paletteOpen: true, paletteText: ":" });
+    });
+
+    it("shows an error toast when the project cannot be opened", async () => {
+      mocked.selectProject.mockRejectedValue({ kind: "io", message: "No such folder", code: null });
+      const menu = await openProjectMenu();
+
+      await userEvent.click(within(menu).getByRole("menuitemradio", { name: "orchard-api" }));
+
+      await waitFor(() => expect(useStore.getState().toasts).toMatchObject([{ kind: "error", message: "Could not open the project: No such folder" }]));
+    });
+  });
+
+  describe("the profile button", () => {
+    it("shows the open profile's name", async () => {
+      renderToolbar();
+
+      await waitFor(() => expect(screen.getByRole("button", { name: "Profile" })).toHaveTextContent("Default"));
+    });
+
+    it("lists the profiles with the open one checked and opens the one that is chosen", async () => {
+      renderToolbar();
+      await waitFor(() => expect(screen.getByRole("button", { name: "Profile" })).toHaveTextContent("Default"));
+      await waitFor(() => expect(mocked.listProfiles).toHaveBeenCalled());
+
+      await userEvent.click(screen.getByRole("button", { name: "Profile" }));
+      const menu = await screen.findByRole("menu", { name: "Profile" });
+      expect(within(menu).getByRole("menuitemradio", { name: "Default" })).toHaveAttribute("aria-checked", "true");
+      expect(within(menu).getByRole("menuitemradio", { name: "Work" })).toHaveAttribute("aria-checked", "false");
+
+      await userEvent.click(within(menu).getByRole("menuitemradio", { name: "Work" }));
+
+      expect(mocked.selectProfile).toHaveBeenCalledWith(OTHER_PROFILE.path);
+    });
+  });
+});
