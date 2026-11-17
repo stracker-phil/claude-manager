@@ -35,8 +35,9 @@ Every Session Only (⌥⌘A), Sort by Cost. They live in `src/commands/listComma
 
 The selected row's reading actions are page commands too, in the Item menu (`src/commands/itemCommands.ts`):
 Outline, Show Source (⌥⌘U), Go to Winning Item (⌘J, `item.showWinner`: on while the selected row is a shadowed
-item's), Reveal in Finder (⌥⌘R), Copy Path (⌥⌘C). Their `when` checks the selected row (a winner for Go to Winning
-Item, a path for the last two), so they neither run nor show in the palette without one; a row's right-click menu offers
+item's), Next Issue (⌘', `item.nextIssue`: on while the shown item has issues, [reading.md](reading.md#next-issue)),
+Reveal in Finder (⌥⌘R), Copy Path (⌥⌘C). Their `when` checks the selected row (a winner for Go to Winning
+Item, issues for Next Issue, a path for the last two), so they neither run nor show in the palette without one; a row's right-click menu offers
 them in the page ([reading.md](reading.md)).
 
 The file operations are page commands too (`src/commands/operationCommands.ts`,

@@ -6,6 +6,7 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use super::fields::DraftValue;
+use super::{BODY_FIELD, TEXT_FIELD};
 use crate::scan::ItemType;
 use crate::scan::schema::{FieldKind, FieldSpec};
 
@@ -102,14 +103,14 @@ pub fn body_error(has_fields: bool, body: &str) -> Option<FieldError> {
         .map(str::trim_end)
         == Some("---");
     (!has_fields && opens_with_fence)
-        .then(|| FieldError::new("body", "The body can't start with a `---` line"))
+        .then(|| FieldError::new(BODY_FIELD, "The body can't start with a `---` line"))
 }
 
 /// A JSON file's text must stay JSON.
 pub fn json_error(text: &str) -> Option<FieldError> {
     serde_json::from_str::<serde_json::Value>(text)
         .err()
-        .map(|e| FieldError::new("text", format!("Not valid JSON: {e}")))
+        .map(|e| FieldError::new(TEXT_FIELD, format!("Not valid JSON: {e}")))
 }
 
 #[cfg(test)]

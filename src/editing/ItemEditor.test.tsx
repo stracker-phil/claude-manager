@@ -1,23 +1,35 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
-import { api, type EditForm } from "../api";
+import { api, type DraftCheck, type EditForm, type Issue } from "../api";
 import { DetailPane } from "../detail/DetailPane";
 import { resetDetail } from "../detail/state";
+import { resetIssues, useIssues } from "../issues/state";
 import { resetList } from "../list/state";
 import { createQueryClient } from "../queries/queryClient";
-import { typeAtEnd } from "../test/codeMirror";
+import { typeAtEnd, viewOf } from "../test/codeMirror";
 import { SKILL_SPECS, editForm, flag, list, noErrors, skillDraft, text, textForm } from "../test/editing";
 import { FILE_ID, SKILL_ID, filesView, listView } from "../test/listView";
 import { resetEditor, useEditor } from "./state";
 
 const mocked = vi.mocked(api, true);
 
-const skillRow = () => listView().sections[0].rows.find((r) => r.id === SKILL_ID)!;
+/** A check the way Rust sends it: the flat issues, grouped by the form field they show under, the rest unplaced. */
+function checkWith(issues: Issue[], errors: DraftCheck["errors"] = []): DraftCheck {
+  const byField: { [key: string]: Issue[] } = {};
+  const unplaced: Issue[] = [];
+  for (const issue of issues) {
+    if (issue.field) (byField[issue.field] ??= []).push(issue);
+    else unplaced.push(issue);
+  }
+  return { errors, cost: null, issues, byField, unplaced };
+}
+
+const skillRow = () =>listView().sections[0].rows.find((r) => r.id === SKILL_ID)!;
 const fileRow = () => filesView().sections[0].rows.find((r) => r.id === FILE_ID)!;
 
 async function renderEditor(form: EditForm = editForm(), row = skillRow(), view = listView()) {
@@ -36,6 +48,7 @@ beforeEach(() => {
   resetList();
   resetDetail();
   resetEditor();
+  resetIssues();
 });
 
 afterEach(() => {
@@ -268,6 +281,161 @@ describe("ItemEditor", () => {
       await renderEditor(textForm({ check: { errors: [{ field: "text", message: "Not valid JSON" }], cost: null } }), fileRow(), filesView());
 
       expect(screen.getByRole("alert")).toHaveTextContent("Not valid JSON");
+    });
+  });
+
+  describe("warnings and hints", () => {
+    const withIssues = (...issues: Issue[]) => editForm({ check: checkWith(issues) });
+    const unknownTool: Issue = { message: "Unknown tool Grepp", severity: "warning", field: "allowed-tools" };
+    const vague: Issue = { message: "Description sounds vague", severity: "hint", field: "description" };
+    const badName: Issue = { message: "Name differs from its folder", severity: "warning", field: "name" };
+    const brokenLink: Issue = { message: "Broken link: ../guides/testing.md", severity: "warning", field: "body", ranges: [{ from: 8, to: 18 }] };
+    const stray: Issue = { message: "Applies to every file", severity: "hint", field: null };
+
+    it("shows a warning in the property row it is about", async () => {
+      await renderEditor(withIssues(unknownTool));
+
+      const row = screen.getByRole("row", { name: /allowed-tools/ });
+
+      expect(within(row).getByText("Unknown tool Grepp")).toHaveClass("edit-issue--warning");
+    });
+
+    it("shows a hint under the description and a warning under the name", async () => {
+      await renderEditor(withIssues(vague, badName));
+
+      expect(screen.getByRole("textbox", { name: "Description" }).nextElementSibling).toHaveTextContent("Description sounds vague");
+      expect(screen.getByText("Description sounds vague")).toHaveClass("edit-issue--hint");
+      expect(screen.getByRole("textbox", { name: "Name" }).nextElementSibling).toHaveTextContent("Name differs from its folder");
+    });
+
+    it("shows a warning about the body under the body", async () => {
+      await renderEditor(withIssues(brokenLink));
+      const body = await screen.findByRole("textbox", { name: "Body" });
+
+      expect(body.closest(".edit-body")!.nextElementSibling).toHaveTextContent("Broken link: ../guides/testing.md");
+    });
+
+    it("shows an issue that belongs to no field in the head", async () => {
+      await renderEditor(withIssues(stray));
+
+      const message = screen.getByText("Applies to every file");
+
+      expect(message).toHaveClass("edit-issue--hint");
+      expect(message.closest("header")).toContainElement(screen.getByRole("textbox", { name: "Name" }));
+    });
+
+    it("shows an error once, as an alert, and not again as an unplaced issue", async () => {
+      await renderEditor(editForm({ check: { errors: [{ field: "effort", message: "Choose one of the listed values" }], cost: null } }));
+
+      expect(screen.getAllByText("Choose one of the listed values")).toHaveLength(1);
+      expect(screen.getByRole("alert")).toHaveTextContent("Choose one of the listed values");
+    });
+
+    it("underlines the body's ranges in the issue's severity", async () => {
+      await renderEditor(withIssues(brokenLink));
+      await screen.findByRole("textbox", { name: "Body" });
+
+      const underlined = [...document.querySelectorAll(".cm-issue--warning")].map((span) => span.textContent).join("");
+      expect(underlined).toBe("the merged");
+    });
+
+    it("underlines a file's text for an issue about it", async () => {
+      await renderEditor(
+        textForm({ check: checkWith([{ message: "Broken link", severity: "hint", field: "text", ranges: [{ from: 0, to: 5 }] }]) }),
+        fileRow(),
+        filesView(),
+      );
+      await screen.findByRole("textbox", { name: "Text" });
+
+      expect([...document.querySelectorAll(".cm-issue--hint")].map((span) => span.textContent).join("")).toBe("First");
+    });
+
+    it("shows what the next check answers", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      mocked.checkDraft.mockResolvedValue(checkWith([unknownTool]));
+      await renderEditor();
+
+      await userEvent.type(screen.getByRole("textbox", { name: "Description" }), "!");
+      await vi.advanceTimersByTimeAsync(300);
+
+      expect(await screen.findByText("Unknown tool Grepp")).toBeInTheDocument();
+    });
+
+    describe("Next Issue", () => {
+      const goToNextIssue = () => act(() => useIssues.getState().next());
+
+      it("publishes the errors before the warnings and hints for the edited row", async () => {
+        await renderEditor(editForm({ check: checkWith([unknownTool, vague], [{ field: "effort", message: "Choose one of the listed values" }]) }));
+
+        expect(useIssues.getState()).toMatchObject({
+          row: SKILL_ID,
+          issues: [{ message: "Choose one of the listed values", severity: "error", field: "effort" }, unknownTool, vague],
+        });
+      });
+
+      it("includes the error a save was refused with", async () => {
+        await renderEditor(withIssues(unknownTool));
+
+        act(() => useEditor.getState().setSaveError({ field: "name", message: "Name is taken" }));
+
+        expect(useIssues.getState().issues.map((issue) => issue.message)).toEqual(["Name is taken", "Unknown tool Grepp"]);
+      });
+
+      it.each([
+        ["a menu", "combobox", "Effort", withIssues({ message: "Not for this model", severity: "warning", field: "effort" })],
+        ["the title", "textbox", "Name", withIssues(badName)],
+        ["the description", "textbox", "Description", withIssues(vague)],
+        ["a field with an error", "combobox", "Effort", editForm({ check: { errors: [{ field: "effort", message: "Choose one of the listed values" }], cost: null } })],
+      ] as const)("focuses the control of %s", async (_place, role, label, form) => {
+        await renderEditor(form);
+
+        goToNextIssue();
+
+        expect(screen.getByRole(role, { name: label })).toHaveFocus();
+      });
+
+      it("selects the range of an issue about the body", async () => {
+        await renderEditor(withIssues(brokenLink));
+        const body = await screen.findByRole("textbox", { name: "Body" });
+
+        goToNextIssue();
+
+        await vi.waitFor(() => expect(viewOf(body).state.selection.main).toMatchObject({ from: 8, to: 18 }));
+        expect(body).toHaveFocus();
+      });
+
+      it("selects the range again when the same issue is asked for twice", async () => {
+        await renderEditor(withIssues(brokenLink));
+        const body = await screen.findByRole("textbox", { name: "Body" });
+        goToNextIssue();
+        await vi.waitFor(() => expect(viewOf(body).state.selection.main).toMatchObject({ from: 8, to: 18 }));
+        act(() => viewOf(body).dispatch({ selection: { anchor: 0 } }));
+
+        goToNextIssue();
+
+        await vi.waitFor(() => expect(viewOf(body).state.selection.main).toMatchObject({ from: 8, to: 18 }));
+      });
+
+      it("selects the start of the body for a body issue without a range", async () => {
+        const unranged: Issue = { message: "Body is very long", severity: "hint", field: "body" };
+        await renderEditor(withIssues(unranged));
+        const body = await screen.findByRole("textbox", { name: "Body" });
+        act(() => viewOf(body).dispatch({ selection: { anchor: 12 } }));
+
+        goToNextIssue();
+
+        await vi.waitFor(() => expect(viewOf(body).state.selection.main).toMatchObject({ from: 0, to: 0 }));
+        expect(body).toHaveFocus();
+      });
+
+      it("scrolls to and washes the head's list of issues that belong to no field", async () => {
+        await renderEditor(withIssues(stray));
+        const list = screen.getByText("Applies to every file").closest(".edit-unplaced")!;
+
+        goToNextIssue();
+
+        expect(list).toHaveClass("issue-flash");
+      });
     });
   });
 

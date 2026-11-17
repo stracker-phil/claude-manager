@@ -1,7 +1,37 @@
-import { Annotation, EditorState, Transaction } from "@codemirror/state";
-import { EditorView } from "@codemirror/view";
-import type { SourceLanguage } from "../api";
+import { Annotation, EditorState, StateEffect, StateField, Transaction } from "@codemirror/state";
+import { Decoration, EditorView, type DecorationSet } from "@codemirror/view";
+import type { Severity, SourceLanguage } from "../api";
 import { sourceExtensions } from "./sourceExtensions";
+
+/** A span of the text Rust found an issue in, underlined in its severity's color. */
+export interface IssueMark {
+  from: number;
+  to: number;
+  severity: Severity;
+}
+
+const setMarks = StateEffect.define<IssueMark[]>();
+
+/** The issue underlines: replaced by each check, moved along with edits in between. */
+const issueMarks = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update(marks, tr) {
+    let next = marks.map(tr.changes);
+    for (const effect of tr.effects) {
+      if (!effect.is(setMarks)) continue;
+      const length = tr.state.doc.length;
+      next = Decoration.set(
+        effect.value
+          .map((mark) => ({ ...mark, from: Math.min(mark.from, length), to: Math.min(mark.to, length) }))
+          .filter((mark) => mark.from < mark.to)
+          .map((mark) => Decoration.mark({ class: `cm-issue cm-issue--${mark.severity}` }).range(mark.from, mark.to)),
+        true,
+      );
+    }
+    return next;
+  },
+  provide: (field) => EditorView.decorations.from(field),
+});
 
 /** Marks a change that came in from outside, so it isn't reported back as an edit. */
 const fromOutside = Annotation.define<boolean>();
@@ -14,6 +44,7 @@ export function createSourceView(parent: HTMLElement, doc: string, language: Sou
       doc,
       extensions: [
         sourceExtensions(language),
+        issueMarks,
         EditorView.updateListener.of((update) => {
           if (update.docChanged && !update.transactions.some((tr) => tr.annotation(fromOutside))) {
             onEdit(update.state.doc.toString());
@@ -31,4 +62,20 @@ export function replaceText(view: EditorView, text: string) {
     changes: { from: 0, to: view.state.doc.length, insert: text },
     annotations: [fromOutside.of(true), Transaction.addToHistory.of(false)],
   });
+}
+
+/** Underlines `marks`, replacing the previous ones. */
+export function setIssueMarks(view: EditorView, marks: IssueMark[]) {
+  view.dispatch({ effects: setMarks.of(marks) });
+}
+
+/** Selects `from`–`to`, scrolls it to the middle and focuses the editor. */
+export function selectRange(view: EditorView, from: number, to: number) {
+  const length = view.state.doc.length;
+  const anchor = Math.min(from, length);
+  view.dispatch({
+    selection: { anchor, head: Math.min(Math.max(to, anchor), length) },
+    effects: EditorView.scrollIntoView(anchor, { y: "center" }),
+  });
+  view.focus();
 }

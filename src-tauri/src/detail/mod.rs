@@ -1180,6 +1180,7 @@ mod tests {
                 message: "docs/missing.md is missing".into(),
                 severity: facts::Severity::Warning,
                 field: None,
+                ranges: Vec::new(),
             }]
         );
         let facts = detail.facts.unwrap();
@@ -1370,6 +1371,77 @@ mod tests {
         assert!(cost.every_session.is_some());
         assert_eq!(detail.groups, Vec::<PropertyGroup>::new());
         assert_eq!(detail.imports, Vec::<ImportEntry>::new());
+    }
+
+    #[test]
+    fn the_demo_test_writer_lists_its_unknown_tool_and_its_broken_link_as_issues() {
+        let demo = demo(Project::None);
+        let id = demo.id(Source::User, ItemType::Agent, "test-writer");
+        let text = read(&demo.profile().join("agents/test-writer.md"));
+        let link = "../guides/testing.md";
+        let body_start = text.rfind("---\n").unwrap() + "---\n".len();
+        let link_start = text.find(link).unwrap() - body_start;
+        let line = text[body_start..body_start + link_start]
+            .matches('\n')
+            .count()
+            + 1;
+
+        let detail = demo.detail(&id);
+
+        assert_eq!(
+            detail.issues,
+            [
+                Issue::new(
+                    facts::Severity::Warning,
+                    Some("tools"),
+                    "Unknown tool “Grepp”"
+                ),
+                Issue {
+                    ranges: vec![facts::TextRange {
+                        from: link_start as u32,
+                        to: (link_start + link.len()) as u32,
+                    }],
+                    ..Issue::new(
+                        facts::Severity::Warning,
+                        Some("body"),
+                        format!("Broken reference: {link} doesn't exist (line {line})")
+                    )
+                },
+            ]
+        );
+        let facts = detail.facts.unwrap();
+        assert_eq!(facts.issues, "2 issues");
+        assert_eq!(facts.tone, Some(facts::Severity::Warning));
+    }
+
+    #[test]
+    fn the_demo_code_reviewer_has_no_issues() {
+        let demo = demo(Project::None);
+        let id = demo.id(Source::User, ItemType::Agent, "code-reviewer");
+
+        let detail = demo.detail(&id);
+
+        assert_eq!(detail.issues, Vec::<Issue>::new());
+        let facts = detail.facts.unwrap();
+        assert_eq!((facts.issues.as_str(), facts.tone), ("No issues", None));
+    }
+
+    #[test]
+    fn an_issue_with_ranges_serializes_them_as_from_and_to_offsets() {
+        let issue = Issue {
+            ranges: vec![facts::TextRange { from: 3, to: 9 }],
+            ..Issue::new(facts::Severity::Hint, Some("body"), "Look here")
+        };
+
+        assert_eq!(
+            serde_json::to_value(&issue).unwrap(),
+            json!({
+                "message": "Look here",
+                "severity": "hint",
+                "field": "body",
+                "ranges": [{ "from": 3, "to": 9 }],
+            })
+        );
     }
 
     #[test]

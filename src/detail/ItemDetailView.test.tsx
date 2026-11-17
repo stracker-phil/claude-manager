@@ -1,17 +1,18 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
-import { api, type ItemDetail, type SkillFile } from "../api";
+import { api, type Issue, type ItemDetail, type SkillFile } from "../api";
+import { resetIssues, useIssues } from "../issues/state";
 import { resetList, useList } from "../list/state";
 import { resetOperations, useOperations } from "../operations/state";
 import { createQueryClient } from "../queries/queryClient";
 import { goToItem as demoItem } from "../test/goTo";
 import { itemDetail, paragraph } from "../test/itemDetail";
-import { FOLDER_ID } from "../test/listView";
+import { FOLDER_ID, SKILL_ID } from "../test/listView";
 import { newFileForm } from "../test/operations";
 import { ItemDetailView } from "./ItemDetailView";
 import { resetDetail } from "./state";
@@ -42,6 +43,7 @@ beforeEach(() => {
   resetList({ restored: true, mode: "sources", sidebar: { kind: "group", key: "user" } });
   resetDetail();
   resetOperations();
+  resetIssues();
 });
 
 describe("ItemDetailView", () => {
@@ -68,6 +70,67 @@ describe("ItemDetailView", () => {
       renderView({ body: [], bodyCaption: null });
 
       expect(screen.queryByRole("region", { name: "Content" })).not.toBeInTheDocument();
+    });
+  });
+
+  describe("issues", () => {
+    const issueAt = (field: string | null): Issue => ({ message: `Problem with ${field ?? "nothing"}`, severity: "warning", field });
+    const detailWithIssues = (issues: Issue[]): Partial<ItemDetail> => ({
+      facts: { costs: ["90 every session"], counted: true, issues: `${issues.length} issues`, tone: "warning" },
+      issues,
+      properties: [{ key: "allowed-tools", label: "Allowed Tools", showsKey: true, value: { kind: "text", text: "Read, Grepp" } }],
+      body: [paragraph("Collect the merged pull requests.")],
+      bodyCaption: { label: "Instructions", tokens: "687 tokens" },
+    });
+    const goToNextIssue = () => act(() => useIssues.getState().next());
+
+    it("publishes its issues for the shown row and withdraws them when it goes away", () => {
+      const issues = [issueAt("allowed-tools"), issueAt("body")];
+      const { unmount } = renderView(detailWithIssues(issues));
+
+      expect(useIssues.getState()).toMatchObject({ row: SKILL_ID, issues });
+
+      unmount();
+
+      expect(useIssues.getState()).toMatchObject({ row: null, issues: [] });
+    });
+
+    it.each([
+      ["a property", "allowed-tools", () => screen.getByRole("row", { name: /allowed-tools/ })],
+      ["the title", "name", () => screen.getByRole("heading", { name: "Release Notes" })],
+      ["the lead", "description", () => screen.getByText("Drafts release notes from merged pull requests.")],
+      ["the body caption", "body", () => screen.getByText("Instructions").parentElement!],
+      ["the issue count, for a field without a place here", "model", () => screen.getByRole("button", { name: "1 issues" })],
+      ["the issue count, for an issue without a field", null, () => screen.getByRole("button", { name: "1 issues" })],
+    ])("washes %s when Next Issue goes to an issue about %s", (_place, field, target) => {
+      renderView(detailWithIssues([issueAt(field)]));
+      expect(target()).not.toHaveClass("issue-flash");
+
+      goToNextIssue();
+
+      expect(target()).toHaveClass("issue-flash");
+    });
+
+    it("washes one place per Next Issue, in the issues' order", () => {
+      renderView(detailWithIssues([issueAt("name"), issueAt("body")]));
+      const title = () => screen.getByRole("heading", { name: "Release Notes" });
+      const caption = () => screen.getByText("Instructions").parentElement!;
+
+      goToNextIssue();
+      expect(title()).toHaveClass("issue-flash");
+      expect(caption()).not.toHaveClass("issue-flash");
+
+      goToNextIssue();
+      expect(caption()).toHaveClass("issue-flash");
+    });
+
+    it("does not replay a Next Issue made before it was mounted", () => {
+      useIssues.getState().publish(SKILL_ID, [issueAt("name")]);
+      useIssues.getState().next();
+
+      renderView(detailWithIssues([issueAt("name")]));
+
+      expect(screen.getByRole("heading", { name: "Release Notes" })).not.toHaveClass("issue-flash");
     });
   });
 

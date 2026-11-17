@@ -1,15 +1,21 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
-import type { DetailFacts } from "../api";
+import type { DetailFacts, Issue } from "../api";
+import { clearCommands, registerCommands } from "../commands/registry";
+import { ITEM_COMMANDS } from "../commands/itemCommands";
+import { resetIssues, useIssues } from "../issues/state";
 import { resetList, useList } from "../list/state";
 import { goToItem as demoItem } from "../test/goTo";
 import { itemDetail } from "../test/itemDetail";
+import { SKILL_ID, listView } from "../test/listView";
 import { DetailHeader } from "./DetailHeader";
 
 const facts = (patch: Partial<DetailFacts> = {}): DetailFacts => ({ costs: ["90 every session"], counted: true, issues: "No issues", tone: null, ...patch });
 
 beforeEach(() => {
+  clearCommands();
+  resetIssues();
   resetList({ restored: true, mode: "sources", sidebar: { kind: "group", key: "user" } });
 });
 
@@ -74,6 +80,42 @@ describe("DetailHeader", () => {
       render(<DetailHeader detail={itemDetail()} />);
 
       expect(screen.getByText("No issues")).not.toHaveAttribute("title");
+    });
+
+    describe("the issue count", () => {
+      const issues: Issue[] = [
+        { message: "Unknown tool Grepp", severity: "warning", field: "allowed-tools" },
+        { message: "Broken link", severity: "warning", field: "body" },
+      ];
+      const withIssues = () => itemDetail({ facts: facts({ issues: "2 issues", tone: "warning" }), issues });
+
+      it("is a button when there are issues, keeping the messages as its tooltip", () => {
+        render(<DetailHeader detail={withIssues()} />);
+
+        expect(screen.getByRole("button", { name: "2 issues" })).toHaveAttribute("title", "Unknown tool Grepp\nBroken link");
+      });
+
+      it("is plain text when there are no issues", () => {
+        render(<DetailHeader detail={itemDetail()} />);
+
+        expect(screen.getByText("No issues")).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "No issues" })).not.toBeInTheDocument();
+      });
+
+      it("goes to the next issue each time it is clicked", async () => {
+        registerCommands(ITEM_COMMANDS);
+        const row = listView().sections[0].rows.find((r) => r.id === SKILL_ID)!;
+        resetList({ restored: true, selected: SKILL_ID, selectedRow: row });
+        useIssues.getState().publish(SKILL_ID, issues);
+        render(<DetailHeader detail={withIssues()} />);
+        const count = screen.getByRole("button", { name: "2 issues" });
+
+        await userEvent.click(count);
+        expect(useIssues.getState().request?.issue).toEqual(issues[0]);
+
+        await userEvent.click(count);
+        expect(useIssues.getState().request?.issue).toEqual(issues[1]);
+      });
     });
 
     it.each([

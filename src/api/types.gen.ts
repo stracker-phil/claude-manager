@@ -197,9 +197,25 @@ export type DonutSegment = { category: Category, label: string, amount: string, 
 export type Draft = { "kind": "markdown", fields: Array<DraftField>, body: string, } | { "kind": "text", text: string, };
 
 /**
- * A draft's errors and what it does to the item's cost.
+ * A draft's errors, its warnings and hints, and what it does to the item's cost.
  */
-export type DraftCheck = { errors: Array<FieldError>, 
+export type DraftCheck = { 
+/**
+ * What blocks saving.
+ */
+errors: Array<FieldError>, 
+/**
+ * Warnings and hints (`draft::lint`), worst first; they don't block saving. Missing when there are none.
+ */
+issues?: Array<Issue>, 
+/**
+ * The same issues by the field of the form they show under (a schema field, a kept field, `body` or `text`).
+ */
+byField?: { [key in string]: Array<Issue> }, 
+/**
+ * The issues about no field of the form, shown at the head.
+ */
+unplaced?: Array<Issue>, 
 /**
  * `None` for a file that is no item.
  */
@@ -483,9 +499,13 @@ export type InsightTone = "attention" | "info" | "fine";
  */
 export type Issue = { message: string, severity: Severity, 
 /**
- * The frontmatter key it is about, when it is about one.
+ * The frontmatter key it is about (`description`), or `body`.
  */
-field: string | null, };
+field: string | null, 
+/**
+ * Where the body shows it, in the body's UTF-16 offsets (the editor's); missing when it isn't in the body.
+ */
+ranges?: Array<TextRange>, };
 
 /**
  * One thing Claude Code loads, or may load, into a session.
@@ -1223,6 +1243,11 @@ export type TerminalInfo = { app: TerminalApp, name: string,
  * Its bundle is in one of the applications folders.
  */
 installed: boolean, };
+
+/**
+ * A span of text, in UTF-16 code units as the page's editor counts them.
+ */
+export type TextRange = { from: number, to: number, };
 
 /**
  * Always estimates: the page marks them with ≈.

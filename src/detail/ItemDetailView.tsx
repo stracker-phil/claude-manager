@@ -6,6 +6,8 @@ import { ImportList } from "./ImportList";
 import { MarkdownView } from "./MarkdownView";
 import { PropertyTable } from "./PropertyTable";
 import { SkillFiles } from "./SkillFiles";
+import { ISSUE_PLACE } from "../issues/places";
+import { usePublishIssues, useRevealInReading } from "../issues/reveal";
 import { useDetail } from "./state";
 
 /** Scrolls to the heading the Outline asked for. */
@@ -21,7 +23,7 @@ function useScrollRequests(article: React.RefObject<HTMLElement | null>) {
 /** "INSTRUCTIONS … 687 tokens" above the body. */
 function BodyCaptionView({ caption }: { caption: BodyCaption }) {
   return (
-    <div className="detail-caption">
+    <div className="detail-caption" data-issue-field={ISSUE_PLACE.body}>
       <span className="detail-caption__label">{caption.label}</span>
       <span className="detail-caption__tokens">{caption.tokens}</span>
     </div>
@@ -38,6 +40,8 @@ export function ItemDetailView({ detail, importRow, onSelectRow }: {
   const showSource = useDetail((s) => s.showSource);
   const article = useRef<HTMLElement>(null);
   useScrollRequests(article);
+  usePublishIssues(detail.id, detail.issues);
+  useRevealInReading(article);
   const source = showSource ? detail.source : null;
   return (
     <article ref={article} className="detail" aria-label={detail.title}>

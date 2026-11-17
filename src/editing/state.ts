@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { Draft, DraftCheck, DraftValue, EditForm, FieldError, PlanView, ReviewLayout } from "../api";
+import type { Draft, DraftCheck, DraftValue, EditForm, FieldError, Issue, PlanView, ReviewLayout } from "../api";
 
 /** The item editor's state; UI only. Rust builds the form, checks the draft and plans the save. */
 export interface EditorState {
@@ -58,6 +58,28 @@ export type FieldErrors = Pick<EditorState, "check" | "saveError">;
 /** The latest check's error for `field`, else the one the last save was refused with. */
 export function errorFor({ check, saveError }: FieldErrors, field: string): FieldError | undefined {
   return check?.errors.find((error) => error.field === field) ?? (saveError?.field === field ? saveError : undefined);
+}
+
+const NO_ISSUES: Issue[] = [];
+
+/** The latest check's warnings and hints, worst first. */
+export function checkIssues(check: DraftCheck | null): Issue[] {
+  return check?.issues ?? NO_ISSUES;
+}
+
+/** The latest check's warnings and hints Rust placed under `field`. */
+export function issuesFor(check: DraftCheck | null, field: string): Issue[] {
+  return check?.byField?.[field] ?? NO_ISSUES;
+}
+
+/** The latest check's warnings and hints about no field of the form, for the head. */
+export function unplacedIssues(check: DraftCheck | null): Issue[] {
+  return check?.unplaced ?? NO_ISSUES;
+}
+
+/** The editor's blocking errors as issues, before its warnings and hints. */
+export function editingIssues(errors: FieldError[], warnings: Issue[] = []): Issue[] {
+  return [...errors.map((error): Issue => ({ message: error.message, severity: "error", field: error.field })), ...warnings];
 }
 
 /** `draft` with the field `key` set to `value`. */

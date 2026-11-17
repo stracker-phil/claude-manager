@@ -6,6 +6,7 @@
 pub mod body;
 mod compose;
 mod fields;
+pub mod lint;
 mod validate;
 mod yaml;
 
@@ -23,6 +24,11 @@ use crate::scan::{Field, ItemType, frontmatter};
 pub use compose::compose;
 pub use fields::DraftValue;
 pub use validate::{FieldError, is_slug};
+
+/// The pseudo-field of a Markdown item's body, for errors and issues about it; the page uses the same names.
+pub const BODY_FIELD: &str = "body";
+/// The pseudo-field of a file edited as a whole text.
+pub const TEXT_FIELD: &str = "text";
 
 /// Larger files aren't edited in the app.
 pub const MAX_EDIT_BYTES: u64 = 512 * 1024;

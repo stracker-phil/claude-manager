@@ -49,19 +49,35 @@ sleep 1
     panelRow: vertical('.content-panel'),
     statusRow: vertical('.status-bar'),
   });
+  // Sheets rise in and lists fade in: a measurement counts once two in a row agree, so nothing is measured
+  // mid-animation.
+  const settle = async (measure) => {
+    // Finite animations first (a sheet's rise-in scales it); a spinner's endless one is left alone.
+    const running = document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity);
+    await Promise.race([Promise.all(running.map((a) => a.finished.catch(() => {}))), wait(2000)]);
+    let last = measure();
+    for (let i = 0; i < 40; i++) {
+      await wait(60);
+      const now = measure();
+      if (now === last) return now;
+      last = now;
+    }
+    return last;
+  };
+  const settledParts = async () => JSON.parse(await settle(() => JSON.stringify(parts())));
   const drift = [];
   const compare = (step, before, after, names) => {
     for (const name of names) if (before[name] !== after[name]) drift.push(step + ': ' + name + ' ' + before[name] + ' -> ' + after[name]);
   };
   // back: what must be where it was after the second run (default: everything).
   const toggleTwice = async (name, toggle, stay, back) => {
-    const before = parts();
+    const before = await settledParts();
     toggle();
     await wait(400);
-    compare(name + ' on', before, parts(), stay);
+    compare(name + ' on', before, await settledParts(), stay);
     toggle();
     await wait(400);
-    compare(name + ' off', before, parts(), back ?? Object.keys(before));
+    compare(name + ' off', before, await settledParts(), back ?? Object.keys(before));
   };
   try {
     if (!store || !list) throw new Error('window.claudeManager is missing (build with bun run build:app)');
@@ -133,7 +149,7 @@ sleep 1
     for (const _ of [1, 2]) {
       history();
       await wait(600);
-      historySheets.push(['.history-sheet', '.history-sheet__body', '.history-sheet .actions'].map(rect).join(' '));
+      historySheets.push(await settle(() => ['.history-sheet', '.history-sheet__body', '.history-sheet .actions'].map(rect).join(' ')));
       history();
       await wait(400);
     }
@@ -150,19 +166,20 @@ sleep 1
     for (const _ of [1, 2]) {
       newItem();
       await wait(600);
-      openSheets.push(sheetParts());
+      openSheets.push(await settle(sheetParts));
       newItem();
       await wait(400);
     }
     if (openSheets[0] !== openSheets[1]) drift.push('new item reopened: ' + openSheets.join(' -> '));
     newItem();
     await wait(600);
-    const beforeTyping = sheetParts();
+    const beforeTyping = await settle(sheetParts);
     const name = document.querySelector('.operation-sheet input[aria-label=\"Name\"]');
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(name, 'Not A Slug');
     name.dispatchEvent(new Event('input', { bubbles: true }));
     await wait(600);
-    if (sheetParts() !== beforeTyping) drift.push('new item typing: ' + beforeTyping + ' -> ' + sheetParts());
+    const afterTyping = await settle(sheetParts);
+    if (afterTyping !== beforeTyping) drift.push('new item typing: ' + beforeTyping + ' -> ' + afterTyping);
     newItem();
     await wait(400);
     // The palette lies over the window: nothing under it moves, also when it opens as Go To (@) or the projects (:).

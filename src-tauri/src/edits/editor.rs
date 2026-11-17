@@ -1,21 +1,25 @@
 //! The item editor's core, for the Tauri commands: the form a row starts from, the live check of a draft
 //! (errors and cost change), and the plan that saves it. Pure but for reading the row's file.
 
+use std::collections::BTreeMap;
+
 use serde::Serialize;
 use ts_rs::TS;
 
+use super::draft::lint::{self, Subject};
 use super::draft::{self, Draft, FieldError};
 use super::plan::{CostChange, Plan, PlannedFile, cost_change};
 use super::target::{self, EditKind, Target, file_name};
 use super::writer::{FileWriter, Fingerprint};
 use crate::cost::CostContext;
 use crate::detail::DetailContext;
+use crate::detail::facts::Issue;
 use crate::detail::properties::{Property, generic};
 use crate::environment::profiles::tildify;
 use crate::error::{AppError, AppResult};
 use crate::scan::names::humanize;
 use crate::scan::schema::FieldSpec;
-use crate::scan::{ItemType, type_info};
+use crate::scan::{ItemType, frontmatter, type_info};
 
 /// What the editor starts from for a row.
 #[derive(Serialize, TS, Debug, Clone, PartialEq)]
@@ -63,12 +67,25 @@ fn source_language(target: &Target) -> SourceLanguage {
     }
 }
 
-/// A draft's errors and what it does to the item's cost.
+/// A draft's errors, its warnings and hints, and what it does to the item's cost.
 #[derive(Serialize, TS, Debug, Clone, PartialEq, Eq)]
 #[ts(export, export_to = "src/api/types.gen.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct DraftCheck {
+    /// What blocks saving.
     pub errors: Vec<FieldError>,
+    /// Warnings and hints (`draft::lint`), worst first; they don't block saving. Missing when there are none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<Issue>>", optional)]
+    pub issues: Vec<Issue>,
+    /// The same issues by the field of the form they show under (a schema field, a kept field, `body` or `text`).
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    #[ts(as = "Option<BTreeMap<String, Vec<Issue>>>", optional)]
+    pub by_field: BTreeMap<String, Vec<Issue>>,
+    /// The issues about no field of the form, shown at the head.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<Issue>>", optional)]
+    pub unplaced: Vec<Issue>,
     /// `None` for a file that is no item.
     pub cost: Option<CostChange>,
 }
@@ -154,11 +171,85 @@ fn draft_check(
     draft: &Draft,
 ) -> AppResult<DraftCheck> {
     let errors = draft::errors(kind, text, draft)?;
-    let cost = target.item.and_then(|(item, listed)| {
-        let after = draft::compose(kind, text, draft).ok()?;
-        Some(cost_change(item, listed, &after, context.cost))
-    });
-    Ok(DraftCheck { errors, cost })
+    let after = draft::compose(kind, text, draft).ok();
+    let cost = target
+        .item
+        .zip(after.as_deref())
+        .map(|((item, listed), after)| cost_change(item, listed, after, context.cost));
+    let issues = after
+        .map(|after| draft_issues(context, target, kind, &after, draft))
+        .unwrap_or_default();
+    let (by_field, unplaced) = place(kind, text, &issues);
+    Ok(DraftCheck {
+        errors,
+        issues,
+        by_field,
+        unplaced,
+        cost,
+    })
+}
+
+/// `issues` grouped by the form's field each is about; the ones about a field the form doesn't show (or none)
+/// are unplaced.
+fn place(
+    kind: EditKind,
+    text: &str,
+    issues: &[Issue],
+) -> (BTreeMap<String, Vec<Issue>>, Vec<Issue>) {
+    let whole = match kind {
+        EditKind::Markdown(_) => draft::BODY_FIELD,
+        EditKind::Text { .. } => draft::TEXT_FIELD,
+    };
+    let kept = draft::unknown_fields(kind, text);
+    let shown = |field: &str| {
+        field == whole
+            || draft::specs(kind).iter().any(|spec| spec.key == field)
+            || kept.iter().any(|known| known.key == field)
+    };
+    let mut by_field: BTreeMap<String, Vec<Issue>> = BTreeMap::new();
+    let mut unplaced = Vec::new();
+    for issue in issues {
+        match issue.field.as_deref().filter(|field| shown(field)) {
+            Some(field) => by_field
+                .entry(field.to_string())
+                .or_default()
+                .push(issue.clone()),
+            None => unplaced.push(issue.clone()),
+        }
+    }
+    (by_field, unplaced)
+}
+
+/// The validation pass on the draft: the fields as the saved file would read them (unknown ones included), the
+/// body as the editor holds it, so the ranges match the editor's text.
+fn draft_issues(
+    context: &EditContext,
+    target: &Target,
+    kind: EditKind,
+    after: &str,
+    draft: &Draft,
+) -> Vec<Issue> {
+    let (EditKind::Markdown(item_type), Draft::Markdown { body, .. }) = (kind, draft) else {
+        return Vec::new();
+    };
+    let fields = frontmatter::parse(after, item_type).fields;
+    let (id, slug) = target
+        .item
+        .map_or(("", ""), |(item, _)| (item.id.as_str(), item.slug.as_str()));
+    let subject = Subject {
+        item_type,
+        id,
+        slug,
+        path: Some(&target.path),
+        fields: &fields,
+        body,
+        imports_reported: false,
+    };
+    lint::issues(
+        &subject,
+        &context.detail.environment.items,
+        context.detail.paths.home(),
+    )
 }
 
 /// The plan that saves `draft` to the row's file, made from the file as it was when the editor opened (`base`).
@@ -204,6 +295,7 @@ mod tests {
 
     use super::*;
     use crate::cost::{ContentKind, Cost, estimate};
+    use crate::detail::facts::{Severity, TextRange};
     use crate::edits::draft::{DraftField, DraftValue};
     use crate::edits::writer::{FileChange, WritePolicy};
     use crate::environment::selection::Selection;
@@ -1119,5 +1211,257 @@ mod tests {
 
         assert!(matches!(form.draft, Draft::Text { .. }));
         assert_eq!(form.language, SourceLanguage::Markdown);
+    }
+
+    #[test]
+    fn an_unchanged_item_without_problems_starts_without_issues() {
+        let world = world();
+        let id = world.agent_id();
+
+        let form = world.form(&id).unwrap();
+
+        assert_eq!(form.check.issues, Vec::<Issue>::new());
+    }
+
+    #[test]
+    fn the_check_warns_about_an_unknown_tool_the_draft_adds() {
+        let world = world();
+        let id = world.agent_id();
+        let draft = world.form(&id).unwrap().draft;
+        let draft = with_field(&draft, "tools", list(&["Read", "Grepp"]));
+
+        let check = world.check(&id, &draft).unwrap();
+
+        assert_eq!(check.errors, Vec::<FieldError>::new());
+        assert_eq!(
+            check.issues,
+            [Issue::new(
+                Severity::Warning,
+                Some("tools"),
+                "Unknown tool “Grepp”"
+            )]
+        );
+    }
+
+    #[test]
+    fn the_check_warns_about_a_broken_link_in_the_draft_with_ranges_in_the_drafts_body() {
+        let world = world();
+        let id = world.agent_id();
+        let draft = world.form(&id).unwrap().draft;
+        let draft = with_body(&draft, "Read [the guide](docs/gone.md) first.");
+
+        let check = world.check(&id, &draft).unwrap();
+
+        assert_eq!(
+            check.issues,
+            [Issue {
+                ranges: vec![TextRange { from: 17, to: 29 }],
+                ..Issue::new(
+                    Severity::Warning,
+                    Some("body"),
+                    "Broken reference: docs/gone.md doesn't exist (line 1)"
+                )
+            }]
+        );
+    }
+
+    #[test]
+    fn warnings_do_not_stop_a_plan() {
+        let world = world();
+        let id = world.agent_id();
+        let form = world.form(&id).unwrap();
+        let draft = with_field(&form.draft, "tools", list(&["Grepp"]));
+        let draft = with_body(&draft, "See [the guide](docs/gone.md).");
+
+        let plan = world.plan(&id, &draft, &form.base).unwrap();
+
+        assert_eq!(plan.summary, "Save Code reviewer");
+        assert!(plan.view("p".into()).changed);
+    }
+
+    #[test]
+    fn errors_still_stop_a_plan_that_also_has_warnings() {
+        let world = world();
+        let id = world.agent_id();
+        let form = world.form(&id).unwrap();
+        let draft = with_field(&form.draft, "tools", list(&["Grepp"]));
+        let draft = with_field(&draft, "description", text(""));
+
+        let error = world.plan(&id, &draft, &form.base).unwrap_err();
+
+        assert_eq!(
+            error,
+            AppError::InvalidField {
+                field: "description".into(),
+                message: "Description is required".into(),
+            }
+        );
+    }
+
+    fn paths_hint() -> Issue {
+        Issue::new(
+            Severity::Hint,
+            Some("paths"),
+            "Only rules use paths; Claude Code ignores it here",
+        )
+    }
+
+    #[test]
+    fn a_paths_hint_on_a_skill_lands_under_the_kept_paths_row_when_the_file_has_that_field() {
+        let issues = [paths_hint()];
+        let kind = EditKind::Markdown(ItemType::Skill);
+
+        let (by_field, unplaced) = place(kind, "---\nname: a\npaths: docs\n---\nB\n", &issues);
+
+        assert_eq!(
+            by_field,
+            BTreeMap::from([("paths".to_string(), vec![paths_hint()])])
+        );
+        assert_eq!(unplaced, Vec::<Issue>::new());
+    }
+
+    #[test]
+    fn an_issue_about_a_field_the_form_does_not_show_is_unplaced() {
+        let issues = [paths_hint()];
+        let kind = EditKind::Markdown(ItemType::Skill);
+
+        let (by_field, unplaced) = place(kind, "---\nname: a\n---\nB\n", &issues);
+
+        assert_eq!(by_field, BTreeMap::new());
+        assert_eq!(unplaced, [paths_hint()]);
+    }
+
+    #[test]
+    fn issues_about_the_body_or_a_schema_field_are_placed_in_order_and_fieldless_ones_are_unplaced()
+    {
+        let body = |message: &str| Issue::new(Severity::Warning, Some("body"), message);
+        let tools = Issue::new(Severity::Warning, Some("tools"), "Unknown tool “Nope”");
+        let loose = Issue::new(Severity::Hint, None, "Loose");
+        let issues = [body("first"), tools.clone(), body("second"), loose.clone()];
+        let kind = EditKind::Markdown(ItemType::Agent);
+
+        let (by_field, unplaced) = place(kind, "---\nname: a\n---\nB\n", &issues);
+
+        assert_eq!(
+            by_field,
+            BTreeMap::from([
+                ("body".to_string(), vec![body("first"), body("second")]),
+                ("tools".to_string(), vec![tools]),
+            ])
+        );
+        assert_eq!(unplaced, [loose]);
+    }
+
+    #[test]
+    fn a_commands_name_issue_is_placed_under_the_kept_name_field() {
+        let world = world();
+        let id = world.id_of(Source::User, ItemType::Command, "standup");
+        let path = world.path_of(&id);
+        let text = read(&path).replacen("---\n", "---\nname: daily\n", 1);
+        fs::write(&path, text).unwrap();
+
+        let check = world.form(&id).unwrap().check;
+
+        let name_issue = Issue::new(
+            Severity::Warning,
+            Some("name"),
+            "The name “daily” differs from its file “standup.md”",
+        );
+        assert_eq!(
+            check.by_field,
+            BTreeMap::from([("name".to_string(), vec![name_issue])])
+        );
+        assert_eq!(check.unplaced, Vec::<Issue>::new());
+    }
+
+    #[test]
+    fn a_commands_name_issue_is_unplaced_when_name_is_no_field_of_the_file() {
+        let name_issue = Issue::new(Severity::Warning, Some("name"), "Differs");
+
+        let (by_field, unplaced) = place(
+            EditKind::Markdown(ItemType::Command),
+            "---\ndescription: D\n---\nB\n",
+            &[name_issue.clone()],
+        );
+
+        assert_eq!(by_field, BTreeMap::new());
+        assert_eq!(unplaced, [name_issue]);
+    }
+
+    #[test]
+    fn body_issues_of_a_check_are_listed_under_body() {
+        let world = world();
+        let id = world.agent_id();
+        let draft = world.form(&id).unwrap().draft;
+        let draft = with_body(&draft, "Read [the guide](docs/gone.md) first.");
+
+        let check = world.check(&id, &draft).unwrap();
+
+        assert_eq!(
+            check.by_field,
+            BTreeMap::from([("body".to_string(), check.issues.clone())])
+        );
+        assert_eq!(check.issues.len(), 1);
+        assert_eq!(check.unplaced, Vec::<Issue>::new());
+    }
+
+    #[test]
+    fn by_field_and_unplaced_serialize_in_camel_case_and_only_when_not_empty() {
+        let empty = DraftCheck {
+            errors: Vec::new(),
+            issues: Vec::new(),
+            by_field: BTreeMap::new(),
+            unplaced: Vec::new(),
+            cost: None,
+        };
+        let placed = DraftCheck {
+            by_field: BTreeMap::from([("paths".to_string(), vec![paths_hint()])]),
+            unplaced: vec![paths_hint()],
+            ..empty.clone()
+        };
+        let hint_json = serde_json::json!({
+            "message": "Only rules use paths; Claude Code ignores it here",
+            "severity": "hint",
+            "field": "paths",
+        });
+
+        assert_eq!(
+            serde_json::to_value(&empty).unwrap(),
+            serde_json::json!({ "errors": [], "cost": null })
+        );
+        assert_eq!(
+            serde_json::to_value(&placed).unwrap(),
+            serde_json::json!({
+                "errors": [],
+                "byField": { "paths": [hint_json.clone()] },
+                "unplaced": [hint_json],
+                "cost": null,
+            })
+        );
+    }
+
+    #[test]
+    fn a_check_serializes_its_issues_only_when_there_are_some() {
+        let world = world();
+        let id = world.agent_id();
+        let draft = world.form(&id).unwrap().draft;
+
+        let clean = serde_json::to_value(world.check(&id, &draft).unwrap()).unwrap();
+        let flagged = serde_json::to_value(
+            world
+                .check(&id, &with_field(&draft, "tools", list(&["Grepp"])))
+                .unwrap(),
+        )
+        .unwrap();
+
+        assert_eq!(clean.get("issues"), None);
+        assert_eq!(
+            flagged["issues"],
+            serde_json::json!([{
+                "message": "Unknown tool “Grepp”",
+                "severity": "warning",
+                "field": "tools",
+            }])
+        );
     }
 }

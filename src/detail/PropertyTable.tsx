@@ -23,7 +23,7 @@ export function PropertyTable({ rows, label }: { rows: Property[]; label: string
     <table className="properties" aria-label={label}>
       <tbody>
         {rows.map((row) => (
-          <tr key={row.key}>
+          <tr key={row.key} data-issue-field={row.key}>
             <PropertyLabel keyText={row.key} label={row.label} showsKey={!!row.showsKey} hint={define(`property:${row.key}`)} />
             <td className={row.derived ? "properties__value properties__value--derived" : "properties__value"}>
               <PropertyValueView value={row.value} label={row.label} />

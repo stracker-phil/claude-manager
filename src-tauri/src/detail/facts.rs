@@ -42,8 +42,31 @@ pub enum Severity {
 pub struct Issue {
     pub message: String,
     pub severity: Severity,
-    /// The frontmatter key it is about, when it is about one.
+    /// The frontmatter key it is about (`description`), or `body`.
     pub field: Option<String>,
+    /// Where the body shows it, in the body's UTF-16 offsets (the editor's); missing when it isn't in the body.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<TextRange>>", optional)]
+    pub ranges: Vec<TextRange>,
+}
+
+impl Issue {
+    pub fn new(severity: Severity, field: Option<&str>, message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+            severity,
+            field: field.map(str::to_string),
+            ranges: Vec::new(),
+        }
+    }
+}
+
+/// A span of text, in UTF-16 code units as the page's editor counts them.
+#[derive(Serialize, TS, Debug, Clone, Copy, PartialEq, Eq)]
+#[ts(export, export_to = "src/api/types.gen.ts")]
+pub struct TextRange {
+    pub from: u32,
+    pub to: u32,
 }
 
 /// The caption above the body: what the body is, and its tokens.
@@ -116,15 +139,14 @@ pub fn issues(scanned: &Item, problems: &[Problem]) -> Vec<Issue> {
             problem.item.as_deref() == Some(scanned.id.as_str())
                 || (problem.path.is_some() && problem.path == scanned.path)
         })
-        .map(|problem| Issue {
-            message: problem.message.clone(),
-            severity: match problem.kind {
+        .map(|problem| {
+            let severity = match problem.kind {
                 ProblemKind::BrokenImport | ProblemKind::ConnectorsUnavailable => Severity::Warning,
                 ProblemKind::Unreadable
                 | ProblemKind::InvalidFrontmatter
                 | ProblemKind::InvalidJson => Severity::Error,
-            },
-            field: None,
+            };
+            Issue::new(severity, None, problem.message.clone())
         })
         .collect();
     let mut seen = HashSet::new();
@@ -137,12 +159,11 @@ pub fn issues(scanned: &Item, problems: &[Problem]) -> Vec<Issue> {
 fn failed_connection(scanned: &Item) -> Option<Issue> {
     let config = scanned.config.as_ref()?;
     let text = |key: &str| config.get(key).and_then(|value| value.as_str());
-    (scanned.item_type == ItemType::McpServer && text("health") == Some("failed")).then(|| Issue {
-        message: text("issue")
+    (scanned.item_type == ItemType::McpServer && text("health") == Some("failed")).then(|| {
+        let message = text("issue")
             .filter(|issue| !issue.is_empty())
-            .map_or_else(|| "The connection failed".into(), str::to_string),
-        severity: Severity::Warning,
-        field: None,
+            .map_or_else(|| "The connection failed".into(), str::to_string);
+        Issue::new(Severity::Warning, None, message)
     })
 }
 
@@ -213,6 +234,7 @@ mod tests {
             message: "Something".into(),
             severity,
             field: None,
+            ranges: Vec::new(),
         }
     }
 
@@ -377,11 +399,13 @@ mod tests {
                     message: "docs/missing.md is missing".into(),
                     severity: Severity::Warning,
                     field: None,
+                    ranges: Vec::new(),
                 },
                 Issue {
                     message: "Bad frontmatter".into(),
                     severity: Severity::Error,
                     field: None,
+                    ranges: Vec::new(),
                 },
             ]
         );
@@ -433,6 +457,7 @@ mod tests {
                     message: message.into(),
                     severity: Severity::Warning,
                     field: None,
+                    ranges: Vec::new(),
                 }],
                 "{config}"
             );

@@ -51,6 +51,11 @@ textarea.edit-control, .edit-lead { resize: none; overflow: hidden; }
 .syntax-quote { color: var(--md-quote); }
 .syntax-meta { color: var(--md-meta); }
 .edit-error { margin: 4px 0 0; color: var(--danger-text); font-size: 11px; }
+/* Warnings and hints under a field: like an error line, toned by severity, fading in; they don't block saving. */
+.edit-issue { margin: 4px 0 0; font-size: 11px; animation: fade-in var(--motion-base) var(--ease-out); }
+.edit-issue--error { color: var(--danger-text); }
+.edit-issue--warning { color: var(--warning-text); }
+.edit-issue--hint { color: var(--text-tertiary); }
 
 .properties--editing .properties__label { padding-top: 9px; }
 .properties--editing .properties__value { padding: 4px 0; }

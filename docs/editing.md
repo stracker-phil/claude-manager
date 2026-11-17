@@ -46,6 +46,25 @@ ones included, as `DraftValue` text, flag or list) or `Text { text }`.
   lowercase words joined by hyphens, a body that would read as frontmatter, JSON for JSON files. All rules
   apply only to fields the draft changed: a required field the file already lacks doesn't block saving another
   change, but emptying one that had a value does. `FieldError { field, message }`: the field's key, `body` or `text`.
+- `lint/` (`lint::issues`, shared with reading): warnings and hints that never block saving, as
+  `detail::facts::Issue { message, severity, field, ranges }`, worst first. `Subject` is the item's type, id,
+  slug, path, frontmatter fields and body; the environment's items are its siblings (same type, active, not the
+  item or a copy with its slug). The rules:
+  - `description.rs` (skills, agents and commands): **overlap** (warning) when the description shares at least
+    45% of its key words with a sibling's (Jaccard over lowercase words of 4+ characters without stop words; at
+    most two, naming the sibling: "Claude may pick the wrong one"); **vague** (hint) for the first of the
+    schema's `vaguePhrases` found as a whole word; **longer than most** (hint) when it has more than 1.5 × the
+    median length of at least 4 siblings' descriptions.
+  - `tools.rs` (warning): entries of fields marked `listsTools` in `schema.json` (`tools`, `allowed-tools`,
+    `disallowedTools`) that are neither in the schema's `tools` catalog, nor a catalog tool with a specifier
+    (`Bash(git log:*)`), nor an MCP name (`mcp__server`, `mcp__server__tool`, `*` allowed in the tool part).
+  - name (warning): a skill's `name` that differs from its folder, an agent's or command's from its file.
+  - `references.rs` (warning, field `body`, `draft::BODY_FIELD`): relative Markdown links and `@path` references
+    outside code (the scan's own walker, `scan::imports::code_free_lines` and `at_references`; `%XX` decoded with
+    `percent-encoding`) that resolve (from the file's folder, `~/` from home) to nothing; the message names the first line, `ranges` has
+    every place in UTF-16 offsets of the body. While reading, files whose `@` imports the scan already reports
+    (CLAUDE.md files, rules, memory notes) only get their links checked.
+  - `paths` on anything but a rule (hint).
 
 ## Plans (`edits/plan/`)
 
@@ -80,7 +99,7 @@ it) beside its plan ([file-operations.md](file-operations.md)).
 | Tauri command | Does |
 |---|---|
 | `item_draft(id)` | `EditForm`: the draft, the specs, fields the schema doesn't know (`kept`, shown, saved as they are), the field the title edits (`name` for skills, agents and output styles), the source editor's `language`, the file's fingerprint (`base`) and the first check |
-| `check_draft(id, draft)` | `DraftCheck { errors, cost }`; nothing is written |
+| `check_draft(id, draft)` | `DraftCheck { errors, issues, byField, unplaced, cost }`: `issues` are the lint's warnings and hints on the composed file and the drafted body, worst first (Next Issue's order); `byField` the same grouped by the form field they show under (a schema field, a kept field, `body` or `text`, `editor::place`), `unplaced` those about no field of the form; each missing when empty; nothing is written |
 | `plan_item_edit(id, draft, base)` | `conflict` when the file no longer matches `base` (changed on disk since editing began), the first error as `invalid` with its `field`, else the plan, held by id |
 | `apply_plan(id)` | Writes it through `FileWriter` (`conflict` when a file changed since planning, `read_only` per the policy) and records it in the history ([history.md](history.md)), then scans again and emits `environment_changed` (`applied`) |
 | `discard_plan(id)` | Drops it |
@@ -91,7 +110,8 @@ it) beside its plan ([file-operations.md](file-operations.md)).
 
 - `state.ts` (`useEditor`): the form, the draft, the latest check, the field error the last save was refused
   with (`saveError`, until the next check), the review's plan and layout; `isDirty`, `isEditing`, `errorFor`
-  (the check's error for a field, else the save's).
+  (the check's error for a field, else the save's), `issuesFor` and `unplacedIssues` (Rust's placement, looked up),
+  `editingIssues` (errors first, then warnings and hints, for Next Issue).
 - `actions.ts`: Edit, Cancel (asks when dirty), Save and Show Changes (both plan and open the review), Back to
   Editor (drops the plan), Apply (writes it, then opens the editor again on the saved file), the questions
   before closing the window or opening a project, `leaveEditing` for the profile and project pickers.
@@ -101,8 +121,13 @@ it) beside its plan ([file-operations.md](file-operations.md)).
   another environment opens.
 - `ItemEditor.tsx`: the title in place, the description as the lead, `EditableProperties.tsx` (the property
   table with a control per field: text, a menu of options, Not set / On / Off, `TokenField.tsx` for lists;
-  unknown fields as they read), the body in `MarkdownSourceEditor.tsx`; errors under each field; the cost change
-  in the head, checked again 200 ms after typing stops.
+  unknown fields as they read), the body in `MarkdownSourceEditor.tsx`; errors, then warnings and hints, under each
+  field (`FieldMessage`; `EditorHeader` shows the unplaced ones under the head); the cost change in the head,
+  checked again 200 ms after typing stops. The body's issue ranges are underlined (`marks`, `sourceView.ts`
+  `setIssueMarks`: a mark decoration `cm-issue cm-issue--<severity>` that moves with edits until the next check).
+  It publishes its errors and issues for Next Issue (`src/issues/`), which focuses the field's control
+  (`data-issue-field`, place names in `src/issues/places.ts`), selects the body range (`useEditorReveal`, `reveal`,
+  `selectRange`; the body's start for an issue without one) or scrolls to and washes the unplaced list.
 - `MarkdownSourceEditor.tsx`: the body (or a text file's whole text) as plain source in CodeMirror 6, with the
   textarea's contract: `value`, `onChange`, the accessible name (`Body` / `Text`) on its text box, `invalid`; a
   `value` from outside replaces the text outside the undo history; its height follows the text. Rust decides

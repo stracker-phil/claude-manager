@@ -104,3 +104,9 @@
 .cm-editor .cm-button:active { background: var(--control-pressed); }
 .cm-editor .cm-searchMatch { background-color: var(--md-match-bg); }
 .cm-editor .cm-searchMatch.cm-searchMatch-selected { background-color: var(--md-match-current-bg); }
+
+/* Spans Rust found an issue in (a broken reference), underlined in the severity's color. */
+.cm-editor .cm-issue { text-decoration: underline wavy; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.cm-editor .cm-issue--error { text-decoration-color: var(--danger-text); }
+.cm-editor .cm-issue--warning { text-decoration-color: var(--warning-text); }
+.cm-editor .cm-issue--hint { text-decoration-color: var(--text-tertiary); }

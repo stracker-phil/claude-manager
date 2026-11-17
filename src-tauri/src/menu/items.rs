@@ -132,11 +132,13 @@ pub const ITEM_FILE_OPS: &[Item] = &[
     plain("Rename…", "page:item.rename"),
     plain("Convert to Skill", "page:item.convertToSkill"),
 ];
-/// The selected row's reading actions; the page enables them (an item or file with a path is selected).
+/// The selected row's reading actions; the page enables them (an item or file with a path is selected, Next Issue
+/// while the shown item has issues).
 pub const ITEM_VIEW: &[Item] = &[
     plain("Outline", "page:item.outline"),
     item("Show Source", "page:item.showSource", "CmdOrCtrl+Alt+U"),
     item("Go to Winning Item", "page:item.showWinner", "CmdOrCtrl+J"),
+    item("Next Issue", "page:item.nextIssue", "CmdOrCtrl+Quote"),
 ];
 pub const ITEM_FILE: &[Item] = &[
     item(
@@ -389,6 +391,7 @@ mod tests {
                 "page:item.outline",
                 "page:item.showSource",
                 "page:item.showWinner",
+                "page:item.nextIssue",
                 "page:item.revealInFinder",
                 "page:item.copyPath",
             ]
@@ -573,6 +576,7 @@ mod tests {
                         "page:item.showWinner",
                         Some("CmdOrCtrl+J")
                     ),
+                    ("Next Issue", "page:item.nextIssue", Some("CmdOrCtrl+Quote")),
                 ],
                 vec![
                     (
@@ -668,6 +672,7 @@ mod tests {
                 ("Item", "page:item.outline"),
                 ("Item", "page:item.showSource"),
                 ("Item", "page:item.showWinner"),
+                ("Item", "page:item.nextIssue"),
                 ("Item", "page:item.revealInFinder"),
                 ("Item", "page:item.copyPath"),
                 ("Help", "app:settings:shortcuts"),

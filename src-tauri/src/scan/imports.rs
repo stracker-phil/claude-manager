@@ -18,26 +18,42 @@ const TRAILING_PUNCTUATION: &[char] = &['.', ',', ';', ':', '!', '?'];
 /// `@mentions` and e-mail addresses don't count; neither does anything in code spans or fenced blocks.
 pub fn find_imports(text: &str) -> Vec<String> {
     let mut found: Vec<String> = Vec::new();
-    for line in without_code(text) {
-        let mut previous = ' ';
-        for (index, c) in line.char_indices() {
-            if c == '@' && (previous.is_whitespace() || previous == '(') {
-                let reference = reference_at(&line[index + 1..]);
-                if is_path(reference) && !found.iter().any(|known| known == reference) {
-                    found.push(reference.to_string());
-                }
+    for (_, line) in code_free_lines(text) {
+        for (_, reference) in at_references(&line) {
+            if !found.iter().any(|known| known == reference) {
+                found.push(reference.to_string());
             }
-            previous = c;
         }
     }
     found
 }
 
-/// The lines outside fenced blocks, with inline code spans blanked.
-fn without_code(text: &str) -> Vec<String> {
+/// The `@path` references in `line` with their byte offsets: an `@` at the start or after a space or `(`,
+/// followed by a path (`is_path`).
+pub(crate) fn at_references(line: &str) -> Vec<(usize, &str)> {
+    let mut previous = ' ';
+    let mut found = Vec::new();
+    for (index, c) in line.char_indices() {
+        if c == '@' && (previous.is_whitespace() || previous == '(') {
+            let reference = reference_at(&line[index + 1..]);
+            if is_path(reference) {
+                found.push((index + 1, reference));
+            }
+        }
+        previous = c;
+    }
+    found
+}
+
+/// The lines of `text` outside fenced blocks, each with its byte offset in `text`; code spans become spaces byte
+/// for byte, so offsets into a line stay offsets into `text`.
+pub(crate) fn code_free_lines(text: &str) -> Vec<(usize, String)> {
     let mut fence: Option<&str> = None;
     let mut lines = Vec::new();
-    for line in text.lines() {
+    let mut offset = 0;
+    for line in text.split_inclusive('\n') {
+        let start = offset;
+        offset += line.len();
         let trimmed = line.trim_start();
         let marker = ["```", "~~~"]
             .into_iter()
@@ -45,27 +61,42 @@ fn without_code(text: &str) -> Vec<String> {
         match (fence, marker) {
             (None, Some(marker)) => fence = Some(marker),
             (Some(open), Some(marker)) if open == marker => fence = None,
-            (None, None) => lines.push(blank_code_spans(line)),
+            (None, None) => lines.push((start, blank_code_spans(line))),
             _ => {}
         }
     }
     lines
 }
 
+/// `line` with its code spans as spaces, byte for byte: a run of backticks opens a span that only a run of the same
+/// length closes (``` `` a ` b `` ``` is one span); an unclosed span runs to the end of the line.
 fn blank_code_spans(line: &str) -> String {
-    let mut inside = false;
-    line.chars()
-        .map(|c| {
-            if c == '`' {
-                inside = !inside;
-                ' '
-            } else if inside {
-                ' '
-            } else {
-                c
+    let bytes = line.as_bytes();
+    let mut blanked = bytes.to_vec();
+    let mut open: Option<usize> = None;
+    let mut index = 0;
+    while index < bytes.len() {
+        if bytes[index] != b'`' {
+            if open.is_some() {
+                blanked[index] = b' ';
             }
-        })
-        .collect()
+            index += 1;
+            continue;
+        }
+        let run = bytes[index..]
+            .iter()
+            .take_while(|&&byte| byte == b'`')
+            .count();
+        blanked[index..index + run].fill(b' ');
+        open = match open {
+            None => Some(run),
+            Some(length) if length == run => None,
+            still_open => still_open,
+        };
+        index += run;
+    }
+    // Only ASCII bytes became spaces, and a multi-byte character is blanked whole or not at all.
+    String::from_utf8(blanked).unwrap_or_default()
 }
 
 fn reference_at(rest: &str) -> &str {
@@ -173,7 +204,7 @@ impl Resolver<'_> {
     }
 }
 
-fn target_of(reference: &str, dir: &Path, home: &Path) -> PathBuf {
+pub(crate) fn target_of(reference: &str, dir: &Path, home: &Path) -> PathBuf {
     if let Some(rest) = reference.strip_prefix("~/") {
         home.join(rest)
     } else {
@@ -231,6 +262,37 @@ mod tests {
                     yes @docs/real.md";
 
         assert_eq!(find_imports(text), vec!["docs/real.md"]);
+    }
+
+    #[test]
+    fn code_free_lines_keep_byte_offsets_with_multibyte_characters_in_spans_and_fences() {
+        let text = "`caf\u{e9}` note\nline \u{1f600}\n```\n\u{e9}\u{e9}\n```\nafter @docs/a.md\n";
+
+        let lines = code_free_lines(text);
+
+        assert_eq!(
+            lines,
+            [
+                (0, "        note\n".to_string()),
+                (13, "line \u{1f600}\n".to_string()),
+                (36, "after @docs/a.md\n".to_string()),
+            ]
+        );
+        for (offset, line) in &lines {
+            assert_eq!(
+                line.len(),
+                text[*offset..].lines().next().unwrap().len() + 1
+            );
+        }
+    }
+
+    #[test]
+    fn a_crlf_file_has_the_same_imports_as_the_same_file_with_lf() {
+        let lf = "@a/x.md\n@b/y.md and ``@c/z.md``\n```\n@d/w.md\n```\nend @e/v.md\n";
+        let crlf = lf.replace('\n', "\r\n");
+
+        assert_eq!(find_imports(&crlf), find_imports(lf));
+        assert_eq!(find_imports(&crlf), vec!["a/x.md", "b/y.md", "e/v.md"]);
     }
 
     #[test]

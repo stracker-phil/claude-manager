@@ -81,7 +81,9 @@ Costs are estimates and show with ≈ where they appear as totals; no "~".
   (editable in place while editing), the slug, its description as a lead paragraph, then the fact row ("29 every
   session · 53 in its own context · ✓ No issues": an agent's when-used cost says "in its own context", a CLAUDE.md
   file's every-session cost "(+42 imported)", the issue count toned by the worst issue, `--danger-text` or
-  `--warning-text`, its messages in the tooltip) and the load reason in muted 12px ("Loads when Claude works with
+  `--warning-text`, a hint `--text-muted`, its messages in the tooltip; with issues the count is a button for Next
+  Issue, ⌘', which scrolls to the issue's row, title, lead or body caption and washes it in the accent) and the load
+  reason in muted 12px ("Loads when Claude works with
   src/**", "Only loads when you run /standup", "The first 200 lines load at session start", "Imported by CLAUDE.md").
   A shadowed item's note names the winner as a link that selects it. The property table renders the same in
   reading and editing: frontmatter keys as written in SF Mono (the label in the tooltip), booleans as switches
@@ -101,7 +103,9 @@ Costs are estimates and show with ≈ where they appear as totals; no "~".
   doesn't know as they read), the body a monospaced source editor on `--field-bg` with Markdown syntax colors,
   every character visible (no live rendering), that grows with its text so the pane scrolls; ⌘F finds in the
   body while it has the focus, Tab moves on; Rust's
-  error in red under its field and the cost change in the head. Cancel asks when there are changes; so do
+  error in red under its field, then its warnings (`--warning-text`) and hints (`--text-tertiary`), fading in like
+  an error line and never blocking Save; broken references in the body underlined wavy in the same colors; Next
+  Issue (⌘') focuses the field or selects the range; and the cost change in the head. Cancel asks when there are changes; so do
   selecting another row, another profile or project, and closing the window. Save (⌘S) and Show Changes (⇧⌘D)
   open the plan review: a wide sheet with the whole file as a diff (`--diff-removed-bg`, `--diff-added-bg`),
   Inline / Side by Side (remembered), opened at the first change, the cost change in the footer, Back to Editor

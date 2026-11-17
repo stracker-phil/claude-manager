@@ -46,6 +46,16 @@ describe("PropertyTable", () => {
     });
   });
 
+  it("tags each row with its field so Next Issue can find it", () => {
+    renderTable([
+      property({ key: "allowed-tools", label: "Allowed Tools", showsKey: true, value: { kind: "text", text: "Read" } }),
+      property({ key: "model", label: "Model", value: { kind: "text", text: "opus" } }),
+    ]);
+
+    expect(screen.getByRole("row", { name: /allowed-tools/ })).toHaveAttribute("data-issue-field", "allowed-tools");
+    expect(screen.getByRole("row", { name: /Model/ })).toHaveAttribute("data-issue-field", "model");
+  });
+
   describe("values", () => {
     it.each([
       [true, "true"],

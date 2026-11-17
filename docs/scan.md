@@ -72,12 +72,17 @@ YAML through `serde_yaml_ng`. `parse` splits a leading `---` block from the body
 YAML or a block that isn't a mapping gives no fields, the body, and an `InvalidFrontmatter` problem. Fields
 come in the order of the bundled schema for the type, then unknown fields in file order (kept, not flagged).
 `text`, `list` (YAML list or comma-separated) and `flag` read fields. `schema.json` lists each type's fields
-with label, kind (string, text, boolean, enum, csv, list), description and limits; it is never fetched.
+with label, kind (string, text, boolean, enum, csv, list), description and limits (`listsTools` marks the fields
+whose entries are tool names; it stays out of the IPC types), plus the validation's `tools` catalog (Claude Code's
+built-in tool names) and `vaguePhrases` ([editing.md](editing.md)); it is never fetched.
 
 ## Imports (`imports.rs`)
 
 `find_imports`: `@` at the start of a line or after a space or `(`, followed by a reference with a `/` or a
-file extension; code spans and fenced blocks don't count; trailing punctuation is dropped; each once.
+file extension; code spans and fenced blocks don't count; trailing punctuation is dropped; each once. Its line
+walker (`code_free_lines`: lines outside fences with their byte offsets, code spans blanked byte for byte; a
+span opened by n backticks closes only at n backticks) and
+`at_references` are shared with the validation's broken-reference check (`edits::draft::lint::references`).
 `resolve` follows them relative to the importing file (`~/` from the home folder), at most `MAX_IMPORT_HOPS`
 (5) deep, skipping circles; missing, unreadable and too-deep imports become `BrokenImport` problems of the
 item, on the importing file.

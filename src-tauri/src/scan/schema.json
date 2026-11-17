@@ -1,11 +1,18 @@
 {
-  "version": "2026.11.17",
+  "version": "2026.11.17.1",
+  "tools": [
+    "Agent", "AskUserQuestion", "Bash", "BashOutput", "Edit", "EnterPlanMode", "EnterWorktree", "ExitPlanMode",
+    "ExitWorktree", "Glob", "Grep", "KillShell", "ListMcpResourcesTool", "LSP", "Monitor", "MultiEdit",
+    "NotebookEdit", "NotebookRead", "Read", "ReadMcpResourceTool", "SendMessage", "Skill", "SlashCommand", "Task",
+    "TaskOutput", "TaskStop", "TodoWrite", "ToolSearch", "WebFetch", "WebSearch", "Write"
+  ],
+  "vaguePhrases": ["helper", "utility", "various", "misc", "stuff", "things", "general purpose", "does tasks"],
   "types": {
     "skill": [
       { "key": "name", "label": "Name", "kind": "string", "required": true, "maxLength": 64, "description": "How the skill is addressed, e.g. /review-pr." },
       { "key": "description", "label": "Description", "kind": "text", "required": true, "maxLength": 1024, "description": "What it does and when Claude should use it. Listed in every session." },
       { "key": "argument-hint", "label": "Argument hint", "kind": "string", "description": "Shown when you type the slash command." },
-      { "key": "allowed-tools", "label": "Allowed tools", "kind": "csv", "description": "Tools the skill may use without asking." },
+      { "key": "allowed-tools", "label": "Allowed tools", "kind": "csv", "listsTools": true, "description": "Tools the skill may use without asking." },
       { "key": "model", "label": "Model", "kind": "enum", "options": ["inherit", "opus", "sonnet", "haiku"], "allowCustom": true, "description": "Model to use while the skill runs." },
       { "key": "disable-model-invocation", "label": "Only run manually", "kind": "boolean", "description": "Claude can't pick it; only /name runs it." },
       { "key": "user-invocable", "label": "Show as slash command", "kind": "boolean", "default": true, "description": "Whether you can run it with /name." }
@@ -13,8 +20,8 @@
     "agent": [
       { "key": "name", "label": "Name", "kind": "string", "required": true, "maxLength": 64, "description": "How Claude refers to the agent." },
       { "key": "description", "label": "Description", "kind": "text", "required": true, "description": "When Claude should hand work to this agent. Listed in every session." },
-      { "key": "tools", "label": "Tools", "kind": "csv", "description": "Leave empty to inherit all tools." },
-      { "key": "disallowedTools", "label": "Disallowed tools", "kind": "csv", "description": "Tools the agent may never use." },
+      { "key": "tools", "label": "Tools", "kind": "csv", "listsTools": true, "description": "Leave empty to inherit all tools." },
+      { "key": "disallowedTools", "label": "Disallowed tools", "kind": "csv", "listsTools": true, "description": "Tools the agent may never use." },
       { "key": "model", "label": "Model", "kind": "enum", "options": ["inherit", "opus", "sonnet", "haiku"], "allowCustom": true, "description": "Model the agent runs on." },
       { "key": "permissionMode", "label": "Permission mode", "kind": "string", "description": "How the agent asks for permission." },
       { "key": "skills", "label": "Skills", "kind": "csv", "description": "Skills loaded into the agent's context." },
@@ -23,7 +30,7 @@
     "command": [
       { "key": "description", "label": "Description", "kind": "text", "description": "With a description, Claude can run the command too; it's then listed in every session." },
       { "key": "argument-hint", "label": "Argument hint", "kind": "string", "description": "Shown when you type the command." },
-      { "key": "allowed-tools", "label": "Allowed tools", "kind": "csv", "description": "Tools the command may use without asking." },
+      { "key": "allowed-tools", "label": "Allowed tools", "kind": "csv", "listsTools": true, "description": "Tools the command may use without asking." },
       { "key": "model", "label": "Model", "kind": "enum", "options": ["inherit", "opus", "sonnet", "haiku"], "allowCustom": true, "description": "Model to use for this command." },
       { "key": "disable-model-invocation", "label": "Only run manually", "kind": "boolean", "description": "Claude can't run it by itself." }
     ],

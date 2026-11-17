@@ -17,7 +17,7 @@ blocking thread).
 | `lead` | the description, for Markdown items only (settings, hooks and servers describe themselves in their rows) |
 | `notice`, `stateNote`, `winner` | what Claude Code does with it (commands merge into skills), why it doesn't load (`list::state_reason`), or that nothing loads a file; for a shadowed item `winner` (`links.rs`, `WinnerLink`) splits the note around the winner's name with its `RowTarget` |
 | `facts` | the fact row (`facts.rs`, `DetailFacts`): `costs` ("29 every session", "53 in its own context" for an agent, "61 every session (+42 imported)" for a file with imports, else "Not loaded into context"), `counted`, the issue count ("No issues", "2 issues") and the worst `Severity` as `tone` |
-| `issues` | `Issue { message, severity, field }`: the scan's problems with the item's file or imports (broken imports warn, unreadable or invalid files are errors) and a failed MCP connection; validation warnings join them in step 24 |
+| `issues` | `Issue { message, severity, field, ranges }`, worst first: the scan's problems with the item's file or imports (broken imports warn, unreadable or invalid files are errors), a failed MCP connection, and for Markdown items the warnings and hints of `edits::draft::lint` ([editing.md](editing.md)) on the scanned file. `ranges` (body offsets) is for the editor; reading doesn't underline |
 | `loadReason` | when and why an active item loads (`reasons.rs`): "Loads when Claude works with src/**", "Only loads when you run /standup", "The first 200 lines load at session start", "Imported by CLAUDE.md" for an import's row; none for inactive items and settings files |
 | `properties` | the frontmatter in schema order, `name` and `description` and empty values left out, each with `showsKey` (the page shows the key as written; the schema's label goes in the tooltip); csv and list fields as lists, booleans as `flag`, an agent's `color` as `swatch` (the palette swatch for Claude Code's eight colors); then what Claude Code assumes for unset fields with `derived` (an agent's model "Inherits", tools "All tools", a skill's or command's Invocation), a rule's globs, a memory note's date |
 | `cost` | every session and when used (`≈ 120`), and whether it counts in this environment (the CLI's `item` report) |
@@ -94,3 +94,12 @@ its button.
   ([ADR 0030](adr/0030-menus-are-drawn-in-the-page.md)).
 
 `queries/useEvents.ts` makes the detail stale on `environment_changed` and `settings_changed`.
+
+## Next Issue
+
+`src/issues/`: the shown view publishes its row's issues (`usePublishIssues`; reading `detail.issues`, editing the
+check's errors, warnings and hints) to `useIssues`; `item.nextIssue` (Item → Next Issue, ⌘') is on while the
+selected row has some and moves to the next one, after the last back to the first. Reading scrolls to the issue's
+place and washes it briefly (`issue-flash`): the property row of its field, the title (`name`), the lead
+(`description`), the body caption (`body`), else the fact row's count. The count is a button that runs the same
+command.

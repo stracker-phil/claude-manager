@@ -8,7 +8,7 @@ use serde_json::Value;
 
 use super::blocks::outline;
 use super::config::{hook_groups, server_groups};
-use super::facts::{body_caption, facts, issues};
+use super::facts::{Issue, body_caption, facts, issues};
 use super::links::{new_file_row, skill_files, winner_link};
 use super::markdown;
 use super::properties::{Property, PropertyGroup, PropertyValue, field_rows};
@@ -16,6 +16,7 @@ use super::reasons::{derived_rows, load_reason};
 use super::settings::readable;
 use super::{DetailContext, DetailCost, ImportEntry, ItemDetail, SourceText, short_path};
 use crate::cost::{self, ContentKind};
+use crate::edits::draft::lint::{self, Subject};
 use crate::environment::profiles::tildify;
 use crate::environment::{EnvItem, ItemState};
 use crate::list::{file_id, import_problem, nested_imports, state_reason, type_icon};
@@ -60,7 +61,7 @@ pub fn detail(
     } else {
         Vec::new()
     };
-    let found = issues(scanned, &context.environment.problems);
+    let found = all_issues(context, scanned);
     let display_path = scanned.path.as_deref().map(|path| tildify(home, path));
     ItemDetail {
         id: row_id.into(),
@@ -96,6 +97,33 @@ pub fn detail(
         source: source(scanned, markdown_body),
         edit_blocked: None,
     }
+}
+
+/// The scan's problems with the item, then the warnings and hints of the validation pass, worst first.
+fn all_issues(context: &DetailContext, scanned: &Item) -> Vec<Issue> {
+    let mut found = issues(scanned, &context.environment.problems);
+    if is_markdown(scanned.item_type) {
+        let subject = Subject {
+            item_type: scanned.item_type,
+            id: &scanned.id,
+            slug: &scanned.slug,
+            path: scanned.path.as_deref(),
+            fields: &scanned.fields,
+            body: &scanned.body,
+            imports_reported: !scanned.imports.is_empty()
+                || matches!(
+                    scanned.item_type,
+                    ItemType::ClaudeMd | ItemType::Rule | ItemType::MemoryNote
+                ),
+        };
+        found.extend(lint::issues(
+            &subject,
+            &context.environment.items,
+            context.paths.home(),
+        ));
+    }
+    found.sort_by_key(|issue| issue.severity);
+    found
 }
 
 fn is_markdown(item_type: ItemType) -> bool {

@@ -2,8 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
-import { api, type ListRow } from "../api";
+import { api, type Issue, type ListRow } from "../api";
 import { resetDetail, useDetail } from "../detail/state";
+import { resetIssues, useIssues } from "../issues/state";
 import { resetList, useList } from "../list/state";
 import { resetStore, useStore } from "../state/store";
 import { goToItem } from "../test/goTo";
@@ -27,6 +28,7 @@ beforeEach(() => {
   resetStore();
   resetList();
   resetDetail();
+  resetIssues();
 });
 
 describe("item commands", () => {
@@ -129,6 +131,50 @@ describe("item commands", () => {
       runPageCommand("item.showWinner");
 
       expect(useList.getState()).toMatchObject({ selected: "rule:style-project", sidebar: { kind: "group", key: "project" } });
+    });
+  });
+
+  describe("item.nextIssue", () => {
+    const unknownTool: Issue = { message: "Unknown tool Grepp", severity: "warning", field: "allowed-tools" };
+    const brokenLink: Issue = { message: "Broken link", severity: "warning", field: "body" };
+
+    it("is disabled without a selected row", () => {
+      expect(enabled("item.nextIssue")).toBe(false);
+      expect(runPageCommand("item.nextIssue")).toBe(false);
+    });
+
+    it("is disabled for a selected row that shows no issues", () => {
+      select(withPath());
+      useIssues.getState().publish(CLAUDE_MD_ID, []);
+
+      expect(enabled("item.nextIssue")).toBe(false);
+    });
+
+    it("is disabled while the issues shown belong to another row", () => {
+      select(withPath());
+      useIssues.getState().publish("skill:release-notes", [unknownTool]);
+
+      expect(enabled("item.nextIssue")).toBe(false);
+    });
+
+    it("is enabled for a selected row that shows issues", () => {
+      select(withPath());
+      useIssues.getState().publish(CLAUDE_MD_ID, [unknownTool]);
+
+      expect(enabled("item.nextIssue")).toBe(true);
+    });
+
+    it("goes to the next issue each time it runs, from the last back to the first", () => {
+      select(withPath());
+      useIssues.getState().publish(CLAUDE_MD_ID, [unknownTool, brokenLink]);
+      const shown: Issue[] = [];
+
+      for (let step = 0; step < 3; step++) {
+        runPageCommand("item.nextIssue");
+        shown.push(useIssues.getState().request!.issue);
+      }
+
+      expect(shown).toEqual([unknownTool, brokenLink, unknownTool]);
     });
   });
 

@@ -43,7 +43,7 @@ function renderWindow() {
   );
 }
 
-const body = () => screen.getByRole("textbox", { name: "Body" });
+const body = () => screen.findByRole("textbox", { name: "Body" });
 
 async function startEditing() {
   const edit = screen.getByRole("button", { name: "Edit" });
@@ -88,10 +88,10 @@ describe("useEditorSync", () => {
       renderWindow();
       await startEditing();
 
-      typeAtEnd(body(), "x");
+      typeAtEnd(await body(), "x");
       await waitFor(() => expect(mocked.setUnsavedChanges).toHaveBeenLastCalledWith(true));
 
-      setText(body(), "Collect the merged pull requests and group them by area.");
+      setText(await body(),"Collect the merged pull requests and group them by area.");
       await waitFor(() => expect(mocked.setUnsavedChanges).toHaveBeenLastCalledWith(false));
     });
 
@@ -120,7 +120,7 @@ describe("useEditorSync", () => {
       async function changeThenSelectOther() {
         renderWindow();
         await startEditing();
-        typeAtEnd(body(), " More.");
+        typeAtEnd(await body(), " More.");
         select(claudeMd);
       }
 
@@ -129,7 +129,7 @@ describe("useEditorSync", () => {
 
         expect(await screen.findByRole("alertdialog", { name: "Discard your changes?" })).toBeInTheDocument();
         expect(useList.getState().selected).toBe(SKILL_ID);
-        expect(body()).toHaveTextContent("Collect the merged pull requests and group them by area. More.");
+        expect(await body()).toHaveTextContent("Collect the merged pull requests and group them by area. More.");
       });
 
       it("moves on to the other row, leaving the editor, when the owner discards", async () => {
@@ -147,7 +147,7 @@ describe("useEditorSync", () => {
         await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cancel" }));
 
         expect(useList.getState().selected).toBe(SKILL_ID);
-        expect(body()).toHaveTextContent("Collect the merged pull requests and group them by area. More.");
+        expect(await body()).toHaveTextContent("Collect the merged pull requests and group them by area. More.");
       });
     });
   });

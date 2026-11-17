@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useRef, type TextareaHTMLAttributes } from "react";
-import type { DraftValue, FieldError, FieldSpec } from "../api";
+import type { DraftValue, FieldError, FieldSpec, Issue } from "../api";
 import { Switch } from "../components/Switch";
 import { TokenField } from "./TokenField";
 
@@ -15,13 +15,21 @@ export function AutoTextarea({ value, className, ...rest }: TextareaHTMLAttribut
   return <textarea ref={area} rows={1} className={className} value={value} {...rest} />;
 }
 
-/** Rust's error for a field, under it. */
-export function FieldMessage({ error }: { error: FieldError | undefined }) {
-  if (!error) return null;
+/** Rust's error for a field, then its warnings and hints, under it. */
+export function FieldMessage({ error, issues = [] }: { error: FieldError | undefined; issues?: Issue[] }) {
   return (
-    <p className="edit-error" role="alert">
-      {error.message}
-    </p>
+    <>
+      {error && (
+        <p className="edit-error" role="alert">
+          {error.message}
+        </p>
+      )}
+      {issues.map((issue) => (
+        <p key={issue.message} className={`edit-issue edit-issue--${issue.severity}`}>
+          {issue.message}
+        </p>
+      ))}
+    </>
   );
 }
 
