@@ -11,6 +11,11 @@ export const CATEGORY_COLOR: Record<Category, string> = {
   mcp: "var(--chart-mcp)",
 };
 
+/** Whether `category` fades because another one is focused. */
+export function isFaded(category: Category, focus: Category | null): boolean {
+  return focus !== null && focus !== category;
+}
+
 /** A small dot in a category's color, for legends and block titles. */
 export function CategoryDot({ category }: { category: Category }) {
   return <span className="category-dot" style={{ background: CATEGORY_COLOR[category] }} aria-hidden />;

@@ -79,5 +79,9 @@ pub async fn handle(app: AppHandle, message: IpcMessage) -> HandlerResult {
         }
         #[cfg(debug_assertions)]
         IpcMessage::DevSeed { yes } => json(crate::dev::seed(&app, yes)?),
+        #[cfg(debug_assertions)]
+        IpcMessage::DevSnapshot { path, window } => {
+            json(crate::dev::snapshot::snapshot(&app, window, path).await?)
+        }
     }
 }

@@ -23,15 +23,17 @@ pub enum SidebarMode {
     Files,
 }
 
-/// The sidebar's selected row: the environment overview, the session preview, or a group of the mode (a source,
-/// a type or a location, by its key).
+/// The sidebar's selected row: the environment overview, the session preview, All Items (All Locations in Files
+/// mode), or a group of the mode (a source, a type or a location, by its key).
 #[derive(Serialize, Deserialize, TS, Debug, Clone, PartialEq, Eq, Default)]
 #[ts(export, export_to = "src/api/types.gen.ts")]
 #[serde(rename_all = "camelCase", tag = "kind")]
 pub enum SidebarSelection {
-    #[default]
     Environment,
     SessionPreview,
+    /// Everything the mode lists, grouped by the other dimension.
+    #[default]
+    All,
     Group {
         key: String,
     },
@@ -124,7 +126,7 @@ mod tests {
     use std::fs;
 
     #[test]
-    fn a_new_store_shows_the_sidebar_listed_by_source_on_the_overview() {
+    fn a_new_store_shows_the_sidebar_listed_by_source_with_all_items_selected() {
         let dir = temp_config_dir();
 
         assert_eq!(
@@ -132,11 +134,73 @@ mod tests {
             UiState {
                 sidebar_hidden: false,
                 sidebar_mode: SidebarMode::Sources,
-                sidebar_selection: SidebarSelection::Environment,
+                sidebar_selection: SidebarSelection::All,
                 selected: None,
                 every_session_only: false,
                 sort_by_cost: false,
             }
+        );
+    }
+
+    #[test]
+    fn the_selections_serialize_with_a_kind_tag() {
+        for (selection, expected) in [
+            (SidebarSelection::All, serde_json::json!({ "kind": "all" })),
+            (
+                SidebarSelection::Environment,
+                serde_json::json!({ "kind": "environment" }),
+            ),
+            (
+                SidebarSelection::SessionPreview,
+                serde_json::json!({ "kind": "sessionPreview" }),
+            ),
+            (
+                SidebarSelection::Group { key: "user".into() },
+                serde_json::json!({ "kind": "group", "key": "user" }),
+            ),
+        ] {
+            assert_eq!(
+                serde_json::to_value(&selection).unwrap(),
+                expected,
+                "{selection:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_saved_file_from_before_all_items_still_loads() {
+        let dir = temp_config_dir();
+        fs::write(
+            dir.path().join("ui.json"),
+            r#"{"sidebarHidden":true,"sidebarMode":"types","sidebarSelection":{"kind":"environment"},"selected":"user/rule/a","everySessionOnly":false,"sortByCost":false}"#,
+        )
+        .unwrap();
+
+        assert_eq!(
+            UiStore::open(dir.path()).get(),
+            UiState {
+                sidebar_hidden: true,
+                sidebar_mode: SidebarMode::Types,
+                sidebar_selection: SidebarSelection::Environment,
+                selected: Some("user/rule/a".into()),
+                every_session_only: false,
+                sort_by_cost: false,
+            }
+        );
+    }
+
+    #[test]
+    fn a_saved_all_selection_loads_back() {
+        let dir = temp_config_dir();
+        fs::write(
+            dir.path().join("ui.json"),
+            r#"{"sidebarSelection":{"kind":"all"}}"#,
+        )
+        .unwrap();
+
+        assert_eq!(
+            UiStore::open(dir.path()).get().sidebar_selection,
+            SidebarSelection::All
         );
     }
 

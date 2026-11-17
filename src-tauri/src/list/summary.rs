@@ -35,6 +35,9 @@ pub fn selection_summary(
     match sidebar {
         SidebarSelection::Environment => environment_summary("Environment", environment),
         SidebarSelection::SessionPreview => environment_summary("Session Preview", environment),
+        SidebarSelection::All => {
+            scope_summary(&context, locations, query, sidebar::ALL_KEY).unwrap_or_default()
+        }
         SidebarSelection::Group { key } => {
             scope_summary(&context, locations, query, key).unwrap_or_default()
         }
@@ -61,7 +64,8 @@ fn environment_summary(title: &str, environment: &Environment) -> String {
     )
 }
 
-/// `Project · 5.3k tokens every session · 16 items`, with the sidebar's count for the search and the filter.
+/// `Project · 5.3k tokens every session · 16 items`, with the sidebar's count for the search and the filter; `key`
+/// may be the All row's.
 fn scope_summary(
     context: &RowContext,
     locations: &[Location],
@@ -75,13 +79,19 @@ fn scope_summary(
             "file",
         ),
         mode => (
-            sidebar::item_groups(context.environment, mode, &filter, false),
+            sidebar::item_groups(
+                context.environment,
+                mode,
+                &filter,
+                query.group.as_deref(),
+                false,
+            ),
             "item",
         ),
     };
-    let group = sections
-        .iter()
-        .flat_map(|section| &section.groups)
+    let all = sidebar::all_group(query.mode, &sections, false);
+    let group = std::iter::once(&all)
+        .chain(sections.iter().flat_map(|section| &section.groups))
         .find(|group| group.key == key)?;
     let count = format!(
         "{} {things}{}",
@@ -780,7 +790,10 @@ mod tests {
         let sources = query(SidebarMode::Sources);
 
         for (key, expected) in [
-            ("user", "User · 1.5k tokens every session · 7 items"),
+            (
+                "user",
+                "User (Default) · 1.5k tokens every session · 7 items",
+            ),
             ("project", "Project · 30 tokens every session · 3 items"),
             (
                 "plugin:review-kit@example-tools",
@@ -825,7 +838,10 @@ mod tests {
         let files = query(SidebarMode::Files);
 
         for (key, expected) in [
-            ("user", "User · 1.5k tokens every session · 6 files"),
+            (
+                "user",
+                "User (Default) · 1.5k tokens every session · 6 files",
+            ),
             ("project", "Project · 30 tokens every session · 2 files"),
             ("project-local", "Project (Only You) · 1 file"),
         ] {
@@ -842,19 +858,19 @@ mod tests {
 
         assert_eq!(
             group_text(&search(SidebarMode::Sources, "release"), "user"),
-            "User · 1 item"
+            "User (Default) · 1 item"
         );
         assert_eq!(
             group_text(&search(SidebarMode::Sources, "zzz"), "user"),
-            "User · 0 items"
+            "User (Default) · 0 items"
         );
         assert_eq!(
             group_text(&search(SidebarMode::Files, "release"), "user"),
-            "User · 2 files"
+            "User (Default) · 2 files"
         );
         assert_eq!(
             group_text(&search(SidebarMode::Files, "zzz"), "user"),
-            "User · 0 files"
+            "User (Default) · 0 files"
         );
     }
 
@@ -867,7 +883,7 @@ mod tests {
 
         assert_eq!(
             group_text(&only(SidebarMode::Sources), "user"),
-            "User · 1.5k tokens every session · 2 items"
+            "User (Default) · 1.5k tokens every session · 2 items"
         );
         assert_eq!(
             group_text(&only(SidebarMode::Types), "skill"),
@@ -875,7 +891,81 @@ mod tests {
         );
         assert_eq!(
             group_text(&only(SidebarMode::Files), "user"),
-            "User · 1.5k tokens every session · 2 files"
+            "User (Default) · 1.5k tokens every session · 2 files"
+        );
+    }
+
+    fn all_text(query: &ListQuery) -> String {
+        summarize(query, &SidebarSelection::All, None)
+    }
+
+    #[test]
+    fn all_items_says_the_total_every_session_tokens_and_how_many_items() {
+        for mode in [SidebarMode::Sources, SidebarMode::Types] {
+            assert_eq!(
+                all_text(&query(mode)),
+                "All Items · 1.6k tokens every session · 12 items",
+                "{mode:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn all_locations_says_the_total_every_session_tokens_and_how_many_files() {
+        assert_eq!(
+            all_text(&query(SidebarMode::Files)),
+            "All Locations · 1.6k tokens every session · 9 files"
+        );
+    }
+
+    #[test]
+    fn all_items_follows_the_search_and_the_every_session_filter() {
+        let sources = query(SidebarMode::Sources);
+
+        assert_eq!(
+            all_text(&ListQuery {
+                search: "acme".into(),
+                ..sources.clone()
+            }),
+            "All Items · 1 item"
+        );
+        assert_eq!(
+            all_text(&ListQuery {
+                search: "zzz".into(),
+                ..sources.clone()
+            }),
+            "All Items · 0 items"
+        );
+        assert_eq!(
+            all_text(&ListQuery {
+                every_session_only: true,
+                ..sources
+            }),
+            "All Items · 1.6k tokens every session · 4 items"
+        );
+    }
+
+    #[test]
+    fn a_shown_row_wins_over_all_items() {
+        assert_eq!(
+            summarize(
+                &query(SidebarMode::Sources),
+                &SidebarSelection::All,
+                Some(COMMAND)
+            ),
+            "Standup · 500 tokens when used"
+        );
+    }
+
+    #[test]
+    fn an_unknown_row_falls_back_to_all_items() {
+        assert_eq!(
+            summarize(
+                &query(SidebarMode::Sources),
+                &SidebarSelection::All,
+                Some("user/skill/gone")
+            ),
+            "All Items · 1.6k tokens every session · 12 items"
         );
     }
 

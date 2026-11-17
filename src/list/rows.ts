@@ -39,7 +39,7 @@ export function selectableRows(shown: ShownSection[]): ListRow[] {
 
 /** The sidebar selection and the selected row after switching to `mode`: the row that stands for the selection in
  *  the new mode, and, when a group was selected, the group that holds it there; without a selected row the group
- *  the mode showed last (else the environment). */
+ *  the mode showed last (else All Items). */
 export function modeSwitch(
   state: {
     sidebar: SidebarSelection;
@@ -54,7 +54,7 @@ export function modeSwitch(
   if (state.sidebar.kind !== "group") return { sidebar: state.sidebar, selected };
   const key = places?.[mode];
   if (key) return { sidebar: { kind: "group", key }, selected };
-  return { sidebar: (places ? null : state.sidebarByMode[mode]) ?? { kind: "environment" }, selected };
+  return { sidebar: (places ? null : state.sidebarByMode[mode]) ?? { kind: "all" }, selected };
 }
 
 /** What the list asks Rust for. */

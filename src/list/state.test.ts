@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { UiState } from "../api";
 import { DEFAULT_UI } from "../test/apiMock";
 import { row } from "../test/listView";
-import { resetList, savedPart, useList } from "./state";
+import { listsItems, resetList, savedPart, useList } from "./state";
 
 const state = () => useList.getState();
 const skill = row({
@@ -12,7 +12,34 @@ const skill = row({
 
 beforeEach(() => resetList());
 
+describe("the initial list state", () => {
+  it("selects All Items in the sidebar", () => {
+    expect(state().sidebar).toEqual({ kind: "all" });
+  });
+});
+
+describe("listsItems", () => {
+  it.each([
+    [{ kind: "all" }, true],
+    [{ kind: "group", key: "user" }, true],
+    [{ kind: "environment" }, false],
+    [{ kind: "sessionPreview" }, false],
+  ] as const)("is decided for %j", (selection, expected) => {
+    expect(listsItems(selection)).toBe(expected);
+  });
+});
+
 describe("selectSidebar", () => {
+  it("keeps the selected row when All Items is chosen", () => {
+    resetList({ sidebar: { kind: "group", key: "user" }, selected: "skill:a", selectedRow: skill });
+
+    state().selectSidebar({ kind: "all" });
+
+    expect(state().sidebar).toEqual({ kind: "all" });
+    expect(state().selected).toBe("skill:a");
+    expect(state().selectedRow).toBe(skill);
+  });
+
   it.each([{ kind: "environment" }, { kind: "sessionPreview" }] as const)("clears the selected row when %j is chosen", (selection) => {
     resetList({ selected: "skill:a", selectedRow: skill });
 

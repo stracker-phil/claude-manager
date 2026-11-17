@@ -549,6 +549,7 @@ mod tests {
             ("user", "user"),
             ("USER", "user"),
             ("User", "user"),
+            ("user (default)", "user"),
             ("project", "project"),
             (plugin.label.as_str(), plugin.key.as_str()),
             (plugin.key.as_str(), plugin.key.as_str()),

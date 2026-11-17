@@ -24,7 +24,8 @@ pub struct TypeInfo {
     pub aliases: &'static [&'static str],
 }
 
-/// Every item type, in display order.
+/// Every item type, in display order: memory right after context files, since both are instructions that load
+/// every session.
 pub const TYPES: &[TypeInfo] = &[
     TypeInfo {
         item_type: ItemType::ClaudeMd,
@@ -33,6 +34,14 @@ pub const TYPES: &[TypeInfo] = &[
         plural: "Context Files",
         noun_plural: "context files",
         aliases: &["claude", "context"],
+    },
+    TypeInfo {
+        item_type: ItemType::MemoryNote,
+        id: "memory",
+        label: "Memory note",
+        plural: "Memory",
+        noun_plural: "memory notes",
+        aliases: &["memory-note", "note"],
     },
     TypeInfo {
         item_type: ItemType::Rule,
@@ -98,14 +107,6 @@ pub const TYPES: &[TypeInfo] = &[
         noun_plural: "settings files",
         aliases: &["setting"],
     },
-    TypeInfo {
-        item_type: ItemType::MemoryNote,
-        id: "memory",
-        label: "Memory note",
-        plural: "Memory",
-        noun_plural: "memory notes",
-        aliases: &["memory-note", "note"],
-    },
 ];
 
 pub fn type_info(item_type: ItemType) -> &'static TypeInfo {
@@ -129,6 +130,7 @@ mod tests {
 
     const EVERY_TYPE: [ItemType; 10] = [
         ItemType::ClaudeMd,
+        ItemType::MemoryNote,
         ItemType::Rule,
         ItemType::Skill,
         ItemType::Agent,
@@ -137,7 +139,6 @@ mod tests {
         ItemType::McpServer,
         ItemType::OutputStyle,
         ItemType::Settings,
-        ItemType::MemoryNote,
     ];
 
     #[test]

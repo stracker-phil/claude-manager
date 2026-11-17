@@ -1,9 +1,10 @@
 #!/bin/zsh
 # Captures the README screenshots in the Default, Dark and Light appearance from the debug app on a fresh demo
 # world: screens.sh [dir] (default docs/screens). Reseeds the world, restarts the debug app at a fixed size,
-# drives it with its own CLI and stores, puts the Appearance setting back and quits the app. The window comes
-# to the front: macOS doesn't draw a covered web view, so a capture of it is blank. The demo world lives in the
-# debug data folder under the home folder, so each shot shows the home folder as /Users/demo.
+# drives it with its own CLI and stores, puts the Appearance setting back and quits the app. The window stays in
+# the background the whole time: the app draws each shot itself (screenshot.sh), so the frontmost app and the
+# active Space never change. The demo world lives in the debug data folder under the home folder, so each shot
+# shows the home folder as /Users/demo.
 # Build first: bun run build:app.
 set -e
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
@@ -13,7 +14,7 @@ BIN="$ROOT/src-tauri/target/debug/bundle/macos/Claude Manager (Debug).app/Conten
 WORLD="$HOME/Library/Application Support/com.philippstracker.claude-manager.debug/demo-world"
 mkdir -p "$OUT"
 
-CLAUDE_MANAGER_WINDOW_FRAME="80,60,1440,900" CLAUDE_MANAGER_BACKGROUND=0 "$HERE/launch.sh"
+CLAUDE_MANAGER_WINDOW_FRAME="80,60,1440,900" "$HERE/launch.sh"
 for _ in {1..60}; do sleep 0.5; "$BIN" status >/dev/null 2>&1 && break; done
 trap '"$ROOT/scripts/stop-app.sh" "$BIN"' EXIT
 
@@ -51,7 +52,6 @@ sleep 1
 BEFORE=$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1])).get("appearance", "default"))' \
   "$WORLD/../settings.json" 2>/dev/null || echo default)
 "$BIN" open "$WORLD/projects/northwind-notes" >/dev/null
-"$BIN" focus >/dev/null
 sleep 2
 
 for look in default dark light; do
@@ -96,8 +96,8 @@ clickText '[role=alertdialog] button' Discard
 # The Settings window on its Appearance page.
 invoke "'run_command', { id: 'app:settings:appearance' }"
 sleep 1
-shot settings-light --title Settings
+shot settings-light --window settings
 appearance dark
-shot settings-dark --title Settings
+shot settings-dark --window settings
 
 appearance "$BEFORE"

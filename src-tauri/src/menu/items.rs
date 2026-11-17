@@ -55,23 +55,62 @@ pub const EVERY_SESSION_ONLY: Item = item(
 );
 pub const SORT_BY_COST: Item = plain("Sort by Cost", "page:list.sortByCost");
 pub const FIND: Item = item("Find…", "page:list.search", "CmdOrCtrl+F");
-/// The Go item of the type table's row `index`, titled with its plural.
-const fn jump(index: usize, command: &'static str, accelerator: &'static str) -> Item {
-    item(TYPE_TABLE[index].plural, command, accelerator)
+const GO_TYPE: &str = "page:go.type.";
+
+/// The type id a Go command names: `page:go.type.skill` → `skill`.
+const fn type_id(command: &'static str) -> &'static str {
+    let (_, id) = command.as_bytes().split_at(GO_TYPE.len());
+    match core::str::from_utf8(id) {
+        Ok(id) => id,
+        Err(_) => panic!("a Go command ends in a type id"),
+    }
+}
+
+const fn same(a: &str, b: &str) -> bool {
+    let (a, b) = (a.as_bytes(), b.as_bytes());
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut index = 0;
+    while index < a.len() {
+        if a[index] != b[index] {
+            return false;
+        }
+        index += 1;
+    }
+    true
+}
+
+/// The plural of the type a Go command names, from the type table.
+const fn plural_of(command: &'static str) -> &'static str {
+    let id = type_id(command);
+    let mut index = 0;
+    while index < TYPE_TABLE.len() {
+        if same(TYPE_TABLE[index].id, id) {
+            return TYPE_TABLE[index].plural;
+        }
+        index += 1;
+    }
+    panic!("a Go command names a type of the type table")
+}
+
+/// The Go item of a type, titled with its plural.
+const fn jump(command: &'static str, accelerator: &'static str) -> Item {
+    item(plural_of(command), command, accelerator)
 }
 
 /// Go → a type in Types mode, in the type table's order; the first nine have a key.
 pub const TYPE_JUMPS: &[Item] = &[
-    jump(0, "page:go.type.claude-md", "CmdOrCtrl+Alt+1"),
-    jump(1, "page:go.type.rule", "CmdOrCtrl+Alt+2"),
-    jump(2, "page:go.type.skill", "CmdOrCtrl+Alt+3"),
-    jump(3, "page:go.type.agent", "CmdOrCtrl+Alt+4"),
-    jump(4, "page:go.type.command", "CmdOrCtrl+Alt+5"),
-    jump(5, "page:go.type.hook", "CmdOrCtrl+Alt+6"),
-    jump(6, "page:go.type.mcp-server", "CmdOrCtrl+Alt+7"),
-    jump(7, "page:go.type.output-style", "CmdOrCtrl+Alt+8"),
-    jump(8, "page:go.type.settings", "CmdOrCtrl+Alt+9"),
-    plain(TYPE_TABLE[9].plural, "page:go.type.memory"),
+    jump("page:go.type.claude-md", "CmdOrCtrl+Alt+1"),
+    jump("page:go.type.memory", "CmdOrCtrl+Alt+2"),
+    jump("page:go.type.rule", "CmdOrCtrl+Alt+3"),
+    jump("page:go.type.skill", "CmdOrCtrl+Alt+4"),
+    jump("page:go.type.agent", "CmdOrCtrl+Alt+5"),
+    jump("page:go.type.command", "CmdOrCtrl+Alt+6"),
+    jump("page:go.type.hook", "CmdOrCtrl+Alt+7"),
+    jump("page:go.type.mcp-server", "CmdOrCtrl+Alt+8"),
+    jump("page:go.type.output-style", "CmdOrCtrl+Alt+9"),
+    plain(plural_of("page:go.type.settings"), "page:go.type.settings"),
 ];
 /// Editing the selected row; the page enables them (Edit while reading an editable row, Save and Show Changes
 /// while editing, Show History… while reading a file's row).
@@ -326,6 +365,7 @@ mod tests {
                 "page:view.types",
                 "page:view.files",
                 "page:go.type.claude-md",
+                "page:go.type.memory",
                 "page:go.type.rule",
                 "page:go.type.skill",
                 "page:go.type.agent",
@@ -334,7 +374,6 @@ mod tests {
                 "page:go.type.mcp-server",
                 "page:go.type.output-style",
                 "page:go.type.settings",
-                "page:go.type.memory",
                 "page:list.search",
                 "page:list.everySessionOnly",
                 "page:list.sortByCost",
@@ -394,26 +433,38 @@ mod tests {
 
     #[test]
     fn the_go_menu_jumps_to_each_type_with_a_key_for_the_first_nine() {
-        let go: Vec<(&str, Option<&str>)> = menu_items()
+        let go: Vec<(&str, &str, Option<&str>)> = menu_items()
             .filter(|(menu, _)| *menu == "Go")
             .skip(8)
-            .map(|(_, item)| (item.command, item.accelerator))
+            .map(|(_, item)| (item.label, item.command, item.accelerator))
             .collect();
-        let expected: Vec<(String, Option<String>)> = crate::scan::TYPES
-            .iter()
-            .enumerate()
-            .map(|(index, info)| {
+        assert_eq!(
+            go,
+            [
                 (
-                    format!("page:go.type.{}", info.id),
-                    (index < 9).then(|| format!("CmdOrCtrl+Alt+{}", index + 1)),
-                )
-            })
-            .collect();
-        let expected: Vec<(&str, Option<&str>)> = expected
-            .iter()
-            .map(|(command, key)| (command.as_str(), key.as_deref()))
-            .collect();
-        assert_eq!(go, expected);
+                    "Context Files",
+                    "page:go.type.claude-md",
+                    Some("CmdOrCtrl+Alt+1")
+                ),
+                ("Memory", "page:go.type.memory", Some("CmdOrCtrl+Alt+2")),
+                ("Rules", "page:go.type.rule", Some("CmdOrCtrl+Alt+3")),
+                ("Skills", "page:go.type.skill", Some("CmdOrCtrl+Alt+4")),
+                ("Agents", "page:go.type.agent", Some("CmdOrCtrl+Alt+5")),
+                ("Commands", "page:go.type.command", Some("CmdOrCtrl+Alt+6")),
+                ("Hooks", "page:go.type.hook", Some("CmdOrCtrl+Alt+7")),
+                (
+                    "MCP Servers",
+                    "page:go.type.mcp-server",
+                    Some("CmdOrCtrl+Alt+8")
+                ),
+                (
+                    "Output Styles",
+                    "page:go.type.output-style",
+                    Some("CmdOrCtrl+Alt+9")
+                ),
+                ("Settings Files", "page:go.type.settings", None),
+            ]
+        );
     }
 
     #[test]
@@ -587,6 +638,7 @@ mod tests {
                 ("Go", "page:view.types"),
                 ("Go", "page:view.files"),
                 ("Go", "page:go.type.claude-md"),
+                ("Go", "page:go.type.memory"),
                 ("Go", "page:go.type.rule"),
                 ("Go", "page:go.type.skill"),
                 ("Go", "page:go.type.agent"),
@@ -595,7 +647,6 @@ mod tests {
                 ("Go", "page:go.type.mcp-server"),
                 ("Go", "page:go.type.output-style"),
                 ("Go", "page:go.type.settings"),
-                ("Go", "page:go.type.memory"),
                 ("List", "page:list.search"),
                 ("List", "page:list.everySessionOnly"),
                 ("List", "page:list.sortByCost"),

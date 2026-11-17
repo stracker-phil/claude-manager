@@ -17,7 +17,7 @@ the subagents for tests, suites and reviews. Every new name-, path- or platform-
 | Config dir | `~/Library/Application Support/<identifier>/` | its own | `lib.rs` `config_dir()` |
 | Logs | `~/Library/Logs/<identifier>/` | its own | Tauri `app_log_dir` |
 | Signing | `CLAUDE_MANAGER_SIGN_IDENTITY`, else Apple Development, else `Claude Manager Local Signing` | same | `scripts/sign-app.sh` |
-| Env vars | `CLAUDE_MANAGER_SIGN_IDENTITY` | adds `CLAUDE_MANAGER_WINDOW_FRAME`, `CLAUDE_MANAGER_BACKGROUND`, `CLAUDE_MANAGER_DEV_TERMINAL`, `CLAUDE_MANAGER_REAL_CLAUDE`, `CLAUDE_MANAGER_REAL_LAUNCH`, `CLAUDE_MANAGER_STAND_IN_MCP_DELAY_MS` | `dev.rs`, `scripts/dev/` |
+| Env vars | `CLAUDE_MANAGER_SIGN_IDENTITY` | adds `CLAUDE_MANAGER_WINDOW_FRAME`, `CLAUDE_MANAGER_BACKGROUND`, `CLAUDE_MANAGER_ALLOW_FOCUS`, `CLAUDE_MANAGER_DEV_TERMINAL`, `CLAUDE_MANAGER_REAL_CLAUDE`, `CLAUDE_MANAGER_REAL_LAUNCH`, `CLAUDE_MANAGER_STAND_IN_MCP_DELAY_MS` | `dev.rs`, `scripts/dev/` |
 | Dev store | — | `window.claudeManager` (`VITE_DEV_HOOKS=1`) | `src/main.tsx`, `src/windows/settings/main.tsx` |
 | Data | the owner's | the demo seed | `src-tauri/src/test_support/` |
 | Claude Code roots | `~/.claude`, `~/.claude.json`, `/Library/Application Support/ClaudeCode/` | `<config dir>/demo-world/` | `src-tauri/src/claude_paths/` |
@@ -34,7 +34,10 @@ None: the app has no network code; unit tests check `Cargo.toml` and the depende
 
 - macOS on Apple Silicon only: the config path, Unix sockets, the overlay title bar, the Dock model,
   codesigning (`scripts/sign-app.sh`, `scripts/create-signing-cert.sh`).
-- Dev scripts use zsh, Swift (`CGWindowList`) and `screencapture`.
+- Dev scripts use zsh, Swift (`CGWindowList`) and `screencapture` (overlays only). Debug builds capture a
+  window with WebKit's `takeSnapshotWithConfiguration:completionHandler:` and AppKit drawing, and keep a covered
+  window's page visible with WebKit's private `_setWindowOcclusionDetectionEnabled:` (`dev/snapshot.rs`, through
+  the `objc2` crates).
 - Claude Code's locations: `~/.claude` (or `CLAUDE_CONFIG_DIR`), managed settings under
   `/Library/Application Support/ClaudeCode/`, `~/.claude.json`; one module (`claude_paths`).
 - The file watcher relies on FSEvents (`notify`, `environment/watcher.rs`); Open Project… uses the native folder

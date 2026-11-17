@@ -36,6 +36,49 @@ describe("Sidebar", () => {
     expect(group("acme-tools")).toHaveTextContent("2");
   });
 
+  describe("All Items", () => {
+    it("is the first row of the groups, with the count of everything", () => {
+      renderSidebar();
+
+      const names = screen.getAllByRole("button").map((button) => button.textContent);
+      expect(names.slice(4, 7)).toEqual(["Files", "All Items5", "User4"]);
+      expect(group("All Items")).toHaveTextContent("5");
+    });
+
+    it("is called All Locations in Files mode", () => {
+      resetList({ mode: "files" });
+      renderSidebar(listView({ all: { ...listView().all, label: "All Locations" } }));
+
+      expect(group("All Locations")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^All Items/ })).not.toBeInTheDocument();
+    });
+
+    it("is the current row at first", () => {
+      renderSidebar();
+
+      expect(group("All Items")).toHaveAttribute("aria-current", "true");
+      expect(group("Environment")).not.toHaveAttribute("aria-current");
+    });
+
+    it("is left out before the list has arrived", () => {
+      renderSidebar(null);
+
+      expect(screen.queryByRole("button", { name: /^All Items/ })).not.toBeInTheDocument();
+    });
+
+    it("becomes the current row on click and keeps the selected item", async () => {
+      resetList({ sidebar: { kind: "group", key: "user" }, selected: "claude-md:user" });
+      renderSidebar();
+
+      await userEvent.click(group("All Items"));
+
+      expect(group("All Items")).toHaveAttribute("aria-current", "true");
+      expect(group("User")).not.toHaveAttribute("aria-current");
+      expect(useList.getState().sidebar).toEqual({ kind: "all" });
+      expect(useList.getState().selected).toBe("claude-md:user");
+    });
+  });
+
   it("puts the plugin groups under a Plugins caption", () => {
     renderSidebar();
 
@@ -60,6 +103,7 @@ describe("Sidebar", () => {
   });
 
   it("marks the group that is clicked as current", async () => {
+    resetList({ sidebar: { kind: "group", key: "user" } });
     renderSidebar();
 
     await userEvent.click(group("Project"));

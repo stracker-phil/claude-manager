@@ -1,33 +1,34 @@
 #!/bin/zsh
-# Captures the debug app's window, also in the background: screenshot.sh <out.png> [--overlay | --title <name>]
-# Picks its largest normal window so sheets don't hide the app; the release app is never captured. With
-# --overlay it picks the open overlay instead: the visible window on the highest level above normal windows.
-# With --title it picks the normal window with that title (e.g. Settings).
-MODE=${2:-window}
-WID=$(swift - "$MODE" "${3:-}" <<'SWIFT' 2>/dev/null
+# Captures a window of the running debug app without bringing it forward: screenshot.sh <out.png> [--window <label> | --overlay]
+# The app draws the window itself (`claude-manager dev snapshot`: WebKit's snapshot of the web view with the
+# window's traffic lights and rounded corners), so it works while the window is covered or on another Space,
+# and the frontmost app and the active Space never change. --window picks another window by label (settings);
+# the default is the main window. --overlay captures the open overlay from the screen instead (the visible
+# window on the highest level above normal windows), so that one must be on screen. The release app is never
+# captured.
+set -e
+ROOT=${0:A:h:h:h}
+BIN="$ROOT/src-tauri/target/debug/bundle/macos/Claude Manager (Debug).app/Contents/MacOS/claude-manager"
+OUT=${1:?usage: screenshot.sh <out.png> [--window <label> | --overlay]}
+case "${2:-}" in
+  "") exec "$BIN" dev snapshot "$OUT" >/dev/null ;;
+  --window) exec "$BIN" dev snapshot "$OUT" --window "${3:?--window needs a window label}" >/dev/null ;;
+  --overlay) ;;
+  *) echo "usage: screenshot.sh <out.png> [--window <label> | --overlay]" >&2; exit 2 ;;
+esac
+
+WID=$(swift - <<'SWIFT' 2>/dev/null
 import CoreGraphics
-let overlay = CommandLine.arguments[1] == "--overlay"
-let title = CommandLine.arguments[1] == "--title" ? CommandLine.arguments[2] : nil
-let all = CGWindowListCopyWindowInfo(.optionAll, kCGNullWindowID) as! [[String: Any]]
-// macOS reports a window on another Space as not on screen; then any window of the app counts.
-let ownWindows = all.filter { ($0["kCGWindowOwnerName"] as? String) == "Claude Manager (Debug)" }
-let onscreen = ownWindows.filter { ($0["kCGWindowIsOnscreen"] as? Bool) == true }
-var best: (id: Int, layer: Int, area: Double) = (0, -1, 0)
-for w in (onscreen.isEmpty ? ownWindows : onscreen) {
+let all = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as! [[String: Any]]
+var best: (id: Int, layer: Int) = (0, 0)
+for w in all where (w["kCGWindowOwnerName"] as? String) == "Claude Manager (Debug)" {
   let layer = w["kCGWindowLayer"] as? Int ?? 0
-  if overlay {
-    guard layer > 0, (w["kCGWindowAlpha"] as? Double ?? 0) > 0.5 else { continue }
-  } else if layer != 0 || (title != nil && (w["kCGWindowName"] as? String) != title) {
-    continue
-  }
-  let b = w["kCGWindowBounds"] as! [String: Double]
-  let area = b["Width"]! * b["Height"]!
-  if layer > best.layer || (layer == best.layer && area > best.area) {
-    best = (w["kCGWindowNumber"] as! Int, layer, area)
+  if layer > best.layer, (w["kCGWindowAlpha"] as? Double ?? 0) > 0.5 {
+    best = (w["kCGWindowNumber"] as! Int, layer)
   }
 }
 print(best.id)
 SWIFT
 )
-[[ -n "$WID" && "$WID" != 0 ]] || { echo "No window of the debug app to capture" >&2; exit 1; }
-screencapture -x -o -l "$WID" "$1"
+[[ -n "$WID" && "$WID" != 0 ]] || { echo "No overlay of the debug app on screen" >&2; exit 1; }
+screencapture -x -o -l "$WID" "$OUT"

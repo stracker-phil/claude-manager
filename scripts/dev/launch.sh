@@ -1,8 +1,15 @@
 #!/bin/zsh
 # Restarts the debug app next to the terminal (same screen, free area) without taking focus.
 # Usage: scripts/dev/launch.sh [claude-manager CLI args...]     Terminal app name: $CLAUDE_MANAGER_DEV_TERMINAL (default Terminal)
-# A set CLAUDE_MANAGER_WINDOW_FRAME ("x,y,width,height") replaces the free area; CLAUDE_MANAGER_BACKGROUND=0 lets it take focus.
+# A set CLAUDE_MANAGER_WINDOW_FRAME ("x,y,width,height") replaces the free area. CLAUDE_MANAGER_BACKGROUND=0 (the
+# windows take focus) is refused unless CLAUDE_MANAGER_ALLOW_FOCUS=1: no dev script moves the keyboard focus or
+# switches Spaces, and screenshot.sh captures a window in the background.
 set -e
+if [[ "${CLAUDE_MANAGER_BACKGROUND:-1}" != 1 && "${CLAUDE_MANAGER_ALLOW_FOCUS:-}" != 1 ]]; then
+  echo "CLAUDE_MANAGER_BACKGROUND=0 would take the keyboard focus and switch Spaces; dev scripts never do." >&2
+  echo "Capture with scripts/dev/screenshot.sh (works in the background), or set CLAUDE_MANAGER_ALLOW_FOCUS=1 if the owner asked for focus." >&2
+  exit 1
+fi
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 APP="$ROOT/src-tauri/target/debug/bundle/macos/Claude Manager (Debug).app"
 BIN="$APP/Contents/MacOS/claude-manager"

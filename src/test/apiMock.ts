@@ -24,7 +24,7 @@ export const DEFAULT_TERMINALS: TerminalInfo[] = [
 export const DEFAULT_UI: UiState = {
   sidebarHidden: false,
   sidebarMode: "sources",
-  sidebarSelection: { kind: "environment" },
+  sidebarSelection: { kind: "all" },
   selected: null,
   everySessionOnly: false,
   sortByCost: false,

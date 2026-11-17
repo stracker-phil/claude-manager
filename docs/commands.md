@@ -29,7 +29,8 @@ Navigation is page commands too (`src/commands/navigationCommands.ts`, [navigati
 File → Switch Project… (⌃⌘P, the palette with `:`).
 
 The list's actions are page commands with menu items: Go → Environment, Session Preview (⌘0), Sources (⌘1),
-Types (⌘2), Files (⌘3), then each type (⌥⌘1–9, `page:go.type.<type id>`); List → Find… (⌘F, the list's search),
+Types (⌘2), Files (⌘3), then each type in the type table's order (⌥⌘1–9 from Context Files and Memory to Output Styles; Settings
+Files has no key; `page:go.type.<type id>`); List → Find… (⌘F, the list's search),
 Every Session Only (⌥⌘A), Sort by Cost. They live in `src/commands/listCommands.ts`.
 
 The selected row's reading actions are page commands too, in the Item menu (`src/commands/itemCommands.ts`):

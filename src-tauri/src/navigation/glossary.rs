@@ -60,6 +60,12 @@ pub const GLOSSARY: &[GlossaryEntry] = &[
          the number in Settings.",
     ),
     entry(
+        "context-used",
+        "Before you type",
+        "How much of the context window is already taken when a new session starts. The rest is left for your \
+         conversation and Claude's work.",
+    ),
+    entry(
         "context-window",
         "Context window",
         "The most text a model can consider at once, in tokens. What a new session starts with takes part of \
@@ -194,6 +200,18 @@ mod tests {
             };
             assert_eq!(entry.term, label, "{key}");
         }
+    }
+
+    #[test]
+    fn the_donut_centers_caption_is_explained_as_the_share_taken_before_you_type() {
+        let entry = find("context-used").expect("context-used is explained");
+
+        assert_eq!(entry.term, "Before you type");
+        assert_eq!(
+            entry.text,
+            "How much of the context window is already taken when a new session starts. The rest is left for \
+             your conversation and Claude's work."
+        );
     }
 
     #[test]

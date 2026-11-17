@@ -17,7 +17,7 @@ pub const WARNING_TOKENS: u32 = CONTEXT_WINDOWS[0] / 2;
 const EXTENDED_CONTEXT_SUFFIX: &str = "[1m]";
 
 /// The window a session most likely gets: the largest for a `[1m]` model, else the smallest.
-fn primary_window(model: Option<&str>) -> u32 {
+pub fn primary_window(model: Option<&str>) -> u32 {
     if model.is_some_and(|model| model.ends_with(EXTENDED_CONTEXT_SUFFIX)) {
         CONTEXT_WINDOWS[CONTEXT_WINDOWS.len() - 1]
     } else {
@@ -25,8 +25,8 @@ fn primary_window(model: Option<&str>) -> u32 {
     }
 }
 
-/// `2.6% of context`, `31% of context`: the share of the primary window, one decimal below ten percent.
-fn context_share(tokens: u32, window: u32) -> String {
+/// `2.6%`, `31%`: `tokens` as a share of `window`, one decimal below ten percent.
+pub fn window_percent(tokens: u32, window: u32) -> String {
     let percent = f64::from(tokens) / f64::from(window) * 100.0;
     let shown = if tokens > 0 && percent < 0.1 {
         "<0.1".to_string()
@@ -36,7 +36,12 @@ fn context_share(tokens: u32, window: u32) -> String {
     } else {
         format!("{}", percent.round())
     };
-    format!("{shown}% of context")
+    format!("{shown}%")
+}
+
+/// `2.6% of context`, `31% of context`: the share of the primary window.
+fn context_share(tokens: u32, window: u32) -> String {
+    format!("{} of context", window_percent(tokens, window))
 }
 
 /// What the every-session tokens are spent on.
@@ -460,6 +465,26 @@ mod tests {
         ] {
             assert_eq!(
                 context_share(tokens, window),
+                expected,
+                "{tokens} of {window}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_window_percent_shows_one_decimal_below_ten_and_less_than_a_tenth_for_a_sliver() {
+        for (tokens, window, expected) in [
+            (0, 200_000, "0%"),
+            (1, 200_000, "<0.1%"),
+            (5_200, 200_000, "2.6%"),
+            (4_000, 200_000, "2%"),
+            (19_999, 200_000, "10%"),
+            (62_000, 200_000, "31%"),
+            (62_000, 1_000_000, "6.2%"),
+            (300_000, 200_000, "150%"),
+        ] {
+            assert_eq!(
+                window_percent(tokens, window),
                 expected,
                 "{tokens} of {window}"
             );

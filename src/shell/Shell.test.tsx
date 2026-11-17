@@ -58,7 +58,8 @@ describe("Shell", () => {
     expect(screen.getByRole("button", { name: /^User/ })).toHaveTextContent("4");
   });
 
-  it("shows the environment overview in the detail pane at first", async () => {
+  it("shows the environment overview in the detail pane while the Environment row is selected", async () => {
+    resetList({ restored: true, sidebar: { kind: "environment" } });
     renderShell();
 
     expect(await screen.findByRole("article", { name: "Environment" })).toBeInTheDocument();
@@ -67,7 +68,7 @@ describe("Shell", () => {
   it("shows the cost summary in the sidebar once Rust has answered", async () => {
     renderShell();
 
-    expect(await screen.findByRole("group", { name: "Cost by category" })).toBeInTheDocument();
+    expect(await screen.findByRole("group", { name: "Context usage" })).toBeInTheDocument();
   });
 
   it("asks the owner to select an item in the detail pane when a group is selected", () => {

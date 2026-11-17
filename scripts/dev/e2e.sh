@@ -37,7 +37,7 @@ sleep 1
     status: rect('.status-bar'),
     modeSwitch: rect('.mode-switch'),
     search: rect('.search-field'),
-    firstGroup: rect('.mode-switch + .sidebar-section .sidebar-row'),
+    firstGroup: rect('.sidebar-section[role=\"group\"] .sidebar-row'),
     firstRow: rect('.list-row'),
     detailButtons: rect('.detail-strip'),
     detailHead: rect('.detail-head'),
@@ -90,8 +90,10 @@ sleep 1
     await toggleTwice('every session only', click('.list-toggle:nth-of-type(1)'), frame);
     await toggleTwice('sort by cost', click('.list-toggle:nth-of-type(2)'), frame);
     await toggleTwice('sidebar group', () => {
-      const selected = list.getState().sidebar.kind === 'group';
-      document.querySelector(selected ? '.sidebar-row' : '.mode-switch + .sidebar-section .sidebar-row').click();
+      // A selected group goes back to All Items; otherwise the first group is selected.
+      const allRow = [...document.querySelectorAll('.sidebar-row')].find((row) => row.textContent.startsWith('All '));
+      const firstGroup = document.querySelector('.sidebar-section[role=\"group\"] .sidebar-row');
+      (list.getState().sidebar.kind === 'group' ? allRow : firstGroup).click();
     }, [...frame, 'firstGroup'], Object.keys(parts()).filter((part) => part !== 'detailButtons' && part !== 'detailHead'));
     await toggleTwice('sidebar', () => store.getState().toggleSidebar(), ['toolbarRow', 'panelRow', 'statusRow']);
     // Reading an item: Show Source keeps the strip and the head in place; a row's menu lies over the window.

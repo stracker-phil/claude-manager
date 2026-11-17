@@ -40,6 +40,7 @@ export const SKILL_PATH = "/Users/demo/.claude/skills/release-notes/SKILL.md";
 /** Sources mode: User (an item with an import, a skill with a when-used cost, a shadowed rule) and Project. */
 export function listView(patch: Partial<ListView> = {}): ListView {
   return {
+    all: { key: "all", label: "All Items", icon: "all", count: 5, countLabel: "5", tooltip: null },
     sidebar: [
       {
         title: null,

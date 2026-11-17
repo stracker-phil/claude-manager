@@ -243,6 +243,76 @@ fn the_dev_seed_reply_renders_as_its_text() {
 
 #[cfg(debug_assertions)]
 #[test]
+fn dev_snapshot_asks_the_running_app_to_write_the_png() {
+    assert_eq!(
+        parse_args(&["dev", "snapshot", "/w/shots/shot.png"]),
+        ask(
+            IpcMessage::DevSnapshot {
+                path: PathBuf::from("/w/shots/shot.png"),
+                window: None
+            },
+            false
+        )
+    );
+    assert_eq!(
+        parse_args(&[
+            "dev",
+            "snapshot",
+            "/w/shots/shot.png",
+            "--window",
+            "settings"
+        ]),
+        ask(
+            IpcMessage::DevSnapshot {
+                path: PathBuf::from("/w/shots/shot.png"),
+                window: Some("settings".into())
+            },
+            false
+        )
+    );
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn dev_snapshot_makes_a_relative_path_absolute_against_the_working_directory() {
+    let cwd = std::env::current_dir().unwrap();
+    assert_eq!(
+        parse_args(&["dev", "snapshot", "shot.png"]),
+        ask(
+            IpcMessage::DevSnapshot {
+                path: cwd.join("shot.png"),
+                window: None
+            },
+            false
+        )
+    );
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn dev_snapshot_without_a_path_is_a_usage_error() {
+    assert_eq!(exit_code(parse_args(&["dev", "snapshot"])), 2);
+    assert_eq!(
+        exit_code(parse_args(&["dev", "snapshot", "--window", "settings"])),
+        2
+    );
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn the_dev_snapshot_reply_renders_as_the_written_path() {
+    let message = IpcMessage::DevSnapshot {
+        path: PathBuf::from("/x.png"),
+        window: None,
+    };
+    assert_eq!(
+        reply::render(&message, &serde_json::json!("/x.png")),
+        Ok(Some("/x.png".to_string()))
+    );
+}
+
+#[cfg(debug_assertions)]
+#[test]
 fn a_dev_seed_reply_that_is_not_text_is_an_error() {
     let err = reply::render(
         &IpcMessage::DevSeed { yes: true },

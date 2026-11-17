@@ -104,7 +104,7 @@ describe("goToPlace", () => {
     expect(next).toEqual({ mode: "sources", sidebar: { kind: "group", key: "user" }, selected: skill.id });
   });
 
-  it.each([{ kind: "environment" }, { kind: "sessionPreview" }] as const)("keeps the %s row selected in the sidebar", ({ kind }) => {
+  it.each([{ kind: "all" }, { kind: "environment" }, { kind: "sessionPreview" }] as const)("keeps the %s row selected in the sidebar", ({ kind }) => {
     const next = goToPlace(place({ sidebar: { kind } }), skill);
 
     expect(next.sidebar).toEqual({ kind });
@@ -131,10 +131,10 @@ describe("goToPlace", () => {
     expect(next).toEqual({ mode: "sources", sidebar: { kind: "group", key: "connectors" }, selected: "mcp-server:docs" });
   });
 
-  it("selects the environment when the item has no group in the mode", () => {
+  it("selects All Items when the item has no group in the mode", () => {
     const loose = goToDemoItem({ places: { sources: null, types: null, files: null, item: "skill:release-notes", file: null } });
 
-    expect(goToPlace(place(), loose).sidebar).toEqual({ kind: "environment" });
+    expect(goToPlace(place(), loose).sidebar).toEqual({ kind: "all" });
   });
 });
 

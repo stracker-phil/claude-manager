@@ -53,6 +53,12 @@ describe("list commands", () => {
     expect(LIST_COMMANDS.find((c) => c.id === id)?.title).toBe(title);
   });
 
+  it("lists the Go commands in the type table's order, Memory second", () => {
+    const titles = LIST_COMMANDS.filter((c) => c.id.startsWith("go.type.")).map((c) => c.title);
+
+    expect(titles.slice(0, 3)).toEqual(["Context Files", "Memory", "Rules"]);
+  });
+
   it("list.everySessionOnly and list.sortByCost toggle their filters", () => {
     runPageCommand("list.everySessionOnly");
     runPageCommand("list.sortByCost");

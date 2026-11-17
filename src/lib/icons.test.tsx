@@ -24,7 +24,7 @@ describe("GlyphIcon in list rows", () => {
     },
   );
 
-  it.each<Icon>(["hook", "settings", "user", "project", "plugin", "folder", "file"])("leaves the %s icon neutral", (icon) => {
+  it.each<Icon>(["all", "hook", "settings", "user", "project", "plugin", "folder", "file"])("leaves the %s icon neutral", (icon) => {
     renderRows([icon]);
 
     expect(iconOf(icon)).toBeInTheDocument();

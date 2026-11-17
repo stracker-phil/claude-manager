@@ -142,10 +142,14 @@ locations' folders in Files mode and runs it; `list_view` calls that on a blocki
 `search` (every word in the name, slug, description or source; in Files mode the path too) and the
 `everySessionOnly` and `sortByCost` switches.
 
-- **Sidebar** (`sidebar.rs`): Sources lists the sources with items, User always and both project sources while a
-  project is open, plugins under "Plugins"; Types lists every type of `TYPES` (so ⌥⌘1–9 keep their place); Files
-  lists the locations. Counts follow the search and the filter and stay at 0; sorted by cost they show the
-  every-session cost instead.
+- **Sidebar** (`sidebar.rs`): `ListView.all` is the All Items row (All Locations in Files mode, key `all`, the
+  `SidebarSelection::All` the sidebar selects by default) with the groups' counts and costs summed; it lists
+  everything by the mode's own groups, like Environment and Session Preview. Sources lists the sources with items, User always
+  (titled with its profile, "User (Default)", in Files mode too) and both project sources while a project is open,
+  in the prototype's order (Managed, Synced, Connectors, User, Project, Project (Only You), Memory), plugins under
+  "Plugins"; Types lists the types of `TYPES` the environment has items of, plus the selected one (the Go
+  jumps address types by id, so a hidden type is still reachable); Files lists the locations. Counts follow the
+  search and the filter and stay at 0; sorted by cost they show the every-session cost instead.
 - **Sections** (`sections.rs`): a group's items by the other dimension (Sources → by type, Types → by source),
   everything by the mode's own; each with a shared note (how the type loads, what the source is). Sorted by cost,
   one flat section, most expensive first, ties by name ignoring case. CLAUDE.md files, rules and memory notes nest their imports below them.
@@ -171,8 +175,8 @@ locations' folders in Files mode and runs it; `list_view` calls that on a blocki
   cost (`SidebarGroup.tokens`, not sent to the page) and count with the search and the filter; Environment and
   Session Preview the total with the core share.
 
-`ui.json` keeps the mode, the sidebar selection, the selected row, the filter and the sort (`get_ui_state`,
-`save_ui_state`).
+`ui.json` keeps the mode, the sidebar selection (`environment`, `sessionPreview`, `all`, or a `group` with its
+key; All Items without a saved one), the selected row, the filter and the sort (`get_ui_state`, `save_ui_state`).
 
 ## The page
 

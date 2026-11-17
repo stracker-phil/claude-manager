@@ -20,6 +20,7 @@ the memory notes, `home` writes paths with `~`.
 | `insights` | "Worth a look" (below) |
 | `breakdown` | each category with every-session tokens, in list order: tokens, `amount`, `percent` of the total and its items (most expensive first, ties by name); the core has a `note` instead |
 | `donut` | the same categories as arcs: `start` and `sweep` as fractions of the circle, clockwise from the top |
+| `panel` | the sidebar's context panel (`overview/panel.rs`): `percent` of the primary window (`cost::primary_window`: 1M for a `[1m]` model, else 200k) with its `caption` ("before you type"), one `WindowBar` per window (primary first: "200k context", "8.3% used", a share of the window per category) and `modelLine` ("Model setting: opus", "Model setting: default") |
 
 A `Link` is a row the overview or the preview points to: a label, a muted detail (the source) and the row's
 `Places`. The page selects `places.item` in Sources and Types mode and `places.file` in Files mode while the list
@@ -68,11 +69,14 @@ Both run on a blocking thread (`environment::commands::with_scan`, `with_resolve
 
 - `queries/useOverview.ts`: `useOverview` and `useSessionPreview(off)` (keeps the last answer while the next
   loads); `useEvents.ts` makes both stale on `environment_changed` and `settings_changed`.
-- `sidebar/CostSummary.tsx`: the donut as inline SVG (one dash of the ring per segment, a 2px gap between
-  segments) beside its legend, at the bottom of the sidebar. Hovering a segment highlights its legend row and the
-  other way round (the other segments fade); a click on either toggles `highlight` in the list store, and the list
-  fades rows of other categories (`ListRow.category`; rows without one fade too). Colors are the `--chart-*`
-  tokens (`lib/categories.tsx`).
+- `sidebar/CostSummary.tsx`: the context panel at the bottom of the sidebar: the donut (`Donut.tsx`, inline SVG,
+  one dash of the ring per segment, a 2px gap between segments) centered above its full-width legend, a "?" whose
+  tooltip is the `context-used` glossary text, the window bars (`WindowBars.tsx`) and the model line. The center
+  shows `panel.percent` and its caption, or the focused category's amount and label, and opens Session Preview.
+  Hovering a segment or a legend row focuses the category (its segment grows outward into room the ring leaves,
+  the other segments, legend rows and bar parts fade); a click on either toggles `highlight` in the list store,
+  which stays focused, and the list fades rows of other categories (`ListRow.category`; rows without one fade
+  too). Colors are the `--chart-*` tokens (`lib/categories.tsx`).
 - `overview/OverviewView.tsx`: the totals, the model, the window meters (`WindowShares.tsx`), "Worth a look"
   (`InsightList.tsx`) and the breakdown, whose categories unfold into their items (`Breakdown.tsx`);
   `links.tsx` turns a `Link` into a row that selects its list row (`useLinkRow`, `LinkRow`, `linkKey`). Both pages

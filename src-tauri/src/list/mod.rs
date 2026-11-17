@@ -47,6 +47,8 @@ pub struct ListQuery {
 #[ts(export, export_to = "src/api/types.gen.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct ListView {
+    /// All Items (All Locations in Files mode): the row above the groups, counting everything they count.
+    pub all: SidebarGroup,
     pub sidebar: Vec<SidebarSection>,
     pub sections: Vec<ListSection>,
     /// Set when no row shows: why, and which narrowing to clear.
@@ -110,6 +112,8 @@ pub enum RowKind {
 #[ts(export, export_to = "src/api/types.gen.ts")]
 #[serde(rename_all = "camelCase")]
 pub enum Icon {
+    /// All Items and All Locations.
+    All,
     Managed,
     Synced,
     User,
@@ -223,15 +227,23 @@ pub fn build(
             sections::file_sections(&context, locations, &filter, query),
         ),
         mode => (
-            sidebar::item_groups(environment, mode, &filter, query.sort_by_cost),
+            sidebar::item_groups(
+                environment,
+                mode,
+                &filter,
+                query.group.as_deref(),
+                query.sort_by_cost,
+            ),
             sections::item_sections(&context, &filter, query),
         ),
     };
+    let all = sidebar::all_group(query.mode, &sidebar, query.sort_by_cost);
     let empty = sections
         .iter()
         .all(|section| section.rows.is_empty())
         .then(|| empty_list(environment, query));
     ListView {
+        all,
         sidebar,
         sections: sections
             .into_iter()
@@ -820,7 +832,7 @@ mod tests {
             .filter(|section| section.rows.iter().any(|row| row.kind == RowKind::Import))
             .map(|section| section.key.as_str())
             .collect();
-        assert_eq!(nested, ["rule", "memory"]);
+        assert_eq!(nested, ["memory", "rule"]);
     }
 
     #[test]
@@ -1229,7 +1241,7 @@ mod tests {
                 (
                     None,
                     vec![
-                        ("user", "User", Icon::User, Some("~/.claude")),
+                        ("user", "User (Default)", Icon::User, Some("~/.claude")),
                         ("project", "Project", Icon::Project, Some("~/projects/app")),
                         (
                             "project-local",
@@ -1405,12 +1417,9 @@ mod tests {
                 ("rule", 1),
                 ("skill", 2),
                 ("agent", 1),
-                ("command", 0),
-                ("hook", 0),
                 ("mcp-server", 1),
                 ("output-style", 1),
                 ("settings", 1),
-                ("memory", 0),
             ]
         );
         let labels: Vec<&str> = view.sidebar[0]
@@ -1425,12 +1434,9 @@ mod tests {
                 "Rules",
                 "Skills",
                 "Agents",
-                "Commands",
-                "Hooks",
                 "MCP Servers",
                 "Output Styles",
                 "Settings Files",
-                "Memory",
             ]
         );
         assert_eq!(view.sidebar[0].groups[0].icon, Icon::ClaudeMd);
@@ -1438,6 +1444,274 @@ mod tests {
             view.sidebar[0].groups[0].tooltip.as_deref(),
             Some("Load every session")
         );
+    }
+
+    fn type_keys(view: &ListView) -> Vec<&str> {
+        counts(view).into_iter().map(|(key, _)| key).collect()
+    }
+
+    #[test]
+    fn the_types_sidebar_leaves_out_types_the_environment_has_no_items_of() {
+        let view = view(&query(SidebarMode::Types));
+
+        let keys = type_keys(&view);
+
+        for absent in ["memory", "command", "hook"] {
+            assert!(!keys.contains(&absent), "{absent}");
+        }
+    }
+
+    #[test]
+    fn a_type_stays_in_the_types_sidebar_at_zero_while_the_search_or_the_filter_empties_it() {
+        let nothing = view(&searching(SidebarMode::Types, "zzz"));
+        let every = view(&every_session(SidebarMode::Types));
+
+        assert_eq!(
+            counts(&nothing),
+            [
+                ("claude-md", 0),
+                ("rule", 0),
+                ("skill", 0),
+                ("agent", 0),
+                ("mcp-server", 0),
+                ("output-style", 0),
+                ("settings", 0),
+            ]
+        );
+        assert_eq!(
+            counts(&every),
+            [
+                ("claude-md", 1),
+                ("rule", 1),
+                ("skill", 1),
+                ("agent", 1),
+                ("mcp-server", 0),
+                ("output-style", 0),
+                ("settings", 0),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_selected_type_without_items_is_listed_in_its_place_at_zero() {
+        let view = view(&grouped(SidebarMode::Types, "command"));
+
+        assert_eq!(
+            counts(&view),
+            [
+                ("claude-md", 1),
+                ("rule", 1),
+                ("skill", 2),
+                ("agent", 1),
+                ("command", 0),
+                ("mcp-server", 1),
+                ("output-style", 1),
+                ("settings", 1),
+            ]
+        );
+    }
+
+    #[test]
+    fn memory_is_listed_second_in_the_types_sidebar_once_there_are_notes() {
+        let (environment, scan) = environment(
+            false,
+            vec![
+                spec(
+                    item(Source::User, ItemType::Rule, "r", "R"),
+                    1,
+                    0,
+                    ItemState::Active,
+                ),
+                spec(
+                    item(Source::Memory, ItemType::MemoryNote, "m", "M"),
+                    1,
+                    0,
+                    ItemState::Active,
+                ),
+                spec(
+                    item(Source::User, ItemType::ClaudeMd, "CLAUDE.md", "CLAUDE.md"),
+                    1,
+                    0,
+                    ItemState::Active,
+                ),
+            ],
+        );
+
+        let view = build(&environment, &scan, &[], &query(SidebarMode::Types));
+
+        assert_eq!(type_keys(&view), ["claude-md", "memory", "rule"]);
+        assert_eq!(view.sidebar[0].groups[1].label, "Memory");
+    }
+
+    #[test]
+    fn the_sources_sidebar_lists_sources_in_the_prototypes_order_with_plugins_last() {
+        let on = |source: Source| {
+            spec(
+                item(source, ItemType::Rule, "r", "R"),
+                1,
+                0,
+                ItemState::Active,
+            )
+        };
+        let (environment, scan) = environment(
+            false,
+            vec![
+                on(Source::Memory),
+                on(plugin()),
+                on(Source::User),
+                on(Source::Managed),
+                on(Source::Connectors),
+                on(Source::Synced),
+            ],
+        );
+
+        let view = build(&environment, &scan, &[], &query(SidebarMode::Sources));
+
+        let sections: Vec<Vec<&str>> = view
+            .sidebar
+            .iter()
+            .map(|section| section.groups.iter().map(|g| g.key.as_str()).collect())
+            .collect();
+        assert_eq!(
+            sections,
+            [
+                vec!["managed", "synced", "connectors", "user", "memory"],
+                vec!["plugin:review-kit@example-tools"],
+            ]
+        );
+    }
+
+    #[test]
+    fn the_project_sources_sit_between_user_and_memory() {
+        let (environment, scan) = environment(
+            true,
+            vec![spec(
+                item(Source::Memory, ItemType::MemoryNote, "m", "M"),
+                1,
+                0,
+                ItemState::Active,
+            )],
+        );
+
+        let view = build(&environment, &scan, &[], &query(SidebarMode::Sources));
+
+        assert_eq!(
+            type_keys(&view),
+            ["user", "project", "project-local", "memory"]
+        );
+    }
+
+    #[test]
+    fn the_user_row_names_the_profile() {
+        let (mut environment, scan) = sample();
+        environment.profile.name = "Work".into();
+
+        let sources = build(&environment, &scan, &[], &query(SidebarMode::Sources));
+
+        assert_eq!(sources.sidebar[0].groups[0].label, "User (Work)");
+    }
+
+    #[test]
+    fn the_files_sidebar_names_the_profile_on_the_user_location_only() {
+        let (mut environment, scan) = files_environment();
+        environment.profile.name = "Work".into();
+
+        let view = build(
+            &environment,
+            &scan,
+            &[user_place(), project_place()],
+            &query(SidebarMode::Files),
+        );
+
+        let labels: Vec<&str> = view.sidebar[0]
+            .groups
+            .iter()
+            .map(|group| group.label.as_str())
+            .collect();
+        assert_eq!(labels, ["User (Work)", "Project"]);
+    }
+
+    #[test]
+    fn the_list_sections_keep_the_plain_source_titles() {
+        let view = view(&query(SidebarMode::Sources));
+
+        assert_eq!(view.sections[0].title.as_deref(), Some("User"));
+    }
+
+    #[test]
+    fn the_all_row_sums_every_group_and_says_all_items() {
+        let view = view(&query(SidebarMode::Sources));
+
+        assert_eq!(
+            view.all,
+            SidebarGroup {
+                key: "all".into(),
+                label: "All Items".into(),
+                icon: Icon::All,
+                count: 8,
+                count_label: "8".into(),
+                tooltip: None,
+                tokens: 375,
+            }
+        );
+    }
+
+    #[test]
+    fn the_all_row_counts_the_same_in_types_mode() {
+        let view = view(&query(SidebarMode::Types));
+
+        assert_eq!((view.all.label.as_str(), view.all.count), ("All Items", 8));
+    }
+
+    #[test]
+    fn the_all_row_shows_the_every_session_cost_while_sorted_by_cost() {
+        for mode in [SidebarMode::Sources, SidebarMode::Types] {
+            let view = view(&by_cost(mode));
+
+            assert_eq!(view.all.count_label, "375", "{mode:?}");
+            assert_eq!(view.all.count, 8, "{mode:?}");
+        }
+    }
+
+    #[test]
+    fn the_all_row_follows_the_search_and_the_filter() {
+        let release = view(&searching(SidebarMode::Sources, "release"));
+        let every = view(&every_session(SidebarMode::Types));
+        let nothing = view(&searching(SidebarMode::Sources, "zzz"));
+
+        assert_eq!(
+            [release.all.count, every.all.count, nothing.all.count],
+            [2, 4, 0]
+        );
+    }
+
+    #[test]
+    fn the_all_row_in_files_mode_says_all_locations_and_sums_the_files() {
+        let places = [user_place(), project_place()];
+
+        let counted = files_view(&places, &query(SidebarMode::Files));
+        let costed = files_view(&places, &by_cost(SidebarMode::Files));
+
+        assert_eq!(
+            (
+                counted.all.label.as_str(),
+                counted.all.key.as_str(),
+                counted.all.icon,
+                counted.all.count,
+                counted.all.count_label.as_str()
+            ),
+            ("All Locations", "all", Icon::All, 10, "10")
+        );
+        assert_eq!(costed.all.count_label, "330");
+    }
+
+    #[test]
+    fn the_all_row_is_listed_even_when_nothing_is_found() {
+        let (environment, scan) = environment(false, vec![]);
+
+        let view = build(&environment, &scan, &[], &query(SidebarMode::Sources));
+
+        assert_eq!((view.all.label.as_str(), view.all.count), ("All Items", 0));
     }
 
     #[test]
@@ -1594,12 +1868,23 @@ mod tests {
         let json = serde_json::to_value(&view).unwrap();
 
         assert_eq!(json["empty"], serde_json::Value::Null);
+        assert_eq!(
+            json["all"],
+            json!({
+                "key": "all",
+                "label": "All Items",
+                "icon": "all",
+                "count": 8,
+                "countLabel": "8",
+                "tooltip": null,
+            })
+        );
         assert_eq!(json["sidebar"][1]["title"], "Plugins");
         assert_eq!(
             json["sidebar"][0]["groups"][0],
             json!({
                 "key": "user",
-                "label": "User",
+                "label": "User (Default)",
                 "icon": "user",
                 "count": 4,
                 "countLabel": "4",
@@ -2123,7 +2408,7 @@ mod tests {
                 (
                     None,
                     vec![
-                        ("user", "User", Icon::User, 9, Some("~/.claude")),
+                        ("user", "User (Default)", Icon::User, 9, Some("~/.claude")),
                         (
                             "project",
                             "Project",

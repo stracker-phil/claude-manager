@@ -374,8 +374,8 @@ mod tests {
     use crate::detail::DetailCost;
     use crate::detail::properties::{MASK, Pair, PropertyGroup};
     use crate::environment::{ProfileInfo, ProjectInfo};
-    use crate::list::{EmptyList, Icon, ListSection, Places};
-    use crate::overview::{BreakdownCategory, BreakdownItem, Insight, InsightKind};
+    use crate::list::{EmptyList, Icon, ListSection, Places, SidebarGroup};
+    use crate::overview::{BreakdownCategory, BreakdownItem, ContextPanel, Insight, InsightKind};
     use crate::preview::{PreviewBlock, PreviewLine};
     use crate::scan::ItemType;
 
@@ -400,6 +400,15 @@ mod tests {
 
     fn view(sections: Vec<ListSection>, empty: Option<EmptyList>) -> ListView {
         ListView {
+            all: SidebarGroup {
+                key: "all".into(),
+                label: "All Items".into(),
+                icon: Icon::All,
+                count: 0,
+                count_label: "0".into(),
+                tooltip: None,
+                tokens: 0,
+            },
             sidebar: Vec::new(),
             sections,
             empty,
@@ -751,6 +760,12 @@ mod tests {
                 note: None,
             }],
             donut: Vec::new(),
+            panel: ContextPanel {
+                percent: "9%".into(),
+                caption: "before you type".into(),
+                bars: Vec::new(),
+                model_line: "Model setting: opus".into(),
+            },
         }
     }
 

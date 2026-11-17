@@ -50,3 +50,4 @@ Why Claude Manager is built the way it is. One record per decision, in Nygard fo
 | [0038](0038-the-status-bar-shows-the-selection-and-key-hints.md) | The status bar shows the selection and key hints | Accepted (2026-11-17) |
 | [0039](0039-default-appearance-dark-chrome-light-content.md) | Default appearance: dark chrome, light content | Accepted (2026-11-17) |
 | [0040](0040-the-status-bar-belongs-to-the-content.md) | Under Default the status bar belongs to the content | Accepted (2026-11-17) |
+| [0041](0041-debug-screenshots-are-taken-inside-the-app.md) | Debug screenshots are taken inside the app | Accepted (2026-11-17) |

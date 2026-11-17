@@ -2,7 +2,7 @@ import { create } from "zustand";
 import type { Category, ListRow, SidebarMode, SidebarSelection, UiState } from "../api";
 import { modeSwitch } from "./rows";
 
-const ENVIRONMENT: SidebarSelection = { kind: "environment" };
+const ALL: SidebarSelection = { kind: "all" };
 
 /** The main window's sidebar and list state; `savedPart` is what `ui.json` keeps. */
 export interface ListState {
@@ -28,7 +28,7 @@ export interface ListState {
   restore: (ui: UiState) => void;
   /** Sources / Types / Files; the selection stays and the sidebar selects the group that holds it. */
   setMode: (mode: SidebarMode) => void;
-  /** The environment overview and the session preview show no item; a group keeps the selection. */
+  /** The environment overview and the session preview show no item; All Items and a group keep the selection. */
   selectSidebar: (selection: SidebarSelection) => void;
   /** Types mode at the type with id `type`. */
   jumpToType: (type: string) => void;
@@ -43,6 +43,11 @@ export interface ListState {
   toggleHighlight: (category: Category) => void;
 }
 
+/** All Items and the groups list rows to select; the environment and the session preview are pages. */
+export function listsItems(sidebar: SidebarSelection): boolean {
+  return sidebar.kind === "all" || sidebar.kind === "group";
+}
+
 /** The mode's sidebar selection remembered for switching back to it. */
 function rememberSidebar(state: ListState): Partial<Record<SidebarMode, SidebarSelection>> {
   return { ...state.sidebarByMode, [state.mode]: state.sidebar };
@@ -51,7 +56,7 @@ function rememberSidebar(state: ListState): Partial<Record<SidebarMode, SidebarS
 export const useList = create<ListState>()((set, get) => ({
   restored: false,
   mode: "sources",
-  sidebar: ENVIRONMENT,
+  sidebar: ALL,
   selected: null,
   selectedRow: null,
   everySessionOnly: false,
@@ -78,7 +83,7 @@ export const useList = create<ListState>()((set, get) => ({
     set({ mode, sidebarByMode, ...modeSwitch({ ...state, sidebarByMode }, mode) });
   },
   selectSidebar: (sidebar) =>
-    set(sidebar.kind === "group" ? { sidebar } : { sidebar, selected: null, selectedRow: null }),
+    set(listsItems(sidebar) ? { sidebar } : { sidebar, selected: null, selectedRow: null }),
   jumpToType: (type) =>
     set((s) => ({
       mode: "types",

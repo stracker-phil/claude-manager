@@ -82,7 +82,7 @@ describe("modeSwitch", () => {
     expect(modeSwitch(state, "types").sidebar).toEqual({ kind: "group", key: "skill" });
   });
 
-  it("falls back to the environment when the selected item has no group in the new mode", () => {
+  it("falls back to All Items when the selected item has no group in the new mode", () => {
     const state = {
       ...base,
       sidebar: { kind: "group", key: "user" } as SidebarSelection,
@@ -90,7 +90,7 @@ describe("modeSwitch", () => {
       sidebarByMode: { files: { kind: "group", key: "project" } as SidebarSelection },
     };
 
-    expect(modeSwitch(state, "files").sidebar).toEqual({ kind: "environment" });
+    expect(modeSwitch(state, "files").sidebar).toEqual({ kind: "all" });
   });
 
   it("returns to the group the mode showed last when no row is selected", () => {
@@ -104,13 +104,13 @@ describe("modeSwitch", () => {
     expect(modeSwitch(state, "types").sidebar).toEqual({ kind: "group", key: "agent" });
   });
 
-  it("falls back to the environment when no row is selected and the mode showed nothing before", () => {
+  it("falls back to All Items when no row is selected and the mode showed nothing before", () => {
     const state = { sidebar: { kind: "group", key: "user" } as SidebarSelection, selected: null, selectedRow: null, sidebarByMode: {} };
 
-    expect(modeSwitch(state, "files").sidebar).toEqual({ kind: "environment" });
+    expect(modeSwitch(state, "files").sidebar).toEqual({ kind: "all" });
   });
 
-  it.each<SidebarSelection>([{ kind: "environment" }, { kind: "sessionPreview" }])("leaves the %j selection where it is", (sidebar) => {
+  it.each<SidebarSelection>([{ kind: "all" }, { kind: "environment" }, { kind: "sessionPreview" }])("leaves the %j selection where it is", (sidebar) => {
     expect(modeSwitch({ ...base, sidebar }, "files").sidebar).toEqual(sidebar);
   });
 });
@@ -120,6 +120,10 @@ describe("listQuery", () => {
 
   it("trims the search and asks for everything while the environment is selected", () => {
     expect(listQuery(state)).toEqual({ mode: "types", group: null, search: "style", everySessionOnly: true, sortByCost: false });
+  });
+
+  it("asks for everything while All Items is selected", () => {
+    expect(listQuery({ ...state, sidebar: { kind: "all" } }).group).toBeNull();
   });
 
   it("asks for the selected group", () => {

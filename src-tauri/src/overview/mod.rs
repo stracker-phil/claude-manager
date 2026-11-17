@@ -5,6 +5,7 @@
 pub mod commands;
 mod imports;
 mod insights;
+mod panel;
 
 use std::path::Path;
 
@@ -18,6 +19,7 @@ use crate::scan::Scan;
 
 pub use insights::{Insight, InsightKind, InsightTone};
 use insights::{InsightContext, insights};
+pub use panel::ContextPanel;
 
 /// What the model line says without a `model` setting.
 pub const DEFAULT_MODEL: &str = "Claude Code’s default";
@@ -62,6 +64,8 @@ pub struct Overview {
     pub breakdown: Vec<BreakdownCategory>,
     /// The sidebar's donut: the same categories as arcs.
     pub donut: Vec<DonutSegment>,
+    /// The sidebar's center text, window bars and model line.
+    pub panel: ContextPanel,
 }
 
 #[derive(Serialize, TS, Debug, Clone, PartialEq)]
@@ -117,6 +121,7 @@ pub fn build(environment: &Environment, scan: &Scan, home: &Path, now: i64) -> O
         warning: totals.warning,
         insights: insights(environment, &InsightContext { scan, home, now }),
         donut: donut(&breakdown, totals.every_session),
+        panel: panel::context_panel(totals, environment.model.as_deref()),
         breakdown,
     }
 }
@@ -572,6 +577,7 @@ mod tests {
                 "everySession",
                 "insights",
                 "model",
+                "panel",
                 "warning",
                 "whenUsed",
                 "windows"

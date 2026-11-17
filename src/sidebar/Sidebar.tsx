@@ -55,6 +55,13 @@ function ModeSwitch() {
   );
 }
 
+/** All Items (All Locations in Files mode): everything the groups below count. */
+function AllRow({ group }: { group: SidebarGroup }) {
+  return (
+    <SidebarRow selection={{ kind: "all" }} icon={<GlyphIcon icon={group.icon} />} label={group.label} count={group.countLabel} />
+  );
+}
+
 function GroupRow({ group }: { group: SidebarGroup }) {
   const mode = useList((s) => s.mode);
   const define = useGlossary();
@@ -70,8 +77,8 @@ function GroupRow({ group }: { group: SidebarGroup }) {
   );
 }
 
-/** The environment overview and session preview, the mode switch and the mode's groups with their counts
- *  (docs/ux.md → Main window). Until the first list arrives the groups are left out, the rest stays. */
+/** The environment overview and session preview, the mode switch, All Items and the mode's groups with their
+ *  counts (docs/ux.md → Main window). Until the first list arrives the groups are left out, the rest stays. */
 export function Sidebar({ view }: { view: ListView | undefined }) {
   const define = useGlossary();
   return (
@@ -81,6 +88,7 @@ export function Sidebar({ view }: { view: ListView | undefined }) {
         <SidebarRow selection={{ kind: "sessionPreview" }} icon={<ListStart size={16} aria-hidden />} label="Session Preview" tooltip={define("session-preview")} />
       </div>
       <ModeSwitch />
+      {view && <AllRow group={view.all} />}
       {view?.sidebar.map((section) => (
         <div key={section.title ?? ""} className="sidebar-section" role="group" aria-label={section.title ?? undefined}>
           {section.title && <div className="sidebar-section__title">{section.title}</div>}

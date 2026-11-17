@@ -48,7 +48,7 @@ Commands (`src/commands/navigationCommands.ts`): `history.back` (Go â†’ Back, âŒ
 `src-tauri/src/navigation/glossary.rs` holds `GLOSSARY`: each term's `key`, the word as labels show it and a
 short explanation; `glossary` hands it to the page, `useGlossary()` (`src/queries/useNavigation.ts`) looks a key up.
 Keys: plain terms (`environment`, `session-preview`, `every-session`, `when-used`, `estimate`, `core`,
-`context-window`, `model`, `shadowed`, `needs-approval`, `import`, `output-style`), sources (`source:<source key>`,
+`context-used`, `context-window`, `model`, `shadowed`, `needs-approval`, `import`, `output-style`), sources (`source:<source key>`,
 every plugin as `source:plugin`; `navigation/glossary.ts` `groupTerm`) and properties (`property:paths`).
 A label shows its term in `title`, after what it already says (`tooltip(...)`).
 

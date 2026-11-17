@@ -35,6 +35,12 @@ socket: string, commandLine: CommandLine, };
  */
 export type Appearance = "default" | "system" | "light" | "dark";
 
+export type BarSegment = { category: Category, 
+/**
+ * Of the window, 0 to 1.
+ */
+share: number, };
+
 export type Block = { "kind": "heading", level: number, id: string, content: Array<Inline>, } | { "kind": "paragraph", content: Array<Inline>, } | { "kind": "list", ordered: boolean, start: number | null, items: Array<ListItem>, } | { "kind": "code", language: string | null, text: string, } | { "kind": "quote", blocks: Array<Block>, } | { "kind": "table", align: Array<Align>, head: Array<Array<Inline>>, rows: Array<Array<Array<Inline>>>, } | { "kind": "rule" } | { "kind": "html", text: string, };
 
 export type BreakdownCategory = { category: Category, label: string, tokens: number, 
@@ -74,6 +80,20 @@ export type CliLink = "installed" | "notInstalled" | "notApplicable";
  * The `claude-manager` command on the PATH, at `path`.
  */
 export type CommandLine = { path: string, link: CliLink, };
+
+export type ContextPanel = { 
+/**
+ * The every-session total as a share of the primary window: `2.6%`.
+ */
+percent: string, caption: string, 
+/**
+ * The primary window first, then the others, smallest first.
+ */
+bars: Array<WindowBar>, 
+/**
+ * `Model setting: opus`, `Model setting: default`.
+ */
+modelLine: string, };
 
 /**
  * An item's estimated tokens.
@@ -357,7 +377,7 @@ export type Hunk = { start: number, end: number, };
 /**
  * Which icon a sidebar group or a row shows.
  */
-export type Icon = "managed" | "synced" | "user" | "project" | "projectLocal" | "memory" | "plugin" | "connectors" | "claudeMd" | "rule" | "skill" | "agent" | "command" | "hook" | "mcpServer" | "outputStyle" | "settings" | "memoryNote" | "folder" | "file" | "import";
+export type Icon = "all" | "managed" | "synced" | "user" | "project" | "projectLocal" | "memory" | "plugin" | "connectors" | "claudeMd" | "rule" | "skill" | "agent" | "command" | "hook" | "mcpServer" | "outputStyle" | "settings" | "memoryNote" | "folder" | "file" | "import";
 
 /**
  * An `@path` line of a CLAUDE.md, rule or memory note, resolved; its own imports nested.
@@ -658,7 +678,11 @@ note: string | null, count: number, rows: Array<ListRow>, };
 /**
  * The sidebar's groups and the list's sections for a query.
  */
-export type ListView = { sidebar: Array<SidebarSection>, sections: Array<ListSection>, 
+export type ListView = { 
+/**
+ * All Items (All Locations in Files mode): the row above the groups, counting everything they count.
+ */
+all: SidebarGroup, sidebar: Array<SidebarSection>, sections: Array<ListSection>, 
 /**
  * Set when no row shows: why, and which narrowing to clear.
  */
@@ -764,7 +788,11 @@ breakdown: Array<BreakdownCategory>,
 /**
  * The sidebar's donut: the same categories as arcs.
  */
-donut: Array<DonutSegment>, };
+donut: Array<DonutSegment>, 
+/**
+ * The sidebar's center text, window bars and model line.
+ */
+panel: ContextPanel, };
 
 export type Pair = { key: string, value: string, 
 /**
@@ -1011,10 +1039,10 @@ export type SidebarMode = "sources" | "types" | "files";
 export type SidebarSection = { title: string | null, groups: Array<SidebarGroup>, };
 
 /**
- * The sidebar's selected row: the environment overview, the session preview, or a group of the mode (a source,
- * a type or a location, by its key).
+ * The sidebar's selected row: the environment overview, the session preview, All Items (All Locations in Files
+ * mode), or a group of the mode (a source, a type or a location, by its key).
  */
-export type SidebarSelection = { "kind": "environment" } | { "kind": "sessionPreview" } | { "kind": "group", key: string, };
+export type SidebarSelection = { "kind": "environment" } | { "kind": "sessionPreview" } | { "kind": "all" } | { "kind": "group", key: string, };
 
 /**
  * Where an item comes from.
@@ -1117,6 +1145,23 @@ everySessionOnly: boolean,
  * The list is one flat list, most expensive first.
  */
 sortByCost: boolean, };
+
+/**
+ * How much of one context window a new session fills, by category.
+ */
+export type WindowBar = { 
+/**
+ * `200k context`.
+ */
+label: string, 
+/**
+ * `13% used`.
+ */
+used: string, 
+/**
+ * Every category with tokens, in list order; together at most the whole bar.
+ */
+segments: Array<BarSegment>, };
 
 /**
  * The every-session total as a share of one context window.

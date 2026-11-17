@@ -85,7 +85,17 @@ describe("DetailPane", () => {
       expect(screen.getByText(SELECT_HINT)).toBeInTheDocument();
     });
 
+    it("asks for a selection while All Items is selected and no row is", () => {
+      resetList({ sidebar: { kind: "all" } });
+
+      renderPane();
+
+      expect(screen.getByText(SELECT_HINT)).toBeInTheDocument();
+    });
+
     it("shows the environment overview while the Environment entry is selected", async () => {
+      resetList({ sidebar: { kind: "environment" } });
+
       renderPane();
 
       expect(await screen.findByRole("article", { name: "Environment" })).toBeInTheDocument();

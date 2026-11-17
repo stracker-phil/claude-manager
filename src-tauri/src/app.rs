@@ -118,10 +118,11 @@ fn log_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
 
 #[cfg(debug_assertions)]
 fn apply_dev_frame(app: &tauri::App) {
-    let (Some((x, y, w, h)), Some(window)) = (
-        crate::dev::window_frame(),
-        app.get_webview_window(window::MAIN),
-    ) else {
+    let Some(window) = app.get_webview_window(window::MAIN) else {
+        return;
+    };
+    crate::dev::snapshot::keep_painting(&window);
+    let Some((x, y, w, h)) = crate::dev::window_frame() else {
         return;
     };
     let _ = window.set_position(tauri::LogicalPosition::new(x, y));

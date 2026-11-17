@@ -17,7 +17,7 @@ One word for each thing, in every label, menu, palette title, toast and these do
 | Environment | a profile plus an optional project, with its plugins and managed settings | context, setup |
 | Source | where an item comes from: Managed, User, Project, Project (Only You), Plugin | layer, scope |
 | Item | one thing Claude Code loads: a context file (CLAUDE.md), rule, skill, agent, command, hook, MCP server, output style, settings file, memory note | entry, asset |
-| Type | what kind of item it is; sidebar rows, list groups and Go items use the Title Case plural: Context Files, Rules, Skills, Agents, Commands, Hooks, MCP Servers, Output Styles, Settings Files, Memory; the detail's kind line the singular (Context file, Memory note); sentences the lower-case plural (context files, MCP servers) | CLAUDE.md files, Memory notes |
+| Type | what kind of item it is; sidebar rows, list groups and Go items use the Title Case plural: Context Files, Memory, Rules, Skills, Agents, Commands, Hooks, MCP Servers, Output Styles, Settings Files (this order everywhere); the detail's kind line the singular (Context file, Memory note); sentences the lower-case plural (context files, MCP servers) | CLAUDE.md files, Memory notes |
 | Cost category | where an every-session cost counts, in Claude Code's `/context` words: Claude Code core, Context files (CLAUDE.md files and rules), Memory, Skills & commands, Custom agents, Output style, MCP tools | Skills, Agents, MCP |
 | Every session | cost an item adds to every session | baseline, always-on |
 | When used | cost an item adds only when Claude uses it | on demand, lazy |
@@ -37,17 +37,26 @@ Costs are estimates and show with ≈ where they appear as totals; no "~".
   `claude` isn't found) and the profile as a smaller pop-up button with a muted "Profile" caption before the
   semibold name (the profiles, the open one checked). Tooltips end with the command's current key.
 - **Sidebar**: Environment (overview and insights) and Session Preview at the top; below, a segmented
-  Sources / Types / Files switch and the groups of the chosen mode, each with one count (items, or every-session
-  cost when sorted by cost; a group at 0 stays). Rows 28px with an 18px icon, a type's icon in its type color
-  (Type colors below); the selected row on
-  `--selection-bg`; the switch is three equal segments on `--segmented-bg`. A cost summary sits at the bottom
-  below a hairline: a 76px donut of the every-session cost by category (the total in its middle, 2px gaps between
-  segments) beside its legend (20px rows: dot, label, amount). Hovering a segment or a legend row highlights the
-  other (the other segments fade); a click on either highlights the category: its legend row takes
-  `--selection-bg` and the list fades the rows of the other categories; a second click ends it. The sidebar keeps
-  its width in every mode.
+  Sources / Types / Files switch, then All Items (All Locations in Files mode; selected by default; lists
+  everything) and the groups of the chosen mode, each with one count in a rounded pill (`--segmented-bg`, 18px,
+  tabular figures; items, or every-session cost when sorted by cost). Sources: Managed, Synced, Connectors,
+  User titled with its profile ("User (Default)"), Project, Project (Only You), Memory, then a Plugins caption.
+  Types: only the types the environment has; a type at 0 stays while the search or Every Session Only empties it,
+  or while it is selected. Rows 28px with an 18px icon, a type's icon in its type color (Type colors below); the
+  selected row on `--selection-bg`; the switch is three equal segments on `--segmented-bg`. The sidebar keeps its
+  width in every mode.
+- **Context panel** (`sidebar/CostSummary.tsx`), at the bottom of the sidebar below a hairline, stacked: a 112px
+  donut of the every-session cost by category, centered, its center "8.3% / before you type" (the share of the
+  primary window: 1M for a `[1m]` model, else 200k; a click opens Session Preview), a "?" at its top right whose
+  tooltip explains it; the legend below at full width (20px rows: dot, label, amount; labels never truncate);
+  one bar per context window ("200k context … 8.3% used", stacked in the category colors); "Model setting: opus"
+  ("default" without one). Hovering a segment or a legend row focuses the category: its segment grows 3px outward
+  into room the ring leaves (nothing else moves), the center shows its amount and label, the other segments, rows
+  and bar parts fade. A click on either highlights the category: its legend row takes `--selection-bg` and the
+  list fades the rows of the other categories; a second click ends it. The panel keeps its height.
 - **List**: every item in the sidebar selection, grouped by the other dimension under sticky group headers
-  (Sources → by type, Types → by source; Environment and Session Preview list everything by the mode's own) with
+  (Sources → by type, Types → by source; All Items, Environment and Session Preview list everything by the mode's
+  own) with
   the shared note under the title; flat when sorted by cost; a tree for CLAUDE.md files, rules and memory notes
   with their imports. Rows (28px) show the item's name, its slug muted, and one number: its every-session cost;
   "+x when used" fades in on the selected row only. Grayed rows say why in the slug's place (the winner named for
@@ -124,7 +133,8 @@ Project and Open Project.
 ### Glossary
 Terms are explained in the tooltips of the labels that use them ([ADR 0029](adr/0029-one-tooltip-host-per-window.md)), from Rust's glossary
 ([navigation.md](navigation.md#glossary)): Environment and Session Preview in the sidebar, the sources (Sources and Files
-mode), Every session / When used / Model tiles, the context-window meters, Claude Code core in the legend, the
+mode), Every session / When used / Model tiles, the context-window meters and bars, the context panel's "?" and model
+line, Claude Code core in the legend, the
 estimate in the status bar, Imports and Applies to in the detail.
 
 ## Family principles

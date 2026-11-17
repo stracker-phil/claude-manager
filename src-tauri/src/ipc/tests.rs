@@ -310,6 +310,51 @@ fn dev_seed_without_yes_deserializes_as_not_confirmed() {
     assert_eq!(message, IpcMessage::DevSeed { yes: false });
 }
 
+#[cfg(debug_assertions)]
+#[test]
+fn dev_snapshot_has_its_wire_shape_and_kind() {
+    use std::path::PathBuf;
+
+    for (window, wire) in [
+        (
+            None,
+            serde_json::json!({ "type": "devSnapshot", "path": "/w/shot.png", "window": null }),
+        ),
+        (
+            Some("settings".to_string()),
+            serde_json::json!({ "type": "devSnapshot", "path": "/w/shot.png", "window": "settings" }),
+        ),
+    ] {
+        let message = IpcMessage::DevSnapshot {
+            path: PathBuf::from("/w/shot.png"),
+            window,
+        };
+        assert_eq!(serde_json::to_value(&message).unwrap(), wire, "{wire}");
+        assert_eq!(
+            serde_json::from_value::<IpcMessage>(wire.clone()).unwrap(),
+            message,
+            "{wire}"
+        );
+        assert_eq!(message.kind(), "DevSnapshot");
+    }
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn dev_snapshot_without_a_window_deserializes_as_the_main_window() {
+    use std::path::PathBuf;
+
+    let message: IpcMessage =
+        serde_json::from_str(r#"{"type":"devSnapshot","path":"/w/shot.png"}"#).unwrap();
+    assert_eq!(
+        message,
+        IpcMessage::DevSnapshot {
+            path: PathBuf::from("/w/shot.png"),
+            window: None
+        }
+    );
+}
+
 #[test]
 fn activate_without_hidden_deserializes_as_not_hidden() {
     let message: IpcMessage = serde_json::from_str(r#"{"type":"activate"}"#).unwrap();

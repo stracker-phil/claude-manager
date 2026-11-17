@@ -104,7 +104,7 @@ One line per module, added with the code.
   as a block tree (`markdown.rs`, `blocks.rs`), readable settings, MCP servers and hooks with secrets masked, imports,
   the raw source, a file's text; `item_detail`, `reveal_in_finder` ([reading.md](reading.md)).
 - `overview/`: the environment overview for the Environment entry and the sidebar's donut: insights ("Worth a
-  look", `insights.rs`, `imports.rs`), the breakdown by category and item, the donut's arcs; `get_overview`
+  look", `insights.rs`, `imports.rs`), the breakdown by category and item, the donut's arcs and the context panel (`panel.rs`); `get_overview`
   ([overview.md](overview.md)).
 - `preview/`: the session preview: the blocks a new session starts with (`blocks.rs`) and the layers that resolve
   the scan again without a source; `session_preview` ([overview.md](overview.md)).
@@ -129,7 +129,8 @@ One line per module, added with the code.
   ([launch.md](launch.md)).
 - `state.rs`: `AppState` and `Sources` (real or faked outside sources, picked in `lib.rs` `sources`).
 - `error.rs`, `events.rs`, `lock.rs`.
-- `dev.rs` (debug only): window frame, background launch, `eval`, the `CLAUDE_MANAGER_REAL_*` switches, `dev seed`.
+- `dev.rs` (debug only): window frame, background launch, `eval`, the `CLAUDE_MANAGER_REAL_*` switches, `dev seed`;
+  `dev/snapshot.rs`: `dev snapshot`, the in-app window capture (ADR 0041).
 - `test_support/`: fixtures for unit and integration tests, `demo/` (the demo world), `fakes/` (stand-in
   `claude mcp list`, recording terminal launcher), `large.rs` (a generated large environment).
 
@@ -141,8 +142,9 @@ One line per module, added with the code.
   `shell/useClaudeLaunched.ts` (the launch's toast),
   `shell/StatusBar.tsx` (the selection's summary and the key hints), `shell/EnvironmentTotal.tsx` (the status
   bar's every-session total with its share of the context, or the session preview's change).
-- `sidebar/Sidebar.tsx`: Environment, Session Preview, the Sources / Types / Files switch and the mode's groups;
-  `sidebar/CostSummary.tsx`: the donut by category with its legend and the category highlight.
+- `sidebar/Sidebar.tsx`: Environment, Session Preview, the Sources / Types / Files switch, All Items and the mode's
+  groups; `sidebar/CostSummary.tsx` (`Donut.tsx`, `WindowBars.tsx`): the context panel with the donut, its legend,
+  the window bars, the model line and the category highlight.
 - `overview/`: the Environment entry's detail (`OverviewView.tsx`, `InsightList.tsx`, `Breakdown.tsx`,
   `WindowShares.tsx`) and `links.tsx` (rows that select their list row); `preview/`: the Session Preview entry's
   detail (`SessionPreviewView.tsx`) and its switched-off layers (`state.ts`) ([overview.md](overview.md)).

@@ -66,15 +66,30 @@ pending Connectors and their late arrival can be checked in the debug app.
 
 ## Driving the app
 
-The dev scripts work without stealing focus. They are macOS-only (zsh, Swift, `screencapture`, `python3`).
+No dev script moves the keyboard focus or switches Spaces: the debug app starts in the background
+(`CLAUDE_MANAGER_BACKGROUND=1`, which `launch.sh` sets), and the frontmost app and the active Space stay what the
+owner left them, even during a full `screens.sh` run. Never bring the debug app forward to check or capture it:
+no `open`, `focus`, AppleScript `activate`, clicks or keystrokes. `launch.sh` refuses `CLAUDE_MANAGER_BACKGROUND=0`
+unless `CLAUDE_MANAGER_ALLOW_FOCUS=1` is set, which is only for when the owner asks for focus.
+
+Captures don't read the screen, because macOS doesn't draw a covered window there. Instead the debug app
+draws the window itself (`claude-manager dev snapshot <png> [--window <label>]`, `dev/snapshot.rs`): WebKit's
+snapshot of the web view, with the window's own traffic lights drawn on (inactive, as a background window shows
+them) and its rounded corners, at the screen's pixel density. That works while the window is covered or on
+another Space. A covered window would also stop its page's animation frames, so sheets that fade in and lists
+that glide would never finish. That is why windows launched with `CLAUDE_MANAGER_BACKGROUND=1` switch off
+WebKit's occlusion detection (`keep_painting`) and keep running as if visible (at a reduced frame rate).
+
+The scripts are macOS-only (zsh, Swift, `python3`; `screencapture` for overlays).
 
 | Script | Does |
 |---|---|
 | `bun run build:app` | builds `src-tauri/target/debug/bundle/macos/Claude Manager (Debug).app` (`tauri.debug.conf.json`, `VITE_DEV_HOOKS=1`) |
-| `scripts/dev/launch.sh [args]` | signs and restarts the debug app next to the terminal without focus; refuses a bundle older than the code; a set `CLAUDE_MANAGER_WINDOW_FRAME` places it, `CLAUDE_MANAGER_BACKGROUND=0` lets it take focus |
+| `scripts/dev/launch.sh [args]` | signs and restarts the debug app next to the terminal without focus; refuses a bundle older than the code; a set `CLAUDE_MANAGER_WINDOW_FRAME` places it; refuses `CLAUDE_MANAGER_BACKGROUND=0` without `CLAUDE_MANAGER_ALLOW_FOCUS=1` |
 | `scripts/dev/js.sh '<js>'` | runs JavaScript in the debug app over its socket (`@<label>` on the first line targets another window) |
-| `scripts/dev/screenshot.sh <png> [--overlay \| --title <name>]` | captures the debug window (or the overlay, or the window with that title), also on another Space; never the release app |
-| `scripts/dev/screens.sh [dir]` | reseeds the demo world and captures the README screenshots, dark and light, into `docs/screens/`; brings the window to the front (a covered web view captures blank), shows the home folder as `/Users/demo`, quits the app |
+| `scripts/dev/screenshot.sh <png> [--window <label> \| --overlay]` | the main window (or the window with that label, e.g. `settings`) drawn by the app (`dev snapshot`), also covered or on another Space; `--overlay` reads the open overlay from the screen, so it must be on screen; never the release app |
+| `scripts/dev/screens.sh [dir]` | reseeds the demo world and captures the README screenshots in the Default, Dark and Light look into `docs/screens/` at the screen's pixel density; the window stays in the background, shows the home folder as `/Users/demo`, quits the app |
+| `scripts/dev/screenshot-looks.sh <dir>` | captures the running debug window in each palette (`default.png`, `light.png`, `dark.png`), whatever macOS is set to, then reloads the page |
 | `scripts/dev/e2e.sh` | clicks controls twice and fails when the panel, toolbar, first row or the control moved |
 
 ## Signing

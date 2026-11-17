@@ -48,6 +48,15 @@ export function overview(patch: Partial<Overview> = {}): Overview {
       { category: "core", label: "Claude Code", amount: "16k", percent: "87%", start: 0, sweep: 0.87 },
       { category: "contextFiles", label: "Context files", amount: "2.4k", percent: "13%", start: 0.87, sweep: 0.13 },
     ],
+    panel: {
+      percent: "9.2%",
+      caption: "before you type",
+      bars: [
+        { label: "200k context", used: "9.2% used", segments: [{ category: "core", share: 0.08 }, { category: "contextFiles", share: 0.012 }] },
+        { label: "1M context", used: "1.8% used", segments: [{ category: "core", share: 0.016 }, { category: "contextFiles", share: 0.0024 }] },
+      ],
+      modelLine: "Model setting: opus",
+    },
     ...patch,
   };
 }

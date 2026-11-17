@@ -157,6 +157,15 @@ enum DevCommand {
         #[arg(long)]
         yes: bool,
     },
+    /// Write a PNG of a window's web view, drawn while the window stays in the background
+    Snapshot {
+        /// Where to write the PNG
+        #[arg(value_parser = values::path)]
+        path: PathBuf,
+        /// The window's label (default: the main window)
+        #[arg(long)]
+        window: Option<String>,
+    },
 }
 
 /// A message for the running app and how to print its reply.
@@ -247,6 +256,10 @@ fn message(command: Command) -> IpcMessage {
         Command::Eval { js } => IpcMessage::Eval { js },
         #[cfg(debug_assertions)]
         Command::Dev(DevCommand::Seed { yes }) => IpcMessage::DevSeed { yes },
+        #[cfg(debug_assertions)]
+        Command::Dev(DevCommand::Snapshot { path, window }) => {
+            IpcMessage::DevSnapshot { path, window }
+        }
     }
 }
 

@@ -48,7 +48,11 @@ pub fn open(app: &AppHandle, page: Option<&str>) {
             window
         }
         None => match build(app, page) {
-            Ok(window) => window,
+            Ok(window) => {
+                #[cfg(debug_assertions)]
+                crate::dev::snapshot::keep_painting(&window);
+                window
+            }
             Err(e) => {
                 log::warn!("Couldn't open Settings: {e}");
                 return;

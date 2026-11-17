@@ -9,6 +9,7 @@ import {
   Folder,
   FolderGit2,
   FolderLock,
+  Layers,
   NotebookPen,
   Palette,
   Plug,
@@ -25,6 +26,7 @@ import {
 import type { Icon } from "../api";
 
 const ICONS: Record<Icon, LucideIcon> = {
+  all: Layers,
   managed: Building,
   synced: Cloud,
   user: User,

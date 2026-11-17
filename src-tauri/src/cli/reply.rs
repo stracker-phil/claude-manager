@@ -28,7 +28,9 @@ pub fn render(message: &IpcMessage, result: &Value) -> Result<Option<String>, St
         IpcMessage::Environment => Some(text::environment(&read::<EnvironmentReport>(result)?)),
         IpcMessage::Launch => Some(read::<LaunchReport>(result)?.message),
         #[cfg(debug_assertions)]
-        IpcMessage::DevSeed { .. } => Some(read::<String>(result)?),
+        IpcMessage::DevSeed { .. } | IpcMessage::DevSnapshot { .. } => {
+            Some(read::<String>(result)?)
+        }
         _ => None,
     })
 }

@@ -69,6 +69,14 @@ pub enum IpcMessage {
         #[serde(default)]
         yes: bool,
     },
+    /// Writes a PNG of a window's web view to the absolute `path` (`claude-manager dev snapshot`); `window` is a
+    /// window label, the main window when missing.
+    #[cfg(debug_assertions)]
+    DevSnapshot {
+        path: PathBuf,
+        #[serde(default)]
+        window: Option<String>,
+    },
 }
 
 impl IpcMessage {
@@ -100,6 +108,8 @@ impl IpcMessage {
             IpcMessage::Eval { .. } => "Eval",
             #[cfg(debug_assertions)]
             IpcMessage::DevSeed { .. } => "DevSeed",
+            #[cfg(debug_assertions)]
+            IpcMessage::DevSnapshot { .. } => "DevSnapshot",
         }
     }
 }

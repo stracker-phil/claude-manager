@@ -45,19 +45,19 @@ export const canGoBack = (history: History) => history.back.length > 0;
 export const canGoForward = (history: History) => history.forward.length > 0;
 
 /** Where Go To shows `item` from `place`: in the same mode (Files mode has no row for a connector, so it falls back
- *  to Sources), under the group that holds it when a group is selected, else beside the environment or the session
- *  preview, which list everything. */
+ *  to Sources), under the group that holds it when a group is selected, else beside All Items, the environment or
+ *  the session preview, which list everything. */
 export function goToPlace(place: Place, item: RowTarget): Place {
   const mode: SidebarMode = place.mode === "files" && !item.places.file ? "sources" : place.mode;
   const selected = (mode === "files" ? item.places.file : item.places.item) ?? item.id;
   return { mode, sidebar: sidebarFor(place, mode, item.places[mode]), selected };
 }
 
-/** The group that holds the item (`key`) when a group is selected or the mode changes, else the environment;
- *  otherwise the sidebar stays. */
+/** The group that holds the item (`key`) when a group is selected or the mode changes, else All Items; otherwise
+ *  the sidebar stays. */
 function sidebarFor(place: Place, mode: SidebarMode, key: string | null): SidebarSelection {
   if (place.sidebar.kind !== "group" && place.mode === mode) return place.sidebar;
-  return key ? { kind: "group", key } : { kind: "environment" };
+  return key ? { kind: "group", key } : { kind: "all" };
 }
 
 /** Go To: selects `item` keeping the mode, or in `mode` when given (`claude-manager file`); clears the search and

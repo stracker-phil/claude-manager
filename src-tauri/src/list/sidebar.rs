@@ -1,5 +1,6 @@
-//! The sidebar's groups for a mode: sources (plugins under their own caption), every type, or the locations. A
-//! group keeps its place at 0 while the search or the filter hides its rows.
+//! The sidebar's groups for a mode: sources (plugins under their own caption), the types the environment has, or
+//! the locations, below an All Items (All Locations) row that counts them all. A group keeps its place at 0 while
+//! the search or the filter hides its rows; a type without items shows only while it is selected.
 
 use super::files::Location;
 use super::filter::Filter;
@@ -13,12 +14,41 @@ use crate::scan::{Source, TYPES};
 use crate::store::ui::SidebarMode;
 
 const PLUGINS: &str = "Plugins";
+/// The All row's key; no source, type or location has it.
+pub const ALL_KEY: &str = "all";
 
-/// Sources or types with the items that match.
+/// The All row above `sections`: their counts and costs summed.
+pub fn all_group(
+    mode: SidebarMode,
+    sections: &[SidebarSection],
+    sort_by_cost: bool,
+) -> SidebarGroup {
+    let groups = sections.iter().flat_map(|section| &section.groups);
+    let tally = Tally {
+        count: groups.clone().map(|group| group.count).sum(),
+        cost: groups.map(|group| group.tokens).sum(),
+    };
+    let label = if mode == SidebarMode::Files {
+        "All Locations"
+    } else {
+        "All Items"
+    };
+    counted(
+        ALL_KEY.into(),
+        label.into(),
+        Icon::All,
+        None,
+        tally,
+        sort_by_cost,
+    )
+}
+
+/// Sources or types with the items that match; `selected` is the selected group's key, which keeps an empty type.
 pub fn item_groups(
     environment: &Environment,
     mode: SidebarMode,
     filter: &Filter,
+    selected: Option<&str>,
     sort_by_cost: bool,
 ) -> Vec<SidebarSection> {
     let shown: Vec<&EnvItem> = environment
@@ -41,6 +71,13 @@ pub fn item_groups(
     if mode == SidebarMode::Types {
         let groups = TYPES
             .iter()
+            .filter(|info| {
+                selected == Some(info.id)
+                    || environment
+                        .items
+                        .iter()
+                        .any(|item| item.item_type == info.item_type)
+            })
             .map(|info| {
                 group(
                     info.id.into(),
@@ -65,7 +102,7 @@ pub fn item_groups(
             .map(|source| {
                 group(
                     source.key(),
-                    source.label(),
+                    source_label(source, environment),
                     source_icon(source),
                     Some(source_note(source, environment)).filter(|note| !note.is_empty()),
                     &|item| item.source == *source,
@@ -95,18 +132,31 @@ fn shown_sources(environment: &Environment) -> Vec<Source> {
     sources
 }
 
-/// Source order as the scan lists them; plugins keep the order they came in.
+/// What the organization and the account bring comes first, then the owner's own sources, from the widest to the
+/// narrowest; plugins keep the order they came in.
 fn source_rank(source: &Source) -> u8 {
     match source {
         Source::Managed => 0,
         Source::Synced => 1,
-        Source::User => 2,
-        Source::Project => 3,
-        Source::ProjectLocal => 4,
-        Source::Memory => 5,
-        Source::Plugin { .. } => 6,
-        Source::Connectors => 7,
+        Source::Connectors => 2,
+        Source::User => 3,
+        Source::Project => 4,
+        Source::ProjectLocal => 5,
+        Source::Memory => 6,
+        Source::Plugin { .. } => 7,
     }
+}
+
+/// A source's row title; User names its profile: `User (Default)`.
+fn source_label(source: &Source, environment: &Environment) -> String {
+    match source {
+        Source::User => user_label(environment),
+        source => source.label(),
+    }
+}
+
+fn user_label(environment: &Environment) -> String {
+    format!("User ({})", environment.profile.name)
 }
 
 /// The locations with the files that match.
@@ -127,9 +177,14 @@ pub fn location_groups(
                     count: files.len() as u32,
                     cost: files.iter().map(|path| path_cost(context, path).0).sum(),
                 };
+                let label = if location.key == Source::User.key() {
+                    user_label(context.environment)
+                } else {
+                    location.label.clone()
+                };
                 counted(
                     location.key.clone(),
-                    location.label.clone(),
+                    label,
                     location.icon,
                     Some(location.display_root.clone()),
                     tally,
