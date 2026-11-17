@@ -6,6 +6,7 @@ use crate::detail::commands as detail;
 use crate::edits::commands as edits;
 use crate::edits::ops::commands as ops;
 use crate::environment::commands as environment;
+use crate::history::commands as history;
 use crate::list::commands as list;
 use crate::navigation::commands as navigation;
 use crate::overview::commands as overview;
@@ -60,6 +61,11 @@ pub fn handlers() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         ops::plan_transfer,
         ops::apply_operation,
         ops::landing_row,
+        history::file_history,
+        history::history_changes,
+        history::plan_revert,
+        history::history_info,
+        history::clear_history,
         overview::get_overview,
         preview::session_preview,
         navigation::go_to_items,

@@ -17,6 +17,7 @@ pub mod error;
 pub mod events;
 mod folders;
 mod handlers;
+pub mod history;
 mod instance;
 pub mod ipc;
 pub mod launch;

@@ -1,27 +1,36 @@
-import { render, screen } from "@testing-library/react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../../test/apiMock")).createApiMock() }));
 
 import { api } from "../../api";
+import { ConfirmHost } from "../../components/ConfirmSheet";
 import { Toasts } from "../../components/Toasts";
+import { createQueryClient } from "../../queries/queryClient";
 import { resetStore } from "../../state/store";
+import { historyInfo } from "../../test/history";
 import { PrivacyPage } from "./PrivacyPage";
 
 const mocked = vi.mocked(api, true);
 
 function renderPage() {
   render(
-    <>
+    <QueryClientProvider client={createQueryClient()}>
       <PrivacyPage />
       <Toasts />
-    </>,
+      <ConfirmHost />
+    </QueryClientProvider>,
   );
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocked.runCommand.mockReset().mockResolvedValue(undefined);
+  mocked.historyInfo.mockReset().mockResolvedValue(historyInfo());
+  mocked.clearHistory.mockReset().mockResolvedValue(undefined);
+  mocked.logError.mockReset().mockResolvedValue(undefined);
   resetStore();
 });
 
@@ -40,6 +49,77 @@ describe("PrivacyPage", () => {
     const network = screen.getByRole("region", { name: "Network" });
     expect(network).toHaveTextContent("No network code");
     expect(network).toHaveTextContent("links open in your browser");
+  });
+
+  describe("History", () => {
+    const clearButton = () => screen.findByRole("button", { name: "Clear History…" });
+
+    it("says what the history keeps and how many changes it holds", async () => {
+      renderPage();
+
+      expect(await screen.findByText(/12 changes kept · the last 200, for 30 days\./)).toBeInTheDocument();
+    });
+
+    it("leaves out the count until Rust has answered", () => {
+      mocked.historyInfo.mockReturnValue(new Promise(() => {}));
+      renderPage();
+
+      expect(screen.getByText(/What each change you apply replaced/)).not.toHaveTextContent("kept");
+    });
+
+    it("turns Clear History… off while the history is empty", async () => {
+      mocked.historyInfo.mockResolvedValue(historyInfo({ entries: 0, text: "No changes kept · the last 200, for 30 days" }));
+      renderPage();
+      await screen.findByText(/No changes kept/);
+
+      expect(await clearButton()).toBeDisabled();
+    });
+
+    it("asks before clearing and names what stays", async () => {
+      renderPage();
+      await screen.findByText(/12 changes kept/);
+      await userEvent.click(await clearButton());
+
+      const sheet = await screen.findByRole("alertdialog", { name: "Clear the history?" });
+
+      expect(sheet).toHaveTextContent("The changes made so far can no longer be reverted.");
+      expect(mocked.clearHistory).not.toHaveBeenCalled();
+    });
+
+    it("clears the history and says so when the owner confirms", async () => {
+      renderPage();
+      await screen.findByText(/12 changes kept/);
+      await userEvent.click(await clearButton());
+
+      await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Clear History" }));
+
+      expect(await screen.findByText("Cleared the history")).toBeInTheDocument();
+      expect(mocked.clearHistory).toHaveBeenCalled();
+    });
+
+    it("clears nothing when the owner cancels the question", async () => {
+      renderPage();
+      await screen.findByText(/12 changes kept/);
+      await userEvent.click(await clearButton());
+
+      await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cancel" }));
+
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+      expect(mocked.clearHistory).not.toHaveBeenCalled();
+      expect(screen.queryByText("Cleared the history")).not.toBeInTheDocument();
+    });
+
+    it("shows an error toast and no success when clearing fails", async () => {
+      mocked.clearHistory.mockRejectedValue({ kind: "io", message: "Disk full", code: null });
+      renderPage();
+      await screen.findByText(/12 changes kept/);
+      await userEvent.click(await clearButton());
+
+      await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Clear History" }));
+
+      expect(await screen.findByText("Could not clear the history: Disk full")).toBeInTheDocument();
+      expect(screen.queryByText("Cleared the history")).not.toBeInTheDocument();
+    });
   });
 
   it("runs app:data when Show Data Folder is clicked", async () => {

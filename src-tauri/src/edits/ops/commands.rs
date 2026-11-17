@@ -110,14 +110,14 @@ pub async fn plan_transfer(app: AppHandle, request: TransferRequest) -> AppResul
     held(app, move |context| transfer::plan(context, &request)).await
 }
 
-/// Applies the operation's plan `id`; where its result shows, judged against the environment open now.
+/// Applies the operation's plan `id` and records it in the history; where its result shows, judged against the environment open now.
 #[tauri::command]
 pub async fn apply_operation(app: AppHandle, id: String) -> AppResult<Landing> {
     let handle = app.clone();
     let applied = tauri::async_runtime::spawn_blocking(move || {
         let state = handle.state::<AppState>();
         let (plan, landing) = state.editing.plans.take_landing(&id, Instant::now())?;
-        plan.apply(&state.writer)?;
+        crate::history::apply_recorded(&handle, &plan)?;
         Landing::after_apply(landing, &state.environment.selection(), &plan.summary)
     })
     .await

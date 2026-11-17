@@ -10,12 +10,13 @@ import { ConfirmHost } from "../components/ConfirmSheet";
 import { MenuHost } from "../components/menu";
 import { useMenu } from "../components/menu/state";
 import { resetEditor, useEditor } from "../editing/state";
+import { resetHistory, useHistory } from "../history/state";
 import { resetList } from "../list/state";
 import { createQueryClient } from "../queries/queryClient";
 import { resetStore, useStore } from "../state/store";
 import { editForm, skillDraft } from "../test/editing";
 import { itemDetail, outlineEntry, outlinedBody, paragraph } from "../test/itemDetail";
-import { FOLDER_ID, FOLDER_PATH, SKILL_ID, filesView, listView, row } from "../test/listView";
+import { FOLDER_ID, FOLDER_PATH, SKILL_ID, SKILL_PATH, filesView, listView, row } from "../test/listView";
 import { DetailPane } from "./DetailPane";
 import { DetailStrip } from "./DetailStrip";
 import { resetDetail, useDetail } from "./state";
@@ -50,6 +51,7 @@ beforeEach(() => {
   resetList();
   resetDetail();
   resetEditor();
+  resetHistory();
   useMenu.setState({ menu: null });
 });
 
@@ -381,6 +383,42 @@ describe("DetailStrip", () => {
       await userEvent.click(sourceButton());
       expect(sourceButton()).toHaveAttribute("aria-pressed", "false");
       expect(screen.getByText("Rendered text.")).toBeInTheDocument();
+    });
+  });
+
+  describe("Show History", () => {
+    const historyButton = () => screen.getByRole("button", { name: "Show History" });
+
+    it("opens the history of the shown row's file", async () => {
+      renderStrip();
+
+      await userEvent.click(historyButton());
+
+      expect(useHistory.getState().file).toEqual({ path: SKILL_PATH, name: "Release Notes" });
+    });
+
+    it("is disabled for a row without a path", () => {
+      renderStrip({}, row({ id: "mcp:docs", name: "docs", path: null }));
+
+      expect(historyButton()).toBeDisabled();
+    });
+
+    it("is disabled for a folder", async () => {
+      const folder = filesView().sections[0].rows.find((r) => r.id === FOLDER_ID)!;
+      renderStrip({ path: FOLDER_PATH }, folder);
+      await screen.findByRole("heading");
+
+      expect(historyButton()).toBeDisabled();
+    });
+
+    it("is disabled while the row is being edited", async () => {
+      renderStrip();
+      await waitFor(() => expect(screen.getByRole("button", { name: "Edit" })).toBeEnabled());
+
+      await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+      await screen.findByRole("article", { name: "Editing Release Notes" });
+
+      expect(historyButton()).toBeDisabled();
     });
   });
 

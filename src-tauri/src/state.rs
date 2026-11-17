@@ -8,6 +8,7 @@ use crate::edits::Editing;
 use crate::edits::writer::{FileWriter, WritePolicy};
 use crate::environment::selection::Selection;
 use crate::environment::session::EnvironmentState;
+use crate::history::History;
 use crate::launch::LaunchQueue;
 use crate::store::open_environment::OpenEnvironmentStore;
 use crate::store::recent_items::RecentItemsStore;
@@ -34,19 +35,24 @@ pub struct AppState {
     pub claude: ClaudePaths,
     pub writer: FileWriter,
     pub editing: Editing,
+    pub history: History,
     pub environment: EnvironmentState,
     pub mcp: Box<dyn McpList>,
     pub terminal: Box<dyn TerminalLauncher>,
 }
 
 impl AppState {
-    /// The stores saved in `config_dir`, on `sources`.
+    /// The stores saved in `config_dir`, on `sources`; the history pruned.
     pub fn open(config_dir: &Path, sources: Sources) -> Self {
         let policy = WritePolicy::for_paths(&sources.claude, &[sources.claude.default_profile()]);
         let recents = RecentsStore::open(config_dir);
         let open_environment = OpenEnvironmentStore::open(config_dir);
         let selection =
             Selection::restore(&sources.claude, &open_environment.get(), &recents.get());
+        let history = History::open(config_dir);
+        if let Err(e) = history.prune(chrono::Utc::now()) {
+            log::warn!("Pruning the history failed: {e}");
+        }
         Self {
             launches: LaunchQueue::default(),
             settings: SettingsStore::open(config_dir),
@@ -57,6 +63,7 @@ impl AppState {
             claude: sources.claude,
             writer: FileWriter::new(policy),
             editing: Editing::default(),
+            history,
             environment: EnvironmentState::new(selection),
             mcp: sources.mcp,
             terminal: sources.terminal,

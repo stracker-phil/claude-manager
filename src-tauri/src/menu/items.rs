@@ -76,11 +76,12 @@ pub const TYPE_JUMPS: &[Item] = &[
     plain("Memory Notes", "page:go.type.memory"),
 ];
 /// Editing the selected row; the page enables them (Edit while reading an editable row, Save and Show Changes
-/// while editing).
+/// while editing, Show History… while reading a file's row).
 pub const ITEM_EDIT: &[Item] = &[
     item("Edit", "page:item.edit", "CmdOrCtrl+E"),
     item("Save", "page:item.save", "CmdOrCtrl+S"),
     item("Show Changes", "page:item.showChanges", "CmdOrCtrl+Shift+D"),
+    plain("Show History…", "page:item.history"),
 ];
 /// New items and files; the page opens their sheets.
 pub const NEW: &[Item] = &[
@@ -323,6 +324,7 @@ mod tests {
                 "page:item.edit",
                 "page:item.save",
                 "page:item.showChanges",
+                "page:item.history",
                 "page:item.duplicate",
                 "page:item.move",
                 "page:item.rename",
@@ -476,6 +478,7 @@ mod tests {
                         "page:item.showChanges",
                         Some("CmdOrCtrl+Shift+D")
                     ),
+                    ("Show History…", "page:item.history", None),
                 ],
                 vec![
                     ("Duplicate", "page:item.duplicate", Some("CmdOrCtrl+D")),
@@ -576,6 +579,7 @@ mod tests {
                 ("Item", "page:item.edit"),
                 ("Item", "page:item.save"),
                 ("Item", "page:item.showChanges"),
+                ("Item", "page:item.history"),
                 ("Item", "page:item.duplicate"),
                 ("Item", "page:item.move"),
                 ("Item", "page:item.rename"),

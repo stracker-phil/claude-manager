@@ -125,7 +125,8 @@ impl PlannedFile {
     }
 }
 
-fn noted(diff: FileDiff, note: String) -> FileDiff {
+/// `diff` with what happens to the file besides its lines.
+pub(crate) fn noted(diff: FileDiff, note: String) -> FileDiff {
     FileDiff {
         note: Some(note),
         ..diff
@@ -189,13 +190,16 @@ impl Plan {
     /// Writes every changed file through `writer`, in order, after checking each change would go through
     /// (`apply::apply`).
     pub fn apply(&self, writer: &FileWriter) -> AppResult<()> {
-        let changes: Vec<&FileChange> = self
-            .files
+        apply::apply(&self.changes(), writer)
+    }
+
+    /// The changes applying it makes, in order: every file's but a write that leaves the content as it is.
+    pub fn changes(&self) -> Vec<&FileChange> {
+        self.files
             .iter()
             .filter(|file| file.changed())
             .map(|file| &file.change)
-            .collect();
-        apply::apply(&changes, writer)
+            .collect()
     }
 }
 
@@ -874,5 +878,191 @@ mod tests {
                 .map(String::from)
                 .into()
         );
+    }
+
+    fn restored(from: &Path, to: &Path, content: &str, mode: u32) -> PlannedFile {
+        PlannedFile {
+            change: FileChange::Restore {
+                from: from.to_path_buf(),
+                to: to.to_path_buf(),
+                expected: Fingerprint::of(content.as_bytes()),
+                mode,
+            },
+            diff: file_diff(to, "~/back.md".into(), "", content),
+            shown: true,
+        }
+    }
+
+    #[test]
+    fn the_changes_of_a_plan_skip_a_write_that_changes_nothing_and_keep_the_order_of_the_rest() {
+        let dir = Path::new("/w");
+        let plan = plan_of(vec![
+            planned(&dir.join("same.md"), "same\n", "same\n"),
+            created(&dir.join("new.md"), "x\n"),
+            planned(&dir.join("note.md"), "old\n", "new\n"),
+            PlannedFile::delete(&dir.join("old.md"), b"body\n"),
+            PlannedFile::remove_dir(&dir.join("old")),
+        ]);
+
+        assert_eq!(
+            plan.changes(),
+            [
+                &plan.files[1].change,
+                &plan.files[2].change,
+                &plan.files[3].change,
+                &plan.files[4].change,
+            ]
+        );
+    }
+
+    #[test]
+    fn a_restore_through_a_plan_puts_the_file_back_with_its_mode() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = temp_config_dir();
+        let kept = dir.path().join("kept.before");
+        let target = dir.path().join("skills/deploy/run.sh");
+        fs::write(&kept, "echo deploy\n").unwrap();
+
+        plan_of(vec![restored(&kept, &target, "echo deploy\n", 0o755)])
+            .apply(&writer())
+            .unwrap();
+
+        assert_eq!(fs::read_to_string(&target).unwrap(), "echo deploy\n");
+        assert_eq!(
+            fs::metadata(&target).unwrap().permissions().mode() & 0o777,
+            0o755
+        );
+    }
+
+    #[test]
+    fn a_failure_after_only_a_restore_takes_it_back_with_its_folders() {
+        let dir = temp_config_dir();
+        let kept = dir.path().join("kept.before");
+        fs::write(&kept, "body\n").unwrap();
+        let failing = uncreatable(dir.path());
+        let direct = writer().apply(&failing.change).unwrap_err();
+        let plan = plan_of(vec![
+            restored(
+                &kept,
+                &dir.path().join("fresh/deep/back.md"),
+                "body\n",
+                0o644,
+            ),
+            failing,
+        ]);
+
+        let error = plan.apply(&writer()).unwrap_err();
+
+        assert_eq!(error.kind(), ErrorKind::Io);
+        assert_eq!(error.to_string(), format!("{direct}. Nothing was changed."));
+        assert_eq!(names_in(dir.path()), ["blocker", "kept.before"]);
+    }
+
+    #[test]
+    fn a_failure_after_a_saved_file_and_a_restore_keeps_both_and_lists_them() {
+        let dir = temp_config_dir();
+        let note = dir.path().join("note.md");
+        let kept = dir.path().join("kept.before");
+        let back = dir.path().join("back.md");
+        fs::write(&note, "old\n").unwrap();
+        fs::write(&kept, "body\n").unwrap();
+        let failing = uncreatable(dir.path());
+        let direct = writer().apply(&failing.change).unwrap_err();
+        let plan = plan_of(vec![
+            planned(&note, "old\n", "new\n"),
+            restored(&kept, &back, "body\n", 0o644),
+            failing,
+        ]);
+
+        let error = plan.apply(&writer()).unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            format!(
+                "{direct}. It stopped there; already done: saved {}; restored {}.",
+                note.display(),
+                back.display()
+            )
+        );
+        assert_eq!(fs::read_to_string(&note).unwrap(), "new\n");
+        assert_eq!(fs::read_to_string(&back).unwrap(), "body\n");
+    }
+
+    /// A rename into new folders that passes the pre-check and fails once they exist: the file name is too long.
+    fn failing_rename(from: &Path, folder: &Path) -> PlannedFile {
+        let to = folder.join(format!("{}.md", "x".repeat(300)));
+        PlannedFile {
+            change: FileChange::Rename {
+                from: from.to_path_buf(),
+                to: to.clone(),
+                expected: Fingerprint::of(b"body\n"),
+            },
+            diff: file_diff(&to, "~/moved.md".into(), "body\n", "body\n"),
+            shown: true,
+        }
+    }
+
+    #[test]
+    fn a_rename_that_fails_after_making_its_folders_leaves_no_empty_folders_behind() {
+        let dir = temp_config_dir();
+        let note = dir.path().join("note.md");
+        fs::write(&note, "body\n").unwrap();
+        let folder = dir.path().join("fresh/deep");
+
+        let alone = plan_of(vec![failing_rename(&note, &folder)])
+            .apply(&writer())
+            .unwrap_err();
+        let after_a_new_file = plan_of(vec![
+            created(&dir.path().join("new.md"), "x\n"),
+            failing_rename(&note, &folder),
+        ])
+        .apply(&writer())
+        .unwrap_err();
+
+        assert_eq!(alone.kind(), ErrorKind::Io);
+        assert!(!alone.to_string().contains("made the folder"), "{alone}");
+        assert_eq!(after_a_new_file.kind(), ErrorKind::Io);
+        assert!(
+            after_a_new_file
+                .to_string()
+                .ends_with(". Nothing was changed."),
+            "{after_a_new_file}"
+        );
+        assert_eq!(names_in(dir.path()), ["note.md"]);
+        assert_eq!(fs::read_to_string(&note).unwrap(), "body\n");
+    }
+
+    #[test]
+    fn applying_refuses_before_any_write_when_a_restore_target_is_taken_or_its_source_changed() {
+        let dir = temp_config_dir();
+        let note = dir.path().join("note.md");
+        let kept = dir.path().join("kept.before");
+        let taken = dir.path().join("taken.md");
+        fs::write(&note, "old\n").unwrap();
+        fs::write(&kept, "body\n").unwrap();
+        fs::write(&taken, "mine\n").unwrap();
+
+        for (name, restore) in [
+            ("taken target", restored(&kept, &taken, "body\n", 0o644)),
+            (
+                "stale source",
+                restored(
+                    &kept,
+                    &dir.path().join("back.md"),
+                    "planned against\n",
+                    0o644,
+                ),
+            ),
+        ] {
+            let plan = plan_of(vec![planned(&note, "old\n", "new\n"), restore]);
+
+            let result = plan.apply(&writer());
+
+            assert_eq!(result.unwrap_err().kind(), ErrorKind::Conflict, "{name}");
+            assert_eq!(fs::read_to_string(&note).unwrap(), "old\n", "{name}");
+            assert_eq!(fs::read_to_string(&taken).unwrap(), "mine\n", "{name}");
+        }
+        assert_eq!(names_in(dir.path()), ["kept.before", "note.md", "taken.md"]);
     }
 }

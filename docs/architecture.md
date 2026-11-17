@@ -52,10 +52,12 @@ These rules hold everywhere in the code. Keep them when you change things.
   builds they all point into the demo world.
 - **App data:** JSON files in the config dir through `JsonStore` (atomic, 0600 in a 0700 dir, defaults for
   missing files, unparsable files moved aside): `settings.json`, `keybindings.json`, `recents.json`, `recent-items.json`,
-  `ui.json`, `environment.json`, and `history/` with the before-content of each applied plan.
+  `ui.json`, `environment.json`, and `history/` with the before-content of each applied plan
+  ([history.md](history.md)).
 - **Writes:** `edits::plan` builds a plan held by id; applying it checks the planned-against hashes and writes
   through `edits::writer::FileWriter` (per-file serialization, temp + rename, `conflict` on change, `read_only`
-  for managed, plugin and synced files; every change pre-checked before the first write), then emits `environment_changed` (`applied`). Details: [data.md](data.md),
+  for managed, plugin and synced files; every change pre-checked before the first write), records it in the
+  history (`history::apply_recorded`), then emits `environment_changed` (`applied`). Details: [data.md](data.md),
   [editing.md](editing.md).
 
 ## Repository map
@@ -113,6 +115,9 @@ One line per module, added with the code.
 - `edits/`: what a row edits (`target.rs`), drafts and composing a file's new text with the frontmatter changed in
   place (`draft/`), plans with their diff and cost change held by id (`plan/`), the editor's core (`editor.rs`) and
   its commands; `Editing` (held plans, unsaved changes) in `AppState` ([editing.md](editing.md)).
+- `history/`: what each applied plan replaced (`snapshot.rs`, `entry.rs`), kept and pruned in the data folder
+  (`store.rs`), a file's history and Show Changes (`view.rs`), Revert as a plan (`revert.rs`), the Tauri commands
+  ([history.md](history.md)).
 - `connectors/`: `McpList` and `ClaudeCli` (`claude mcp list`, with a timeout), `listing.rs` parses its
   output; `terminal/`: `TerminalLauncher`.
 - `state.rs`: `AppState` and `Sources` (real or faked outside sources, picked in `lib.rs` `sources`).
@@ -139,13 +144,17 @@ One line per module, added with the code.
 - `editing/`: the item editor ([editing.md](editing.md)): `state.ts` (`useEditor`), `actions.ts` (Edit, Cancel,
   Save, Apply, the unsaved-changes questions), `useEditorSync.ts`, `ItemEditor.tsx`, `EditableProperties.tsx`,
   `controls.tsx`, `TokenField.tsx`, `ReviewHost.tsx` (the editor's review).
-- `review/`: the review sheet the editor and the operations share: `ReviewSheet.tsx`, `DiffView.tsx`.
+- `review/`: the review sheet the editor, the operations and Revert share: `ReviewSheet.tsx` (with `LayoutSwitch`,
+  `FilePath`), `DiffView.tsx`.
+- `history/`: a file's history ([history.md](history.md)): `state.ts` (`useHistory`), `actions.ts` (open, Show
+  Changes, Revert, Apply), `HistorySheet.tsx`, `ChangesSheet.tsx`, `HistoryHost.tsx` (the sheet, Show Changes or the
+  revert's review; `history_failed` toasts).
 - `operations/`: the operation sheets ([file-operations.md](file-operations.md)): `state.ts` (`useOperations`),
   `actions.ts` (open, check, review, apply, select the result or Show), `NewItemSheet.tsx`, `NewFileSheet.tsx`,
   `TransferSheet.tsx`, `SheetParts.tsx`, `OperationsHost.tsx` (the sheet or its review), `offers.ts` (which
   operations Rust offers on a row), `rows.ts` (the row menu's entries).
 - `detail/`: the detail pane ([reading.md](reading.md)): `DetailPane.tsx` (the shown row's detail or the empty
-  state), `DetailStrip.tsx` (Outline, Show Source, Reveal in Finder), `ItemDetailView.tsx`, `DetailHeader.tsx`,
+  state), `DetailStrip.tsx` (Edit, Outline, Show Source, Show History, Reveal in Finder), `ItemDetailView.tsx`, `DetailHeader.tsx`,
   `PropertyTable.tsx`, `ImportList.tsx`, `MarkdownView.tsx` + `Inlines.tsx` (the block tree), `folding.ts`,
   `state.ts` (`useDetail`: folds, Show Source), `actions.ts` (reading actions, a row's menu), `useShownRow.ts`.
 - `commands/`: the page key registry (`registry.ts`), each window's page commands, key routing
@@ -161,7 +170,7 @@ One line per module, added with the code.
 - `windows/settings/`: the Settings window's entry (`index.html`, `SettingsApp.tsx`).
 - `queries/`: TanStack Query reads (`useEnvironment`, `useProfiles`, `useRecentProjects`, `useGoToItems`,
   `useGlossary`, `useListView`,
-  `useItemDetail`, `useOverview`, `useSessionPreview`, settings, menus) and
+  `useItemDetail`, `useOverview`, `useSessionPreview`, `useFileHistory`, `useHistoryInfo`, settings, menus) and
   `useEvents` (which event makes which read stale).
 - `components/`: `TooltipHost`, `Toasts`, `Modal`, `ConfirmSheet`; `menu/` the in-page menu (`openMenu`,
   `openContextMenu`, `MenuHost`, `MenuPanel`, `placement.ts`, the `useMenu` store).

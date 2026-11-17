@@ -26,6 +26,10 @@ a 0700 dir) and goes through `JsonStore` over `JsonFile`:
 
 `SettingsStore` reads both of its files as one `Settings` (the IPC type stays the same).
 
+Beside the stores, `history/` keeps what each applied plan replaced: a 0700 folder per entry with `entry.json` and
+the content before, written into a temp folder and renamed into place, at most 200 entries for 30 days
+([history.md](history.md)).
+
 ## Claude Code's files: `claude_paths`
 
 `src-tauri/src/claude_paths/` names every place Claude Code keeps files; no other module builds such a path.
@@ -62,6 +66,7 @@ What the scan makes of these files: [scan.md](scan.md).
 | `Rename` | moves the file, creating the target's folders | `conflict` when the source changed or the target exists |
 | `Copy` | a new file with the bytes and permissions of another (a skill's other files); only the target is checked against the policy, so the source may be read-only | `conflict` when the source changed or the target exists |
 | `RemoveDir` | removes a folder holding nothing but Finder's `.DS_Store`; a folder that still holds something stays | never |
+| `Restore` | puts a removed file back: a new file with the bytes of the content the history kept and the permissions it had (Revert) | `conflict` when the kept content changed or the target exists |
 
 `expected` is the `Fingerprint` (length and hash) of the content the plan was made from. `FileWriter::check`
 asks the policy without writing (the editor's Edit button and plans use it); `FileWriter::precheck` asks whether a

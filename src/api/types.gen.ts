@@ -315,6 +315,40 @@ everySession: boolean,
 recent: boolean, };
 
 /**
+ * One applied change of a file.
+ */
+export type HistoryEntry = { id: string, 
+/**
+ * When it was applied, in UTC milliseconds.
+ */
+time: number, 
+/**
+ * `17 Nov 2026, 14:05`, in the Mac's time zone.
+ */
+when: string, 
+/**
+ * The plan's summary: `Save Release notes`.
+ */
+summary: string, 
+/**
+ * What it did to this file: `Saved`, `Created`, `Moved here from ~/…`.
+ */
+change: string, 
+/**
+ * Other files the same change touched.
+ */
+others: number, };
+
+/**
+ * What the history keeps, for Settings → Privacy & Data.
+ */
+export type HistoryInfo = { entries: number, 
+/**
+ * `12 changes kept · the last 200, for 30 days`.
+ */
+text: string, };
+
+/**
  * Lines `start..end` of `lines`: a change and the unchanged lines around it.
  */
 export type Hunk = { start: number, end: number, };

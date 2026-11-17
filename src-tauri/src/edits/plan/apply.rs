@@ -2,7 +2,7 @@
 //! content before the first write; when a write still fails, the files the plan only added (and the folders made
 //! for them) are taken back, and the error says exactly what stays changed.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use crate::edits::writer::{FileChange, FileWriter, Fingerprint};
 use crate::error::{AppError, AppResult};
@@ -16,7 +16,7 @@ pub fn apply(changes: &[&FileChange], writer: &FileWriter) -> AppResult<()> {
     let mut done: Vec<&FileChange> = Vec::new();
     let mut made_folders: Vec<PathBuf> = Vec::new();
     for change in changes {
-        let missing = missing_folders(change);
+        let missing = change.missing_folders();
         if let Err(error) = writer.apply(change) {
             made_folders.extend(missing.into_iter().filter(|folder| folder.is_dir()));
             return Err(stopped(error, &done, &made_folders, writer));
@@ -25,20 +25,6 @@ pub fn apply(changes: &[&FileChange], writer: &FileWriter) -> AppResult<()> {
         done.push(change);
     }
     Ok(())
-}
-
-/// The folders a new file's change makes on its way, nearest the root last; none for other changes.
-fn missing_folders(change: &FileChange) -> Vec<PathBuf> {
-    let path = match change {
-        FileChange::Create { path, .. } => path,
-        FileChange::Copy { to, .. } => to,
-        _ => return Vec::new(),
-    };
-    path.ancestors()
-        .skip(1)
-        .take_while(|dir| std::fs::symlink_metadata(dir).is_err())
-        .map(Path::to_path_buf)
-        .collect()
 }
 
 /// The error of the change that failed, saying what the changes before it left behind. When they only added
@@ -93,17 +79,20 @@ fn left_folders(made: &[PathBuf], writer: &FileWriter) -> Vec<String> {
         .collect()
 }
 
-/// The change that takes back a file the plan only added; `None` for a change that altered or removed a file.
+/// The change that takes back a file the plan only added (created, copied or restored); `None` for a change that
+/// altered or removed a file.
 fn undo_of(change: &FileChange) -> Option<FileChange> {
     match change {
         FileChange::Create { path, content } => Some(FileChange::Delete {
             path: path.clone(),
             expected: Fingerprint::of(content.as_bytes()),
         }),
-        FileChange::Copy { to, expected, .. } => Some(FileChange::Delete {
-            path: to.clone(),
-            expected: expected.clone(),
-        }),
+        FileChange::Copy { to, expected, .. } | FileChange::Restore { to, expected, .. } => {
+            Some(FileChange::Delete {
+                path: to.clone(),
+                expected: expected.clone(),
+            })
+        }
         _ => None,
     }
 }
@@ -120,6 +109,7 @@ fn done_text(change: &FileChange) -> String {
             format!("copied {} to {}", from.display(), to.display())
         }
         FileChange::RemoveDir { path } => format!("removed the empty folder {}", path.display()),
+        FileChange::Restore { to, .. } => format!("restored {}", to.display()),
     }
 }
 

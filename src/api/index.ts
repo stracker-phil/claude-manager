@@ -10,8 +10,11 @@ import type {
   Environment,
   EnvironmentChange,
   ErrorKind,
+  FileDiff,
   GlossaryEntry,
   GoToItem,
+  HistoryEntry,
+  HistoryInfo,
   ItemDetail,
   Landing,
   LandingRow,
@@ -73,6 +76,8 @@ export type {
   FileDiff,
   GlossaryEntry,
   GoToItem,
+  HistoryEntry,
+  HistoryInfo,
   Icon,
   ImportEntry,
   Inline,
@@ -142,6 +147,10 @@ export type EventPayloads = {
   settings_changed: null;
   /** Another profile or project opened, Claude Code's files changed, or a reload. */
   environment_changed: EnvironmentChange;
+  /** An applied change was recorded in the history, or the history was cleared. */
+  history_changed: null;
+  /** A change was applied but couldn't be kept in the history; what went wrong. */
+  history_failed: string;
 };
 export type EventName = keyof EventPayloads;
 
@@ -231,6 +240,15 @@ export const api = {
   applyOperation: (id: string) => invoke<Landing>("apply_operation", { id }),
   /** The item (or file row) that shows the file at `path` in the open environment. */
   landingRow: (path: string) => invoke<LandingRow>("landing_row", { path }),
+  /** The applied changes that touched the file at `path`, newest first. */
+  fileHistory: (path: string) => invoke<HistoryEntry[]>("file_history", { path }),
+  /** What the file at `path` held before the change `id`, compared with what it holds now. */
+  historyChanges: (id: string, path: string) => invoke<FileDiff>("history_changes", { id, path }),
+  /** Plans reverting the change `id`; held by id for the review, applied with `applyPlan`. */
+  planRevert: (id: string) => invoke<PlanView>("plan_revert", { id }),
+  /** How many changes the history keeps, and its limits. */
+  historyInfo: () => invoke<HistoryInfo>("history_info"),
+  clearHistory: () => invoke<void>("clear_history"),
   /** How the review shows a change, as it was left. */
   reviewLayout: () => invoke<ReviewLayout>("review_layout"),
   setReviewLayout: (layout: ReviewLayout) => invoke<void>("set_review_layout", { layout }),

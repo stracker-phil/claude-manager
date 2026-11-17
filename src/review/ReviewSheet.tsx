@@ -6,7 +6,7 @@ import { useEditor } from "../editing/state";
 import { DiffView } from "./DiffView";
 
 /** A file's path, with what happens to it ("Moved from …") after it. */
-function FilePath({ file }: { file: FileDiff }) {
+export function FilePath({ file }: { file: FileDiff }) {
   return (
     <span className="review-sheet__path" title={file.path}>
       {file.displayPath}
@@ -19,6 +19,19 @@ const LAYOUTS: { layout: ReviewLayout; label: string }[] = [
   { layout: "inline", label: "Inline" },
   { layout: "sideBySide", label: "Side by Side" },
 ];
+
+/** Inline / Side by Side, kept in Rust for every diff. */
+export function LayoutSwitch({ layout }: { layout: ReviewLayout }) {
+  return (
+    <div className="segmented review-sheet__layout" role="group" aria-label="Layout">
+      {LAYOUTS.map((option) => (
+        <button key={option.layout} type="button" className="segmented__option" aria-pressed={layout === option.layout} onClick={() => setReviewLayout(option.layout)}>
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 /** ⌘↩ applies while the sheet is open. */
 function useApplyKey(apply: () => unknown) {
@@ -66,19 +79,7 @@ export function ReviewSheet({ plan, busy, onApply, onBack, backLabel }: ReviewPr
             <p className="review-sheet__path">{plan.files.length} files</p>
           )}
         </div>
-        <div className="segmented review-sheet__layout" role="group" aria-label="Layout">
-          {LAYOUTS.map((option) => (
-            <button
-              key={option.layout}
-              type="button"
-              className="segmented__option"
-              aria-pressed={layout === option.layout}
-              onClick={() => setReviewLayout(option.layout)}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
+        <LayoutSwitch layout={layout} />
       </header>
       <div ref={body} className="review-sheet__body scroller" tabIndex={0} aria-label="Changes">
         {plan.files.map((file) => (

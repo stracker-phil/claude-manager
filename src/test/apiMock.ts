@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 import type { Api, AppStatus, EventName, EventPayloads, Operation, Settings, UiState } from "../api";
-import { editForm, noErrors, planView } from "./editing";
+import { editForm, fileDiff, noErrors, planView } from "./editing";
 import { environment } from "./environment";
 import { itemDetail } from "./itemDetail";
 import { listView } from "./listView";
@@ -84,6 +84,11 @@ export function createApiMock(): Api & { emit: <E extends EventName>(event: E, p
     planTransfer: vi.fn().mockImplementation(async () => planView()),
     applyOperation: vi.fn().mockImplementation(async () => landing()),
     landingRow: vi.fn().mockImplementation(async () => landingRow()),
+    fileHistory: vi.fn().mockResolvedValue([]),
+    historyChanges: vi.fn().mockImplementation(async () => fileDiff()),
+    planRevert: vi.fn().mockImplementation(async () => planView()),
+    historyInfo: vi.fn().mockResolvedValue({ entries: 0, text: "No changes kept · the last 200, for 30 days" }),
+    clearHistory: vi.fn().mockResolvedValue(undefined),
     reviewLayout: vi.fn().mockResolvedValue("inline"),
     setReviewLayout: vi.fn().mockResolvedValue(undefined),
     setUnsavedChanges: vi.fn().mockResolvedValue(undefined),

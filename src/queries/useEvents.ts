@@ -6,6 +6,7 @@ import { ITEM_DETAIL_KEY } from "./useItemDetail";
 import { LIST_VIEW_KEY } from "./useListView";
 import { MENU_COMMANDS_KEY } from "./useMenuCommands";
 import { MENU_SHORTCUTS_KEY } from "./useMenuShortcuts";
+import { FILE_HISTORY_KEY, HISTORY_INFO_KEY } from "./useHistory";
 import { GO_TO_ITEMS_KEY } from "./useNavigation";
 import { OVERVIEW_KEY, SESSION_PREVIEW_KEY } from "./useOverview";
 import { SETTINGS_KEY } from "./useSettings";
@@ -14,6 +15,7 @@ import { SETTINGS_KEY } from "./useSettings";
 const INVALIDATES: [EventName, readonly QueryKey[]][] = [
   ["settings_changed", [SETTINGS_KEY, MENU_SHORTCUTS_KEY, MENU_COMMANDS_KEY, ENVIRONMENT_KEY, LIST_VIEW_KEY, ITEM_DETAIL_KEY, OVERVIEW_KEY, SESSION_PREVIEW_KEY]],
   ["environment_changed", [ENVIRONMENT_KEY, PROFILES_KEY, RECENT_PROJECTS_KEY, LIST_VIEW_KEY, ITEM_DETAIL_KEY, OVERVIEW_KEY, SESSION_PREVIEW_KEY, GO_TO_ITEMS_KEY]],
+  ["history_changed", [FILE_HISTORY_KEY, HISTORY_INFO_KEY]],
 ];
 
 /** Refetches the queries a Rust event makes stale, while mounted; every window mounts it once. */

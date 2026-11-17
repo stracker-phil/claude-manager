@@ -1,5 +1,6 @@
 import { openPalette, useStore } from "../state/store";
 import { EDIT_COMMANDS } from "./editCommands";
+import { HISTORY_COMMANDS } from "./historyCommands";
 import { ITEM_COMMANDS } from "./itemCommands";
 import { LIST_COMMANDS } from "./listCommands";
 import { NAVIGATION_COMMANDS } from "./navigationCommands";
@@ -13,6 +14,7 @@ export const MAIN_COMMANDS: PageCommand[] = [
   ...NAVIGATION_COMMANDS,
   ...LIST_COMMANDS,
   ...EDIT_COMMANDS,
+  ...HISTORY_COMMANDS,
   ...OPERATION_COMMANDS,
   ...ITEM_COMMANDS,
 ];

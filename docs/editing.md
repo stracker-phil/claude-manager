@@ -82,7 +82,7 @@ it) beside its plan ([file-operations.md](file-operations.md)).
 | `item_draft(id)` | `EditForm`: the draft, the specs, fields the schema doesn't know (`kept`, shown, saved as they are), the field the title edits (`name` for skills, agents and output styles), the file's fingerprint (`base`) and the first check |
 | `check_draft(id, draft)` | `DraftCheck { errors, cost }`; nothing is written |
 | `plan_item_edit(id, draft, base)` | `conflict` when the file no longer matches `base` (changed on disk since editing began), the first error as `invalid` with its `field`, else the plan, held by id |
-| `apply_plan(id)` | Writes it through `FileWriter` (`conflict` when a file changed since planning, `read_only` per the policy), then scans again and emits `environment_changed` (`applied`) |
+| `apply_plan(id)` | Writes it through `FileWriter` (`conflict` when a file changed since planning, `read_only` per the policy) and records it in the history ([history.md](history.md)), then scans again and emits `environment_changed` (`applied`) |
 | `discard_plan(id)` | Drops it |
 | `review_layout`, `set_review_layout(layout)` (`list/commands.rs`) | Inline or side by side, kept in `ui.json` beside the window state |
 | `set_unsaved_changes(unsaved)` | While set, closing the main window and Open Project… ask the page (`editor.confirmClose`, `editor.confirmOpenProject`) instead |
@@ -113,5 +113,5 @@ holds Edit, or Cancel · Save while editing; Outline and Show Source turn off wh
 
 New Item, New File, Duplicate, Move, Rename and Convert to Skill: [file-operations.md](file-operations.md).
 `ReviewSheet` takes the plan, Apply and the back action as props, so the operations reuse it ("Back" returns to
-their sheet). Left for later steps: history and revert (step 14). Quitting with
+their sheet). Applying records the change in the history; Revert is a plan of its own ([history.md](history.md)). Quitting with
 unsaved changes doesn't ask.

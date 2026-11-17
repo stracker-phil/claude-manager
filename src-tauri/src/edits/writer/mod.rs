@@ -55,6 +55,14 @@ pub enum FileChange {
     /// Removes the folder when nothing but Finder's `.DS_Store` is left in it; a folder that still holds
     /// something, or is gone, stays as it is.
     RemoveDir { path: PathBuf },
+    /// Puts a removed file back: creates `to` (and its folders) with the bytes of `from` and the permissions
+    /// `mode`; refused when `to` exists. `from` is only read.
+    Restore {
+        from: PathBuf,
+        to: PathBuf,
+        expected: Fingerprint,
+        mode: u32,
+    },
 }
 
 impl FileChange {
@@ -65,16 +73,16 @@ impl FileChange {
             | FileChange::Write { path, .. }
             | FileChange::Delete { path, .. }
             | FileChange::RemoveDir { path } => vec![path],
-            FileChange::Rename { from, to, .. } | FileChange::Copy { from, to, .. } => {
-                vec![from, to]
-            }
+            FileChange::Rename { from, to, .. }
+            | FileChange::Copy { from, to, .. }
+            | FileChange::Restore { from, to, .. } => vec![from, to],
         }
     }
 
     /// The paths the change writes, which the policy must allow.
     pub fn written(&self) -> Vec<&Path> {
         match self {
-            FileChange::Copy { to, .. } => vec![to],
+            FileChange::Copy { to, .. } | FileChange::Restore { to, .. } => vec![to],
             other => other.paths(),
         }
     }
@@ -86,8 +94,28 @@ impl FileChange {
             | FileChange::Write { path, .. }
             | FileChange::Delete { path, .. }
             | FileChange::RemoveDir { path } => path,
-            FileChange::Rename { to, .. } | FileChange::Copy { to, .. } => to,
+            FileChange::Rename { to, .. }
+            | FileChange::Copy { to, .. }
+            | FileChange::Restore { to, .. } => to,
         }
+    }
+
+    /// The folders the change makes on the way to its new file, nearest the root last; none when it makes no file.
+    pub(crate) fn missing_folders(&self) -> Vec<PathBuf> {
+        let path = match self {
+            FileChange::Create { path, .. } => path,
+            FileChange::Copy { to, .. }
+            | FileChange::Rename { to, .. }
+            | FileChange::Restore { to, .. } => to,
+            FileChange::Write { .. } | FileChange::Delete { .. } | FileChange::RemoveDir { .. } => {
+                return Vec::new();
+            }
+        };
+        path.ancestors()
+            .skip(1)
+            .take_while(|dir| fs::symlink_metadata(dir).is_err())
+            .map(Path::to_path_buf)
+            .collect()
     }
 }
 
@@ -125,7 +153,11 @@ impl FileWriter {
                 ensure_unchanged(&target, expected).map(drop)
             }
             FileChange::Delete { path, expected } => ensure_unchanged(path, expected).map(drop),
-            FileChange::Rename { from, to, expected } | FileChange::Copy { from, to, expected } => {
+            FileChange::Rename { from, to, expected }
+            | FileChange::Copy { from, to, expected }
+            | FileChange::Restore {
+                from, to, expected, ..
+            } => {
                 ensure_unchanged(from, expected)?;
                 absent(to)
             }
@@ -138,7 +170,7 @@ impl FileWriter {
         for path in change.written() {
             policy.check(path)?;
         }
-        // A copy only reads its source, but never through `..` or a relative path.
+        // A copy or restore only reads its source, but never through `..` or a relative path.
         change.paths().into_iter().try_for_each(policy::plain)
     }
 
@@ -159,7 +191,13 @@ impl FileWriter {
             } => write(path, expected, content),
             FileChange::Delete { path, expected } => delete(path, expected),
             FileChange::Rename { from, to, expected } => rename(from, to, expected),
-            FileChange::Copy { from, to, expected } => folders::copy(from, to, expected),
+            FileChange::Copy { from, to, expected } => folders::copy(from, to, expected, None),
+            FileChange::Restore {
+                from,
+                to,
+                expected,
+                mode,
+            } => folders::copy(from, to, expected, Some(*mode)),
             FileChange::RemoveDir { path } => folders::remove_empty_dir(path),
         }
     }
@@ -1134,5 +1172,176 @@ mod tests {
 
         fs::write(&path, "body").unwrap();
         assert_eq!(Fingerprint::of_file(&path).unwrap(), Some(fp("body")));
+    }
+
+    fn restore_change(from: &Path, to: &Path, expected: &str, mode: u32) -> FileChange {
+        FileChange::Restore {
+            from: from.to_path_buf(),
+            to: to.to_path_buf(),
+            expected: fp(expected),
+            mode,
+        }
+    }
+
+    #[test]
+    fn restore_makes_a_new_file_with_the_bytes_of_the_source_and_keeps_the_source() {
+        let dir = temp_config_dir();
+        let from = dir.path().join("kept.before");
+        let to = dir.path().join("skills/deploy/run.sh");
+        fs::write(&from, "echo deploy\n").unwrap();
+
+        writer()
+            .apply(&restore_change(&from, &to, "echo deploy\n", 0o755))
+            .unwrap();
+
+        assert_eq!(fs::read_to_string(&to).unwrap(), "echo deploy\n");
+        assert_eq!(fs::read_to_string(&from).unwrap(), "echo deploy\n");
+        assert_eq!(names_in(&dir.path().join("skills/deploy")), ["run.sh"]);
+        assert_eq!(names_in(dir.path()), ["kept.before", "skills"]);
+    }
+
+    #[test]
+    fn restore_gives_the_file_the_given_mode_whatever_the_mode_of_the_source() {
+        let dir = temp_config_dir();
+        let from = dir.path().join("kept.before");
+        fs::write(&from, "x").unwrap();
+        fs::set_permissions(&from, fs::Permissions::from_mode(0o600)).unwrap();
+
+        for (mode, expected) in [
+            (0o600, 0o600),
+            (0o644, 0o644),
+            (0o755, 0o755),
+            (0o4755, 0o755),
+        ] {
+            let to = dir.path().join(format!("to-{mode:o}"));
+
+            writer()
+                .apply(&restore_change(&from, &to, "x", mode))
+                .unwrap();
+
+            assert_eq!(mode_of(&to), expected, "{mode:o}");
+        }
+    }
+
+    #[test]
+    fn restore_keeps_bytes_that_are_not_text() {
+        let dir = temp_config_dir();
+        let from = dir.path().join("kept.before");
+        let to = dir.path().join("logo.bin");
+        let bytes = [0u8, 159, 146, 150, 255, 10, 0];
+        fs::write(&from, bytes).unwrap();
+
+        writer()
+            .apply(&FileChange::Restore {
+                from: from.clone(),
+                to: to.clone(),
+                expected: Fingerprint::of(&bytes),
+                mode: 0o644,
+            })
+            .unwrap();
+
+        assert_eq!(fs::read(&to).unwrap(), bytes);
+    }
+
+    #[test]
+    fn restore_never_overwrites_an_existing_target_or_a_dangling_link() {
+        let dir = temp_config_dir();
+        let from = dir.path().join("kept.before");
+        let taken = dir.path().join("taken.md");
+        let link = dir.path().join("link.md");
+        let missing = dir.path().join("missing.md");
+        fs::write(&from, "source").unwrap();
+        fs::write(&taken, "mine").unwrap();
+        symlink(&missing, &link).unwrap();
+
+        for target in [&taken, &link] {
+            let result = writer().apply(&restore_change(&from, target, "source", 0o644));
+            assert_eq!(kind(result), ErrorKind::Conflict, "{}", target.display());
+        }
+
+        assert_eq!(fs::read_to_string(&taken).unwrap(), "mine");
+        assert!(!missing.exists());
+    }
+
+    #[test]
+    fn restore_conflicts_when_the_source_changed_or_is_gone_and_creates_nothing() {
+        let dir = temp_config_dir();
+        let from = dir.path().join("kept.before");
+        let to = dir.path().join("sub/back.md");
+        fs::write(&from, "edited").unwrap();
+
+        let changed = writer().apply(&restore_change(&from, &to, "planned against", 0o644));
+        fs::remove_file(&from).unwrap();
+        let gone = writer().apply(&restore_change(&from, &to, "planned against", 0o644));
+
+        assert_eq!(kind(changed), ErrorKind::Conflict);
+        assert_eq!(kind(gone), ErrorKind::Conflict);
+        assert!(names_in(dir.path()).is_empty());
+    }
+
+    #[test]
+    fn restore_checks_the_policy_only_for_its_target_and_still_refuses_unplain_paths() {
+        let dir = temp_config_dir();
+        let managed = dir.path().join("plugins");
+        fs::create_dir_all(&managed).unwrap();
+        let inside = managed.join("kept.before");
+        let outside = dir.path().join("back.md");
+        fs::write(&inside, "body").unwrap();
+        let writer = FileWriter::new(WritePolicy::new(vec![managed.clone()]));
+
+        writer
+            .apply(&restore_change(&inside, &outside, "body", 0o644))
+            .unwrap();
+        let into = writer.apply(&restore_change(
+            &outside,
+            &managed.join("back.md"),
+            "body",
+            0o644,
+        ));
+        let relative = writer.apply(&restore_change(
+            Path::new("kept.before"),
+            &dir.path().join("other.md"),
+            "body",
+            0o644,
+        ));
+
+        assert_eq!(fs::read_to_string(&outside).unwrap(), "body");
+        assert_eq!(kind(into), ErrorKind::ReadOnly);
+        assert_eq!(kind(relative), ErrorKind::Invalid);
+        assert_eq!(names_in(&managed), ["kept.before"]);
+    }
+
+    #[test]
+    fn precheck_of_a_restore_accepts_a_free_target_and_conflicts_for_a_taken_one_or_a_stale_source()
+    {
+        let dir = temp_config_dir();
+        let from = dir.path().join("kept.before");
+        let taken = dir.path().join("taken.md");
+        fs::write(&from, "body").unwrap();
+        fs::write(&taken, "mine").unwrap();
+        let free = dir.path().join("deep/free.md");
+
+        writer()
+            .precheck(&restore_change(&from, &free, "body", 0o644))
+            .unwrap();
+
+        for (name, change) in [
+            ("taken target", restore_change(&from, &taken, "body", 0o644)),
+            ("stale source", restore_change(&from, &free, "stale", 0o644)),
+        ] {
+            let result = writer().precheck(&change);
+            assert_eq!(result.unwrap_err().kind(), ErrorKind::Conflict, "{name}");
+        }
+        assert_eq!(names_in(dir.path()), ["kept.before", "taken.md"]);
+    }
+
+    #[test]
+    fn a_restore_writes_only_its_target_and_leaves_that_file_new() {
+        let (from, to) = (PathBuf::from("/w/kept.before"), PathBuf::from("/w/back.md"));
+
+        let restore = restore_change(&from, &to, "x", 0o644);
+
+        assert_eq!(restore.written(), [to.as_path()]);
+        assert_eq!(restore.path(), to);
     }
 }

@@ -1,8 +1,9 @@
-import { CodeXml, FolderSearch, ListTree, Pencil } from "lucide-react";
+import { CodeXml, FolderSearch, History, ListTree, Pencil } from "lucide-react";
 import { useEffect, useRef } from "react";
 import type { ItemDetail, ListRow, ListView } from "../api";
 import { cancelEditing, reviewDraft, startEditing } from "../editing/actions";
 import { isEditing, useEditor } from "../editing/state";
+import { hasHistory, openHistory } from "../history/actions";
 import { useItemDetail } from "../queries/useItemDetail";
 import { openOutline, revealInFinder } from "./actions";
 import { useDetail } from "./state";
@@ -47,8 +48,8 @@ function EditSlot({ row, detail, editing }: { row: ListRow; detail: ItemDetail |
   );
 }
 
-/** The detail pane's strip: Edit (or Cancel · Save), Outline, Show Source and Reveal in Finder for the shown row.
- *  Each keeps its slot and only turns off when it doesn't apply (docs/ux.md → Stable controls). */
+/** The detail pane's actions for the shown row; each keeps its slot and only turns off when it doesn't apply
+ *  (docs/ux.md → Stable controls). */
 export function DetailStrip({ view }: { view: ListView | undefined }) {
   const row = useShownRow(view);
   const { data: detail } = useItemDetail(row?.id ?? null);
@@ -85,6 +86,16 @@ export function DetailStrip({ view }: { view: ListView | undefined }) {
         onClick={toggleSource}
       >
         <CodeXml size={15} aria-hidden />
+      </button>
+      <button
+        type="button"
+        className="icon-btn detail-strip__btn"
+        aria-label="Show History"
+        title="Show History"
+        disabled={!hasHistory(row) || editing}
+        onClick={() => openHistory(row)}
+      >
+        <History size={15} aria-hidden />
       </button>
       <button
         type="button"

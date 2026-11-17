@@ -111,6 +111,20 @@ sleep 1
       ? window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
       : readableRow().dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 120, clientY: 200 }));
     await toggleTwice('row menu', rowMenu, Object.keys(parts()));
+    // History: the sheet lies over the window and opens the same way twice.
+    const history = () => document.querySelector('.history-sheet')
+      ? [...document.querySelectorAll('.history-sheet button')].find((b) => b.textContent === 'Done').click()
+      : document.querySelector('.detail-strip [aria-label=\"Show History\"]').click();
+    await toggleTwice('history', history, Object.keys(parts()));
+    const historySheets = [];
+    for (const _ of [1, 2]) {
+      history();
+      await wait(600);
+      historySheets.push(['.history-sheet', '.history-sheet__body', '.history-sheet .actions'].map(rect).join(' '));
+      history();
+      await wait(400);
+    }
+    if (historySheets[0] !== historySheets[1]) drift.push('history reopened: ' + historySheets.join(' -> '));
     // New Item: the sheet lies over the window and opens the same way twice; typing a name (the target line and the
     // errors come and go) moves none of its rows.
     const sheetOpen = () => !!document.querySelector('.operation-sheet');

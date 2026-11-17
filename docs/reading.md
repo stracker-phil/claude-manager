@@ -73,8 +73,8 @@ its button.
   message); an import's click selects its row while the list shows one (sorted by cost it shows none, and the
   import's button is off).
 - `DetailStrip.tsx`: Outline (a menu of the headings, indented by level; choosing one unfolds what hides it and
-  scrolls to it), Show Source (a toggle, state by color) and Reveal in Finder; each keeps its slot and turns off
-  when it doesn't apply.
+  scrolls to it), Show Source (a toggle, state by color), Show History (the file's history,
+  [history.md](history.md)) and Reveal in Finder; each keeps its slot and turns off when it doesn't apply.
 - `ItemDetailView.tsx`, `DetailHeader.tsx`, `PropertyTable.tsx`, `ImportList.tsx`: the head, the tables and the
   imports; `MarkdownView.tsx` and `Inlines.tsx` render the blocks; top-level headings fold what is below them up to
   the next heading of their level (`folding.ts`), the chevron in the gutter on hover.

@@ -1,5 +1,5 @@
-//! The writer's changes that move whole folders along: copying a file (a skill's other files) and removing a
-//! folder a move left empty.
+//! The writer's changes that move whole folders along: copying a file (a skill's other files, or content the
+//! history kept) and removing a folder a move left empty.
 
 use std::fs;
 use std::io;
@@ -9,8 +9,14 @@ use std::path::Path;
 use super::{FINDER_FILE, Fingerprint, create_with, io_error, name_of};
 use crate::error::{AppError, AppResult};
 
-/// A new file `to` with the bytes and permissions `from` holds, when they are still the planned ones.
-pub(super) fn copy(from: &Path, to: &Path, expected: &Fingerprint) -> AppResult<()> {
+/// A new file `to` with the bytes `from` holds, when they are still the planned ones, and the permissions `mode`
+/// (`None`: those of `from`).
+pub(super) fn copy(
+    from: &Path,
+    to: &Path,
+    expected: &Fingerprint,
+    mode: Option<u32>,
+) -> AppResult<()> {
     let content = match fs::read(from) {
         Ok(content) => content,
         Err(e) if e.kind() == io::ErrorKind::NotFound => {
@@ -27,11 +33,13 @@ pub(super) fn copy(from: &Path, to: &Path, expected: &Fingerprint) -> AppResult<
             name_of(from)
         )));
     }
-    let mode = fs::metadata(from)
-        .map_err(io_error(from))?
-        .permissions()
-        .mode()
-        & 0o777;
+    let mode = match mode {
+        Some(mode) => mode,
+        None => fs::metadata(from)
+            .map_err(io_error(from))?
+            .permissions()
+            .mode(),
+    } & 0o777;
     create_with(to, &content, Some(mode))
 }
 

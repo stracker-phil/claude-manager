@@ -72,14 +72,15 @@ pub async fn plan_item_edit(
     Ok(plan.view(held))
 }
 
-/// Applies the plan `id` through the writer; the environment is read again and `environment_changed` announced.
+/// Applies the plan `id` through the writer and records it in the history; the environment is read again and
+/// `environment_changed` announced.
 #[tauri::command]
 pub async fn apply_plan(app: AppHandle, id: String) -> AppResult<()> {
     let handle = app.clone();
     let applied = tauri::async_runtime::spawn_blocking(move || {
         let state = handle.state::<AppState>();
         let plan = state.editing.plans.take(&id, Instant::now())?;
-        plan.apply(&state.writer)
+        crate::history::apply_recorded(&handle, &plan)
     })
     .await
     .map_err(|e| AppError::Internal(format!("Applying the change failed: {e}")))?;

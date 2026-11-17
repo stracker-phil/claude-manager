@@ -6,6 +6,7 @@ import { ConfirmHost } from "./components/ConfirmSheet";
 import { MenuHost } from "./components/menu";
 import { Toasts } from "./components/Toasts";
 import { ReviewHost } from "./editing/ReviewHost";
+import { HistoryHost } from "./history/HistoryHost";
 import { OperationsHost } from "./operations/OperationsHost";
 import { useEditorSync } from "./editing/useEditorSync";
 import { TooltipHost } from "./components/TooltipHost";
@@ -46,6 +47,7 @@ function MainRoot() {
       <MenuHost />
       <ReviewHost />
       <OperationsHost />
+      <HistoryHost />
       <Toasts />
       <ConfirmHost />
       <TooltipHost />

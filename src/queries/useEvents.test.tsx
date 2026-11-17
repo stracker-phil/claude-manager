@@ -9,12 +9,14 @@ import { api, type EventName, type EventPayloads, type MenuShortcut } from "../a
 import { DEFAULT_SETTINGS, DEFAULT_STATUS, type createApiMock } from "../test/apiMock";
 import { DEMO_PROFILE, DEMO_PROJECT, environment } from "../test/environment";
 import { itemDetail } from "../test/itemDetail";
-import { SKILL_ID, listView } from "../test/listView";
+import { historyEntry, historyInfo } from "../test/history";
+import { SKILL_ID, SKILL_PATH, listView } from "../test/listView";
 import { overview, sessionPreview } from "../test/overview";
 import { createQueryClient } from "./queryClient";
 import { useAppStatus } from "./useAppStatus";
 import { useEnvironment, useProfiles, useRecentProjects } from "./useEnvironment";
 import { useEvents } from "./useEvents";
+import { useFileHistory, useHistoryInfo } from "./useHistory";
 import { useItemDetail } from "./useItemDetail";
 import { useListView } from "./useListView";
 import { useMenuCommands } from "./useMenuCommands";
@@ -48,6 +50,8 @@ function renderReads() {
         detail: useItemDetail(SKILL_ID).data,
         overview: useOverview().data,
         preview: useSessionPreview([]).data,
+        fileHistory: useFileHistory(SKILL_PATH).data,
+        historyInfo: useHistoryInfo().data,
       };
     },
     { wrapper },
@@ -66,6 +70,8 @@ beforeEach(() => {
   mocked.getOverview.mockResolvedValue(overview());
   mocked.sessionPreview.mockImplementation(async () => sessionPreview());
   mocked.menuCommands.mockResolvedValue([{ menu: "File", label: "Quit", command: "app:quit", key: "Mod+Q" }]);
+  mocked.fileHistory.mockResolvedValue([]);
+  mocked.historyInfo.mockResolvedValue(historyInfo({ entries: 0, text: "No changes kept" }));
 });
 
 describe("useEvents", () => {
@@ -167,6 +173,43 @@ describe("useEvents", () => {
 
     await waitFor(() => expect(result.current.overview?.everySession).toBe("≈ 20.0k"));
     await waitFor(() => expect(result.current.preview?.total).toBe("≈ 20.0k"));
+  });
+
+  it("reads a file's history and the history's info again on history_changed", async () => {
+    const { result } = renderReads();
+    await waitFor(() => expect(result.current.fileHistory).toEqual([]));
+    await waitFor(() => expect(result.current.historyInfo?.entries).toBe(0));
+    mocked.fileHistory.mockResolvedValue([historyEntry()]);
+    mocked.historyInfo.mockResolvedValue(historyInfo({ entries: 1, text: "1 change kept" }));
+
+    await emit("history_changed");
+
+    await waitFor(() => expect(result.current.fileHistory).toEqual([historyEntry()]));
+    await waitFor(() => expect(result.current.historyInfo?.entries).toBe(1));
+  });
+
+  it("leaves the history alone on settings_changed and environment_changed", async () => {
+    const { result } = renderReads();
+    await waitFor(() => expect(result.current.fileHistory).toEqual([]));
+    mocked.fileHistory.mockResolvedValue([historyEntry()]);
+
+    await emit("settings_changed");
+    await emit("environment_changed", "files");
+    await waitFor(() => expect(result.current.environment).toBeDefined());
+
+    expect(result.current.fileHistory).toEqual([]);
+  });
+
+  it("leaves the settings alone on history_changed", async () => {
+    const { result } = renderReads();
+    await waitFor(() => expect(result.current.settings?.appearance).toBe("system"));
+    await waitFor(() => expect(result.current.historyInfo).toBeDefined());
+    mocked.getSettings.mockResolvedValue({ ...DEFAULT_SETTINGS, appearance: "dark" });
+
+    await emit("history_changed");
+    await waitFor(() => expect(result.current.historyInfo).toBeDefined());
+
+    expect(result.current.settings?.appearance).toBe("system");
   });
 
   it("leaves the settings alone on environment_changed", async () => {

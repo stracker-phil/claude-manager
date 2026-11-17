@@ -43,7 +43,8 @@ command row). Rust says why one can't be done when it runs (a toast); a row's ri
 its reading actions, and a folder row's offers New File….
 
 Editing is page commands in the Item menu too (`src/commands/editCommands.ts`, [editing.md](editing.md)): Edit
-(⌘E), Save (⌘S) and Show Changes (⇧⌘D). Two page commands without menu items answer Rust when the window closes or
+(⌘E), Save (⌘S) and Show Changes (⇧⌘D). Show History… (`src/commands/historyCommands.ts`, [history.md](history.md))
+follows them, on while a file's row is selected and not edited. Two page commands without menu items answer Rust when the window closes or
 Open Project… runs while the page has unsaved changes: `editor.confirmClose`, `editor.confirmOpenProject`.
 
 The page runs a bus command with `api.runCommand(id)` (`run_command`); menu clicks spawn it (`menu::clicked`).
