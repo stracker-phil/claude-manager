@@ -48,12 +48,15 @@ fn outcome(result: &AppResult<String>) -> LaunchOutcome {
     }
 }
 
-/// Starts the session and tells the page how it went, so a menu item, a key, the palette and the toolbar show the
-/// same toast; a failure is reported there, not returned.
-async fn launch(app: AppHandle) -> AppResult<()> {
+/// Starts the session and tells the page how it went, so a menu item, a key, the palette, the toolbar and the
+/// CLI show the same toast; returns the launch's message or why it failed.
+pub async fn launch_and_announce(app: AppHandle) -> AppResult<String> {
     let worker = app.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
         let state = worker.state::<AppState>();
+        if let Some(reason) = state.terminal.unavailable() {
+            return Err(AppError::Invalid(reason));
+        }
         let request = LaunchRequest::new(
             state.environment.selection(),
             &state.claude,
@@ -69,6 +72,12 @@ async fn launch(app: AppHandle) -> AppResult<()> {
     if let Err(e) = app.emit(CLAUDE_LAUNCHED_EVENT, outcome(&result)) {
         log::warn!("Couldn't announce {CLAUDE_LAUNCHED_EVENT}: {e}");
     }
+    result
+}
+
+/// The bus command: a failure is reported on the page's toast, not returned.
+async fn launch(app: AppHandle) -> AppResult<()> {
+    let _ = launch_and_announce(app).await;
     Ok(())
 }
 

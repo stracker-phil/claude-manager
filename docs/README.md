@@ -18,6 +18,7 @@ use it, see the [project README](../README.md).
 | [file-operations.md](file-operations.md) | New Item, New File, Duplicate, Move, Rename and Convert to Skill: places, templates, folder moves, landing |
 | [reading.md](reading.md) | The detail pane: Markdown as a block tree, the property table, readable settings, imports, the Item menu |
 | [launch.md](launch.md) | Launch Claude Code: the command, the `.command` script, the terminal setting |
+| [cli.md](cli.md) | The `claude-manager` subcommands, their arguments, output and exit codes, the Launcher contract |
 | [testing.md](testing.md) | Unit and integration tests, the test agents, the demo seed, scripts that drive the app, signing |
 | [adapting.md](adapting.md) | Identity (names, ids, paths), network hosts, platform-specific code, conventions to keep |
 | [adr/](adr/README.md) | Architecture decision records: why the design is the way it is |
@@ -47,4 +48,4 @@ user-level `app-blueprint` skill). When this repo has no answer yet, look there 
 | DataBee | `../databee` | plans reviewed and applied by id, ports with fakes, inline plugins |
 | Launcher | `../project-launcher` | Settings search over every row, Settings → Shortcuts, the CLI contract tests |
 
-Launcher calls Claude Manager: `claude-manager open <folder>` ([ADR 0011](adr/0011-launcher-opens-projects-through-the-cli.md)). Claude Manager calls no sibling.
+Launcher calls Claude Manager: `claude-manager open <folder>` ([cli.md](cli.md#the-launcher-contract), [ADR 0011](adr/0011-launcher-opens-projects-through-the-cli.md)). Claude Manager calls no sibling.

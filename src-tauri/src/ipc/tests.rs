@@ -137,6 +137,151 @@ fn messages_have_their_wire_shape() {
     }
 }
 
+#[test]
+fn command_line_messages_have_their_wire_shapes() {
+    use crate::store::ui::SidebarMode;
+    use std::path::PathBuf;
+
+    for (message, wire) in [
+        (
+            IpcMessage::Open {
+                project: Some(PathBuf::from("/w/shop")),
+                profile: None,
+            },
+            serde_json::json!({ "type": "open", "project": "/w/shop", "profile": null }),
+        ),
+        (
+            IpcMessage::Open {
+                project: None,
+                profile: Some(PathBuf::from("/w/home/.claude-work")),
+            },
+            serde_json::json!({ "type": "open", "project": null, "profile": "/w/home/.claude-work" }),
+        ),
+        (
+            IpcMessage::List {
+                mode: SidebarMode::Types,
+                filter: Some("skill".into()),
+            },
+            serde_json::json!({ "type": "list", "mode": "types", "filter": "skill" }),
+        ),
+        (
+            IpcMessage::List {
+                mode: SidebarMode::Sources,
+                filter: None,
+            },
+            serde_json::json!({ "type": "list", "mode": "sources", "filter": null }),
+        ),
+        (
+            IpcMessage::Item {
+                item_type: "mcp-server".into(),
+                name: "x".into(),
+                edit: true,
+            },
+            serde_json::json!({ "type": "item", "itemType": "mcp-server", "name": "x", "edit": true }),
+        ),
+        (
+            IpcMessage::File {
+                path: PathBuf::from("/w/shop/CLAUDE.md"),
+            },
+            serde_json::json!({ "type": "file", "path": "/w/shop/CLAUDE.md" }),
+        ),
+        (
+            IpcMessage::Session,
+            serde_json::json!({ "type": "session" }),
+        ),
+        (
+            IpcMessage::Environment,
+            serde_json::json!({ "type": "environment" }),
+        ),
+        (IpcMessage::Launch, serde_json::json!({ "type": "launch" })),
+    ] {
+        assert_eq!(serde_json::to_value(&message).unwrap(), wire, "{wire}");
+        assert_eq!(
+            serde_json::from_value::<IpcMessage>(wire.clone()).unwrap(),
+            message,
+            "{wire}"
+        );
+    }
+}
+
+#[test]
+fn command_line_messages_default_what_the_wire_leaves_out() {
+    use crate::store::ui::SidebarMode;
+
+    for (wire, message) in [
+        (
+            serde_json::json!({ "type": "open" }),
+            IpcMessage::Open {
+                project: None,
+                profile: None,
+            },
+        ),
+        (
+            serde_json::json!({ "type": "list", "mode": "files" }),
+            IpcMessage::List {
+                mode: SidebarMode::Files,
+                filter: None,
+            },
+        ),
+        (
+            serde_json::json!({ "type": "item", "itemType": "skill", "name": "x" }),
+            IpcMessage::Item {
+                item_type: "skill".into(),
+                name: "x".into(),
+                edit: false,
+            },
+        ),
+    ] {
+        assert_eq!(
+            serde_json::from_value::<IpcMessage>(wire.clone()).unwrap(),
+            message,
+            "{wire}"
+        );
+    }
+}
+
+#[test]
+fn command_line_message_kinds_name_the_type() {
+    use crate::store::ui::SidebarMode;
+    use std::path::PathBuf;
+
+    for (message, kind) in [
+        (
+            IpcMessage::Open {
+                project: None,
+                profile: None,
+            },
+            "Open",
+        ),
+        (
+            IpcMessage::List {
+                mode: SidebarMode::Sources,
+                filter: None,
+            },
+            "List",
+        ),
+        (
+            IpcMessage::Item {
+                item_type: "skill".into(),
+                name: "x".into(),
+                edit: false,
+            },
+            "Item",
+        ),
+        (
+            IpcMessage::File {
+                path: PathBuf::from("/w/a.md"),
+            },
+            "File",
+        ),
+        (IpcMessage::Session, "Session"),
+        (IpcMessage::Environment, "Environment"),
+        (IpcMessage::Launch, "Launch"),
+    ] {
+        assert_eq!(message.kind(), kind, "{message:?}");
+    }
+}
+
 #[cfg(debug_assertions)]
 #[test]
 fn dev_seed_has_its_wire_shape_and_kind() {
@@ -186,6 +331,57 @@ fn message_kinds_name_the_type_without_its_contents() {
         (IpcMessage::Status, "Status"),
     ] {
         assert_eq!(message.kind(), kind, "{message:?}");
+    }
+}
+
+#[test]
+fn only_launch_messages_are_launches() {
+    use crate::store::ui::SidebarMode;
+    use std::path::PathBuf;
+
+    for (message, expected) in [
+        (IpcMessage::Activate { hidden: true }, true),
+        (IpcMessage::Activate { hidden: false }, true),
+        (
+            IpcMessage::Error {
+                message: "boom".into(),
+            },
+            true,
+        ),
+        (IpcMessage::Show { focus: true }, true),
+        (IpcMessage::Show { focus: false }, true),
+        (
+            IpcMessage::Open {
+                project: None,
+                profile: None,
+            },
+            false,
+        ),
+        (
+            IpcMessage::List {
+                mode: SidebarMode::Sources,
+                filter: None,
+            },
+            false,
+        ),
+        (
+            IpcMessage::Item {
+                item_type: "skill".into(),
+                name: "x".into(),
+                edit: false,
+            },
+            false,
+        ),
+        (
+            IpcMessage::File {
+                path: PathBuf::from("/w/a.md"),
+            },
+            false,
+        ),
+        (IpcMessage::Status, false),
+        (IpcMessage::Quit, false),
+    ] {
+        assert_eq!(message.is_launch(), expected, "{message:?}");
     }
 }
 

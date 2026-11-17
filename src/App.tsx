@@ -13,6 +13,7 @@ import { TooltipHost } from "./components/TooltipHost";
 import { useAppearance } from "./lib/theme";
 import { useLaunchEvents } from "./lib/useLaunchEvents";
 import { useUiStateSync } from "./list/useUiStateSync";
+import { selectFromLaunch } from "./navigation/travel";
 import { useNavigationSync } from "./navigation/useNavigationSync";
 import { CommandPalette } from "./palette/CommandPalette";
 import { createQueryClient } from "./queries/queryClient";
@@ -38,6 +39,7 @@ function MainRoot() {
   const onLaunch = useCallback(
     (event: LaunchEvent) => {
       if (event.type === "error") toast("error", event.message);
+      if (event.type === "select") selectFromLaunch(event.target, event.mode, event.edit);
     },
     [toast],
   );

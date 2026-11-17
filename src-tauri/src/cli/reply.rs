@@ -4,6 +4,8 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use super::report::{EnvironmentReport, ItemReport, LaunchReport, ListReport, SessionReport};
+use super::text;
 use crate::ipc::IpcMessage;
 
 /// The reply to `claude-manager status`.
@@ -14,10 +16,17 @@ pub struct StatusReport {
     pub window_visible: bool,
 }
 
-/// The text for `result`, the reply to `message`; `None` when the subcommand prints nothing.
+/// The text for `result`, the reply to `message`; `None` when the subcommand prints nothing (`open`, `show`).
 pub fn render(message: &IpcMessage, result: &Value) -> Result<Option<String>, String> {
     Ok(match message {
         IpcMessage::Status => Some(status_text(&read::<StatusReport>(result)?)),
+        IpcMessage::List { .. } => Some(text::list(&read::<ListReport>(result)?)),
+        IpcMessage::Item { .. } | IpcMessage::File { .. } => {
+            Some(text::item(&read::<ItemReport>(result)?))
+        }
+        IpcMessage::Session => Some(text::session(&read::<SessionReport>(result)?)),
+        IpcMessage::Environment => Some(text::environment(&read::<EnvironmentReport>(result)?)),
+        IpcMessage::Launch => Some(read::<LaunchReport>(result)?.message),
         #[cfg(debug_assertions)]
         IpcMessage::DevSeed { .. } => Some(read::<String>(result)?),
         _ => None,

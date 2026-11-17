@@ -7,10 +7,11 @@ vi.mock("./api", async (orig) => ({ ...(await orig<object>()), api: (await impor
 import { api } from "./api";
 import App from "./App";
 import { resetEditor, useEditor } from "./editing/state";
-import { resetList } from "./list/state";
+import { resetList, useList } from "./list/state";
 import { createQueryClient } from "./queries/queryClient";
 import { resetStore } from "./state/store";
 import { DEFAULT_UI, type createApiMock } from "./test/apiMock";
+import { goToItem } from "./test/goTo";
 import { SKILL_ID } from "./test/listView";
 
 const mocked = vi.mocked(api, true) as ReturnType<typeof createApiMock> & ReturnType<typeof vi.mocked<typeof api>>;
@@ -76,6 +77,48 @@ describe("App", () => {
     await screen.findByRole("region", { name: "Items" });
     await vi.waitFor(() => expect(mocked.logError).toHaveBeenCalledWith("Taking launch events failed: Lock poisoned"));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  describe("a select launch event", () => {
+    const target = goToItem();
+
+    it("selects the item in the current mode", async () => {
+      mocked.takeLaunchEvents.mockResolvedValue([{ type: "select", target, mode: null, edit: false }]);
+
+      renderApp();
+
+      await vi.waitFor(() => expect(useList.getState().selected).toBe(SKILL_ID));
+      expect(screen.getByRole("button", { name: "Sources" })).toHaveAttribute("aria-pressed", "true");
+      expect(screen.queryByRole("article", { name: "Editing Release Notes" })).not.toBeInTheDocument();
+    });
+
+    it("switches to Files mode and selects the item's file when it names that mode", async () => {
+      mocked.takeLaunchEvents.mockResolvedValue([{ type: "select", target, mode: "files", edit: false }]);
+
+      renderApp();
+
+      await vi.waitFor(() => expect(useList.getState().selected).toBe(target.places.file));
+      expect(await screen.findByRole("button", { name: "Files" })).toHaveAttribute("aria-pressed", "true");
+    });
+
+    it("opens the item in the editor when it asks to edit", async () => {
+      mocked.takeLaunchEvents.mockResolvedValue([{ type: "select", target, mode: null, edit: true }]);
+
+      renderApp();
+
+      expect(await screen.findByRole("article", { name: "Editing Release Notes" })).toBeInTheDocument();
+      expect(mocked.itemDraft).toHaveBeenCalledWith(SKILL_ID);
+    });
+
+    it("selects the item when a later launch brings the event", async () => {
+      renderApp();
+      await screen.findByRole("region", { name: "Items" });
+      mocked.takeLaunchEvents.mockResolvedValue([{ type: "select", target, mode: null, edit: false }]);
+
+      await act(async () => mocked.emit("launch", null));
+
+      await vi.waitFor(() => expect(useList.getState().selected).toBe(SKILL_ID));
+    });
   });
 
   describe("the list", () => {

@@ -1,17 +1,27 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
+
+import { api } from "../api";
+import { resetEditor, useEditor } from "../editing/state";
 import { resetList, useList } from "../list/state";
+import { DEFAULT_UI } from "../test/apiMock";
 import { goToItem as goToDemoItem } from "../test/goTo";
 import { row } from "../test/listView";
 import { EMPTY_HISTORY, resetHistory, useHistory, visit, type Place } from "./history";
-import { canGoBack, canGoForward, currentPlace, goBack, goForward, goToItem, goToPlace } from "./travel";
+import { canGoBack, canGoForward, currentPlace, goBack, goForward, goToItem, goToPlace, selectFromLaunch } from "./travel";
+
+const mocked = vi.mocked(api, true);
 
 const place = (patch: Partial<Place> = {}): Place => ({ mode: "sources", sidebar: { kind: "group", key: "user" }, selected: null, ...patch });
 const list = () => useList.getState();
 const history = () => useHistory.getState();
 
 beforeEach(() => {
+  vi.clearAllMocks();
   resetList({ restored: true });
   resetHistory();
+  resetEditor();
 });
 
 describe("goBack and goForward", () => {
@@ -139,6 +149,39 @@ describe("goToItem", () => {
     expect(list()).toMatchObject({ mode: "types", sidebar: { kind: "group", key: "skill" }, selected: skill.id, selectedRow: null });
   });
 
+  it("switches to the given mode and selects the item's file in its folder group", () => {
+    resetList({ restored: true, mode: "sources", sidebar: { kind: "group", key: "project" } });
+
+    goToItem(skill, "files");
+
+    expect(list()).toMatchObject({ mode: "files", sidebar: { kind: "group", key: "user" }, selected: skill.places.file, selectedRow: null });
+  });
+
+  it("remembers the sidebar selection of the mode it leaves when it switches mode", () => {
+    resetList({ restored: true, mode: "sources", sidebar: { kind: "group", key: "project" } });
+
+    goToItem(skill, "files");
+
+    expect(list().sidebarByMode.sources).toEqual({ kind: "group", key: "project" });
+  });
+
+  it("falls back to Sources when the given Files mode has no file for the item", () => {
+    const connector = goToDemoItem({ id: "mcp-server:docs", places: { sources: "connectors", types: "mcp-server", files: null, item: "mcp-server:docs", file: null } });
+    resetList({ restored: true, mode: "types", sidebar: { kind: "group", key: "skill" } });
+
+    goToItem(connector, "files");
+
+    expect(list()).toMatchObject({ mode: "sources", sidebar: { kind: "group", key: "connectors" }, selected: "mcp-server:docs" });
+  });
+
+  it("keeps the current mode when the given mode is null", () => {
+    resetList({ restored: true, mode: "types", sidebar: { kind: "group", key: "rule" } });
+
+    goToItem(skill, null);
+
+    expect(list()).toMatchObject({ mode: "types", selected: skill.id });
+  });
+
   it("clears the search", () => {
     resetList({ restored: true, search: "style" });
 
@@ -179,5 +222,58 @@ describe("goToItem", () => {
     const next = visit(history(), currentPlace(), Date.now());
 
     expect(next.back).toEqual([place({ selected: "claude-md:user" })]);
+  });
+});
+
+describe("selectFromLaunch", () => {
+  const skill = goToDemoItem();
+
+  it("selects the item in the current mode when no mode is given", async () => {
+    resetList({ restored: true, mode: "types", sidebar: { kind: "group", key: "rule" } });
+
+    selectFromLaunch(skill, null, false);
+
+    expect(list()).toMatchObject({ mode: "types", sidebar: { kind: "group", key: "skill" }, selected: skill.id });
+  });
+
+  it("selects the item's file in the given mode", () => {
+    selectFromLaunch(skill, "files", false);
+
+    expect(list()).toMatchObject({ mode: "files", selected: skill.places.file });
+  });
+
+  it("opens the editor on the selected item when edit is true", async () => {
+    selectFromLaunch(skill, null, true);
+
+    await vi.waitFor(() => expect(useEditor.getState().form?.id).toBe(skill.id));
+    expect(mocked.itemDraft).toHaveBeenCalledWith(skill.id);
+  });
+
+  it("edits the file row when the mode selects the file", async () => {
+    selectFromLaunch(skill, "files", true);
+
+    await vi.waitFor(() => expect(useEditor.getState().form?.id).toBe(skill.places.file));
+  });
+
+  it("waits for the saved window state, then wins over the selection it restores", async () => {
+    resetList({ restored: false });
+
+    selectFromLaunch(skill, null, true);
+
+    expect(list().selected).toBeNull();
+    expect(mocked.itemDraft).not.toHaveBeenCalled();
+
+    list().restore({ ...DEFAULT_UI, selected: "claude-md:user" });
+
+    expect(list().selected).toBe(skill.id);
+    await vi.waitFor(() => expect(useEditor.getState().form?.id).toBe(skill.id));
+  });
+
+  it("leaves the editor closed when edit is false", async () => {
+    selectFromLaunch(skill, null, false);
+
+    await Promise.resolve();
+    expect(mocked.itemDraft).not.toHaveBeenCalled();
+    expect(useEditor.getState().form).toBeNull();
   });
 });

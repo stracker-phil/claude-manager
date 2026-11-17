@@ -8,7 +8,8 @@ use super::{Overview, build};
 use crate::environment::commands::with_scan;
 use crate::error::AppResult;
 
-fn now_ms() -> i64 {
+/// Milliseconds since the epoch, for dating memory notes.
+pub fn now_ms() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|elapsed| elapsed.as_millis() as i64)

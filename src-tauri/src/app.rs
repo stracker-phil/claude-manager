@@ -44,7 +44,7 @@ pub fn start(
             log::info!("Claude Manager {} started", env!("CARGO_PKG_VERSION"));
             menu::install(app.handle())?;
             environment::lifecycle::start(app.handle());
-            app.state::<AppState>().launches.push(initial);
+            take_initial(app.handle(), initial);
             #[cfg(debug_assertions)]
             apply_dev_frame(app);
             start_ipc(app.handle().clone(), &socket);
@@ -66,6 +66,21 @@ pub fn start(
             RunEvent::Reopen { .. } => window::show_main(app),
             _ => {}
         });
+}
+
+/// A launch for the page waits for it; a request that started the app (`claude-manager open`) runs now, and its
+/// failure shows in the window, as no terminal waits for the answer.
+fn take_initial(app: &AppHandle, initial: IpcMessage) {
+    if initial.is_launch() {
+        app.state::<AppState>().launches.push(initial);
+        return;
+    }
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        if let Err(e) = remote::handle(app.clone(), initial).await {
+            crate::launch::queue(&app, IpcMessage::Error { message: e.message });
+        }
+    });
 }
 
 fn commands_bus() -> bus::Commands {

@@ -10,7 +10,9 @@ Everything lives in `src-tauri/src/terminal/`.
 (`project`, `config_dir`: the profile's `CLAUDE_CONFIG_DIR`, `None` for the Default profile) and the settings'
 `terminal`, hands it to `AppState::terminal` and emits `claude_launched` with a `LaunchOutcome { ok, message }`;
 the main window shows it as a toast (`src/shell/useClaudeLaunched.ts`), so a menu item, the key, the palette and
-the toolbar report the same way. A failure is reported there and logged, not returned.
+the toolbar report the same way. A failure is reported there and logged, not returned to the bus;
+`launch_and_announce` also returns it, so `claude-manager launch` prints the message or exits 1 with the reason
+([cli.md](cli.md)).
 
 The command is enabled while `TerminalLauncher::unavailable` is `None`; `SystemTerminal` says why not when
 `connectors::find_claude` finds no `claude` (the lookup `ClaudeCli` uses). The toolbar asks the same through

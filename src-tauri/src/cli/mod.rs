@@ -2,12 +2,17 @@
 //! a subcommand asks the running app over the socket (`remote::handle`) and prints its answer (`reply`).
 
 pub mod reply;
+pub mod report;
+mod text;
+mod values;
 
 use std::ffi::OsString;
+use std::path::PathBuf;
 
 use clap::{Parser, Subcommand};
 
 use crate::ipc::IpcMessage;
+use crate::store::ui::SidebarMode;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, clap::ValueEnum)]
 pub enum LogLevel {
@@ -32,9 +37,22 @@ impl From<LogLevel> for log::LevelFilter {
 }
 
 const EXAMPLES: &str = "Examples:
-  claude-manager                     start Claude Manager or bring it to the front
-  claude-manager --hidden            start Claude Manager without showing its window
-  claude-manager status --json       whether it runs, as JSON";
+  claude-manager                          start Claude Manager or bring it to the front
+  claude-manager --hidden                 start Claude Manager without showing its window
+  claude-manager open .                   open this folder as the project
+  claude-manager open ~/work/shop --profile ~/.claude-work
+                                          open a project in another profile
+  claude-manager types skill              the skills and what each costs
+  claude-manager sources user --json      the user's items, as JSON
+  claude-manager files review             the files whose name or path matches \"review\"
+  claude-manager item mcp docs-search     select an MCP server in the window
+  claude-manager item skill code-review --edit
+                                          select a skill and open the editor
+  claude-manager file ./CLAUDE.md         select a file in Files mode
+  claude-manager session                  what a new session starts with
+  claude-manager environment              totals, what is worth a look, the breakdown
+  claude-manager launch                   open Claude Code in a terminal
+  claude-manager status --json            whether it runs, as JSON";
 
 #[derive(Parser, Debug)]
 #[command(
@@ -68,6 +86,56 @@ enum Command {
     Focus,
     /// Quit the running app
     Quit,
+    /// Open a folder as the project, optionally in another profile, and bring the window to the front; starts
+    /// the app when it isn't running
+    Open {
+        /// The project folder (default: the open project stays)
+        #[arg(value_parser = values::folder)]
+        folder: Option<PathBuf>,
+        /// The profile's config folder, as CLAUDE_CONFIG_DIR names it (default: the open profile stays)
+        #[arg(long, value_parser = values::folder)]
+        profile: Option<PathBuf>,
+    },
+    /// List the open environment's items by source with their every-session cost
+    Sources {
+        /// A source (user, project, a plugin's name) or words to search for
+        filter: Vec<String>,
+    },
+    /// List the open environment's items by type with their every-session cost
+    Types {
+        /// A type (skill, agent, mcp, …) or words to search for
+        filter: Vec<String>,
+    },
+    /// List the open environment's files by location with their every-session cost
+    Files {
+        /// A location or words to search for
+        filter: Vec<String>,
+    },
+    /// Select an item in the window and print its detail
+    Item {
+        /// Its type: claude-md, rule, skill, agent, command, hook, mcp-server, output-style, settings, memory, or
+        /// an alias (mcp, server, subagent, style, note, …)
+        #[arg(value_parser = values::item_type)]
+        item_type: String,
+        /// Its name or slug
+        #[arg(required = true, num_args = 1..)]
+        name: Vec<String>,
+        /// Also open the editor
+        #[arg(long)]
+        edit: bool,
+    },
+    /// Select a file in Files mode and print its detail
+    File {
+        /// The file
+        #[arg(value_parser = values::path)]
+        path: PathBuf,
+    },
+    /// What a new session starts with, block by block, and what it costs
+    Session,
+    /// The open environment's totals, what is worth a look and where the tokens go
+    Environment,
+    /// Open Claude Code in a terminal, in the open project and profile
+    Launch,
     /// Run JavaScript in a window of the running debug app (scripts/dev)
     #[cfg(debug_assertions)]
     Eval {
@@ -109,7 +177,7 @@ pub enum CliOutcome {
     Exit { message: String, code: i32 },
     /// A subcommand the running app answers; it never starts the app.
     Ask(CliRequest),
-    /// A subcommand the running app answers, or the app starts with it (`show`, `focus`).
+    /// A subcommand the running app answers, or the app starts with it (`show`, `focus`, `open`).
     Remote(CliRequest),
 }
 
@@ -134,7 +202,10 @@ where
             log_level: cli.log_level,
         };
     };
-    let starts_app = matches!(command, Command::Show | Command::Focus);
+    let starts_app = matches!(
+        command,
+        Command::Show | Command::Focus | Command::Open { .. }
+    );
     let request = CliRequest {
         message: message(command),
         json: cli.json,
@@ -152,10 +223,37 @@ fn message(command: Command) -> IpcMessage {
         Command::Show => IpcMessage::Show { focus: false },
         Command::Focus => IpcMessage::Activate { hidden: false },
         Command::Quit => IpcMessage::Quit,
+        Command::Open { folder, profile } => IpcMessage::Open {
+            project: folder,
+            profile,
+        },
+        Command::Sources { filter } => list(SidebarMode::Sources, filter),
+        Command::Types { filter } => list(SidebarMode::Types, filter),
+        Command::Files { filter } => list(SidebarMode::Files, filter),
+        Command::Item {
+            item_type,
+            name,
+            edit,
+        } => IpcMessage::Item {
+            item_type,
+            name: name.join(" "),
+            edit,
+        },
+        Command::File { path } => IpcMessage::File { path },
+        Command::Session => IpcMessage::Session,
+        Command::Environment => IpcMessage::Environment,
+        Command::Launch => IpcMessage::Launch,
         #[cfg(debug_assertions)]
         Command::Eval { js } => IpcMessage::Eval { js },
         #[cfg(debug_assertions)]
         Command::Dev(DevCommand::Seed { yes }) => IpcMessage::DevSeed { yes },
+    }
+}
+
+fn list(mode: SidebarMode, filter: Vec<String>) -> IpcMessage {
+    IpcMessage::List {
+        mode,
+        filter: values::words(filter),
     }
 }
 

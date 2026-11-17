@@ -1,4 +1,8 @@
 //! Requests from other processes (the CLI, scripts/dev): `handle` maps each `IpcMessage` to the module that does it.
+//! `places` moves the window (`open`, `item`, `file`), `views` answers the reading subcommands.
+
+mod places;
+mod views;
 
 use std::time::Duration;
 
@@ -6,8 +10,10 @@ use serde::Serialize;
 use tauri::AppHandle;
 
 use crate::cli::reply::StatusReport;
+use crate::cli::report::LaunchReport;
 use crate::error::AppError;
 use crate::ipc::{HandlerResult, IpcMessage};
+use crate::terminal::commands::launch_and_announce;
 use crate::{launch, window};
 
 /// Lets the reply to `quit` reach the sender before the app exits.
@@ -48,6 +54,19 @@ pub async fn handle(app: AppHandle, message: IpcMessage) -> HandlerResult {
         IpcMessage::Status => json(StatusReport {
             version: app.package_info().version.to_string(),
             window_visible: window::main_visible(&app),
+        }),
+        IpcMessage::Open { project, profile } => json(places::open(&app, project, profile)?),
+        IpcMessage::List { mode, filter } => json(views::list(app, mode, filter).await?),
+        IpcMessage::Item {
+            item_type,
+            name,
+            edit,
+        } => json(places::item(app, item_type, name, edit).await?),
+        IpcMessage::File { path } => json(places::file(app, path).await?),
+        IpcMessage::Session => json(views::session(app).await?),
+        IpcMessage::Environment => json(views::environment(app).await?),
+        IpcMessage::Launch => json(LaunchReport {
+            message: launch_and_announce(app).await?,
         }),
         message @ (IpcMessage::Activate { .. } | IpcMessage::Error { .. }) => {
             launch::queue(&app, message);

@@ -39,7 +39,8 @@ These rules hold everywhere in the code. Keep them when you change things.
   ([ADR 0009](adr/0009-the-cli-asks-the-running-app.md)).
 - Windows are declared `visible: false` and shown by Rust, so `--hidden` never flashes them. Closing hides;
   only Quit ends the app.
-- Launch requests are queued in Rust and pulled by the page (`take_launch_events`).
+- Launch requests are queued in Rust and pulled by the page (`take_launch_events`), so is the row `claude-manager
+  item` / `file` selects (`LaunchEvent::Select`). The CLI's subcommands: [cli.md](cli.md).
 - `claude-manager://` links arrive through `tauri-plugin-deep-link` and run an allowlist of commands.
 - The file watcher (FSEvents) watches the folders of the open environment, is re-armed on every switch, and
   emits `environment_changed` with what changed (`selection`, `files`, `reload`); scans run on blocking threads
@@ -68,9 +69,11 @@ One line per module, added with the code.
 - `lib.rs`: identity consts (`IDENTIFIER`, `APP_NAME`, `LINK_SCHEME`, tested against both Tauri configs),
   `config_dir()`, `run()`; the no-network tests.
 - `app.rs`: the Tauri builder, plugins, window events, setup and the run loop.
-- `cli/`: argv parsing (`parse` → `CliOutcome`) and `reply` (text for people, `--json` as is).
+- `cli/`: argv parsing (`parse` → `CliOutcome`, `values.rs`), the reading subcommands' replies (`report.rs`) and
+  `reply` with `text.rs` (text for people, `--json` as is) ([cli.md](cli.md)).
 - `ipc/`: the socket protocol, server and client; `instance.rs`: handoff to a running app and the instance lock.
-- `remote/`: handles each `IpcMessage` from another process.
+- `remote/`: handles each `IpcMessage` from another process: `places.rs` moves the window (`open`, `item`, `file`),
+  `views.rs` answers the lists, `session` and `environment`.
 - `launch.rs`: launch events queued until the page takes them.
 - `bus/`: the command bus (`CommandBus<H: Host>`, `Command`, families) and the app's own commands; `run_command`
   for the page ([commands.md](commands.md)).
@@ -103,7 +106,8 @@ One line per module, added with the code.
   ([overview.md](overview.md)).
 - `preview/`: the session preview: the blocks a new session starts with (`blocks.rs`) and the layers that resolve
   the scan again without a source; `session_preview` ([overview.md](overview.md)).
-- `navigation/`: Go To's items with the recently opened first (`go_to.rs`) and the glossary (`glossary.rs`);
+- `navigation/`: Go To's items with the recently opened first (`go_to.rs`), the glossary (`glossary.rs`) and what the
+  CLI names (`lookup.rs`: an item by type and name, a file's row, a filter's list query, `RowTarget`);
   `go_to_items`, `note_item_opened`, `glossary` ([navigation.md](navigation.md)).
 - `cost/`: the token estimate per content kind, each item's every-session / when-used cost, the totals by
   category with the core share and the context-window shares.

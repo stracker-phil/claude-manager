@@ -4,8 +4,9 @@
 use serde::Serialize;
 use ts_rs::TS;
 
+use super::RowTarget;
 use crate::environment::{EnvItem, Environment};
-use crate::list::{Icon, Places, item_places, type_icon};
+use crate::list::{Icon, type_icon};
 use crate::scan::type_info;
 
 /// An item as Go To lists it.
@@ -13,18 +14,16 @@ use crate::scan::type_info;
 #[ts(export, export_to = "src/api/types.gen.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct GoToItem {
-    /// The item's id, its row in Sources and Types mode.
-    pub id: String,
+    /// The item's id (its row in Sources and Types mode), where its row lives in each mode and whether it loads
+    /// into every session.
+    #[serde(flatten)]
+    pub target: RowTarget,
     pub name: String,
     /// The slug, unless it only repeats the name.
     pub slug: String,
     /// Its type and source: `Skill · User`.
     pub detail: String,
     pub icon: Icon,
-    /// Where its row lives in each mode.
-    pub places: Places,
-    /// It loads into every session, so "Every Session Only" keeps it.
-    pub every_session: bool,
     /// One of the items opened last in this environment.
     pub recent: bool,
 }
@@ -50,7 +49,7 @@ pub fn items_for(environment: &Environment, recent: &[String]) -> Vec<GoToItem> 
 /// How Go To lists `item`; `recent` when it was opened lately.
 pub fn go_to_item(item: &EnvItem, recent: bool) -> GoToItem {
     GoToItem {
-        id: item.id.clone(),
+        target: RowTarget::item(item),
         name: item.name.clone(),
         slug: if item.slug.eq_ignore_ascii_case(&item.name) {
             String::new()
@@ -63,8 +62,6 @@ pub fn go_to_item(item: &EnvItem, recent: bool) -> GoToItem {
             item.source_label
         ),
         icon: type_icon(item.item_type),
-        places: item_places(item),
-        every_session: item.loads_every_session(),
         recent,
     }
 }
@@ -75,6 +72,7 @@ mod tests {
     use crate::claude_paths::ClaudePaths;
     use crate::cost::{self, Cost};
     use crate::environment::{ItemState, ProfileInfo};
+    use crate::list::item_places;
     use crate::scan::{Item, ItemType, Source};
     use std::path::Path;
 
@@ -123,7 +121,7 @@ mod tests {
     }
 
     fn ids(items: &[GoToItem]) -> Vec<&str> {
-        items.iter().map(|item| item.id.as_str()).collect()
+        items.iter().map(|item| item.target.id.as_str()).collect()
     }
 
     fn recent(ids: &[&str]) -> Vec<String> {
@@ -196,7 +194,7 @@ mod tests {
 
         let slugs: Vec<(String, String)> = items_for(&environment, &[])
             .into_iter()
-            .map(|item| (item.id, item.slug))
+            .map(|item| (item.target.id, item.slug))
             .collect();
 
         assert_eq!(
@@ -263,7 +261,7 @@ mod tests {
         let items = items_for(&environment, &[]);
 
         assert_eq!(items[0].icon, type_icon(ItemType::Rule));
-        assert_eq!(items[0].places, item_places(&source));
+        assert_eq!(items[0].target.places, item_places(&source));
     }
 
     #[test]
@@ -297,7 +295,7 @@ mod tests {
 
         let flags: Vec<(String, bool)> = items_for(&environment, &[])
             .into_iter()
-            .map(|item| (item.name, item.every_session))
+            .map(|item| (item.name, item.target.every_session))
             .collect();
 
         assert_eq!(

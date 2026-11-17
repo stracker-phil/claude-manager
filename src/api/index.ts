@@ -126,6 +126,7 @@ export type {
   PreviewLayer,
   PreviewLine,
   ReviewLayout,
+  RowTarget,
   SessionPreview,
   Settings,
   SidebarGroup,

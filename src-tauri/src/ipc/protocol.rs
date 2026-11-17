@@ -1,11 +1,13 @@
 //! The wire format: one JSON line per connection, a bare `IpcMessage` (one-way) or an
 //! `IpcRequest` answered with an `IpcReply`.
 
+use std::path::PathBuf;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
 use crate::error::{AppError, ErrorKind};
+use crate::store::ui::SidebarMode;
 
 /// Every request another process can make. Each CLI subcommand is one message; `remote::handle`
 /// dispatches them.
@@ -26,6 +28,36 @@ pub enum IpcMessage {
     },
     Quit,
     Status,
+    /// Opens the folder `project` as the project (`None` keeps the open one), in the profile folder `profile`
+    /// (`None` keeps the open one), and brings the window to the front. Both paths are absolute.
+    Open {
+        project: Option<PathBuf>,
+        profile: Option<PathBuf>,
+    },
+    /// The list of a mode (`sources`, `types`, `files`), narrowed by `filter`: a sidebar group's key or label
+    /// (a type alias in Types mode), else search text.
+    List {
+        mode: SidebarMode,
+        filter: Option<String>,
+    },
+    /// Selects the item of the type `item_type` (a type id) named `name` in the window; `edit` opens the editor.
+    Item {
+        #[serde(rename = "itemType")]
+        item_type: String,
+        name: String,
+        #[serde(default)]
+        edit: bool,
+    },
+    /// Selects the file at the absolute `path` in Files mode.
+    File {
+        path: PathBuf,
+    },
+    /// The session preview of the open environment.
+    Session,
+    /// The open environment's totals, insights and breakdown.
+    Environment,
+    /// Launch Claude Code in the open environment (`claude:launch`).
+    Launch,
     /// Runs JavaScript in a window (used by scripts/dev to drive the UI).
     #[cfg(debug_assertions)]
     Eval {
@@ -40,6 +72,15 @@ pub enum IpcMessage {
 }
 
 impl IpcMessage {
+    /// A message for the launch queue (`launch::LaunchQueue`) rather than a request to run: another launch, an
+    /// error to show, or Show. A hidden launch counts but leaves the page nothing.
+    pub fn is_launch(&self) -> bool {
+        matches!(
+            self,
+            IpcMessage::Activate { .. } | IpcMessage::Error { .. } | IpcMessage::Show { .. }
+        )
+    }
+
     /// The message type for logs; never its contents.
     pub fn kind(&self) -> &'static str {
         match self {
@@ -48,6 +89,13 @@ impl IpcMessage {
             IpcMessage::Show { .. } => "Show",
             IpcMessage::Quit => "Quit",
             IpcMessage::Status => "Status",
+            IpcMessage::Open { .. } => "Open",
+            IpcMessage::List { .. } => "List",
+            IpcMessage::Item { .. } => "Item",
+            IpcMessage::File { .. } => "File",
+            IpcMessage::Session => "Session",
+            IpcMessage::Environment => "Environment",
+            IpcMessage::Launch => "Launch",
             #[cfg(debug_assertions)]
             IpcMessage::Eval { .. } => "Eval",
             #[cfg(debug_assertions)]

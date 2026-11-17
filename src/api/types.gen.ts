@@ -288,11 +288,7 @@ term: string, text: string, };
 /**
  * An item as Go To lists it.
  */
-export type GoToItem = { 
-/**
- * The item's id, its row in Sources and Types mode.
- */
-id: string, name: string, 
+export type GoToItem = { name: string, 
 /**
  * The slug, unless it only repeats the name.
  */
@@ -302,17 +298,17 @@ slug: string,
  */
 detail: string, icon: Icon, 
 /**
- * Where its row lives in each mode.
+ * One of the items opened last in this environment.
  */
-places: Places, 
+recent: boolean, 
+/**
+ * The row id in Sources and Types mode (an item), or in Files mode (a file).
+ */
+id: string, places: Places, 
 /**
  * It loads into every session, so "Every Session Only" keeps it.
  */
-everySession: boolean, 
-/**
- * One of the items opened last in this environment.
- */
-recent: boolean, };
+everySession: boolean, };
 
 /**
  * One applied change of a file.
@@ -560,7 +556,7 @@ export type LandingRow = { "kind": "item", item: GoToItem, } | { "kind": "file",
 /**
  * Something the page acts on once it listens: from the launch that started the app or a later one.
  */
-export type LaunchEvent = { "type": "error", message: string, } | { "type": "activate" };
+export type LaunchEvent = { "type": "error", message: string, } | { "type": "activate" } | { "type": "select", target: RowTarget, mode: SidebarMode | null, edit: boolean, };
 
 /**
  * How a launch went, for the page's toast.
@@ -915,6 +911,19 @@ export type PropertyValue = { "kind": "text", text: string, } | { "kind": "code"
 export type ReviewLayout = "inline" | "sideBySide";
 
 export type RowKind = "item" | "import" | "folder" | "file";
+
+/**
+ * A row for the window to select, as Go To selects an item.
+ */
+export type RowTarget = { 
+/**
+ * The row id in Sources and Types mode (an item), or in Files mode (a file).
+ */
+id: string, places: Places, 
+/**
+ * It loads into every session, so "Every Session Only" keeps it.
+ */
+everySession: boolean, };
 
 /**
  * Every item found, in source order, and the problems met.

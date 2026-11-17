@@ -2,6 +2,7 @@
 //! asking the running app on behalf of a subcommand.
 
 use std::fs::File;
+use std::io::Write;
 use std::path::Path;
 use std::time::Duration;
 
@@ -80,9 +81,14 @@ pub fn ask(socket: &Path, message: &IpcMessage, json: bool) -> Option<i32> {
     }
 }
 
+/// Prints a line of the reply; a reader that stopped reading (`| head`) ends the output, not the process.
+fn print_line(text: &str) {
+    let _ = writeln!(std::io::stdout(), "{text}");
+}
+
 fn print_error(error: &IpcError, json: bool) {
     if json {
-        println!("{}", serde_json::to_value(error).unwrap_or_default());
+        print_line(&serde_json::to_value(error).unwrap_or_default().to_string());
     } else {
         eprintln!("{}", error.message);
     }
@@ -91,12 +97,12 @@ fn print_error(error: &IpcError, json: bool) {
 fn print_result(message: &IpcMessage, result: &serde_json::Value, json: bool) {
     if json {
         if !result.is_null() {
-            println!("{result}");
+            print_line(&result.to_string());
         }
         return;
     }
     match cli::reply::render(message, result) {
-        Ok(Some(text)) => println!("{text}"),
+        Ok(Some(text)) => print_line(&text),
         Ok(None) => {}
         Err(e) => fail(&e),
     }
