@@ -65,7 +65,11 @@ sleep 1
   };
   try {
     if (!store || !list) throw new Error('window.claudeManager is missing (build with bun run build:app)');
-    const click = (selector) => () => document.querySelector(selector).click();
+    const click = (selector) => () => {
+      const element = document.querySelector(selector);
+      if (!element) throw new Error('nothing matches ' + selector.replace(/\"/g, ''));
+      element.click();
+    };
     const frame = ['sidebar', 'toolbar', 'panel', 'listStrip', 'detailStrip', 'status', 'modeSwitch', 'search'];
     // An item stays selected throughout, so the detail is measured too.
     const readableRow = () => document.querySelector('.list-row[aria-label=\"Release notes\"]') ?? document.querySelector('.list-row:not(.list-row--folder)');
@@ -187,7 +191,7 @@ sleep 1
 })()"
 
 # WebKit suspends timers in a window behind others; each call wakes the page.
-for _ in {1..90}; do
+for _ in {1..240}; do
   sleep 0.5
   "$ROOT/scripts/dev/js.sh" "0" >/dev/null 2>&1 || true
   line=$(grep -a -o "$MARK [^\"]*" "$LOG" | head -1) && [[ -n "$line" ]] && break
