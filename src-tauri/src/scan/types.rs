@@ -14,7 +14,12 @@ pub struct TypeInfo {
     /// Stable within item ids and on the command line: `skill`, `mcp-server`.
     pub id: &'static str,
     pub label: &'static str,
+    /// The title of its sidebar row and list group: `Context Files`.
     pub plural: &'static str,
+    /// The plural inside a sentence: `context files`, `MCP servers`.
+    #[serde(skip)]
+    #[ts(skip)]
+    pub noun_plural: &'static str,
     /// Other names the command line accepts.
     pub aliases: &'static [&'static str],
 }
@@ -24,8 +29,9 @@ pub const TYPES: &[TypeInfo] = &[
     TypeInfo {
         item_type: ItemType::ClaudeMd,
         id: "claude-md",
-        label: "CLAUDE.md file",
-        plural: "CLAUDE.md files",
+        label: "Context file",
+        plural: "Context Files",
+        noun_plural: "context files",
         aliases: &["claude", "context"],
     },
     TypeInfo {
@@ -33,6 +39,7 @@ pub const TYPES: &[TypeInfo] = &[
         id: "rule",
         label: "Rule",
         plural: "Rules",
+        noun_plural: "rules",
         aliases: &[],
     },
     TypeInfo {
@@ -40,6 +47,7 @@ pub const TYPES: &[TypeInfo] = &[
         id: "skill",
         label: "Skill",
         plural: "Skills",
+        noun_plural: "skills",
         aliases: &[],
     },
     TypeInfo {
@@ -47,6 +55,7 @@ pub const TYPES: &[TypeInfo] = &[
         id: "agent",
         label: "Agent",
         plural: "Agents",
+        noun_plural: "agents",
         aliases: &["subagent"],
     },
     TypeInfo {
@@ -54,6 +63,7 @@ pub const TYPES: &[TypeInfo] = &[
         id: "command",
         label: "Command",
         plural: "Commands",
+        noun_plural: "commands",
         aliases: &["slash-command"],
     },
     TypeInfo {
@@ -61,34 +71,39 @@ pub const TYPES: &[TypeInfo] = &[
         id: "hook",
         label: "Hook",
         plural: "Hooks",
+        noun_plural: "hooks",
         aliases: &[],
     },
     TypeInfo {
         item_type: ItemType::McpServer,
         id: "mcp-server",
         label: "MCP server",
-        plural: "MCP servers",
+        plural: "MCP Servers",
+        noun_plural: "MCP servers",
         aliases: &["mcp", "server", "connector"],
     },
     TypeInfo {
         item_type: ItemType::OutputStyle,
         id: "output-style",
         label: "Output style",
-        plural: "Output styles",
+        plural: "Output Styles",
+        noun_plural: "output styles",
         aliases: &["style"],
     },
     TypeInfo {
         item_type: ItemType::Settings,
         id: "settings",
         label: "Settings file",
-        plural: "Settings files",
+        plural: "Settings Files",
+        noun_plural: "settings files",
         aliases: &["setting"],
     },
     TypeInfo {
         item_type: ItemType::MemoryNote,
         id: "memory",
         label: "Memory note",
-        plural: "Memory notes",
+        plural: "Memory",
+        noun_plural: "memory notes",
         aliases: &["memory-note", "note"],
     },
 ];
@@ -134,6 +149,71 @@ mod tests {
         for item_type in EVERY_TYPE {
             assert_eq!(type_info(item_type).item_type, item_type, "{item_type:?}");
         }
+    }
+
+    #[test]
+    fn plurals_are_title_case_and_prose_plurals_are_lower_case() {
+        let expected = [
+            (
+                ItemType::ClaudeMd,
+                "Context file",
+                "Context Files",
+                "context files",
+            ),
+            (ItemType::Rule, "Rule", "Rules", "rules"),
+            (ItemType::Skill, "Skill", "Skills", "skills"),
+            (ItemType::Agent, "Agent", "Agents", "agents"),
+            (ItemType::Command, "Command", "Commands", "commands"),
+            (ItemType::Hook, "Hook", "Hooks", "hooks"),
+            (
+                ItemType::McpServer,
+                "MCP server",
+                "MCP Servers",
+                "MCP servers",
+            ),
+            (
+                ItemType::OutputStyle,
+                "Output style",
+                "Output Styles",
+                "output styles",
+            ),
+            (
+                ItemType::Settings,
+                "Settings file",
+                "Settings Files",
+                "settings files",
+            ),
+            (
+                ItemType::MemoryNote,
+                "Memory note",
+                "Memory",
+                "memory notes",
+            ),
+        ];
+        for (item_type, label, plural, noun_plural) in expected {
+            let info = type_info(item_type);
+            assert_eq!(
+                (info.label, info.plural, info.noun_plural),
+                (label, plural, noun_plural),
+                "{item_type:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_type_table_serializes_label_and_plural_but_not_the_prose_plural() {
+        let value = serde_json::to_value(type_info(ItemType::ClaudeMd)).unwrap();
+
+        assert_eq!(
+            value,
+            serde_json::json!({
+                "type": "claudeMd",
+                "id": "claude-md",
+                "label": "Context file",
+                "plural": "Context Files",
+                "aliases": ["claude", "context"],
+            })
+        );
     }
 
     #[test]

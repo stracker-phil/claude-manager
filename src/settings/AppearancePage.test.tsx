@@ -30,15 +30,16 @@ beforeEach(() => {
 });
 
 describe("AppearancePage", () => {
-  it("offers Automatic, Light and Dark", async () => {
+  it("offers Default, Automatic, Light and Dark in that order", async () => {
     renderPage();
 
     const tiles = within(await screen.findByRole("group", { name: "Mode" }));
 
-    expect(tiles.getAllByRole("button").map((b) => b.textContent)).toEqual(["Automatic", "Light", "Dark"]);
+    expect(tiles.getAllByRole("button").map((b) => b.textContent)).toEqual(["Default", "Automatic", "Light", "Dark"]);
   });
 
   it.each([
+    ["default", "Default"],
     ["system", "Automatic"],
     ["light", "Light"],
     ["dark", "Dark"],
@@ -56,10 +57,11 @@ describe("AppearancePage", () => {
     renderPage();
 
     expect(await screen.findByText("Mode")).toBeInTheDocument();
-    expect(screen.getByText(/Automatic, which follows macOS\. The accent color follows macOS\./)).toBeInTheDocument();
+    expect(screen.getByText(/Default puts a dark sidebar and toolbar beside light content; Automatic follows macOS\. The accent color follows macOS\./)).toBeInTheDocument();
   });
 
   it.each([
+    ["Default", "default"],
     ["Light", "light"],
     ["Dark", "dark"],
     ["Automatic", "system"],

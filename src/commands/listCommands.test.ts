@@ -46,6 +46,13 @@ describe("list commands", () => {
     expect(state().sidebar).toEqual({ kind: "group", key: type });
   });
 
+  it.each([
+    ["go.type.claude-md", "Context Files"],
+    ["go.type.memory", "Memory"],
+  ])("%s is titled %s", (id, title) => {
+    expect(LIST_COMMANDS.find((c) => c.id === id)?.title).toBe(title);
+  });
+
   it("list.everySessionOnly and list.sortByCost toggle their filters", () => {
     runPageCommand("list.everySessionOnly");
     runPageCommand("list.sortByCost");

@@ -257,7 +257,7 @@ fn too_long_descriptions(key: String, info: &TypeInfo, too_long: &[&EnvItem]) ->
         tone: InsightTone::Attention,
         text: format!(
             "{} {} a description longer than {LONG_DESCRIPTION_CHARS} characters. Claude reads it in every session.",
-            count(n, &info.label.to_lowercase(), &info.plural.to_lowercase()),
+            count(n, &info.label.to_lowercase(), info.noun_plural),
             agree(n, "has", "have"),
         ),
         links: too_long

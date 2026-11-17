@@ -21,7 +21,8 @@ These rules hold everywhere in the code. Keep them when you change things.
 5. **Panics unwind** ([ADR 0005](adr/0005-panics-unwind.md)). A bug fails one command, not the app. Locks are taken with the
    poison-tolerant helpers in `lock.rs`.
 6. **No color literal outside `src/styles/palettes/`** ([ADR 0025](adr/0025-every-color-is-a-palette-token.md)). A Vitest scan enforces it.
-7. **The look is native and light** ([ADR 0024](adr/0024-the-look-is-native.md), [ux.md](ux.md)).
+7. **The main window follows the approved prototype; Settings stays native** ([ADR 0037](adr/0037-the-main-window-follows-the-prototype.md),
+   [ADR 0039](adr/0039-default-appearance-dark-chrome-light-content.md), [ux.md](ux.md)).
 8. **One write path into the data** ([ADR 0007](adr/0007-one-write-path-for-app-data-and-claude-code-files.md)). Every change goes through the data layer's one
    write function, which validates, saves and announces it as an event. No other code writes the data.
 9. **Commands live in Rust** ([ADR 0008](adr/0008-commands-live-in-rust.md)). Menus, shortcuts, the palette, the CLI and links run
@@ -180,12 +181,12 @@ One line per module, added with the code.
   `useEvents` (which event makes which read stale).
 - `components/`: `TooltipHost`, `Toasts`, `Modal`, `ConfirmSheet`; `menu/` the in-page menu (`openMenu`,
   `openContextMenu`, `MenuHost`, `MenuPanel`, `placement.ts`, the `useMenu` store).
-- `lib/`: `icons.tsx` (the lucide icon for each `Icon` Rust names), `categories.tsx` (each cost category's
-  `--chart-*` token), `theme.ts` (scheme from the appearance), `motion.ts` (glides and presence), `focus.ts`, `rank.ts`
+- `lib/`: `icons.tsx` (the lucide icon for each `Icon` Rust names, item types tinted with `--type-*`), `categories.tsx`
+  (each cost category's `--chart-*` token), `theme.ts` (the content's and the chrome's scheme from the appearance), `motion.ts` (glides and presence), `focus.ts`, `rank.ts`
   (palette and Settings search ranking), `windowFocus.ts`, `useLaunchEvents.ts`.
 - `state/store.ts` (UI-only zustand state: sidebar, palette, toasts, the open question), `state/attempt.ts`.
-- `styles/`: `palettes/` (every color), `accent.css`, `motion.css`, `base.css`, `controls.css`, `shell.css`,
-  `sidebar.css`, `list.css`, `detail.css`, `editing.css`, `operations.css`, `overview.css`, `overlays.css`, `menu.css`, `palette.css`, `settings.css`; `index.ts` is the cascade.
+- `styles/`: `palettes/` (every color: `light.css`, `dark.css`, and `chrome.css` over dark for the Default chrome), `accent.css`, `motion.css`, `base.css`, `controls.css`, `shell.css`,
+  `sidebar.css`, `list.css`, `detail.css`, `editing.css`, `operations.css`, `overview.css`, `overlays.css`, `menu.css`, `palette.css`, `icons.css`, `settings.css`; `index.ts` is the cascade.
 - `test/`: `apiMock.ts` and the boundary test.
 
 ## Webview hardening

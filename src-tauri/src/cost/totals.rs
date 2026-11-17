@@ -54,15 +54,16 @@ pub const CORE_NOTE: &str =
     "Claude Code’s system prompt and built-in tools; its size is set in Settings";
 
 impl Category {
+    /// The words of Claude Code's `/context`.
     pub fn label(self) -> &'static str {
         match self {
             Category::Core => "Claude Code core",
             Category::ContextFiles => "Context files",
             Category::Memory => "Memory",
-            Category::Skills => "Skills",
-            Category::Agents => "Agents",
+            Category::Skills => "Skills & commands",
+            Category::Agents => "Custom agents",
             Category::OutputStyle => "Output style",
-            Category::Mcp => "MCP",
+            Category::Mcp => "MCP tools",
         }
     }
 }
@@ -239,10 +240,10 @@ mod tests {
                 "Claude Code core",
                 "Context files",
                 "Memory",
-                "Skills",
-                "Agents",
+                "Skills & commands",
+                "Custom agents",
                 "Output style",
-                "MCP"
+                "MCP tools"
             ]
         );
     }
@@ -379,10 +380,10 @@ mod tests {
                     { "category": "core", "label": "Claude Code core", "tokens": 0 },
                     { "category": "contextFiles", "label": "Context files", "tokens": 0 },
                     { "category": "memory", "label": "Memory", "tokens": 0 },
-                    { "category": "skills", "label": "Skills", "tokens": 0 },
-                    { "category": "agents", "label": "Agents", "tokens": 0 },
+                    { "category": "skills", "label": "Skills & commands", "tokens": 0 },
+                    { "category": "agents", "label": "Custom agents", "tokens": 0 },
                     { "category": "outputStyle", "label": "Output style", "tokens": 0 },
-                    { "category": "mcp", "label": "MCP", "tokens": 0 },
+                    { "category": "mcp", "label": "MCP tools", "tokens": 0 },
                 ],
                 "windows": [
                     { "window": 200000, "label": "200k", "share": 0.0, "percent": "0%" },

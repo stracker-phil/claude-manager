@@ -428,7 +428,7 @@ mod tests {
             [
                 (Category::Core, "Claude Code core", 1_000, "1k", "50%"),
                 (Category::ContextFiles, "Context files", 900, "900", "45%"),
-                (Category::Skills, "Skills", 100, "100", "5%"),
+                (Category::Skills, "Skills & commands", 100, "100", "5%"),
             ]
         );
     }
@@ -517,7 +517,7 @@ mod tests {
             [
                 (Category::Core, "Claude Code core", "1k", "50%"),
                 (Category::ContextFiles, "Context files", "900", "45%"),
-                (Category::Skills, "Skills", "100", "5%"),
+                (Category::Skills, "Skills & commands", "100", "5%"),
             ]
         );
         for (arc, (start, sweep)) in

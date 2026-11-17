@@ -48,8 +48,22 @@ const ICONS: Record<Icon, LucideIcon> = {
   import: CornerDownRight,
 };
 
+/** The item types' icons, drawn in their type's color (`--type-<type>`, styles/icons.css). Hooks and settings
+ *  files, which cost nothing in context, sources, folders and files stay neutral. */
+const TYPE_TINTS: Partial<Record<Icon, string>> = {
+  claudeMd: "claude-md",
+  rule: "rule",
+  memoryNote: "memory-note",
+  skill: "skill",
+  command: "command",
+  agent: "agent",
+  outputStyle: "output-style",
+  mcpServer: "mcp-server",
+};
+
 /** The icon Rust names for a sidebar group or a list row. */
 export function GlyphIcon({ icon, size = 16 }: { icon: Icon; size?: number }) {
   const Glyph = ICONS[icon];
-  return <Glyph size={size} aria-hidden />;
+  const tint = TYPE_TINTS[icon];
+  return <Glyph size={size} className={tint && `type-icon type-icon--${tint}`} aria-hidden />;
 }

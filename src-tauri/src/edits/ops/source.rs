@@ -80,7 +80,7 @@ pub fn source_item<'a>(
     if !MOVABLE_TYPES.contains(&item.item_type) {
         return Err(AppError::Invalid(format!(
             "{} can't be copied or moved; edit its file in Files mode",
-            type_info(item.item_type).plural
+            capitalized(type_info(item.item_type).noun_plural)
         )));
     }
     let file = item
@@ -111,6 +111,14 @@ pub fn source_item<'a>(
         files,
         place,
         subfolder,
+    })
+}
+
+/// `hooks` → `Hooks`.
+fn capitalized(text: &str) -> String {
+    let mut chars = text.chars();
+    chars.next().map_or_else(String::new, |first| {
+        first.to_uppercase().chain(chars).collect()
     })
 }
 

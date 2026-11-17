@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-11-16). Inherited from the family catalog (app-blueprint: `status-bar`); reference
+Accepted (2026-11-16). Superseded by [0038](0038-the-status-bar-shows-the-selection-and-key-hints.md). Inherited from the family catalog (app-blueprint: `status-bar`); reference
 implementation: Taskboard ADR 0060.
 
 ## Context

@@ -2,8 +2,9 @@
 
 The family design language (from the `app-blueprint` catalog) plus Claude Manager's own windows. The full
 token lists and CSS rules are in Taskboard's `docs/ux.md` and `src/styles/`; copy from there and record Claude
-Manager's values here as they land. The Glaze prototype was a mockup: its features guide the layout, its look
-does not ([ADR 0024](adr/0024-the-look-is-native.md)).
+Manager's values here as they land. The Glaze prototype is the owner-approved mockup for the main window: the
+main window follows its layout, colors and density (not its pixels), while Settings, menus, overlays and behavior
+keep the family language ([ADR 0037](adr/0037-the-main-window-follows-the-prototype.md)).
 
 ## Words
 
@@ -15,7 +16,9 @@ One word for each thing, in every label, menu, palette title, toast and these do
 | Project | a folder Claude Code runs in | workspace, repo |
 | Environment | a profile plus an optional project, with its plugins and managed settings | context, setup |
 | Source | where an item comes from: Managed, User, Project, Project (Only You), Plugin | layer, scope |
-| Item | one thing Claude Code loads: a CLAUDE.md file, rule, skill, agent, hook, MCP server, output style, setting | entry, asset |
+| Item | one thing Claude Code loads: a context file (CLAUDE.md), rule, skill, agent, command, hook, MCP server, output style, settings file, memory note | entry, asset |
+| Type | what kind of item it is; sidebar rows, list groups and Go items use the Title Case plural: Context Files, Rules, Skills, Agents, Commands, Hooks, MCP Servers, Output Styles, Settings Files, Memory; the detail's kind line the singular (Context file, Memory note); sentences the lower-case plural (context files, MCP servers) | CLAUDE.md files, Memory notes |
+| Cost category | where an every-session cost counts, in Claude Code's `/context` words: Claude Code core, Context files (CLAUDE.md files and rules), Memory, Skills & commands, Custom agents, Output style, MCP tools | Skills, Agents, MCP |
 | Every session | cost an item adds to every session | baseline, always-on |
 | When used | cost an item adds only when Claude uses it | on demand, lazy |
 | Session preview | what a new session starts with, in order | context dump |
@@ -32,7 +35,8 @@ Costs are estimates and show with ≈ where they appear as totals; no "~".
   `claude` isn't found). Tooltips end with the command's current key.
 - **Sidebar**: Environment (overview and insights) and Session Preview at the top; below, a segmented
   Sources / Types / Files switch and the groups of the chosen mode, each with one count (items, or every-session
-  cost when sorted by cost; a group at 0 stays). Rows 28px with an 18px icon; the selected row on
+  cost when sorted by cost; a group at 0 stays). Rows 28px with an 18px icon, a type's icon in its type color
+  (Type colors below); the selected row on
   `--selection-bg`; the switch is three equal segments on `--segmented-bg`. A cost summary sits at the bottom
   below a hairline: a 76px donut of the every-session cost by category (the total in its middle, 2px gaps between
   segments) beside its legend (20px rows: dot, label, amount). Hovering a segment or a legend row highlights the
@@ -71,8 +75,14 @@ Costs are estimates and show with ≈ where they appear as totals; no "~".
 - **Session Preview** (detail): the total with the window shares and the delta, the sources as switches (filled
   when on, outlined when off, the same size; Turn All On keeps its slot), then the blocks in session order (a
   category dot, title, amount, where it comes from, its imports or listed items).
-- **Status bar** ([ADR 0036](adr/0036-a-status-bar-for-environment-facts.md)): the environment's every-session cost (≈), the change while previewing
-  (`≈ 18k → 12k tokens`), the warning tone (`--warning-text`) above the threshold, and scanning progress.
+- **Status bar** ([ADR 0038](adr/0038-the-status-bar-shows-the-selection-and-key-hints.md)): the environment's every-session cost (≈), the change while previewing
+  (`≈ 18k → 12k tokens`), the warning tone (`--warning-text`) above the threshold, and scanning progress. ADR 0038
+  adds the selection's summary on the left and key hints (a later plan step).
+- **Type colors** (`lib/icons.tsx`, `styles/icons.css`): `GlyphIcon` draws an item type's icon in its
+  `--type-<type>` token, the hue of its cost category in the donut: context files and rules blue, memory notes
+  yellow, skills and commands purple, agents green, output styles orange, MCP servers magenta. Hooks and settings
+  files cost nothing in context and stay neutral, as do source, folder and file icons. They show in sidebar rows,
+  list rows (a dimmed row dims its icon), the detail's kind line, the editor and the palette's `@` rows.
 
 - **Metrics** (`src/styles/shell.css`): sidebar 248px on `--window-bg`, the traffic lights in its 52px top
   strip; toolbar 52px above the content panel; the panel inset (12px radius, `--shadow-panel`, 8px from the
@@ -85,8 +95,9 @@ Costs are estimates and show with ≈ where they appear as totals; no "~".
 ### Settings window
 Pages: General, Claude Code, Appearance, Shortcuts, Status, About, Privacy & Data ([ADR 0034](adr/0034-settings-is-its-own-window.md)); General and
 Claude Code come with the settings they hold. 880×720 (min 760×560), page list 190px; the current page is
-filled with `--settings-fill-strong` (no accent choice). Appearance offers Automatic / Light / Dark as
-miniature windows. Claude Code offers the terminal app as a segmented control (apps that aren't installed are
+filled with `--settings-fill-strong` (no accent choice). Appearance offers Default / Automatic / Light / Dark as
+miniature windows ([ADR 0039](adr/0039-default-appearance-dark-chrome-light-content.md)); Default, the setting of a new install, draws the main window's
+chrome (toolbar strip, sidebar with the cost summary, status bar) dark beside the light content panel. Claude Code offers the terminal app as a segmented control (apps that aren't installed are
 off) and the core share as a number field.
 
 ### Command palette
@@ -104,8 +115,8 @@ mode), Every session / When used / Model tiles, the context-window meters, Claud
 estimate in the status bar, Imports and Applies to in the detail.
 
 ## Family principles
-- Calm, light and native: it looks like the Mac apps beside it (`native-look`). The window opens at
-  once; nothing animates for show.
+- Calm and Mac-like: Settings and every overlay look like the Mac apps beside it (`native-look`); the main
+  window follows the approved prototype (ADR 0037). The window opens at once; nothing animates for show.
 - Fully keyboard-usable: every action is a command with a menu item, a palette entry and a rebindable
   shortcut (`keyboard-first`).
 - One word for each thing, in every label, menu item, palette title, toast and the docs; accessible names
@@ -146,11 +157,35 @@ Palettes define the same token set (`color-palettes`); groups: Surfaces (`--wind
 `--text-tertiary`, `--text-muted`, `--text-faint`, `--danger-text`, `--text-on-accent`, `--link`), Lines
 (`--border`, `--border-strong`, `--hairline`), Accent (`--accent`, `--selection-*`, `--button-primary-*`,
 `--focus-ring`), Messages (`--banner-{info,warn,error}-*`, `--warning-text`), Charts (`--chart-*`: one per cost category in donut
-order, the core neutral), Shadows (`--shadow-{panel,popover,palette,…}`),
+order, the core neutral), Types (`--type-<type>`: one per item type with a cost category, the category's chart
+hue), Shadows (`--shadow-{panel,popover,palette,…}`),
 Hover (`--hover-bg`, `--row-hover-bg`), Settings (`--settings-*`), Tooltip (`--tooltip-bg`). The text
-contrast checks: 4.5:1 body, 3:1 meta and large text. An app using the scheme-per-mode option
-(`appearance`) also has sidebar tokens and opacity levels (`--o2` 68%, `--o3` 52%; see Daybook `docs/ux.md`
-→ Surfaces, Opacity levels).
+contrast checks: 4.5:1 body, 3:1 meta and large text, 3:1 for tinted icons on every background they sit on.
+
+`light.css` and `dark.css` in `src/styles/palettes/` define the same tokens; `chrome.css` changes only the dark
+chrome's surfaces and selection. `lib/theme.ts` sets `data-scheme` (the content's palette) and `data-chrome` (the
+chrome's) on `<html>`: Default is light content with a dark chrome, Automatic, Light and Dark use one palette for
+both. When the two differ, `dark.css` and then `chrome.css` apply to `.shell` and `light.css` applies again to
+`.content-panel`; `accent.css` keeps the accent text in each part's range.
+
+| Hue | Light | Dark and chrome | Categories and types |
+|---|---|---|---|
+| blue | `#007aff` | `#0a84ff` | Context files: context files, rules |
+| yellow | `#9c8000` | `#ffd60a` | Memory: memory notes |
+| purple | `#af52de` | `#bf5af2` | Skills & commands: skills, commands |
+| green | `#248a3d` | `#30d158` | Custom agents: agents |
+| orange | `#cf5f00` | `#ff9f0a` | Output style: output styles |
+| magenta | `#d63384` | `#ff4fa3` | MCP tools: MCP servers |
+| grey | `#8e8e96` | `#7a7a82` | Claude Code core |
+
+The light hues are Apple's system colors made darker until they reach 3:1 on the window, the panel and the
+selection; the dark ones are Apple's dark-mode system colors.
+
+| Chrome surface | Value |
+|---|---|
+| `--window-bg` (toolbar strip, sidebar, status bar) | `#1e1e1e` |
+| `--fill-hover`, `--segmented-bg`, `--hover-bg` | `#333333`, `#2c2c2c`, `#2f2f2f` |
+| `--selection-bg` | the accent at 30% over `--window-bg` |
 
 ## Motion
 `--motion-fast` 120ms (hover, press), `--motion-base` 150ms (fades, chevrons, toggles, popover exit),
@@ -214,4 +249,4 @@ command.
 
 ## Palette checks
 `colors.test.ts` keeps literals in palettes and token sets equal; `contrast.test.ts` enforces the contrast
-targets; `scripts/dev/screenshot-looks.sh` captures each look for review.
+targets; `scripts/dev/screenshot-looks.sh` captures each look (Default, Light, Dark) for review.

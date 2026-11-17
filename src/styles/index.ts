@@ -1,6 +1,7 @@
 /** Every stylesheet; the order is the cascade. */
 import "./palettes/light.css";
 import "./palettes/dark.css";
+import "./palettes/chrome.css";
 import "./accent.css";
 import "./motion.css";
 import "./base.css";
@@ -15,4 +16,5 @@ import "./overview.css";
 import "./overlays.css";
 import "./menu.css";
 import "./palette.css";
+import "./icons.css";
 import "./settings.css";

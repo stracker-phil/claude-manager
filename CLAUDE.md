@@ -59,18 +59,18 @@ Document by file and symbol, never by line number.
 - Commands live in a Rust bus; menus, shortcuts, palette, CLI and links run them by id
   ([ADR 0008](docs/adr/0008-commands-live-in-rust.md)).
 - The CLI is the same binary and asks the running app over a Unix socket ([ADR 0009](docs/adr/0009-the-cli-asks-the-running-app.md)).
-- No color literal outside `src/styles/palettes/` ([ADR 0025](docs/adr/0025-every-color-is-a-palette-token.md)); the look is native
-  ([ADR 0024](docs/adr/0024-the-look-is-native.md), `docs/ux.md`).
+- No color literal outside `src/styles/palettes/` ([ADR 0025](docs/adr/0025-every-color-is-a-palette-token.md)); the main window follows
+  the prototype mockup, Settings and overlays the family look ([ADR 0037](docs/adr/0037-the-main-window-follows-the-prototype.md), `docs/ux.md`).
 - Debug builds: `Claude Manager (Debug)`, `com.philippstracker.claude-manager.debug`, own data and socket, demo seed, dev
   hooks; never installed ([ADR 0022](docs/adr/0022-the-debug-build-is-a-separate-app-on-demo-data.md)).
 - App data is JSON files only ([ADR 0012](docs/adr/0012-json-files-only-no-database.md)); Claude Code's files are read in place and written
   only through `edits::writer` ([ADR 0007](docs/adr/0007-one-write-path-for-app-data-and-claude-code-files.md)).
 - Every write is planned in Rust, reviewed as a diff and applied by id ([ADR 0015](docs/adr/0015-edits-are-planned-reviewed-and-applied-by-id.md)).
 - Page reads go through TanStack Query; the file watcher's events invalidate them ([ADR 0014](docs/adr/0014-page-reads-go-through-tanstack-query.md)).
-- Appearance Automatic / Light / Dark, one palette each ([ADR 0026](docs/adr/0026-automatic-light-or-dark-with-one-palette-each.md)).
+- Appearance Default (dark chrome, light content) / Automatic / Light / Dark ([ADR 0039](docs/adr/0039-default-appearance-dark-chrome-light-content.md)).
 - No network code at all; costs are local estimates ([ADR 0016](docs/adr/0016-claude-manager-has-no-network-code.md)).
 - A Dock app that keeps running when its window closes ([ADR 0035](docs/adr/0035-a-dock-app-that-keeps-running.md)), with a status bar
-  ([ADR 0036](docs/adr/0036-a-status-bar-for-environment-facts.md)).
+  for the selection, the total and key hints ([ADR 0038](docs/adr/0038-the-status-bar-shows-the-selection-and-key-hints.md)).
 - Repository map: `docs/architecture.md`.
 
 ## Commands

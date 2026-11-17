@@ -20,12 +20,14 @@ use crate::terminal::TerminalApp;
 const SETTINGS_FILE: &str = "settings.json";
 const KEYBINDINGS_FILE: &str = "keybindings.json";
 
-/// Automatic follows macOS; Light and Dark are fixed (ADR 0026).
+/// Default puts a dark chrome beside light content; Automatic follows macOS; Light and Dark are fixed
+/// (ADR 0039).
 #[derive(Serialize, Deserialize, TS, Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[ts(export, export_to = "src/api/types.gen.ts")]
 #[serde(rename_all = "lowercase")]
 pub enum Appearance {
     #[default]
+    Default,
     System,
     Light,
     Dark,
@@ -248,10 +250,26 @@ mod tests {
     }
 
     #[test]
-    fn a_new_store_has_the_system_appearance_and_no_shortcuts() {
+    fn a_new_store_has_the_default_appearance_and_no_shortcuts() {
         let settings = SettingsStore::default().get();
-        assert_eq!(settings.appearance, Appearance::System);
+        assert_eq!(settings.appearance, Appearance::Default);
         assert!(settings.shortcuts.is_empty());
+    }
+
+    #[test]
+    fn every_appearance_serializes_lowercase() {
+        for (appearance, expected) in [
+            (Appearance::Default, "default"),
+            (Appearance::System, "system"),
+            (Appearance::Light, "light"),
+            (Appearance::Dark, "dark"),
+        ] {
+            assert_eq!(
+                serde_json::to_value(appearance).unwrap(),
+                serde_json::json!(expected),
+                "{expected}"
+            );
+        }
     }
 
     #[test]
@@ -634,7 +652,22 @@ mod tests {
         }
 
         #[test]
-        fn an_unknown_appearance_loads_as_system_and_leaves_the_other_files_intact() {
+        fn a_saved_system_appearance_still_loads_as_system() {
+            let dir = temp_config_dir();
+            fs::write(
+                dir.path().join("settings.json"),
+                r#"{"appearance":"system"}"#,
+            )
+            .unwrap();
+
+            let settings = SettingsStore::open(dir.path()).get();
+
+            assert_eq!(settings.appearance, Appearance::System);
+            assert!(corrupt_files(dir.path()).is_empty());
+        }
+
+        #[test]
+        fn an_unknown_appearance_loads_as_default_and_leaves_the_other_files_intact() {
             let dir = temp_config_dir();
             fs::write(dir.path().join("settings.json"), r#"{"appearance":"neon"}"#).unwrap();
             fs::write(
@@ -645,7 +678,7 @@ mod tests {
 
             let settings = SettingsStore::open(dir.path()).get();
 
-            assert_eq!(settings.appearance, Appearance::System);
+            assert_eq!(settings.appearance, Appearance::Default);
             assert_eq!(
                 settings.shortcuts.get("app:quit"),
                 Some(&Some("Mod+Q".to_string()))
@@ -720,7 +753,7 @@ mod tests {
 
             chmod(dir.path(), 0o700);
             assert!(!changed);
-            assert_eq!(store.get().appearance, Appearance::System);
+            assert_eq!(store.get().appearance, Appearance::Default);
         }
     }
 }

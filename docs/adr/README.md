@@ -33,9 +33,9 @@ Why Claude Manager is built the way it is. One record per decision, in Nygard fo
 | [0021](0021-test-doubles-compile-only-behind-test-util.md) | Test doubles compile only behind test-util | Accepted (2026-11-16) |
 | [0022](0022-the-debug-build-is-a-separate-app-on-demo-data.md) | The debug build is a separate app on demo data | Accepted (2026-11-16) |
 | [0023](0023-debug-builds-carry-hooks-for-driving-the-app.md) | Debug builds carry hooks for driving the app | Accepted (2026-11-16) |
-| [0024](0024-the-look-is-native.md) | The look is native | Accepted (2026-11-16) |
+| [0024](0024-the-look-is-native.md) | The look is native | Superseded by 0037 |
 | [0025](0025-every-color-is-a-palette-token.md) | Every color is a palette token | Accepted (2026-11-16) |
-| [0026](0026-automatic-light-or-dark-with-one-palette-each.md) | Automatic, Light or Dark with one palette each | Accepted (2026-11-16) |
+| [0026](0026-automatic-light-or-dark-with-one-palette-each.md) | Automatic, Light or Dark with one palette each | Superseded by 0039 |
 | [0027](0027-native-overlay-scrollbars.md) | Scrollbars are native overlay bars | Accepted (2026-11-16) |
 | [0028](0028-motion-tokens-and-stable-controls.md) | Motion tokens and stable controls | Accepted (2026-11-16) |
 | [0029](0029-one-tooltip-host-per-window.md) | One tooltip host per window | Accepted (2026-11-16) |
@@ -45,4 +45,7 @@ Why Claude Manager is built the way it is. One record per decision, in Nygard fo
 | [0033](0033-keyboard-first.md) | Every action is reachable from the keyboard | Accepted (2026-11-16) |
 | [0034](0034-settings-is-its-own-window.md) | Settings is its own window with a search over every row | Accepted (2026-11-16) |
 | [0035](0035-a-dock-app-that-keeps-running.md) | A Dock app that keeps running when its window closes | Accepted (2026-11-16) |
-| [0036](0036-a-status-bar-for-environment-facts.md) | A status bar for environment facts | Accepted (2026-11-16) |
+| [0036](0036-a-status-bar-for-environment-facts.md) | A status bar for environment facts | Superseded by 0038 |
+| [0037](0037-the-main-window-follows-the-prototype.md) | The main window follows the prototype | Accepted (2026-11-17) |
+| [0038](0038-the-status-bar-shows-the-selection-and-key-hints.md) | The status bar shows the selection and key hints | Accepted (2026-11-17) |
+| [0039](0039-default-appearance-dark-chrome-light-content.md) | Default appearance: dark chrome, light content | Accepted (2026-11-17) |

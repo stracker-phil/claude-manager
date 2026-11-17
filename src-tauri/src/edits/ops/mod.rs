@@ -1355,6 +1355,59 @@ mod tests {
     }
 
     #[test]
+    fn a_place_that_does_not_take_a_type_says_it_has_no_place_for_its_plural_noun() {
+        let lab = lab_in(Project::Northwind);
+        let profile = lab.profile_dir();
+
+        lab.with(|context| {
+            let user = context
+                .places
+                .resolve(
+                    context.detail.paths,
+                    &place(PlaceKind::User, profile.clone()),
+                )
+                .unwrap();
+            for (item_type, noun) in [
+                (ItemType::Hook, "hooks"),
+                (ItemType::McpServer, "MCP servers"),
+                (ItemType::Settings, "settings files"),
+                (ItemType::MemoryNote, "memory notes"),
+            ] {
+                assert_eq!(
+                    super::places::not_taken(item_type, &user),
+                    FieldError::new("place", format!("{} has no place for {noun}", user.label)),
+                    "{item_type:?}"
+                );
+            }
+        });
+    }
+
+    #[test]
+    fn new_item_refuses_types_it_does_not_make_by_their_plural_noun() {
+        let lab = lab();
+
+        for (item_type, noun) in [
+            (ItemType::Command, "commands"),
+            (ItemType::Hook, "hooks"),
+            (ItemType::McpServer, "MCP servers"),
+            (ItemType::Settings, "settings files"),
+            (ItemType::MemoryNote, "memory notes"),
+        ] {
+            let request = new_item_request(item_type, lab.user(), "demo", "Does a thing");
+
+            let planned = lab.plan_new_item(&request);
+
+            assert!(
+                matches!(
+                    &planned,
+                    Err(AppError::Invalid(message)) if *message == format!("New Item doesn't make {noun}")
+                ),
+                "{item_type:?}"
+            );
+        }
+    }
+
+    #[test]
     fn new_item_makes_only_skills_agents_rules_output_styles_and_claude_md_files() {
         let lab = lab();
 
@@ -1450,7 +1503,7 @@ mod tests {
                 (ItemType::Agent, "Agent"),
                 (ItemType::Rule, "Rule"),
                 (ItemType::OutputStyle, "Output style"),
-                (ItemType::ClaudeMd, "CLAUDE.md file"),
+                (ItemType::ClaudeMd, "Context file"),
             ]
         );
         let mut fields: Vec<&str> = form
@@ -3324,6 +3377,16 @@ mod tests {
         let settings = lab.id_of(Source::User, ItemType::Settings, "settings.json");
         let before = lab.everything();
 
+        for (id, noun) in [(&note, "Memory notes"), (&settings, "Settings files")] {
+            assert!(
+                matches!(
+                    lab.transfer_form(Operation::Move, id),
+                    Err(AppError::Invalid(message))
+                        if message == format!("{noun} can't be copied or moved; edit its file in Files mode")
+                ),
+                "{noun}"
+            );
+        }
         for id in [note, settings] {
             for operation in [
                 Operation::Duplicate,

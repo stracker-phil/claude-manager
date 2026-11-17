@@ -68,8 +68,16 @@ describe("palette files", () => {
     const light = paletteFiles.find(([path]) => path.endsWith(`${sep}light.css`));
     const expected = customProperties(light![1]);
     expect(expected.length).toBeGreaterThan(0);
-    for (const [path, source] of paletteFiles) {
+    for (const [path, source] of paletteFiles.filter(([path]) => !path.endsWith(`${sep}chrome.css`))) {
       expect({ path, tokens: customProperties(source) }).toEqual({ path, tokens: expected });
     }
+  });
+
+  it("let the chrome change only tokens the palettes define, since it builds on dark.css", () => {
+    const light = paletteFiles.find(([path]) => path.endsWith(`${sep}light.css`));
+    const chrome = paletteFiles.find(([path]) => path.endsWith(`${sep}chrome.css`));
+    const chromeTokens = customProperties(chrome![1]);
+    expect(chromeTokens.length).toBeGreaterThan(0);
+    expect(customProperties(light![1])).toEqual(expect.arrayContaining(chromeTokens));
   });
 });

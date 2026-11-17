@@ -10,7 +10,7 @@ import { overview, sessionPreview } from "./overview";
 type Handler = (payload: unknown) => void;
 
 /** The settings a fresh install starts with. */
-export const DEFAULT_SETTINGS: Settings = { appearance: "system", shortcuts: {}, coreTokens: 16000, terminal: "terminal" };
+export const DEFAULT_SETTINGS: Settings = { appearance: "default", shortcuts: {}, coreTokens: 16000, terminal: "terminal" };
 
 /** The terminal apps of a Mac that has only Terminal. */
 export const DEFAULT_TERMINALS: TerminalInfo[] = [

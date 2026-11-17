@@ -1,9 +1,10 @@
 #!/bin/zsh
-# Captures the README screenshots, dark and light, from the debug app on a fresh demo world: screens.sh [dir]
-# (default docs/screens). Reseeds the world, restarts the debug app at a fixed size, drives it with its own CLI
-# and stores, puts the Appearance setting back and quits the app. The window comes to the front: macOS doesn't
-# draw a covered web view, so a capture of it is blank. The demo world lives in the debug data folder under the
-# home folder, so each shot shows the home folder as /Users/demo. Build first: bun run build:app.
+# Captures the README screenshots in the Default, Dark and Light appearance from the debug app on a fresh demo
+# world: screens.sh [dir] (default docs/screens). Reseeds the world, restarts the debug app at a fixed size,
+# drives it with its own CLI and stores, puts the Appearance setting back and quits the app. The window comes
+# to the front: macOS doesn't draw a covered web view, so a capture of it is blank. The demo world lives in the
+# debug data folder under the home folder, so each shot shows the home folder as /Users/demo.
+# Build first: bun run build:app.
 set -e
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 OUT=${1:-$ROOT/docs/screens}
@@ -47,13 +48,13 @@ appearance() { invoke "'set_appearance', { appearance: '$1' }"; sleep 1; }
 "$BIN" dev seed --yes >/dev/null
 sleep 1
 # The Appearance setting before the run, restored at the end.
-BEFORE=$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1])).get("appearance", "system"))' \
-  "$WORLD/../settings.json" 2>/dev/null || echo system)
+BEFORE=$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1])).get("appearance", "default"))' \
+  "$WORLD/../settings.json" 2>/dev/null || echo default)
 "$BIN" open "$WORLD/projects/northwind-notes" >/dev/null
 "$BIN" focus >/dev/null
 sleep 2
 
-for look in dark light; do
+for look in default dark light; do
   appearance $look
   # The environment: totals, the cost breakdown and what is worth a look.
   mode sources

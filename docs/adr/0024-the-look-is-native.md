@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-11-16). Inherited from the family catalog (app-blueprint: `native-look`); reference
+Accepted (2026-11-16). Superseded by [0037](0037-the-main-window-follows-the-prototype.md). Inherited from the family catalog (app-blueprint: `native-look`); reference
 implementation: Taskboard ADR 0010.
 
 ## Context

@@ -30,9 +30,10 @@ name: string, version: string, debug: boolean, dataFolder: string, logFolder: st
 socket: string, commandLine: CommandLine, };
 
 /**
- * Automatic follows macOS; Light and Dark are fixed (ADR 0026).
+ * Default puts a dark chrome beside light content; Automatic follows macOS; Light and Dark are fixed
+ * (ADR 0039).
  */
-export type Appearance = "system" | "light" | "dark";
+export type Appearance = "default" | "system" | "light" | "dark";
 
 export type Block = { "kind": "heading", level: number, id: string, content: Array<Inline>, } | { "kind": "paragraph", content: Array<Inline>, } | { "kind": "list", ordered: boolean, start: number | null, items: Array<ListItem>, } | { "kind": "code", language: string | null, text: string, } | { "kind": "quote", blocks: Array<Block>, } | { "kind": "table", align: Array<Align>, head: Array<Array<Inline>>, rows: Array<Array<Array<Inline>>>, } | { "kind": "rule" } | { "kind": "html", text: string, };
 
@@ -1076,7 +1077,11 @@ export type TypeInfo = { type: ItemType,
 /**
  * Stable within item ids and on the command line: `skill`, `mcp-server`.
  */
-id: string, label: string, plural: string, 
+id: string, label: string, 
+/**
+ * The title of its sidebar row and list group: `Context Files`.
+ */
+plural: string, 
 /**
  * Other names the command line accepts.
  */

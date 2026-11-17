@@ -4,11 +4,27 @@ import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { contrastRatio, hexToRgb, over, type Rgb } from "./contrast";
 
-const SCHEMES = ["light", "dark"] as const;
+const SCHEMES = ["light", "dark", "chrome"] as const;
 
-const sheets = Object.fromEntries(
-  SCHEMES.map((scheme) => [scheme, readFileSync(join(resolve(process.cwd(), "src"), "styles", "palettes", `${scheme}.css`), "utf8")]),
-);
+const TYPE_TOKENS = [
+  "--type-claude-md",
+  "--type-rule",
+  "--type-memory-note",
+  "--type-skill",
+  "--type-command",
+  "--type-agent",
+  "--type-output-style",
+  "--type-mcp-server",
+];
+
+const palette = (name: string) => readFileSync(join(resolve(process.cwd(), "src"), "styles", "palettes", `${name}.css`), "utf8");
+
+// The chrome builds on dark.css and changes some of its tokens; a token resolves to its first definition.
+const sheets: Record<(typeof SCHEMES)[number], string> = {
+  light: palette("light"),
+  dark: palette("dark"),
+  chrome: palette("chrome") + palette("dark"),
+};
 
 describe("contrastRatio", () => {
   it("is 21 for black on white and 1 for identical colors", () => {
@@ -106,6 +122,12 @@ describe.each(SCHEMES)("%s palette contrast", (scheme) => {
 
   it.each(["--window-bg", "--panel-bg"])("--warning-text reads at 3:1 on %s", (bg) => {
     expect(ratio("--warning-text", bg)).toBeGreaterThanOrEqual(3);
+  });
+
+  describe.each(TYPE_TOKENS)("%s", (fg) => {
+    it.each(["--window-bg", "--panel-bg", "--selection-bg"])("reads at 3:1 on %s", (bg) => {
+      expect(ratio(fg, bg)).toBeGreaterThanOrEqual(3);
+    });
   });
 
   it.each(["--settings-bg", "--settings-chrome"])("--settings-text-tertiary reads at 3:1 on %s", (bg) => {

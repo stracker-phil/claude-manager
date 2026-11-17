@@ -615,7 +615,7 @@ mod tests {
             [
                 (
                     "claude-md",
-                    Some("CLAUDE.md files"),
+                    Some("Context Files"),
                     Some("Load every session"),
                     1
                 ),
@@ -633,7 +633,7 @@ mod tests {
                 ),
                 (
                     "output-style",
-                    Some("Output styles"),
+                    Some("Output Styles"),
                     Some("The chosen style loads every session"),
                     1
                 ),
@@ -1416,16 +1416,16 @@ mod tests {
         assert_eq!(
             labels,
             [
-                "CLAUDE.md files",
+                "Context Files",
                 "Rules",
                 "Skills",
                 "Agents",
                 "Commands",
                 "Hooks",
-                "MCP servers",
-                "Output styles",
-                "Settings files",
-                "Memory notes",
+                "MCP Servers",
+                "Output Styles",
+                "Settings Files",
+                "Memory",
             ]
         );
         assert_eq!(view.sidebar[0].groups[0].icon, Icon::ClaudeMd);
@@ -2038,7 +2038,7 @@ mod tests {
                 claude_md.figure.as_str(),
                 claude_md.dimmed
             ),
-            (Icon::ClaudeMd, "CLAUDE.md file", "200", false)
+            (Icon::ClaudeMd, "Context file", "200", false)
         );
         assert_eq!(
             claude_md.places,
@@ -2243,7 +2243,7 @@ mod tests {
         assert_eq!(
             rows,
             [
-                ("CLAUDE.md", 0, "CLAUDE.md file"),
+                ("CLAUDE.md", 0, "Context file"),
                 ("commit-messages.md", 0, "Rule"),
                 ("settings.json", 0, "Settings file, Hook"),
                 ("notes.txt", 0, "~/.claude"),

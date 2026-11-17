@@ -1,0 +1,24 @@
+/* The Default appearance's dark chrome (ADR 0039): the toolbar strip, the sidebar with the cost summary and the
+   status bar, everything on --window-bg, beside the light content panel, as the prototype draws it. It takes
+   dark.css (whose selector list covers the same scope) and changes only the surfaces below; it loads after
+   dark.css, so these win. Settings → Appearance previews it on `.scheme-look`. */
+:root[data-scheme="light"][data-chrome="dark"] .shell,
+.scheme-look[data-scheme="light"][data-chrome="dark"] {
+  /* Surfaces */
+  --window-bg: #1e1e1e;
+  --panel-bg: #262626;
+  --panel-subtle-bg: #2a2a2a;
+  --fill-subtle: #2c2c2c;
+  --fill-hover: #333333;
+  --segmented-bg: #2c2c2c;
+  --hover-bg: #2f2f2f;
+  --row-hover-bg: #262626;
+
+  /* Lines */
+  --border: #333333;
+  --border-strong: #474747;
+  --hairline: #2e2e2e;
+
+  /* Selection */
+  --selection-bg: color-mix(in srgb, var(--accent) 30%, var(--window-bg));
+}

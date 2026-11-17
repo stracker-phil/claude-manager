@@ -1,0 +1,11 @@
+/* Item and type icons in their type's color (lib/icons.tsx, ADR 0037); `svg.` outranks the neutral icon color of
+   the rows they sit in. A dimmed row dims its icon too. */
+svg.type-icon--claude-md { color: var(--type-claude-md); }
+svg.type-icon--rule { color: var(--type-rule); }
+svg.type-icon--memory-note { color: var(--type-memory-note); }
+svg.type-icon--skill { color: var(--type-skill); }
+svg.type-icon--command { color: var(--type-command); }
+svg.type-icon--agent { color: var(--type-agent); }
+svg.type-icon--output-style { color: var(--type-output-style); }
+svg.type-icon--mcp-server { color: var(--type-mcp-server); }
+.list-row--dimmed svg.type-icon { color: var(--text-faint); }

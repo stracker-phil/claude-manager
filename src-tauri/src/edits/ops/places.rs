@@ -242,7 +242,7 @@ impl Place {
 
 /// Why `item_type` can't go to `place`.
 pub fn not_taken(item_type: ItemType, place: &Place) -> FieldError {
-    let what = crate::scan::type_info(item_type).plural.to_lowercase();
+    let what = crate::scan::type_info(item_type).noun_plural;
     let message = if place.kind == PlaceKind::ProjectLocal {
         "Only a CLAUDE.md file goes in Project (Only You)".into()
     } else {

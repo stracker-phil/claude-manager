@@ -1,6 +1,9 @@
-/* The dark palette: the same tokens as light.css (docs/ux.md → Tokens). */
+/* The dark palette: the same tokens as light.css (docs/ux.md → Tokens). The Default appearance's dark chrome
+   starts from it; chrome.css changes its surfaces. */
 :root[data-scheme="dark"],
-.scheme-look[data-scheme="dark"] {
+.scheme-look[data-scheme="dark"],
+:root[data-scheme="light"][data-chrome="dark"] .shell,
+.scheme-look[data-scheme="light"][data-chrome="dark"] {
   color-scheme: dark;
 
   /* Surfaces */
@@ -58,14 +61,24 @@
   --diff-removed-bg: color-mix(in srgb, var(--banner-error-dot) 14%, var(--panel-bg));
   --diff-added-bg: color-mix(in srgb, var(--success-icon) 14%, var(--panel-bg));
 
-  /* Charts: the cost categories in donut order; the core stays neutral. */
+  /* Charts: the cost categories in donut order, Apple's dark-mode system hues; the core stays neutral. */
   --chart-core: #7a7a82;
-  --chart-context-files: #3987e5;
-  --chart-memory: #d95926;
-  --chart-skills: #199e70;
-  --chart-agents: #c98500;
-  --chart-output-style: #d55181;
-  --chart-mcp: #0ca30c;
+  --chart-context-files: #0a84ff;
+  --chart-memory: #ffd60a;
+  --chart-skills: #bf5af2;
+  --chart-agents: #30d158;
+  --chart-output-style: #ff9f0a;
+  --chart-mcp: #ff4fa3;
+  /* Item types: icons in their cost category's hue. Hooks and settings files cost nothing in context and have
+     none: their icons stay neutral. */
+  --type-claude-md: var(--chart-context-files);
+  --type-rule: var(--chart-context-files);
+  --type-memory-note: var(--chart-memory);
+  --type-skill: var(--chart-skills);
+  --type-command: var(--chart-skills);
+  --type-agent: var(--chart-agents);
+  --type-output-style: var(--chart-output-style);
+  --type-mcp-server: var(--chart-mcp);
 
   /* Shadows */
   --shadow-raised: 0 2px 8px rgba(0, 0, 0, 0.5);

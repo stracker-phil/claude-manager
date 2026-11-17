@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { applyInitialLook, schemeFor, useAppearance, type Appearance } from "./theme";
+import { applyInitialLook, lookFor, useAppearance, type Appearance } from "./theme";
 
 const originalMatchMedia = window.matchMedia;
 
@@ -25,38 +25,40 @@ function stubSystemScheme(dark: boolean) {
 }
 
 const scheme = () => document.documentElement.dataset.scheme;
+const chrome = () => document.documentElement.dataset.chrome;
 
 beforeEach(() => {
   delete document.documentElement.dataset.scheme;
+  delete document.documentElement.dataset.chrome;
 });
 
 afterEach(() => {
   window.matchMedia = originalMatchMedia;
 });
 
-describe("schemeFor", () => {
-  it.each<[Appearance, boolean, string]>([
+describe("lookFor", () => {
+  it.each([false, true])("gives Default light content with dark chrome when system dark = %s", (systemDark) => {
+    expect(lookFor("default", systemDark)).toEqual({ scheme: "light", chrome: "dark" });
+  });
+
+  it.each<[Appearance, boolean, "light" | "dark"]>([
     ["system", false, "light"],
     ["system", true, "dark"],
-    ["light", false, "light"],
     ["light", true, "light"],
     ["dark", false, "dark"],
-    ["dark", true, "dark"],
-  ])("with %s appearance and system dark = %s it is %s", (appearance, systemDark, expected) => {
-    expect(schemeFor(appearance, systemDark)).toBe(expected);
+  ])("with %s appearance and system dark = %s gives %s for content and chrome", (appearance, systemDark, expected) => {
+    expect(lookFor(appearance, systemDark)).toEqual({ scheme: expected, chrome: expected });
   });
 });
 
 describe("applyInitialLook", () => {
-  it.each([
-    [false, "light"],
-    [true, "dark"],
-  ])("with system dark = %s sets the %s scheme on the root element", (dark, expected) => {
+  it.each([false, true])("sets light content with dark chrome on the root element when system dark = %s", (dark) => {
     stubSystemScheme(dark);
 
     applyInitialLook();
 
-    expect(scheme()).toBe(expected);
+    expect(scheme()).toBe("light");
+    expect(chrome()).toBe("dark");
   });
 });
 
@@ -69,12 +71,32 @@ describe("useAppearance", () => {
     expect(scheme()).toBe("dark");
   });
 
-  it("follows macOS when no appearance is given", () => {
+  it("applies the Default look when no appearance is given, whatever macOS shows", () => {
     stubSystemScheme(true);
 
     renderHook(() => useAppearance());
 
-    expect(scheme()).toBe("dark");
+    expect(scheme()).toBe("light");
+    expect(chrome()).toBe("dark");
+  });
+
+  it("applies the same scheme to content and chrome for Light and Dark", () => {
+    stubSystemScheme(false);
+    const { rerender } = renderHook(({ appearance }) => useAppearance(appearance), { initialProps: { appearance: "dark" as Appearance } });
+    expect([scheme(), chrome()]).toEqual(["dark", "dark"]);
+
+    rerender({ appearance: "light" });
+
+    expect([scheme(), chrome()]).toEqual(["light", "light"]);
+  });
+
+  it("ignores a macOS change while the appearance is Default", () => {
+    const system = stubSystemScheme(false);
+    renderHook(() => useAppearance("default"));
+
+    system.set(true);
+
+    expect([scheme(), chrome()]).toEqual(["light", "dark"]);
   });
 
   it("follows macOS while the appearance is Automatic", () => {

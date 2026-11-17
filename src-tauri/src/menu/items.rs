@@ -1,6 +1,7 @@
 //! The menu bar's own items, each with the command it runs, grouped as the menus show them.
 
 use crate::bus::CommandStatus;
+use crate::scan::TYPES as TYPE_TABLE;
 
 /// A menu item that runs a command, with its key equivalent in Tauri's accelerator notation.
 #[derive(Debug, PartialEq)]
@@ -54,26 +55,23 @@ pub const EVERY_SESSION_ONLY: Item = item(
 );
 pub const SORT_BY_COST: Item = plain("Sort by Cost", "page:list.sortByCost");
 pub const FIND: Item = item("Find…", "page:list.search", "CmdOrCtrl+F");
+/// The Go item of the type table's row `index`, titled with its plural.
+const fn jump(index: usize, command: &'static str, accelerator: &'static str) -> Item {
+    item(TYPE_TABLE[index].plural, command, accelerator)
+}
+
 /// Go → a type in Types mode, in the type table's order; the first nine have a key.
 pub const TYPE_JUMPS: &[Item] = &[
-    item(
-        "CLAUDE.md Files",
-        "page:go.type.claude-md",
-        "CmdOrCtrl+Alt+1",
-    ),
-    item("Rules", "page:go.type.rule", "CmdOrCtrl+Alt+2"),
-    item("Skills", "page:go.type.skill", "CmdOrCtrl+Alt+3"),
-    item("Agents", "page:go.type.agent", "CmdOrCtrl+Alt+4"),
-    item("Commands", "page:go.type.command", "CmdOrCtrl+Alt+5"),
-    item("Hooks", "page:go.type.hook", "CmdOrCtrl+Alt+6"),
-    item("MCP Servers", "page:go.type.mcp-server", "CmdOrCtrl+Alt+7"),
-    item(
-        "Output Styles",
-        "page:go.type.output-style",
-        "CmdOrCtrl+Alt+8",
-    ),
-    item("Settings Files", "page:go.type.settings", "CmdOrCtrl+Alt+9"),
-    plain("Memory Notes", "page:go.type.memory"),
+    jump(0, "page:go.type.claude-md", "CmdOrCtrl+Alt+1"),
+    jump(1, "page:go.type.rule", "CmdOrCtrl+Alt+2"),
+    jump(2, "page:go.type.skill", "CmdOrCtrl+Alt+3"),
+    jump(3, "page:go.type.agent", "CmdOrCtrl+Alt+4"),
+    jump(4, "page:go.type.command", "CmdOrCtrl+Alt+5"),
+    jump(5, "page:go.type.hook", "CmdOrCtrl+Alt+6"),
+    jump(6, "page:go.type.mcp-server", "CmdOrCtrl+Alt+7"),
+    jump(7, "page:go.type.output-style", "CmdOrCtrl+Alt+8"),
+    jump(8, "page:go.type.settings", "CmdOrCtrl+Alt+9"),
+    plain(TYPE_TABLE[9].plural, "page:go.type.memory"),
 ];
 /// Editing the selected row; the page enables them (Edit while reading an editable row, Save and Show Changes
 /// while editing, Show History… while reading a file's row).

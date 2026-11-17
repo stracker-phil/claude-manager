@@ -3,7 +3,7 @@ import type { PageCommand } from "./registry";
 
 /** Go → a type: the type ids and plurals in the type table's order (Rust's `TYPES`). */
 const TYPES: [string, string][] = [
-  ["claude-md", "CLAUDE.md Files"],
+  ["claude-md", "Context Files"],
   ["rule", "Rules"],
   ["skill", "Skills"],
   ["agent", "Agents"],
@@ -12,7 +12,7 @@ const TYPES: [string, string][] = [
   ["mcp-server", "MCP Servers"],
   ["output-style", "Output Styles"],
   ["settings", "Settings Files"],
-  ["memory", "Memory Notes"],
+  ["memory", "Memory"],
 ];
 
 const list = () => useList.getState();

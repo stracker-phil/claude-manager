@@ -80,7 +80,7 @@ beforeEach(() => {
 describe("useEvents", () => {
   it("reads the settings again on settings_changed", async () => {
     const { result } = renderReads();
-    await waitFor(() => expect(result.current.settings?.appearance).toBe("system"));
+    await waitFor(() => expect(result.current.settings?.appearance).toBe("default"));
     mocked.getSettings.mockResolvedValue({ ...DEFAULT_SETTINGS, appearance: "dark" });
 
     await emit("settings_changed");
@@ -227,38 +227,38 @@ describe("useEvents", () => {
 
   it("leaves the settings alone on history_changed", async () => {
     const { result } = renderReads();
-    await waitFor(() => expect(result.current.settings?.appearance).toBe("system"));
+    await waitFor(() => expect(result.current.settings?.appearance).toBe("default"));
     await waitFor(() => expect(result.current.historyInfo).toBeDefined());
     mocked.getSettings.mockResolvedValue({ ...DEFAULT_SETTINGS, appearance: "dark" });
 
     await emit("history_changed");
     await waitFor(() => expect(result.current.historyInfo).toBeDefined());
 
-    expect(result.current.settings?.appearance).toBe("system");
+    expect(result.current.settings?.appearance).toBe("default");
   });
 
   it("leaves the settings alone on environment_changed", async () => {
     const { result } = renderReads();
-    await waitFor(() => expect(result.current.settings?.appearance).toBe("system"));
+    await waitFor(() => expect(result.current.settings?.appearance).toBe("default"));
     await waitFor(() => expect(result.current.environment).toBeDefined());
     mocked.getSettings.mockResolvedValue({ ...DEFAULT_SETTINGS, appearance: "dark" });
 
     await emit("environment_changed", "files");
     await waitFor(() => expect(result.current.environment).toBeDefined());
 
-    expect(result.current.settings?.appearance).toBe("system");
+    expect(result.current.settings?.appearance).toBe("default");
   });
 
   it("leaves the reads alone on an event that makes none stale", async () => {
     const { result } = renderReads();
-    await waitFor(() => expect(result.current.settings?.appearance).toBe("system"));
+    await waitFor(() => expect(result.current.settings?.appearance).toBe("default"));
     await waitFor(() => expect(result.current.shortcuts?.[0].key).toBe("Mod+Q"));
     mocked.getSettings.mockResolvedValue({ ...DEFAULT_SETTINGS, appearance: "dark" });
     mocked.menuShortcuts.mockResolvedValue([menuItem("Mod+J")]);
 
     await emit("launch");
 
-    expect(result.current.settings?.appearance).toBe("system");
+    expect(result.current.settings?.appearance).toBe("default");
     expect(result.current.shortcuts?.[0].key).toBe("Mod+Q");
   });
 

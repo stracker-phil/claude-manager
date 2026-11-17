@@ -195,7 +195,7 @@ fn evaluate(
     if !NEW_ITEM_TYPES.contains(&item_type) {
         return Err(AppError::Invalid(format!(
             "New Item doesn't make {}",
-            type_info(item_type).plural.to_lowercase()
+            type_info(item_type).noun_plural
         )));
     }
     let mut check = OperationCheck::default();

@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-11-16). Inherited from the family catalog (app-blueprint: `appearance`); reference
+Accepted (2026-11-16). Superseded by [0039](0039-default-appearance-dark-chrome-light-content.md). Inherited from the family catalog (app-blueprint: `appearance`); reference
 implementation: Taskboard ADR 0028.
 
 ## Context
