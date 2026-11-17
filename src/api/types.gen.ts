@@ -32,12 +32,80 @@ socket: string, commandLine: CommandLine, };
  */
 export type Appearance = "system" | "light" | "dark";
 
+/**
+ * What the every-session tokens are spent on.
+ */
+export type Category = "core" | "contextFiles" | "memory" | "skills" | "agents" | "outputStyle" | "mcp";
+
+export type CategoryTotal = { category: Category, label: string, 
+/**
+ * Every-session tokens.
+ */
+tokens: number, };
+
 export type CliLink = "installed" | "notInstalled" | "notApplicable";
 
 /**
  * The `claude-manager` command on the PATH, at `path`.
  */
 export type CommandLine = { path: string, link: CliLink, };
+
+/**
+ * An item's estimated tokens.
+ */
+export type Cost = { 
+/**
+ * Loaded into every new session.
+ */
+everySession: number, 
+/**
+ * Loaded only when the item is used: a skill's body, an agent's prompt, a rule for matching files.
+ */
+whenUsed: number, };
+
+export type EnvItem = { id: string, type: ItemType, source: Source, 
+/**
+ * `User`, `Project (Only You)`, a plugin's name.
+ */
+sourceLabel: string, name: string, slug: string, path: string | null, description: string, 
+/**
+ * A rule's globs; empty means every session.
+ */
+paths: Array<string>, readOnly: boolean, notice: string | null, origin: string | null, modified: number | null, 
+/**
+ * What it costs when it loads; it counts towards the totals only while `Active`.
+ */
+cost: Cost, state: ItemState, 
+/**
+ * The id of the item that wins over this one.
+ */
+shadowedBy: string | null, };
+
+/**
+ * The open environment as the page sees it.
+ */
+export type Environment = { profile: ProfileInfo, project: ProjectInfo | null, 
+/**
+ * Every item in source order, losers and items that don't load included.
+ */
+items: Array<EnvItem>, problems: Array<Problem>, 
+/**
+ * Only items that load count.
+ */
+totals: Totals, 
+/**
+ * The `model` setting that wins (`opus`, `sonnet[1m]`); `None` leaves Claude Code's default.
+ */
+model: string | null, 
+/**
+ * The `outputStyle` setting that wins; `None` is Claude Code's default style.
+ */
+outputStyle: string | null, };
+
+/**
+ * The payload of `environment_changed`.
+ */
+export type EnvironmentChange = "selection" | "files" | "reload";
 
 export type ErrorKind = "io" | "invalid" | "not_found" | "conflict" | "read_only" | "internal";
 
@@ -127,6 +195,11 @@ origin: string | null,
 modified: number | null, };
 
 /**
+ * Whether an item loads in this environment.
+ */
+export type ItemState = "active" | "shadowed" | "needsApproval" | "inactiveStyle";
+
+/**
  * The kinds of things Claude Code loads; `types::TYPES` describes each.
  */
 export type ItemType = "claudeMd" | "rule" | "skill" | "agent" | "command" | "hook" | "mcpServer" | "outputStyle" | "settings" | "memoryNote";
@@ -170,6 +243,33 @@ item: string | null, };
 
 export type ProblemKind = "unreadable" | "invalidFrontmatter" | "invalidJson" | "brokenImport" | "connectorsUnavailable";
 
+export type ProfileInfo = { 
+/**
+ * The config folder; `CLAUDE_CONFIG_DIR` unless it is the default.
+ */
+path: string, 
+/**
+ * `Default`, `Work`.
+ */
+name: string, 
+/**
+ * `~/.claude-work`.
+ */
+displayPath: string, isDefault: boolean, };
+
+/**
+ * A project folder as pickers show it.
+ */
+export type ProjectInfo = { path: string, 
+/**
+ * The folder name.
+ */
+name: string, 
+/**
+ * `~/work/northwind-notes`.
+ */
+displayPath: string, };
+
 /**
  * Every item found, in source order, and the problems met.
  */
@@ -179,12 +279,33 @@ export type Settings = { appearance: Appearance,
 /**
  * The owner's key for a command id, overriding its default; `null` leaves the command without one.
  */
-shortcuts: { [key in string]: string | null }, };
+shortcuts: { [key in string]: string | null }, 
+/**
+ * Claude Code's system prompt and built-in tools, in tokens (an estimate the owner can change).
+ */
+coreTokens: number, };
 
 /**
  * Where an item comes from.
  */
 export type Source = { "kind": "managed" } | { "kind": "synced" } | { "kind": "user" } | { "kind": "project" } | { "kind": "projectLocal" } | { "kind": "memory" } | { "kind": "plugin", id: string, } | { "kind": "connectors" };
+
+/**
+ * Always estimates: the page marks them with ≈.
+ */
+export type Totals = { 
+/**
+ * What a new session starts with, the core share included.
+ */
+everySession: number, whenUsed: number, core: number, 
+/**
+ * `every_session` as the app shows it: `≈ 18k`.
+ */
+label: string, 
+/**
+ * Every category in list order, the core first; categories at 0 stay.
+ */
+categories: Array<CategoryTotal>, windows: Array<WindowShare>, };
 
 export type TypeInfo = { type: ItemType, 
 /**
@@ -195,3 +316,20 @@ id: string, label: string, plural: string,
  * Other names the command line accepts.
  */
 aliases: Array<string>, };
+
+/**
+ * The every-session total as a share of one context window.
+ */
+export type WindowShare = { window: number, 
+/**
+ * `200k`, `1M`.
+ */
+label: string, 
+/**
+ * 0 to 1 (more when the total doesn't fit).
+ */
+share: number, 
+/**
+ * `9%`, `<1%`.
+ */
+percent: string, };

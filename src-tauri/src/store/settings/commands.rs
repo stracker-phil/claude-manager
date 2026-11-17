@@ -73,3 +73,10 @@ pub fn reset_shortcut(
     );
     Ok(())
 }
+
+/// Claude Code's own share of every session, in tokens.
+#[tauri::command]
+pub fn set_core_tokens(app: AppHandle, state: State<'_, AppState>, tokens: u32) -> AppResult<()> {
+    announce(&app, state.settings.set_core_tokens(tokens)?);
+    Ok(())
+}

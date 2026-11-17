@@ -1,5 +1,5 @@
-//! The app's settings: the appearance in `settings.json` and the owner's shortcut keys in `keybindings.json`,
-//! both through `JsonStore` and read as one `Settings` by every window.
+//! The app's settings: the appearance and Claude Code's core share in `settings.json` and the owner's shortcut
+//! keys in `keybindings.json`, both through `JsonStore` and read as one `Settings` by every window.
 
 pub mod commands;
 mod keybindings;
@@ -7,7 +7,7 @@ mod keybindings;
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use ts_rs::TS;
 
 use self::keybindings::Keybindings;
@@ -31,21 +31,66 @@ pub enum Appearance {
 
 pub type Shortcuts = BTreeMap<String, Option<String>>;
 
-#[derive(Serialize, Deserialize, TS, Debug, Clone, PartialEq, Eq, Default)]
+/// Claude Code's system prompt and built-in tools, in tokens, when the owner hasn't set another estimate.
+pub const DEFAULT_CORE_TOKENS: u32 = 16_000;
+/// Above this the share would be no estimate of Claude Code's core but a mistake.
+pub const MAX_CORE_TOKENS: u32 = 200_000;
+
+#[derive(Serialize, Deserialize, TS, Debug, Clone, PartialEq, Eq)]
 #[ts(export, export_to = "src/api/types.gen.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
     pub appearance: Appearance,
     /// The owner's key for a command id, overriding its default; `null` leaves the command without one.
     pub shortcuts: Shortcuts,
+    /// Claude Code's system prompt and built-in tools, in tokens (an estimate the owner can change).
+    pub core_tokens: u32,
 }
 
-/// `settings.json`; a field of the wrong shape loads as its default (ADR 0013).
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            appearance: Appearance::default(),
+            shortcuts: Shortcuts::default(),
+            core_tokens: DEFAULT_CORE_TOKENS,
+        }
+    }
+}
+
+/// `settings.json`; a field of the wrong shape loads as its default (ADR 0013), a core share above the maximum
+/// as the maximum.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", default)]
 struct SettingsFile {
     #[serde(deserialize_with = "lenient")]
     appearance: Appearance,
+    /// Claude Code's own share of every session; counted in the environment's every-session total.
+    #[serde(deserialize_with = "lenient_core_tokens")]
+    core_tokens: u32,
+}
+
+impl Default for SettingsFile {
+    fn default() -> Self {
+        Self {
+            appearance: Appearance::default(),
+            core_tokens: DEFAULT_CORE_TOKENS,
+        }
+    }
+}
+
+impl SettingsFile {
+    fn repaired(self) -> Self {
+        Self {
+            core_tokens: self.core_tokens.min(MAX_CORE_TOKENS),
+            ..self
+        }
+    }
+}
+
+/// Like `lenient`, but a core share of the wrong shape falls back to `DEFAULT_CORE_TOKENS`, not 0.
+fn lenient_core_tokens<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u32, D::Error> {
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(u32::deserialize(value).unwrap_or(DEFAULT_CORE_TOKENS))
 }
 
 /// The settings every window reads; each edit is saved before it takes effect and returns whether anything
@@ -69,15 +114,17 @@ impl SettingsStore {
     /// The settings saved in `dir`; missing files load the defaults.
     pub fn open(dir: &Path) -> Self {
         Self {
-            settings: JsonStore::open(dir.join(SETTINGS_FILE)),
+            settings: JsonStore::open_with(dir.join(SETTINGS_FILE), SettingsFile::repaired),
             keybindings: JsonStore::open(dir.join(KEYBINDINGS_FILE)),
         }
     }
 
     pub fn get(&self) -> Settings {
+        let (appearance, core_tokens) = self.settings.read(|s| (s.appearance, s.core_tokens));
         Settings {
-            appearance: self.settings.read(|s| s.appearance),
+            appearance,
             shortcuts: self.keybindings.read(|k| k.0.clone()),
+            core_tokens,
         }
     }
 
@@ -99,6 +146,21 @@ impl SettingsStore {
         changed.unwrap_or_else(|e| {
             log::error!("Couldn't save the appearance: {e}");
             false
+        })
+    }
+
+    /// Whether it changed; more than `MAX_CORE_TOKENS` is a `coreTokens` field error.
+    pub fn set_core_tokens(&self, tokens: u32) -> AppResult<bool> {
+        if tokens > MAX_CORE_TOKENS {
+            return Err(AppError::InvalidField {
+                field: "coreTokens".into(),
+                message: format!("At most {MAX_CORE_TOKENS} tokens"),
+            });
+        }
+        self.settings.update(|s| {
+            let changed = s.core_tokens != tokens;
+            s.core_tokens = tokens;
+            changed
         })
     }
 
@@ -197,8 +259,36 @@ mod tests {
             serde_json::json!({
                 "appearance": "light",
                 "shortcuts": { "app:logs": null, "app:quit": "Mod+Q" },
+                "coreTokens": 16000,
             })
         );
+    }
+
+    #[test]
+    fn a_new_store_estimates_claude_codes_core_at_the_default() {
+        assert_eq!(SettingsStore::default().get().core_tokens, 16_000);
+    }
+
+    #[test]
+    fn setting_the_core_tokens_reports_whether_it_changed() {
+        let store = SettingsStore::default();
+
+        assert_eq!(store.set_core_tokens(12_000), Ok(true));
+        assert_eq!(store.set_core_tokens(12_000), Ok(false));
+        assert_eq!(store.get().core_tokens, 12_000);
+        assert_eq!(store.set_core_tokens(0), Ok(true));
+        assert_eq!(store.get().core_tokens, 0);
+    }
+
+    #[test]
+    fn the_core_tokens_accept_the_maximum_and_refuse_more() {
+        let store = SettingsStore::default();
+
+        assert_eq!(store.set_core_tokens(MAX_CORE_TOKENS), Ok(true));
+
+        let err = store.set_core_tokens(MAX_CORE_TOKENS + 1).unwrap_err();
+        assert_eq!(err.field().map(|f| f.path), Some("coreTokens"));
+        assert_eq!(store.get().core_tokens, MAX_CORE_TOKENS);
     }
 
     #[test]
@@ -397,8 +487,66 @@ mod tests {
             let keybindings: serde_json::Value =
                 serde_json::from_slice(&fs::read(dir.path().join("keybindings.json")).unwrap())
                     .unwrap();
-            assert_eq!(settings, serde_json::json!({ "appearance": "light" }));
+            assert_eq!(
+                settings,
+                serde_json::json!({ "appearance": "light", "coreTokens": 16000 })
+            );
             assert_eq!(keybindings, serde_json::json!({ "app:quit": "Mod+Q" }));
+        }
+
+        #[test]
+        fn the_core_tokens_survive_a_reopen() {
+            let dir = temp_config_dir();
+            SettingsStore::open(dir.path())
+                .set_core_tokens(9_500)
+                .unwrap();
+
+            assert_eq!(SettingsStore::open(dir.path()).get().core_tokens, 9_500);
+        }
+
+        #[test]
+        fn core_tokens_of_the_wrong_shape_load_as_the_default() {
+            for text in ["\"lots\"", "-5", "1.5", "null", "[1]"] {
+                let dir = temp_config_dir();
+                fs::write(
+                    dir.path().join("settings.json"),
+                    format!(r#"{{"appearance":"dark","coreTokens":{text}}}"#),
+                )
+                .unwrap();
+
+                let settings = SettingsStore::open(dir.path()).get();
+
+                assert_eq!(settings.core_tokens, 16_000, "{text}");
+                assert_eq!(settings.appearance, Appearance::Dark, "{text}");
+                assert!(corrupt_files(dir.path()).is_empty(), "{text}");
+            }
+        }
+
+        #[test]
+        fn core_tokens_above_the_maximum_load_as_the_maximum() {
+            let dir = temp_config_dir();
+            fs::write(
+                dir.path().join("settings.json"),
+                r#"{"coreTokens":5000000}"#,
+            )
+            .unwrap();
+
+            assert_eq!(
+                SettingsStore::open(dir.path()).get().core_tokens,
+                MAX_CORE_TOKENS
+            );
+        }
+
+        #[test]
+        fn a_settings_file_without_core_tokens_loads_the_default() {
+            let dir = temp_config_dir();
+            fs::write(
+                dir.path().join("settings.json"),
+                r#"{"appearance":"light"}"#,
+            )
+            .unwrap();
+
+            assert_eq!(SettingsStore::open(dir.path()).get().core_tokens, 16_000);
         }
 
         #[test]

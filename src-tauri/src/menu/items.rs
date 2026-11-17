@@ -34,6 +34,8 @@ pub const TOGGLE_SIDEBAR: Item = item(
     "page:view.toggleSidebar",
     "CmdOrCtrl+Ctrl+S",
 );
+pub const OPEN_PROJECT: Item = item("Open Project…", "project:open", "CmdOrCtrl+O");
+pub const RELOAD: Item = item("Reload", "environment:reload", "CmdOrCtrl+R");
 pub const PALETTE: Item = item("Command Palette…", "page:palette.open", "CmdOrCtrl+K");
 pub const HELP: &[Item] = &[
     plain("Open Log Folder", "app:logs"),
@@ -45,9 +47,9 @@ pub type MenuDef = (&'static str, &'static [&'static [Item]]);
 
 /// macOS's standard items (About, Services, Hide, …) go around these: Settings above Services, Quit below Hide.
 pub const APP_MENU: MenuDef = (crate::APP_NAME, &[&[SETTINGS], &[QUIT]]);
-pub const FILE_MENU: MenuDef = ("File", &[&[CLOSE]]);
+pub const FILE_MENU: MenuDef = ("File", &[&[OPEN_PROJECT], &[CLOSE]]);
 /// Above macOS's Enter Full Screen.
-pub const VIEW_MENU: MenuDef = ("View", &[&[TOGGLE_SIDEBAR], &[PALETTE]]);
+pub const VIEW_MENU: MenuDef = ("View", &[&[TOGGLE_SIDEBAR], &[RELOAD], &[PALETTE]]);
 pub const HELP_MENU: MenuDef = ("Help", &[HELP]);
 pub const EDIT_TITLE: &str = "Edit";
 pub const WINDOW_TITLE: &str = "Window";
@@ -214,8 +216,10 @@ mod tests {
             [
                 (crate::APP_NAME, "app:settings"),
                 (crate::APP_NAME, "app:quit"),
+                ("File", "project:open"),
                 ("File", "window:close"),
                 ("View", "page:view.toggleSidebar"),
+                ("View", "environment:reload"),
                 ("View", "page:palette.open"),
                 ("Help", "app:logs"),
                 ("Help", "app:data"),

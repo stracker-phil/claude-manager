@@ -75,6 +75,11 @@ impl ClaudePaths {
         &self.home
     }
 
+    /// The root of a made-up world (the demo world in debug builds); `None` for the real places.
+    pub fn world_root(&self) -> Option<&Path> {
+        self.ceiling.as_deref()
+    }
+
     /// `~/.claude`, the profile Claude Code uses without `CLAUDE_CONFIG_DIR`.
     pub fn default_profile(&self) -> Profile {
         Profile::new(&self.home, self.home.join(".claude"))

@@ -1,12 +1,16 @@
 import { useEffect } from "react";
 import { useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { api, type EventName } from "../api";
+import { ENVIRONMENT_KEY, PROFILES_KEY, RECENT_PROJECTS_KEY } from "./useEnvironment";
 import { MENU_COMMANDS_KEY } from "./useMenuCommands";
 import { MENU_SHORTCUTS_KEY } from "./useMenuShortcuts";
 import { SETTINGS_KEY } from "./useSettings";
 
 /** Which reads each Rust event makes stale (ADR 0014). */
-const INVALIDATES: [EventName, readonly QueryKey[]][] = [["settings_changed", [SETTINGS_KEY, MENU_SHORTCUTS_KEY, MENU_COMMANDS_KEY]]];
+const INVALIDATES: [EventName, readonly QueryKey[]][] = [
+  ["settings_changed", [SETTINGS_KEY, MENU_SHORTCUTS_KEY, MENU_COMMANDS_KEY, ENVIRONMENT_KEY]],
+  ["environment_changed", [ENVIRONMENT_KEY, PROFILES_KEY, RECENT_PROJECTS_KEY]],
+];
 
 /** Refetches the queries a Rust event makes stale, while mounted; every window mounts it once. */
 export function useEvents() {

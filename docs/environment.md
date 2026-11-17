@@ -1,0 +1,113 @@
+# Environment and cost
+
+`src-tauri/src/environment/` turns a [scan](scan.md) into the open environment: which items load, what each
+costs, what a new session costs, and which profile and project are open. `src-tauri/src/cost/` is the estimator.
+Both cores are pure; files are read at the edges (`session.rs`, `profiles.rs`, `watcher.rs`).
+
+## Resolving (`environment/mod.rs`, `rules.rs`)
+
+`resolve(&Scan, &ResolveContext) -> Environment`. `ResolveContext` carries the profile and project as the page
+shows them, the core share from Settings and what the profile's `.claude.json` keeps for the project.
+
+- **Settings precedence** (`rules::setting_text`): settings files of User < Project < Project (Only You) <
+  Managed; the last that sets a non-blank value wins. `model` and `outputStyle` come from here.
+- **MCP approval**: servers of the project's `.mcp.json` load only when approved: named in
+  `enabledMcpjsonServers` of any settings file or of `.claude.json` → `projects.<path>`, or all of them with
+  `enableAllProjectMcpServers: true`. Others are `NeedsApproval`. (Servers turned down with
+  `disabledMcpjsonServers` never reach the environment; the scan leaves them out.)
+- **Output style**: only the style the `outputStyle` setting names (its slug or name, ignoring case) loads; the
+  others are `InactiveStyle`. Without the setting Claude Code uses its built-in default and no style item loads.
+- **Shadowing** (`rules::shadow`): among items that would load, same-named items (slug, ignoring case) compete
+  by source; the loser is `Shadowed` with `shadowed_by` = the winner's id. Plugin items are named `plugin:item`
+  and never collide; CLAUDE.md files, rules, hooks and settings load side by side.
+
+| Competing | Winner first |
+|---|---|
+| Skills and commands (one name space; a skill beats a command of the same source) | Managed, User, Project, Synced |
+| Agents, output styles | Managed, Project, User |
+| MCP servers | Managed, Project (Only You), Project, User |
+
+`EnvItem` is an item as rows need it (no body, no imports): identity, source with its label, name, slug, path,
+description, rule globs, `readOnly`, `notice`, `origin`, `modified`, `cost`, `state` (`active`, `shadowed`,
+`needsApproval`, `inactiveStyle`) and `shadowedBy`.
+
+## Cost (`cost/`)
+
+`estimate(text, ContentKind)`: characters ÷ characters per token, 3.6 for prose (Markdown, descriptions) and 3.0
+for structured text (JSON, command lines); blank text is 0, anything else at least 1. `item_cost(item,
+&CostContext)` is what an item costs when it loads:
+
+| Type | Every session | When used |
+|---|---|---|
+| CLAUDE.md | its text with every loaded import | a project subfolder's CLAUDE.md, instead |
+| Rule | without `paths`: text with imports | with `paths`, instead |
+| Memory note | the index (`MEMORY.md`): its first `MEMORY_INDEX_LINES` lines with imports | the other notes |
+| Skill | `- name: description`, unless `disable-model-invocation` | the body |
+| Command | `- /name: description`, only with a frontmatter description and without `disable-model-invocation` | the body |
+| Agent | `- name: description` | the prompt (body) |
+| Output style | its body (counted only while it is the active style) | – |
+| MCP server | `name: target` (the tool names Claude Code lists; tool definitions are only known once it runs) | – |
+| Hook, settings file | – | – |
+
+`totals(loaded, core) -> Totals`: the every-session sum with the core share, the when-used sum, every
+`Category` in list order (Claude Code core, Context files, Memory, Skills, Agents, Output style, MCP; categories
+at 0 stay), and the share of each `CONTEXT_WINDOWS` (200k, 1M). Only `Active` items count. Rust formats the
+numbers: `format_tokens` (`≈ 9.9k`, `≈ 18k`), `compact` (`200k`, `1M`), window percentages (`9%`, `<1%`). The core share
+is `coreTokens` in `settings.json` (default `DEFAULT_CORE_TOKENS`, 16 000; at most `MAX_CORE_TOKENS`;
+`set_core_tokens`).
+
+## Profiles and projects (`profiles.rs`, `selection.rs`)
+
+- `profiles::discover`: the Default profile (`~/.claude`, even before it exists), then sibling folders
+  `~/.claude-<name>` / `~/.claude_<name>` holding `settings.json`, `CLAUDE.md`, `projects` or `plugins`, by
+  name, then the profiles in `recents.json` that still exist. `ProfileInfo`: path, name (`Default`, `Work`),
+  `~`-path, `isDefault`.
+- `Selection` (profile folder + optional project) is restored on start from `environment.json`
+  (`store::open_environment`); before the first choice it is the Default profile with the most recent project.
+  A profile folder that is gone falls back to the Default profile, keeping the project; a project folder that
+  is gone leaves no project.
+- Opening another environment (`select_project`, `select_profile`, Open Project… ⌘O; `lifecycle::open`) saves
+  `environment.json`,
+  puts the project (and a non-default profile) first in `recents.json`, re-arms the watcher, sets the writer's
+  `WritePolicy` for every known profile and emits `environment_changed` (`selection`).
+
+## The open environment (`session.rs`)
+
+`EnvironmentState` (in `AppState`) holds the selection, the last scan of it and the text of `claude mcp list`.
+`get_environment` runs on a blocking thread: it scans when no scan is kept (a scan that started before an
+invalidation isn't kept), then resolves with the current core share. File changes drop the scan but keep the
+`claude mcp list` text (it can take seconds); Reload (⌘R, `environment:reload`, `reload_environment`) drops
+both and emits `environment_changed` (`reload`).
+
+## The watcher (`watcher.rs`)
+
+`EnvWatch` watches the profile, project and managed folders recursively (FSEvents through `notify`) and, after
+`DEBOUNCE` (300 ms) of quiet, drops the scan and emits `environment_changed` (`files`). `WatchPlan::is_relevant`
+keeps it from firing on Claude Code's busy files: in the profile only `CLAUDE.md`, `settings.json`, the item
+folders, `plugins/`, `remote-settings.json`, `policy-limits.json` and the project's memory folder; in the
+project `.claude/`, `.mcp.json` and CLAUDE.md files outside hidden, dependency and build folders
+(`scan::SKIPPED_FOLDERS`); everything in the managed folder. Not watched: `.claude.json` (Claude Code rewrites it
+all the time), parent folders' CLAUDE.md files and plugins installed outside the profile; Reload picks them up.
+
+## Commands
+
+`commands.rs` holds thin wrappers; `lifecycle.rs` does the work (`start` at launch, `open`, `reload`) and
+emits `environment_changed` (`EnvironmentChange`).
+
+| Tauri command | Does |
+|---|---|
+| `get_environment` | The open `Environment` |
+| `select_project(path \| null)` | Opens a project in the open profile, or closes it; `not_found` for a missing folder |
+| `select_profile(path)` | Opens a profile, keeping the project |
+| `list_profiles` | Every profile |
+| `recent_projects` | Recent projects that still exist |
+| `reload_environment` | Scans again |
+
+Bus commands: `project:open` (Open Project…, ⌘O in File; the folder panel starts in the demo world's projects in
+debug builds) and `environment:reload` (Reload, ⌘R in View).
+
+## The page
+
+`src/queries/useEnvironment.ts`: `useEnvironment`, `useProfiles`, `useRecentProjects`. `useEvents.ts` makes all
+three stale on `environment_changed` and the environment on `settings_changed`. The status bar shows the
+every-session total (`shell/EnvironmentTotal.tsx`, the window shares and the model in its tooltip).

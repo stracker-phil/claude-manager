@@ -25,6 +25,7 @@ use crate::connectors::McpList;
 
 pub use item::{Field, Import, ImportState, Item, ItemType, Problem, ProblemKind, Source};
 pub use sources::memory::MEMORY_INDEX_LINES;
+pub use sources::project::SKIPPED_FOLDERS;
 pub use types::{TYPES, TypeInfo, type_info, type_named};
 
 /// What to scan: a profile, optionally in a project.

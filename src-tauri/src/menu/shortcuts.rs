@@ -82,8 +82,10 @@ mod tests {
     const ALL: &[&str] = &[
         "app:settings",
         "app:quit",
+        "project:open",
         "window:close",
         "page:view.toggleSidebar",
+        "environment:reload",
         "page:palette.open",
         "app:logs",
         "app:data",
@@ -119,8 +121,10 @@ mod tests {
             [
                 "app:settings",
                 "app:quit",
+                "project:open",
                 "window:close",
                 "page:view.toggleSidebar",
+                "environment:reload",
                 "page:palette.open",
                 "app:logs",
                 "app:data",
@@ -162,8 +166,10 @@ mod tests {
         for (command, key) in [
             ("app:settings", Some("Mod+,")),
             ("app:quit", Some("Mod+Q")),
+            ("project:open", Some("Mod+O")),
             ("window:close", Some("Mod+W")),
             ("page:view.toggleSidebar", Some("Mod+Ctrl+S")),
+            ("environment:reload", Some("Mod+R")),
             ("page:palette.open", Some("Mod+K")),
             ("app:logs", None),
             ("app:data", None),

@@ -5,17 +5,20 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
-import { api, type MenuShortcut } from "../api";
+import { api, type EventName, type EventPayloads, type MenuShortcut } from "../api";
 import { DEFAULT_SETTINGS, DEFAULT_STATUS, type createApiMock } from "../test/apiMock";
+import { DEMO_PROFILE, DEMO_PROJECT, environment } from "../test/environment";
 import { createQueryClient } from "./queryClient";
 import { useAppStatus } from "./useAppStatus";
+import { useEnvironment, useProfiles, useRecentProjects } from "./useEnvironment";
 import { useEvents } from "./useEvents";
 import { useMenuCommands } from "./useMenuCommands";
 import { useMenuShortcuts } from "./useMenuShortcuts";
 import { useSettings } from "./useSettings";
 
 const mocked = vi.mocked(api, true);
-const emit = (event: "settings_changed" | "launch") => act(async () => (api as ReturnType<typeof createApiMock>).emit(event, null));
+const emit = <E extends EventName>(event: E, payload: EventPayloads[E] = null as EventPayloads[E]) =>
+  act(async () => (api as ReturnType<typeof createApiMock>).emit(event, payload));
 
 const menuItem = (key: string): MenuShortcut => ({ menu: "File", label: "Quit", command: "app:quit", defaultKey: "Mod+Q", key });
 
@@ -32,6 +35,9 @@ function renderReads() {
         shortcuts: useMenuShortcuts().data,
         commands: useMenuCommands().data,
         status: useAppStatus().data,
+        environment: useEnvironment().data,
+        profiles: useProfiles().data,
+        recent: useRecentProjects().data,
       };
     },
     { wrapper },
@@ -42,6 +48,9 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocked.getSettings.mockResolvedValue(DEFAULT_SETTINGS);
   mocked.menuShortcuts.mockResolvedValue([menuItem("Mod+Q")]);
+  mocked.getEnvironment.mockResolvedValue(environment());
+  mocked.listProfiles.mockResolvedValue([]);
+  mocked.recentProjects.mockResolvedValue([]);
   mocked.menuCommands.mockResolvedValue([{ menu: "File", label: "Quit", command: "app:quit", key: "Mod+Q" }]);
 });
 
@@ -74,6 +83,44 @@ describe("useEvents", () => {
     await emit("settings_changed");
 
     await waitFor(() => expect(result.current.commands?.[0].key).toBe("Mod+J"));
+  });
+
+  it("reads the environment again on settings_changed", async () => {
+    const { result } = renderReads();
+    await waitFor(() => expect(result.current.environment?.totals.label).toBe("≈ 18.4k"));
+    mocked.getEnvironment.mockResolvedValue(environment({ totals: { ...environment().totals, label: "≈ 20.0k" } }));
+
+    await emit("settings_changed");
+
+    await waitFor(() => expect(result.current.environment?.totals.label).toBe("≈ 20.0k"));
+  });
+
+  it("reads the environment, profiles and recent projects again on environment_changed", async () => {
+    const { result } = renderReads();
+    await waitFor(() => expect(result.current.environment?.project?.name).toBe("northwind-notes"));
+    await waitFor(() => expect(result.current.profiles).toEqual([]));
+    await waitFor(() => expect(result.current.recent).toEqual([]));
+    mocked.getEnvironment.mockResolvedValue(environment({ project: null }));
+    mocked.listProfiles.mockResolvedValue([DEMO_PROFILE]);
+    mocked.recentProjects.mockResolvedValue([DEMO_PROJECT]);
+
+    await emit("environment_changed", "selection");
+
+    await waitFor(() => expect(result.current.environment?.project).toBeNull());
+    await waitFor(() => expect(result.current.profiles).toEqual([DEMO_PROFILE]));
+    await waitFor(() => expect(result.current.recent).toEqual([DEMO_PROJECT]));
+  });
+
+  it("leaves the settings alone on environment_changed", async () => {
+    const { result } = renderReads();
+    await waitFor(() => expect(result.current.settings?.appearance).toBe("system"));
+    await waitFor(() => expect(result.current.environment).toBeDefined());
+    mocked.getSettings.mockResolvedValue({ ...DEFAULT_SETTINGS, appearance: "dark" });
+
+    await emit("environment_changed", "files");
+    await waitFor(() => expect(result.current.environment).toBeDefined());
+
+    expect(result.current.settings?.appearance).toBe("system");
   });
 
   it("leaves the reads alone on an event that makes none stale", async () => {

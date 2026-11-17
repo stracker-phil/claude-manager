@@ -2,6 +2,7 @@
 
 use tauri::ipc::Invoke;
 
+use crate::environment::commands as environment;
 use crate::store::settings::commands as settings;
 use crate::{bus, commands, menu, status};
 
@@ -20,5 +21,12 @@ pub fn handlers() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         settings::set_shortcut,
         settings::reassign_shortcut,
         settings::reset_shortcut,
+        settings::set_core_tokens,
+        environment::get_environment,
+        environment::select_project,
+        environment::select_profile,
+        environment::list_profiles,
+        environment::recent_projects,
+        environment::reload_environment,
     ]
 }

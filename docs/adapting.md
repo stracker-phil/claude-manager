@@ -37,6 +37,8 @@ None: the app has no network code; unit tests check `Cargo.toml` and the depende
 - Dev scripts use zsh, Swift (`CGWindowList`) and `screencapture`.
 - Claude Code's locations: `~/.claude` (or `CLAUDE_CONFIG_DIR`), managed settings under
   `/Library/Application Support/ClaudeCode/`, `~/.claude.json`; one module (`claude_paths`).
+- The file watcher relies on FSEvents (`notify`, `environment/watcher.rs`); Open Project… uses the native folder
+  panel (`tauri-plugin-dialog`).
 - Launch Claude Code: a temporary `.command` script opened in the chosen terminal app (Terminal, iTerm,
   Ghostty, Warp) with `open -a`.
 - `NSDateFormatter` for dates (`locale` module).

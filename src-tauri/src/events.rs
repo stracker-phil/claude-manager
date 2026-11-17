@@ -10,3 +10,6 @@ pub const PAGE_COMMAND_EVENT: &str = "page_command";
 pub const OPEN_SETTINGS_EVENT: &str = "open_settings";
 /// No payload; the settings changed (`["settings"]`, the menu's keys).
 pub const SETTINGS_CHANGED_EVENT: &str = "settings_changed";
+/// What changed (`environment::lifecycle::EnvironmentChange`): `selection` (another profile or project), `files`
+/// (Claude Code's files changed outside the app) or `reload`.
+pub const ENVIRONMENT_CHANGED_EVENT: &str = "environment_changed";

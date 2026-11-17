@@ -3,7 +3,7 @@
 use tauri::AppHandle;
 
 use super::{Command, CommandBus};
-use crate::{folders, window};
+use crate::{environment, folders, window};
 
 type Bus = CommandBus<AppHandle>;
 
@@ -49,6 +49,7 @@ pub fn register(bus: &mut Bus) {
             .run(|app| async move { folders::open_data_folder(&app) }),
     );
     bus.add(Command::new("app:quit", "Quit Claude Manager").run_now(|app: &AppHandle| app.exit(0)));
+    environment::commands::register(bus);
 }
 
 #[cfg(test)]
@@ -71,12 +72,26 @@ mod tests {
             ("app:logs", "Open Log Folder", false),
             ("app:data", "Show Data Folder", false),
             ("window:close", "Close Window", true),
+            ("project:open", "Open Project…", false),
+            ("environment:reload", "Reload", false),
         ] {
             let info = bus
                 .info(id)
                 .unwrap_or_else(|| panic!("{id} is not registered"));
             assert_eq!(info.title, title, "{id}");
             assert_eq!(info.hidden, hidden, "{id}");
+        }
+    }
+
+    #[test]
+    fn the_environment_commands_explain_what_they_do() {
+        let bus = registered();
+
+        for (id, help) in [
+            ("project:open", "Choose a project folder to open"),
+            ("environment:reload", "Scan Claude Code's files again"),
+        ] {
+            assert_eq!(bus.info(id).unwrap().help, help, "{id}");
         }
     }
 

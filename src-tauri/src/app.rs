@@ -10,7 +10,7 @@ use crate::cli::LogLevel;
 use crate::handlers::handlers;
 use crate::ipc::IpcMessage;
 use crate::state::AppState;
-use crate::{bus, ipc, menu, remote, window};
+use crate::{bus, environment, ipc, menu, remote, window};
 
 const MAX_LOG_BYTES: u128 = 5 * 1024 * 1024;
 
@@ -29,6 +29,7 @@ pub fn start(
         .plugin(tauri_plugin_opener::init())
         .plugin(window::navigation::guard())
         .plugin(tauri_plugin_deep_link::init())
+        .plugin(tauri_plugin_dialog::init())
         .on_menu_event(|app, event| menu::clicked(app, event.id().as_ref()))
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event
@@ -42,6 +43,7 @@ pub fn start(
             log::set_max_level(log_level.into());
             log::info!("Claude Manager {} started", env!("CARGO_PKG_VERSION"));
             menu::install(app.handle())?;
+            environment::lifecycle::start(app.handle());
             app.state::<AppState>().launches.push(initial);
             #[cfg(debug_assertions)]
             apply_dev_frame(app);

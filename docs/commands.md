@@ -20,6 +20,8 @@ unknown (`not_found`) and disabled (`invalid`) ids. The app is the host (`bus::a
 | `window:close` | Hides the window in front (hidden) |
 | `app:logs`, `app:data` | Open Log Folder, Show Data Folder |
 | `app:quit` | Quits |
+| `project:open` | Open Project…: the folder panel, then opens the chosen project ([environment.md](environment.md)) |
+| `environment:reload` | Reload: scans the open environment again |
 
 The page runs a bus command with `api.runCommand(id)` (`run_command`); menu clicks spawn it (`menu::clicked`).
 
@@ -57,7 +59,7 @@ The window (`window/settings.rs`, label `settings`) is built on first use, hidde
 through `?page=` or the `open_settings` event. Pages register in `src/registry/settingsPages.ts` with their
 `rows` (id = the row's `anchor`); the search ranks pages and rows, a row hit opens its page scrolled to the row
 with a wash. Changes go to Rust at once (`set_appearance`, `set_shortcut`, `reassign_shortcut`,
-`reset_shortcut`), which emits `settings_changed`; `queries/useEvents.ts` makes the reads stale. Settings are held
+`reset_shortcut`, `set_core_tokens`), which emits `settings_changed`; `queries/useEvents.ts` makes the reads stale. Settings are held
 in memory (`store::settings::SettingsStore`) until `JsonStore` backs them.
 
 To add a page: a component with its `ROWS`, registered in `src/settings/pages.ts`; every row's `anchor` matches

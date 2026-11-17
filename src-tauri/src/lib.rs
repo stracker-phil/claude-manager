@@ -7,9 +7,11 @@ pub mod claude_paths;
 pub mod cli;
 mod commands;
 pub mod connectors;
+pub mod cost;
 #[cfg(debug_assertions)]
 mod dev;
 pub mod edits;
+pub mod environment;
 pub mod error;
 pub mod events;
 mod folders;

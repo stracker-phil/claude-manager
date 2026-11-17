@@ -1,7 +1,8 @@
+import type { ReactNode } from "react";
 import { useStore } from "../state/store";
 
-/** The main window's frame; every empty strip drags the window. */
-export function Shell() {
+/** The main window's frame; every empty strip drags the window. `status` fills the status bar. */
+export function Shell({ status }: { status?: ReactNode }) {
   const sidebarHidden = useStore((s) => s.sidebarHidden);
   return (
     <div className={`shell${sidebarHidden ? " shell--sidebar-hidden" : ""}`}>
@@ -27,7 +28,9 @@ export function Shell() {
             </div>
           </section>
         </main>
-        <footer className="status-bar" aria-label="Status" data-tauri-drag-region />
+        <footer className="status-bar" aria-label="Status" data-tauri-drag-region>
+          {status}
+        </footer>
       </div>
     </div>
   );

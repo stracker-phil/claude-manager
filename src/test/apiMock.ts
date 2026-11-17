@@ -1,10 +1,11 @@
 import { vi } from "vitest";
 import type { Api, AppStatus, EventName, EventPayloads, Settings } from "../api";
+import { environment } from "./environment";
 
 type Handler = (payload: unknown) => void;
 
 /** The settings a fresh install starts with. */
-export const DEFAULT_SETTINGS: Settings = { appearance: "system", shortcuts: {} };
+export const DEFAULT_SETTINGS: Settings = { appearance: "system", shortcuts: {}, coreTokens: 16000 };
 
 /** The status of an installed release build. */
 export const DEFAULT_STATUS: AppStatus = {
@@ -34,6 +35,13 @@ export function createApiMock(): Api & { emit: <E extends EventName>(event: E, p
     setShortcut: vi.fn().mockResolvedValue(undefined),
     reassignShortcut: vi.fn().mockResolvedValue(undefined),
     resetShortcut: vi.fn().mockResolvedValue(undefined),
+    setCoreTokens: vi.fn().mockResolvedValue(undefined),
+    getEnvironment: vi.fn().mockResolvedValue(environment()),
+    selectProject: vi.fn().mockResolvedValue(undefined),
+    selectProfile: vi.fn().mockResolvedValue(undefined),
+    listProfiles: vi.fn().mockResolvedValue([]),
+    recentProjects: vi.fn().mockResolvedValue([]),
+    reloadEnvironment: vi.fn().mockResolvedValue(undefined),
     on: vi.fn(async (event: string, handler: Handler) => {
       const handlers = byEvent.get(event) ?? new Set<Handler>();
       handlers.add(handler);

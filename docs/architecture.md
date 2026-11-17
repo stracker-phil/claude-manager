@@ -41,9 +41,9 @@ These rules hold everywhere in the code. Keep them when you change things.
   only Quit ends the app.
 - Launch requests are queued in Rust and pulled by the page (`take_launch_events`).
 - `claude-manager://` links arrive through `tauri-plugin-deep-link` and run an allowlist of commands.
-- The file watcher (FSEvents) watches the folders of the open environment, is supervised and restarted, and
-  emits `environment_changed` with the changed scope; scans run on blocking threads and report progress to the
-  status bar.
+- The file watcher (FSEvents) watches the folders of the open environment, is re-armed on every switch, and
+  emits `environment_changed` with what changed (`selection`, `files`, `reload`); scans run on blocking threads
+  ([environment.md](environment.md)).
 
 ## Data
 
@@ -52,7 +52,7 @@ These rules hold everywhere in the code. Keep them when you change things.
   builds they all point into the demo world.
 - **App data:** JSON files in the config dir through `JsonStore` (atomic, 0600 in a 0700 dir, defaults for
   missing files, unparsable files moved aside): `settings.json`, `keybindings.json`, `recents.json`, `ui.json`,
-  `cost-cache.json`, and `history/` with the before-content of each applied plan.
+  `environment.json`, and `history/` with the before-content of each applied plan.
 - **Writes:** `edits::plan` builds a plan held by id; applying it checks the planned-against hashes and writes
   through `edits::writer::FileWriter` (per-file serialization, temp + rename, `conflict` on change, `read_only`
   for managed and plugin files), then emits `environment_changed`. Details: [data.md](data.md).
@@ -79,11 +79,17 @@ One line per module, added with the code.
 - `commands.rs` + `handlers.rs`: core Tauri commands and the list of every command.
 - `store/`: private dirs, `JsonFile` and `JsonStore` with repair (`lenient.rs`); `store/settings/` the settings
   (`settings.json`, `keybindings.json`) and their Tauri commands, which announce `settings_changed`;
-  `recents.rs`, `ui.rs` ([data.md](data.md)).
+  `recents.rs`, `ui.rs`, `open_environment.rs` ([data.md](data.md)).
 - `claude_paths/`: every Claude Code location (profiles, managed settings, project files, memory, plugins,
   synced items, item folders); the demo world in debug builds.
 - `scan/`: the item model and type table, frontmatter with the bundled schema, imports, one scanner per source
   in `scan/sources/` ([scan.md](scan.md)).
+- `environment/`: resolving a scan (`rules.rs`: settings precedence, MCP approval, output style, shadowing),
+  `EnvItem`, profile discovery, the selection, the open environment with its cached scan (`session.rs`), the
+  file watcher, the lifecycle of the open environment (`lifecycle.rs`) and the commands
+  ([environment.md](environment.md)).
+- `cost/`: the token estimate per content kind, each item's every-session / when-used cost, the totals by
+  category with the core share and the context-window shares.
 - `edits/writer/`: `FileWriter`, the one write path into Claude Code's files, with `Fingerprint` conflicts and
   `WritePolicy` for read-only places.
 - `connectors/`: `McpList` and `ClaudeCli` (`claude mcp list`, with a timeout), `listing.rs` parses its
@@ -96,7 +102,8 @@ One line per module, added with the code.
 
 **`src/`**
 - `api/index.ts`: the `api` object, `toAppError`, event payloads; `api/types.gen.ts` is generated.
-- `App.tsx` (the main window's frame, palette and overlays), `main.tsx`; `shell/Shell.tsx` (the frame).
+- `App.tsx` (the main window's frame, palette and overlays), `main.tsx`; `shell/Shell.tsx` (the frame),
+  `shell/EnvironmentTotal.tsx` (the status bar's every-session total).
 - `commands/`: the page key registry (`registry.ts`), each window's page commands, key routing
   (`useShortcuts`, `useShortcutOverrides`).
 - `palette/`: the ⌘K palette (`CommandPalette.tsx`), its rows from the menus and Settings pages (`commands.ts`),
@@ -105,7 +112,8 @@ One line per module, added with the code.
 - `settings/`: the Settings window (`SettingsWindow.tsx`), row controls, the generic pages (Appearance,
   Shortcuts, Status, Privacy & Data, About; `pages.ts` registers them).
 - `windows/settings/`: the Settings window's entry (`index.html`, `SettingsApp.tsx`).
-- `queries/`: TanStack Query reads and `useEvents` (which event makes which read stale).
+- `queries/`: TanStack Query reads (`useEnvironment`, `useProfiles`, `useRecentProjects`, settings, menus) and
+  `useEvents` (which event makes which read stale).
 - `components/`: `TooltipHost`, `Toasts`, `Modal`, `ConfirmSheet`.
 - `lib/`: `theme.ts` (scheme from the appearance), `motion.ts` (glides and presence), `focus.ts`, `rank.ts`
   (palette and Settings search ranking), `windowFocus.ts`, `useLaunchEvents.ts`.

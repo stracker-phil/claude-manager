@@ -1,18 +1,42 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { AppError, AppStatus, Appearance, ErrorKind, LaunchEvent, MenuCommand, MenuShortcut, Settings } from "./types.gen";
+import type {
+  AppError,
+  AppStatus,
+  Appearance,
+  Environment,
+  EnvironmentChange,
+  ErrorKind,
+  LaunchEvent,
+  MenuCommand,
+  MenuShortcut,
+  ProfileInfo,
+  ProjectInfo,
+  Settings,
+} from "./types.gen";
 
 export type {
   AppError,
   AppErrorField,
   AppStatus,
   Appearance,
+  Category,
+  CategoryTotal,
   CommandLine,
+  Cost,
+  EnvItem,
+  Environment,
+  EnvironmentChange,
   ErrorKind,
+  ItemState,
   LaunchEvent,
   MenuCommand,
   MenuShortcut,
+  ProfileInfo,
+  ProjectInfo,
   Settings,
+  Totals,
+  WindowShare,
 } from "./types.gen";
 
 /** Every event Rust emits to the page (`src-tauri/src/events.rs`), with its payload. */
@@ -24,6 +48,8 @@ export type EventPayloads = {
   /** A Settings page or row id, for the Settings window. */
   open_settings: string;
   settings_changed: null;
+  /** Another profile or project opened, Claude Code's files changed, or a reload. */
+  environment_changed: EnvironmentChange;
 };
 export type EventName = keyof EventPayloads;
 
@@ -50,6 +76,20 @@ export const api = {
   reassignShortcut: (command: string, key: string, from: string) => invoke<void>("reassign_shortcut", { command, key, from }),
   /** Back to the default key; `from`, which has it now, is left without one. */
   resetShortcut: (command: string, from?: string) => invoke<void>("reset_shortcut", { command, from: from ?? null }),
+  /** Claude Code's own share of every session, in tokens. */
+  setCoreTokens: (tokens: number) => invoke<void>("set_core_tokens", { tokens }),
+  /** The open environment: every item with its cost and state, the problems and the totals. */
+  getEnvironment: () => invoke<Environment>("get_environment"),
+  /** Opens the project folder at `path` in the open profile; `null` closes the project. */
+  selectProject: (path: string | null) => invoke<void>("select_project", { path }),
+  /** Opens the profile folder at `path`, keeping the project. */
+  selectProfile: (path: string) => invoke<void>("select_profile", { path }),
+  /** Every profile, Default first. */
+  listProfiles: () => invoke<ProfileInfo[]>("list_profiles"),
+  /** The recent projects that still exist, most recent first. */
+  recentProjects: () => invoke<ProjectInfo[]>("recent_projects"),
+  /** Scans again, `claude mcp list` included. */
+  reloadEnvironment: () => invoke<void>("reload_environment"),
   on: <E extends EventName>(event: E, handler: (payload: EventPayloads[E]) => void): Promise<UnlistenFn> =>
     listen<EventPayloads[E]>(event, (e) => handler(e.payload)),
 };

@@ -5,7 +5,10 @@ use std::path::Path;
 use crate::claude_paths::ClaudePaths;
 use crate::connectors::McpList;
 use crate::edits::writer::{FileWriter, WritePolicy};
+use crate::environment::selection::Selection;
+use crate::environment::session::EnvironmentState;
 use crate::launch::LaunchQueue;
+use crate::store::open_environment::OpenEnvironmentStore;
 use crate::store::recents::RecentsStore;
 use crate::store::settings::SettingsStore;
 use crate::store::ui::UiStore;
@@ -24,8 +27,10 @@ pub struct AppState {
     pub settings: SettingsStore,
     pub recents: RecentsStore,
     pub ui: UiStore,
+    pub open_environment: OpenEnvironmentStore,
     pub claude: ClaudePaths,
     pub writer: FileWriter,
+    pub environment: EnvironmentState,
     pub mcp: Box<dyn McpList>,
     pub terminal: Box<dyn TerminalLauncher>,
 }
@@ -34,13 +39,19 @@ impl AppState {
     /// The stores saved in `config_dir`, on `sources`.
     pub fn open(config_dir: &Path, sources: Sources) -> Self {
         let policy = WritePolicy::for_paths(&sources.claude, &[sources.claude.default_profile()]);
+        let recents = RecentsStore::open(config_dir);
+        let open_environment = OpenEnvironmentStore::open(config_dir);
+        let selection =
+            Selection::restore(&sources.claude, &open_environment.get(), &recents.get());
         Self {
             launches: LaunchQueue::default(),
             settings: SettingsStore::open(config_dir),
-            recents: RecentsStore::open(config_dir),
+            recents,
             ui: UiStore::open(config_dir),
+            open_environment,
             claude: sources.claude,
             writer: FileWriter::new(policy),
+            environment: EnvironmentState::new(selection),
             mcp: sources.mcp,
             terminal: sources.terminal,
         }

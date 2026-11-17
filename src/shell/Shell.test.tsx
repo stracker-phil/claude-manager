@@ -31,6 +31,12 @@ describe("Shell", () => {
     expect(screen.getByRole("region", { name: "Detail" })).toHaveTextContent("Select an item to see what it loads and what it costs.");
   });
 
+  it("shows its status content in the status bar", () => {
+    render(<Shell status={<span>≈ 1.2k tokens</span>} />);
+
+    expect(screen.getByRole("contentinfo", { name: "Status" })).toHaveTextContent("≈ 1.2k tokens");
+  });
+
   it("removes only the sidebar when it is hidden", () => {
     resetStore({ sidebarHidden: true });
 

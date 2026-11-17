@@ -11,7 +11,7 @@ use crate::scan::{Scan, Target, config, context};
 
 const CLAUDE_MD: &str = "CLAUDE.md";
 /// Folders that never hold project instructions but can be huge; hidden folders are skipped anyway.
-const SKIPPED_FOLDERS: &[&str] = &[
+pub const SKIPPED_FOLDERS: &[&str] = &[
     "node_modules",
     "vendor",
     "dist",

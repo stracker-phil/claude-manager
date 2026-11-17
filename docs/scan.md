@@ -3,7 +3,7 @@
 `src-tauri/src/scan/` reads every item Claude Code would find for a profile and an optional project. It only
 reads: files in place (paths from [`claude_paths`](data.md#claude-codes-files-claude_paths)) and the text of
 `claude mcp list` (`connectors::McpList`). Which item wins over another and what it costs is the environment's
-business, not the scan's.
+business, not the scan's ([environment.md](environment.md)).
 
 ## Entry point
 
