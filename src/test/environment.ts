@@ -17,6 +17,7 @@ const DEMO_TOTALS: Totals = {
     { window: 200000, label: "200k", share: 0.092, percent: "9%" },
     { window: 1000000, label: "1M", share: 0.0184, percent: "2%" },
   ],
+  warning: false,
 };
 
 /** The demo environment: the default profile with the northwind-notes project, no items. */

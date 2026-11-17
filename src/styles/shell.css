@@ -60,3 +60,4 @@
 }
 .status-bar__item { padding: 0 4px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .status-bar__total { animation: fade-in var(--motion-base) var(--ease-out); }
+.status-bar__total--warning { color: var(--warning-text); }

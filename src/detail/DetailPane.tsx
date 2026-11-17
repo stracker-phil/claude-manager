@@ -1,18 +1,19 @@
 import { toAppError, type ImportEntry, type ListView } from "../api";
 import { findRow } from "../list/rows";
 import { useList } from "../list/state";
+import { OverviewView } from "../overview/OverviewView";
+import { SessionPreviewView } from "../preview/SessionPreviewView";
 import { useItemDetail } from "../queries/useItemDetail";
 import { ItemDetailView } from "./ItemDetailView";
 import { useShownRow } from "./useShownRow";
 
-/** The selected row's detail while the list shows it, else a note on what the sidebar selection shows. */
+/** The shown row's detail, else the sidebar entry's page (overview, session preview) or a hint. */
 export function DetailPane({ view }: { view: ListView | undefined }) {
   const row = useShownRow(view);
   const sidebar = useList((s) => s.sidebar);
   if (row) return <ShownDetail id={row.id} view={view} />;
-  if (sidebar.kind === "sessionPreview") {
-    return <p className="empty-state">What a new session starts with, in order, shows here.</p>;
-  }
+  if (sidebar.kind === "environment") return <OverviewView view={view} />;
+  if (sidebar.kind === "sessionPreview") return <SessionPreviewView view={view} />;
   return <p className="empty-state">Select an item to see what it loads and what it costs.</p>;
 }
 

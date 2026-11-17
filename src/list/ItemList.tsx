@@ -42,6 +42,7 @@ export function ItemList({ view }: { view: ListView | undefined }) {
   const select = useList((s) => s.select);
   const showSelected = useList((s) => s.showSelected);
   const toggleFolded = useList((s) => s.toggleFolded);
+  const highlight = useList((s) => s.highlight);
   const list = useRef<HTMLDivElement>(null);
   const shown = useMemo(() => shownSections(view?.sections ?? [], folded), [view, folded]);
   const rows = useMemo(() => selectableRows(shown), [shown]);
@@ -77,6 +78,8 @@ export function ItemList({ view }: { view: ListView | undefined }) {
               row={row}
               selected={row.id === selected}
               folded={!!folded[row.id]}
+              // While the donut highlights a category, the rows of the others fade.
+              faded={highlight !== null && row.category !== highlight}
               onSelect={select}
               onToggleFold={toggleFolded}
               onContextMenu={openRowMenu}

@@ -3,6 +3,7 @@ import type { Api, AppStatus, EventName, EventPayloads, Settings, UiState } from
 import { environment } from "./environment";
 import { itemDetail } from "./itemDetail";
 import { listView } from "./listView";
+import { overview, sessionPreview } from "./overview";
 
 type Handler = (payload: unknown) => void;
 
@@ -56,6 +57,8 @@ export function createApiMock(): Api & { emit: <E extends EventName>(event: E, p
     reloadEnvironment: vi.fn().mockResolvedValue(undefined),
     listView: vi.fn().mockResolvedValue(listView()),
     itemDetail: vi.fn().mockImplementation(async (id: string) => itemDetail({ id })),
+    getOverview: vi.fn().mockResolvedValue(overview()),
+    sessionPreview: vi.fn().mockImplementation(async () => sessionPreview()),
     revealInFinder: vi.fn().mockResolvedValue(undefined),
     getUiState:vi.fn().mockResolvedValue(DEFAULT_UI),
     saveUiState: vi.fn().mockResolvedValue(undefined),

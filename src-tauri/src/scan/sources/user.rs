@@ -15,7 +15,13 @@ pub fn scan(target: &Target) -> Scan {
         home: target.paths.home(),
         namespace: None,
     };
-    context::claude_md(&mut scan, &origin, &profile.claude_md(), "CLAUDE.md");
+    context::claude_md(
+        &mut scan,
+        &origin,
+        &profile.claude_md(),
+        "CLAUDE.md",
+        "CLAUDE.md",
+    );
     claude_dir::scan_items(&mut scan, &origin, &profile.item_dirs());
     config::settings_file(&mut scan, &source, &profile.settings(), None);
 

@@ -10,6 +10,9 @@ use crate::scan::ItemType;
 /// The context windows Claude models offer, smallest first.
 pub const CONTEXT_WINDOWS: [u32; 2] = [200_000, 1_000_000];
 
+/// Every-session total above which a session is flagged: half the smaller window.
+pub const WARNING_TOKENS: u32 = CONTEXT_WINDOWS[0] / 2;
+
 /// What the every-session tokens are spent on.
 #[derive(Serialize, TS, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[ts(export, export_to = "src/api/types.gen.ts")]
@@ -28,7 +31,7 @@ pub enum Category {
 }
 
 /// Every category, in the order the app lists them, which is also declaration order: `category as usize` indexes it.
-const CATEGORIES: [Category; 7] = [
+pub const CATEGORIES: [Category; 7] = [
     Category::Core,
     Category::ContextFiles,
     Category::Memory,
@@ -45,6 +48,10 @@ const _: () = {
         index += 1;
     }
 };
+
+/// What the core category holds, said beside it in the overview and the session preview.
+pub const CORE_NOTE: &str =
+    "Claude Code’s system prompt and built-in tools; its size is set in Settings";
 
 impl Category {
     pub fn label(self) -> &'static str {
@@ -111,6 +118,7 @@ pub struct Totals {
     /// Every category in list order, the core first; categories at 0 stay.
     pub categories: Vec<CategoryTotal>,
     pub windows: Vec<WindowShare>,
+    pub warning: bool,
 }
 
 /// The totals of the items that load (their type and cost) plus Claude Code's `core` tokens.
@@ -146,6 +154,7 @@ pub fn totals(loaded: impl IntoIterator<Item = (ItemType, Cost)>, core: u32) -> 
             .iter()
             .map(|window| window_share(every_session, *window))
             .collect(),
+        warning: every_session > WARNING_TOKENS,
     }
 }
 
@@ -379,7 +388,29 @@ mod tests {
                     { "window": 200000, "label": "200k", "share": 0.0, "percent": "0%" },
                     { "window": 1000000, "label": "1M", "share": 0.0, "percent": "0%" },
                 ],
+                "warning": false,
             })
         );
+    }
+
+    #[test]
+    fn the_warning_is_set_only_above_half_of_the_smaller_window() {
+        for (tokens, expected) in [
+            (0, false),
+            (WARNING_TOKENS - 1, false),
+            (WARNING_TOKENS, false),
+            (WARNING_TOKENS + 1, true),
+            (300_000, true),
+        ] {
+            assert_eq!(totals([], tokens).warning, expected, "{tokens}");
+        }
+        assert_eq!(WARNING_TOKENS, 100_000);
+    }
+
+    #[test]
+    fn the_warning_counts_the_loaded_items_with_the_core() {
+        let totals = totals([(ItemType::ClaudeMd, Cost::every_session(60_000))], 40_001);
+
+        assert!(totals.warning);
     }
 }

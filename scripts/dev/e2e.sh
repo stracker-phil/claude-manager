@@ -37,6 +37,10 @@ sleep 1
     firstRow: rect('.list-row'),
     detailButtons: rect('.detail-strip'),
     detailHead: rect('.detail-head'),
+    legend: rect('.cost-legend'),
+    firstLegend: rect('.cost-legend__row'),
+    layers: rect('.preview-layers'),
+    firstLayer: rect('.layer-chip'),
     toolbarRow: vertical('.toolbar'),
     panelRow: vertical('.content-panel'),
     statusRow: vertical('.status-bar'),
@@ -87,6 +91,12 @@ sleep 1
     // The palette lies over the window: nothing under it moves.
     const palette = () => store.getState().setPaletteOpen(!store.getState().paletteOpen);
     await toggleTwice('palette', palette, Object.keys(parts()));
+    // The donut's legend highlights a category in the list: only colors change.
+    await toggleTwice('category highlight', click('.cost-legend__row'), [...frame, 'legend', 'firstLegend', 'firstRow']);
+    // The session preview: switching a layer off and on again keeps the switches and the head in place.
+    [...document.querySelectorAll('.sidebar-row')].find((row) => row.textContent.includes('Session Preview')).click();
+    await wait(800);
+    await toggleTwice('preview layer', click('.layer-chip'), [...frame, 'layers', 'firstLayer', 'detailHead']);
     report(drift.length === 0 ? 'OK' : 'DRIFT ' + drift.join(' | '));
   } catch (error) {
     report('ERROR ' + error);

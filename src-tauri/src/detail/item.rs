@@ -15,7 +15,7 @@ use super::{DetailContext, DetailCost, ImportEntry, ItemDetail, SourceText};
 use crate::cost::{self, ContentKind};
 use crate::environment::profiles::tildify;
 use crate::environment::{EnvItem, ItemState};
-use crate::list::{file_id, import_problem, state_reason, type_icon};
+use crate::list::{file_id, import_problem, nested_imports, state_reason, type_icon};
 use crate::scan::{Import, Item, ItemType, type_info};
 
 /// The scanned item with id `id`.
@@ -170,36 +170,26 @@ fn groups(item: &Item) -> Vec<PropertyGroup> {
 
 /// The imports depth first, with the row ids the list gives them.
 fn imports(parent: &str, found: &[Import], home: &Path) -> Vec<ImportEntry> {
-    let mut entries = Vec::new();
-    collect_imports(parent, found, 0, home, &mut entries);
-    entries
-}
-
-fn collect_imports(
-    parent: &str,
-    found: &[Import],
-    depth: u32,
-    home: &Path,
-    entries: &mut Vec<ImportEntry>,
-) {
-    for import in found {
-        let row_id = format!("import:{parent}:{}", import.path.display());
-        let problem = import_problem(import.state);
-        entries.push(ImportEntry {
-            row_id: row_id.clone(),
-            file_row_id: file_id(&import.path),
-            reference: import.reference.clone(),
-            display_path: tildify(home, &import.path),
-            depth,
-            figure: if problem.is_some() {
-                String::new()
-            } else {
-                cost::compact(cost::estimate(&import.text, ContentKind::Prose))
-            },
-            problem,
-        });
-        collect_imports(&row_id, &import.imports, depth + 1, home, entries);
-    }
+    nested_imports(parent, found)
+        .into_iter()
+        .map(|nested| {
+            let import = nested.import;
+            let problem = import_problem(import.state);
+            ImportEntry {
+                row_id: nested.row_id,
+                file_row_id: file_id(&import.path),
+                reference: import.reference.clone(),
+                display_path: tildify(home, &import.path),
+                depth: nested.depth,
+                figure: if problem.is_some() {
+                    String::new()
+                } else {
+                    cost::compact(cost::estimate(&import.text, ContentKind::Prose))
+                },
+                problem,
+            }
+        })
+        .collect()
 }
 
 /// The raw file of a Markdown item or settings file; a hook's or server's entry as JSON.

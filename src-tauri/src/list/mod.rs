@@ -15,13 +15,17 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::claude_paths::ClaudePaths;
+use crate::cost::Category;
 use crate::environment::Environment;
 use crate::environment::selection::Selection;
 use crate::scan::Scan;
 use crate::store::ui::SidebarMode;
 
 pub use files::{Location, locations};
-pub use rows::{NOT_LOADED, file_id, import_problem, state_reason, type_icon};
+pub use rows::{
+    NOT_LOADED, NestedImport, file_id, import_problem, import_row_id, item_places, nested_imports,
+    source_icon, state_reason, type_icon,
+};
 
 /// What the list shows.
 #[derive(Deserialize, TS, Debug, Clone, PartialEq, Eq, Default)]
@@ -161,6 +165,10 @@ pub struct ListRow {
     pub dimmed: bool,
     pub tooltip: Option<String>,
     pub places: Places,
+    /// The cost category the donut highlights; none for folders, files nothing loads, hooks and settings.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub category: Option<Category>,
 }
 
 /// Why the list is empty, and which narrowing a button clears.
@@ -1450,8 +1458,137 @@ mod tests {
                     "item": PROJECT_SKILL,
                     "file": null,
                 },
+                "category": "skills",
             })
         );
+    }
+
+    #[test]
+    fn nested_imports_are_listed_depth_first_with_their_row_ids_and_depths() {
+        let imports = vec![
+            import(
+                "a.md",
+                ImportState::Loaded,
+                "x",
+                vec![import(
+                    "b.md",
+                    ImportState::Loaded,
+                    "x",
+                    vec![import("c.md", ImportState::Missing, "", vec![])],
+                )],
+            ),
+            import("d.md", ImportState::Unreadable, "", vec![]),
+        ];
+
+        let found = nested_imports("item", &imports);
+
+        let row_a = "import:item:/w/home/.claude/a.md".to_string();
+        let row_b = format!("import:{row_a}:/w/home/.claude/b.md");
+        let row_c = format!("import:{row_b}:/w/home/.claude/c.md");
+        assert_eq!(
+            found
+                .iter()
+                .map(|nested| (
+                    nested.row_id.clone(),
+                    nested.depth,
+                    nested.import.reference.as_str()
+                ))
+                .collect::<Vec<_>>(),
+            [
+                (row_a, 0, "a.md"),
+                (row_b, 1, "b.md"),
+                (row_c, 2, "c.md"),
+                ("import:item:/w/home/.claude/d.md".to_string(), 0, "d.md"),
+            ]
+        );
+    }
+
+    #[test]
+    fn an_import_row_id_names_the_row_it_hangs_below_and_its_file() {
+        assert_eq!(
+            import_row_id(CLAUDE_MD, Path::new("/w/home/.claude/docs/a.md")),
+            "import:user/claude-md/CLAUDE.md:/w/home/.claude/docs/a.md"
+        );
+    }
+
+    #[test]
+    fn a_row_without_a_category_leaves_the_field_out_of_the_json() {
+        let view = view(&query(SidebarMode::Sources));
+
+        let json = serde_json::to_value(row(&view, LOCAL_SETTINGS)).unwrap();
+
+        assert!(json.as_object().unwrap().get("category").is_none());
+    }
+
+    #[test]
+    fn item_rows_carry_the_cost_category_of_their_type() {
+        let view = view(&query(SidebarMode::Sources));
+
+        let categories: Vec<(&str, Option<Category>)> = [
+            CLAUDE_MD,
+            COMMIT_RULE,
+            USER_SKILL,
+            STYLE,
+            PROJECT_SKILL,
+            SERVER,
+            LOCAL_SETTINGS,
+            AGENT,
+        ]
+        .into_iter()
+        .map(|id| (id, row(&view, id).category))
+        .collect();
+        assert_eq!(
+            categories,
+            [
+                (CLAUDE_MD, Some(Category::ContextFiles)),
+                (COMMIT_RULE, Some(Category::ContextFiles)),
+                (USER_SKILL, Some(Category::Skills)),
+                (STYLE, Some(Category::OutputStyle)),
+                (PROJECT_SKILL, Some(Category::Skills)),
+                (SERVER, Some(Category::Mcp)),
+                (LOCAL_SETTINGS, None),
+                (AGENT, Some(Category::Agents)),
+            ]
+        );
+    }
+
+    #[test]
+    fn import_rows_take_the_category_of_the_item_they_hang_below() {
+        let view = view(&query(SidebarMode::Sources));
+
+        let imports: Vec<Option<Category>> = view.sections[0]
+            .rows
+            .iter()
+            .filter(|row| row.kind == RowKind::Import)
+            .map(|row| row.category)
+            .collect();
+
+        assert_eq!(imports, [Some(Category::ContextFiles); 4]);
+    }
+
+    #[test]
+    fn file_rows_take_the_category_of_their_first_item_and_unlisted_files_and_folders_have_none() {
+        let view = files_view(&[user_place()], &query(SidebarMode::Files));
+
+        for (id, expected) in [
+            (
+                "file:/w/home/.claude/CLAUDE.md",
+                Some(Category::ContextFiles),
+            ),
+            (
+                "file:/w/home/.claude/rules/commit-messages.md",
+                Some(Category::ContextFiles),
+            ),
+            (
+                "file:/w/home/.claude/skills/release-notes/SKILL.md",
+                Some(Category::Skills),
+            ),
+            ("file:/w/home/.claude/settings.json", None),
+            ("file:/w/home/.claude/notes.txt", None),
+            ("folder:/w/home/.claude/rules", None),
+        ] {
+            assert_eq!(row(&view, id).category, expected, "{id}");
+        }
     }
 
     #[test]

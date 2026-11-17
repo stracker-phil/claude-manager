@@ -58,7 +58,20 @@ describe("Shell", () => {
     expect(screen.getByRole("button", { name: /^User/ })).toHaveTextContent("4");
   });
 
-  it("asks the owner to select an item in the detail pane", () => {
+  it("shows the environment overview in the detail pane at first", async () => {
+    renderShell();
+
+    expect(await screen.findByRole("article", { name: "Environment" })).toBeInTheDocument();
+  });
+
+  it("shows the cost summary in the sidebar once Rust has answered", async () => {
+    renderShell();
+
+    expect(await screen.findByRole("group", { name: "Cost by category" })).toBeInTheDocument();
+  });
+
+  it("asks the owner to select an item in the detail pane when a group is selected", () => {
+    resetList({ restored: true, sidebar: { kind: "group", key: "user" } });
     renderShell();
 
     expect(screen.getByRole("region", { name: "Detail" })).toHaveTextContent("Select an item to see what it loads and what it costs.");

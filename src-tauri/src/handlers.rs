@@ -5,6 +5,8 @@ use tauri::ipc::Invoke;
 use crate::detail::commands as detail;
 use crate::environment::commands as environment;
 use crate::list::commands as list;
+use crate::overview::commands as overview;
+use crate::preview::commands as preview;
 use crate::store::settings::commands as settings;
 use crate::{bus, commands, menu, status};
 
@@ -35,5 +37,7 @@ pub fn handlers() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         list::save_ui_state,
         detail::item_detail,
         detail::reveal_in_finder,
+        overview::get_overview,
+        preview::session_preview,
     ]
 }

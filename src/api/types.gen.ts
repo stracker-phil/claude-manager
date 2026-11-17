@@ -36,6 +36,26 @@ export type Appearance = "system" | "light" | "dark";
 
 export type Block = { "kind": "heading", level: number, id: string, content: Array<Inline>, } | { "kind": "paragraph", content: Array<Inline>, } | { "kind": "list", ordered: boolean, start: number | null, items: Array<ListItem>, } | { "kind": "code", language: string | null, text: string, } | { "kind": "quote", blocks: Array<Block>, } | { "kind": "table", align: Array<Align>, head: Array<Array<Inline>>, rows: Array<Array<Array<Inline>>>, } | { "kind": "rule" } | { "kind": "html", text: string, };
 
+export type BreakdownCategory = { category: Category, label: string, tokens: number, 
+/**
+ * `16k`.
+ */
+amount: string, 
+/**
+ * Of the every-session total: `62%`, `<1%`.
+ */
+percent: string, 
+/**
+ * What it holds, most expensive first; none for the core.
+ */
+items: Array<BreakdownItem>, 
+/**
+ * What a category without items is.
+ */
+note: string | null, };
+
+export type BreakdownItem = { link: Link, amount: string, };
+
 /**
  * What the every-session tokens are spent on.
  */
@@ -79,6 +99,11 @@ everySession: string | null, whenUsed: string | null,
  * It counts towards the totals (it loads in this environment).
  */
 counted: boolean, };
+
+/**
+ * One arc of the donut, as fractions of the full circle starting at the top, clockwise.
+ */
+export type DonutSegment = { category: Category, label: string, amount: string, percent: string, start: number, sweep: number, };
 
 /**
  * Why the list is empty, and which narrowing a button clears.
@@ -195,6 +220,23 @@ figure: string, };
 export type ImportState = "loaded" | "missing" | "unreadable" | "tooDeep";
 
 export type Inline = { "kind": "text", text: string, } | { "kind": "code", text: string, } | { "kind": "emphasis", content: Array<Inline>, } | { "kind": "strong", content: Array<Inline>, } | { "kind": "strike", content: Array<Inline>, } | { "kind": "link", href: string, external: boolean, content: Array<Inline>, } | { "kind": "image", alt: string, src: string, } | { "kind": "break" };
+
+export type Insight = { 
+/**
+ * Stable across reads: the kind and what it is about.
+ */
+key: string, kind: InsightKind, tone: InsightTone, text: string, 
+/**
+ * The rows it is about.
+ */
+links: Array<Link>, };
+
+export type InsightKind = "overWarning" | "problem" | "largestFile" | "descriptions" | "duplicate" | "heavyImport" | "staleMemory";
+
+/**
+ * How urgent an insight is; insights are listed in this order.
+ */
+export type InsightTone = "attention" | "info" | "fine";
 
 /**
  * One thing Claude Code loads, or may load, into a session.
@@ -313,6 +355,19 @@ export type ItemType = "claudeMd" | "rule" | "skill" | "agent" | "command" | "ho
  */
 export type LaunchEvent = { "type": "error", message: string, } | { "type": "activate" };
 
+/**
+ * A row the overview or the session preview points to; a click selects it in the list.
+ */
+export type Link = { label: string, 
+/**
+ * Muted after the label: the source, or the item an import hangs below.
+ */
+detail: string, 
+/**
+ * The row in each mode (`item` in Sources and Types mode, `file` in Files mode), else the sidebar group.
+ */
+places: Places, };
+
 export type ListItem = { 
 /**
  * A task list item's box; `None` for a plain item.
@@ -356,7 +411,11 @@ whenUsed: string | null,
 /**
  * Shadowed, waiting for approval, not the chosen style, a broken import.
  */
-dimmed: boolean, tooltip: string | null, places: Places, };
+dimmed: boolean, tooltip: string | null, places: Places, 
+/**
+ * The cost category the donut highlights; none for folders, files nothing loads, hooks and settings.
+ */
+category?: Category, };
 
 /**
  * One sticky group header and its rows; sorted by cost the list is one section without a title.
@@ -400,6 +459,28 @@ key: string | null, };
  */
 export type OutlineEntry = { id: string, level: number, text: string, };
 
+export type Overview = { 
+/**
+ * `≈ 18k`, the core share included.
+ */
+everySession: string, whenUsed: string, windows: Array<WindowShare>, 
+/**
+ * The `model` setting that wins, or `DEFAULT_MODEL`.
+ */
+model: string, 
+/**
+ * The every-session total is above the warning threshold.
+ */
+warning: boolean, insights: Array<Insight>, 
+/**
+ * Every category with every-session tokens, in list order.
+ */
+breakdown: Array<BreakdownCategory>, 
+/**
+ * The sidebar's donut: the same categories as arcs.
+ */
+donut: Array<DonutSegment>, };
+
 export type Pair = { key: string, value: string, 
 /**
  * The value is a secret and shows as `MASK`.
@@ -419,6 +500,51 @@ item: string | null,
  * The file's row id in Files mode.
  */
 file: string | null, };
+
+export type PreviewBlock = { 
+/**
+ * Stable across reads: `core`, an item id, `skills`, `agents`, `mcp`.
+ */
+key: string, title: string, 
+/**
+ * Where it comes from or how Claude Code lists it.
+ */
+subtitle: string, category: Category, tokens: number, 
+/**
+ * `≈ 1.2k`.
+ */
+amount: string, 
+/**
+ * The item it is, for a file; a listing's items are its lines.
+ */
+link: Link | null, 
+/**
+ * A file's imports, or a listing's items.
+ */
+lines: Array<PreviewLine>, };
+
+/**
+ * A source the preview can leave out.
+ */
+export type PreviewLayer = { 
+/**
+ * The source key (`user`, `plugin:review-kit@example-tools`), as the page sends it back to switch it off.
+ */
+key: string, label: string, icon: Icon, 
+/**
+ * What its items add to every session with every layer on: `2.4k`.
+ */
+amount: string, on: boolean, };
+
+export type PreviewLine = { link: Link, 
+/**
+ * `420`.
+ */
+amount: string, 
+/**
+ * Nesting below the block (imports of imports).
+ */
+depth: number, };
 
 /**
  * Something wrong with one file; the scan goes on without it.
@@ -477,6 +603,40 @@ export type RowKind = "item" | "import" | "folder" | "file";
  * Every item found, in source order, and the problems met.
  */
 export type Scan = { items: Array<Item>, problems: Array<Problem>, };
+
+export type SessionPreview = { 
+/**
+ * What a new session starts with, in order, without the layers that are off.
+ */
+blocks: Array<PreviewBlock>, 
+/**
+ * Every source with an item that loads, in source order; switched-off ones stay.
+ */
+layers: Array<PreviewLayer>, 
+/**
+ * The preview's every-session tokens.
+ */
+tokens: number, 
+/**
+ * `≈ 12k`.
+ */
+total: string, 
+/**
+ * The environment's every-session tokens with every layer on.
+ */
+actualTokens: number, 
+/**
+ * `≈ 18k → 12k` while a layer is off.
+ */
+change: string | null, 
+/**
+ * `−6k` while a layer is off.
+ */
+delta: string | null, windows: Array<WindowShare>, 
+/**
+ * The preview's total is above the warning threshold.
+ */
+warning: boolean, };
 
 export type Settings = { appearance: Appearance, 
 /**
@@ -539,7 +699,7 @@ label: string,
 /**
  * Every category in list order, the core first; categories at 0 stay.
  */
-categories: Array<CategoryTotal>, windows: Array<WindowShare>, };
+categories: Array<CategoryTotal>, windows: Array<WindowShare>, warning: boolean, };
 
 export type TypeInfo = { type: ItemType, 
 /**

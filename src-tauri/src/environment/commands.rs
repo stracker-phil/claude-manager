@@ -6,10 +6,10 @@ use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
-use super::Environment;
 use super::lifecycle;
 use super::profiles::{self, ProfileInfo};
 use super::selection::{self, ProjectInfo, Selection};
+use super::{Environment, ResolveContext, resolve};
 use crate::bus::{Command, CommandBus};
 use crate::claude_paths::ClaudePaths;
 use crate::error::{AppError, AppResult};
@@ -32,14 +32,25 @@ pub async fn with_scan<R: Send + 'static>(
     app: AppHandle,
     view: impl FnOnce(&ClaudePaths, Environment, &Scan, &Selection) -> R + Send + 'static,
 ) -> AppResult<R> {
+    with_resolve_context(app, move |paths, scan, context, selection| {
+        view(paths, resolve(scan, context), scan, selection)
+    })
+    .await
+}
+
+/// Runs `view` on a blocking thread with the open environment's scan, what resolving it needs and the selection.
+pub async fn with_resolve_context<R: Send + 'static>(
+    app: AppHandle,
+    view: impl FnOnce(&ClaudePaths, &Scan, &ResolveContext, &Selection) -> R + Send + 'static,
+) -> AppResult<R> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
         let core_tokens = state.settings.get().core_tokens;
-        state.environment.with_scan(
+        state.environment.with_context(
             &state.claude,
             state.mcp.as_ref(),
             core_tokens,
-            |environment, scan, selection| view(&state.claude, environment, scan, selection),
+            |scan, context, selection| view(&state.claude, scan, context, selection),
         )
     })
     .await

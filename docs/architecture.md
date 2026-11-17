@@ -95,6 +95,11 @@ One line per module, added with the code.
 - `detail/`: the detail pane's content for a list row (`for_row`): title, lead, property table, the Markdown body
   as a block tree (`markdown.rs`, `blocks.rs`), readable settings, MCP servers and hooks with secrets masked, imports,
   the raw source, a file's text; `item_detail`, `reveal_in_finder` ([reading.md](reading.md)).
+- `overview/`: the environment overview for the Environment entry and the sidebar's donut: insights ("Worth a
+  look", `insights.rs`, `imports.rs`), the breakdown by category and item, the donut's arcs; `get_overview`
+  ([overview.md](overview.md)).
+- `preview/`: the session preview: the blocks a new session starts with (`blocks.rs`) and the layers that resolve
+  the scan again without a source; `session_preview` ([overview.md](overview.md)).
 - `cost/`: the token estimate per content kind, each item's every-session / when-used cost, the totals by
   category with the core share and the context-window shares.
 - `edits/writer/`: `FileWriter`, the one write path into Claude Code's files, with `Fingerprint` conflicts and
@@ -110,8 +115,12 @@ One line per module, added with the code.
 **`src/`**
 - `api/index.ts`: the `api` object, `toAppError`, event payloads; `api/types.gen.ts` is generated.
 - `App.tsx` (the main window's frame, palette and overlays), `main.tsx`; `shell/Shell.tsx` (the frame),
-  `shell/EnvironmentTotal.tsx` (the status bar's every-session total).
-- `sidebar/Sidebar.tsx`: Environment, Session Preview, the Sources / Types / Files switch and the mode's groups.
+  `shell/EnvironmentTotal.tsx` (the status bar's every-session total, or the session preview's change).
+- `sidebar/Sidebar.tsx`: Environment, Session Preview, the Sources / Types / Files switch and the mode's groups;
+  `sidebar/CostSummary.tsx`: the donut by category with its legend and the category highlight.
+- `overview/`: the Environment entry's detail (`OverviewView.tsx`, `InsightList.tsx`, `Breakdown.tsx`,
+  `WindowShares.tsx`) and `links.tsx` (rows that select their list row); `preview/`: the Session Preview entry's
+  detail (`SessionPreviewView.tsx`) and its switched-off layers (`state.ts`) ([overview.md](overview.md)).
 - `list/`: the list pane: `state.ts` (the `useList` store: mode, sidebar selection, selected row, filter, sort,
   search, folded folders), `useUiStateSync.ts` (restores and saves `ui.json`), `rows.ts` (pure: folding, the
   rows ↑↓ move through, the selection after a mode switch, the query), `ItemList.tsx`, `ListRowView.tsx`,
@@ -130,15 +139,16 @@ One line per module, added with the code.
   Shortcuts, Status, Privacy & Data, About; `pages.ts` registers them).
 - `windows/settings/`: the Settings window's entry (`index.html`, `SettingsApp.tsx`).
 - `queries/`: TanStack Query reads (`useEnvironment`, `useProfiles`, `useRecentProjects`, `useListView`,
-  `useItemDetail`, settings, menus) and
+  `useItemDetail`, `useOverview`, `useSessionPreview`, settings, menus) and
   `useEvents` (which event makes which read stale).
 - `components/`: `TooltipHost`, `Toasts`, `Modal`, `ConfirmSheet`; `menu/` the in-page menu (`openMenu`,
   `openContextMenu`, `MenuHost`, `MenuPanel`, `placement.ts`, the `useMenu` store).
-- `lib/`: `icons.tsx` (the lucide icon for each `Icon` Rust names), `theme.ts` (scheme from the appearance), `motion.ts` (glides and presence), `focus.ts`, `rank.ts`
+- `lib/`: `icons.tsx` (the lucide icon for each `Icon` Rust names), `categories.tsx` (each cost category's
+  `--chart-*` token), `theme.ts` (scheme from the appearance), `motion.ts` (glides and presence), `focus.ts`, `rank.ts`
   (palette and Settings search ranking), `windowFocus.ts`, `useLaunchEvents.ts`.
 - `state/store.ts` (UI-only zustand state: sidebar, palette, toasts, the open question), `state/attempt.ts`.
 - `styles/`: `palettes/` (every color), `accent.css`, `motion.css`, `base.css`, `controls.css`, `shell.css`,
-  `sidebar.css`, `list.css`, `detail.css`, `overlays.css`, `menu.css`, `palette.css`, `settings.css`; `index.ts` is the cascade.
+  `sidebar.css`, `list.css`, `detail.css`, `overview.css`, `overlays.css`, `menu.css`, `palette.css`, `settings.css`; `index.ts` is the cascade.
 - `test/`: `apiMock.ts` and the boundary test.
 
 ## Webview hardening

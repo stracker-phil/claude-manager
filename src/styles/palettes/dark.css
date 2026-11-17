@@ -53,6 +53,16 @@
   --banner-error-text: #fca5a5;
   --banner-error-dot: #ff6b6b;
   --success-icon: #4ade80;
+  --warning-text: #fbbf24;
+
+  /* Charts: the cost categories in donut order; the core stays neutral. */
+  --chart-core: #7a7a82;
+  --chart-context-files: #3987e5;
+  --chart-memory: #d95926;
+  --chart-skills: #199e70;
+  --chart-agents: #c98500;
+  --chart-output-style: #d55181;
+  --chart-mcp: #0ca30c;
 
   /* Shadows */
   --shadow-raised: 0 2px 8px rgba(0, 0, 0, 0.5);

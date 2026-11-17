@@ -10,6 +10,7 @@ import { DEFAULT_SETTINGS, DEFAULT_STATUS, type createApiMock } from "../test/ap
 import { DEMO_PROFILE, DEMO_PROJECT, environment } from "../test/environment";
 import { itemDetail } from "../test/itemDetail";
 import { SKILL_ID, listView } from "../test/listView";
+import { overview, sessionPreview } from "../test/overview";
 import { createQueryClient } from "./queryClient";
 import { useAppStatus } from "./useAppStatus";
 import { useEnvironment, useProfiles, useRecentProjects } from "./useEnvironment";
@@ -18,6 +19,7 @@ import { useItemDetail } from "./useItemDetail";
 import { useListView } from "./useListView";
 import { useMenuCommands } from "./useMenuCommands";
 import { useMenuShortcuts } from "./useMenuShortcuts";
+import { useOverview, useSessionPreview } from "./useOverview";
 import { useSettings } from "./useSettings";
 
 const mocked = vi.mocked(api, true);
@@ -44,6 +46,8 @@ function renderReads() {
         recent: useRecentProjects().data,
         list: useListView({ mode: "sources", group: null, search: "", everySessionOnly: false, sortByCost: false }, true).data,
         detail: useItemDetail(SKILL_ID).data,
+        overview: useOverview().data,
+        preview: useSessionPreview([]).data,
       };
     },
     { wrapper },
@@ -59,6 +63,8 @@ beforeEach(() => {
   mocked.recentProjects.mockResolvedValue([]);
   mocked.listView.mockResolvedValue(listView());
   mocked.itemDetail.mockResolvedValue(itemDetail());
+  mocked.getOverview.mockResolvedValue(overview());
+  mocked.sessionPreview.mockImplementation(async () => sessionPreview());
   mocked.menuCommands.mockResolvedValue([{ menu: "File", label: "Quit", command: "app:quit", key: "Mod+Q" }]);
 });
 
@@ -145,6 +151,22 @@ describe("useEvents", () => {
     await emit(event, payload);
 
     await waitFor(() => expect(result.current.detail?.title).toBe("Release Notes (edited)"));
+  });
+
+  it.each<[EventName, EventPayloads[EventName]]>([
+    ["settings_changed", null],
+    ["environment_changed", "files"],
+  ])("reads the overview and the session preview again on %s", async (event, payload) => {
+    const { result } = renderReads();
+    await waitFor(() => expect(result.current.overview?.everySession).toBe("≈ 18.4k"));
+    await waitFor(() => expect(result.current.preview?.total).toBe("≈ 18.4k"));
+    mocked.getOverview.mockResolvedValue(overview({ everySession: "≈ 20.0k" }));
+    mocked.sessionPreview.mockImplementation(async () => sessionPreview({ total: "≈ 20.0k" }));
+
+    await emit(event, payload);
+
+    await waitFor(() => expect(result.current.overview?.everySession).toBe("≈ 20.0k"));
+    await waitFor(() => expect(result.current.preview?.total).toBe("≈ 20.0k"));
   });
 
   it("leaves the settings alone on environment_changed", async () => {

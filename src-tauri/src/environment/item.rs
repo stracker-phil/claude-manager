@@ -71,4 +71,9 @@ impl EnvItem {
             shadowed_by,
         }
     }
+
+    /// It loads and costs something in every session.
+    pub fn loads_every_session(&self) -> bool {
+        self.state == ItemState::Active && self.cost.every_session > 0
+    }
 }

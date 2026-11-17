@@ -45,7 +45,7 @@
   border-radius: 6px;
   font-size: 13px;
   white-space: nowrap;
-  transition: background-color var(--motion-fast) var(--ease-out);
+  transition: background-color var(--motion-fast) var(--ease-out), opacity var(--motion-base) var(--ease-out);
 }
 .list-row:hover:not(.list-row--selected) { background: var(--row-hover-bg); }
 .list-row--selected { background: var(--selection-bg); }
@@ -60,6 +60,8 @@
 .list-row__when-used { color: var(--text-muted); font-size: 11px; animation: fade-in var(--motion-base) var(--ease-out); }
 .list-row--dimmed .list-row__name, .list-row--dimmed .list-row__icon, .list-row--dimmed .list-row__figure { color: var(--text-faint); }
 .list-row--folder .list-row__figure { color: var(--text-muted); }
+/* Outside the donut's highlighted category (docs/ux.md → Main window → Sidebar). */
+.list-row--faded { opacity: 0.35; }
 
 .list-empty { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .list-empty p { margin: 0; }

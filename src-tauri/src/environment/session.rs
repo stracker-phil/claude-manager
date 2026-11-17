@@ -102,6 +102,21 @@ impl EnvironmentState {
         core_tokens: u32,
         view: impl FnOnce(Environment, &Scan, &Selection) -> R,
     ) -> R {
+        self.with_context(paths, mcp, core_tokens, |scan, context, selection| {
+            view(resolve(scan, context), scan, selection)
+        })
+    }
+
+    /// Runs `view` on the open environment's scan, what resolving it needs and the selection, for views that
+    /// resolve it differently (the session preview with sources switched off); scans (blocking) when the last
+    /// scan is gone.
+    pub fn with_context<R>(
+        &self,
+        paths: &ClaudePaths,
+        mcp: &dyn McpList,
+        core_tokens: u32,
+        view: impl FnOnce(&Scan, &ResolveContext, &Selection) -> R,
+    ) -> R {
         let (selection, snapshot, generation) = {
             let current = self.current.lock_unpoisoned();
             (
@@ -128,11 +143,7 @@ impl EnvironmentState {
             core_tokens,
             project_state: snapshot.project_state.clone(),
         };
-        view(
-            resolve(&snapshot.scan, &context),
-            &snapshot.scan,
-            &selection,
-        )
+        view(&snapshot.scan, &context, &selection)
     }
 
     fn scan(&self, paths: &ClaudePaths, mcp: &dyn McpList, selection: &Selection) -> Snapshot {
@@ -523,6 +534,59 @@ mod tests {
                 .collect::<Vec<_>>()
         );
         assert_eq!(selection, demo.selection(Some(demo.world.northwind())));
+    }
+
+    #[test]
+    fn with_context_resolves_to_the_environment_with_scan_hands_over() {
+        let demo = demo();
+        let state = demo.state(Some(demo.world.northwind()));
+        let expected = demo.read(&state);
+
+        let (environment, context, selection) = state.with_context(
+            demo.world.paths(),
+            &StandInMcpList,
+            CORE,
+            |scan, context, selection| (resolve(scan, context), context.clone(), selection.clone()),
+        );
+
+        assert_eq!(environment, expected);
+        assert_eq!(context.core_tokens, CORE);
+        assert_eq!(
+            context
+                .project
+                .as_ref()
+                .map(|project| project.name.as_str()),
+            Some("northwind-notes")
+        );
+        assert_eq!(context.profile, expected.profile);
+        assert_eq!(selection, demo.selection(Some(demo.world.northwind())));
+    }
+
+    #[test]
+    fn with_context_reuses_the_scan_until_something_invalidates_it() {
+        let demo = demo();
+        let state = demo.state(Some(demo.world.acme()));
+        let scanned = |state: &EnvironmentState| {
+            state.with_context(
+                demo.world.paths(),
+                &StandInMcpList,
+                CORE,
+                |scan, context, _| resolve(scan, context),
+            )
+        };
+        scanned(&state);
+        fs::write(
+            demo.world.acme().join(".claude/settings.json"),
+            r#"{ "enabledMcpjsonServers": ["acme-db"] }"#,
+        )
+        .unwrap();
+
+        let before = scanned(&state);
+        state.invalidate();
+        let after = scanned(&state);
+
+        assert_eq!(server_state(&before, "acme-db"), ItemState::NeedsApproval);
+        assert_eq!(server_state(&after, "acme-db"), ItemState::Active);
     }
 
     #[test]

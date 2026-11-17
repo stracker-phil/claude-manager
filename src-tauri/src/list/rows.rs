@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use super::{Icon, ListRow, Places, RowKind};
-use crate::cost::{self, ContentKind};
+use crate::cost::{self, Category, ContentKind};
 use crate::environment::{EnvItem, Environment, ItemState};
 use crate::scan::{Import, ImportState, Item, ItemType, MAX_IMPORT_HOPS, Scan, Source, type_info};
 
@@ -29,11 +29,7 @@ impl<'a> RowContext<'a> {
         }
         Self {
             environment,
-            scanned: scan
-                .items
-                .iter()
-                .map(|item| (item.id.as_str(), item))
-                .collect(),
+            scanned: scan.by_id(),
             by_path,
         }
     }
@@ -55,7 +51,12 @@ impl<'a> RowContext<'a> {
                 item: None,
                 ..item_places(item)
             };
-            import_rows(&item.id, &scanned.imports, 1, &places, &mut rows);
+            let category = cost::category_of(item.item_type);
+            rows.extend(
+                nested_imports(&item.id, &scanned.imports)
+                    .iter()
+                    .map(|nested| import_row(nested, &places, category)),
+            );
         }
         rows
     }
@@ -75,6 +76,7 @@ impl<'a> RowContext<'a> {
             dimmed: reason.is_some(),
             tooltip: tooltip(&[&item.description, reason.as_deref().unwrap_or("")]),
             places: item_places(item),
+            category: cost::category_of(item.item_type),
         }
     }
 
@@ -122,6 +124,7 @@ impl<'a> RowContext<'a> {
                 file: Some(id),
                 ..item_places(first)
             },
+            category: cost::category_of(first.item_type),
         }
     }
 }
@@ -147,6 +150,7 @@ fn unlisted_file_row(path: &Path, name: String, depth: u32, location: &str) -> L
             file: Some(id),
             ..Places::default()
         },
+        category: None,
     }
 }
 
@@ -182,6 +186,7 @@ pub fn folder_row(path: &Path, name: String, depth: u32, files: u32) -> ListRow 
         dimmed: false,
         tooltip: None,
         places: Places::default(),
+        category: None,
     }
 }
 
@@ -214,42 +219,71 @@ pub fn file_id(path: &Path) -> String {
     format!("file:{}", path.display())
 }
 
-fn import_rows(
-    parent: &str,
-    imports: &[Import],
+/// The row of an import below the row `parent_row`.
+pub fn import_row_id(parent_row: &str, path: &Path) -> String {
+    format!("import:{parent_row}:{}", path.display())
+}
+
+/// An import with its row id and how deep it nests below the item (0 for the item's own imports).
+pub struct NestedImport<'a> {
+    pub depth: u32,
+    pub row_id: String,
+    pub import: &'a Import,
+}
+
+/// Every import below the row `parent_row`, depth first. Only loaded imports have imports of their own.
+pub fn nested_imports<'a>(parent_row: &str, imports: &'a [Import]) -> Vec<NestedImport<'a>> {
+    let mut found = Vec::new();
+    collect_nested(parent_row, imports, 0, &mut found);
+    found
+}
+
+fn collect_nested<'a>(
+    parent_row: &str,
+    imports: &'a [Import],
     depth: u32,
-    places: &Places,
-    rows: &mut Vec<ListRow>,
+    found: &mut Vec<NestedImport<'a>>,
 ) {
     for import in imports {
-        let id = format!("import:{parent}:{}", import.path.display());
-        let problem = import_problem(import.state);
-        let tokens = cost::estimate(&import.text, ContentKind::Prose);
-        rows.push(ListRow {
-            id: id.clone(),
-            path: Some(import.path.clone()),
-            kind: RowKind::Import,
-            icon: Icon::Import,
-            name: import.reference.clone(),
-            detail: problem.clone().unwrap_or_else(|| file_name(&import.path)),
+        let row_id = import_row_id(parent_row, &import.path);
+        found.push(NestedImport {
             depth,
-            figure: if problem.is_some() {
-                String::new()
-            } else {
-                cost::compact(tokens)
-            },
-            when_used: None,
-            dimmed: problem.is_some(),
-            tooltip: tooltip(&[
-                &import.path.display().to_string(),
-                problem.as_deref().unwrap_or(""),
-            ]),
-            places: Places {
-                file: Some(file_id(&import.path)),
-                ..places.clone()
-            },
+            row_id: row_id.clone(),
+            import,
         });
-        import_rows(&id, &import.imports, depth + 1, places, rows);
+        collect_nested(&row_id, &import.imports, depth + 1, found);
+    }
+}
+
+/// An import's row, nested below the item whose `places` and `category` it takes.
+fn import_row(nested: &NestedImport, places: &Places, category: Option<Category>) -> ListRow {
+    let import = nested.import;
+    let problem = import_problem(import.state);
+    let tokens = cost::estimate(&import.text, ContentKind::Prose);
+    ListRow {
+        id: nested.row_id.clone(),
+        path: Some(import.path.clone()),
+        kind: RowKind::Import,
+        icon: Icon::Import,
+        name: import.reference.clone(),
+        detail: problem.clone().unwrap_or_else(|| file_name(&import.path)),
+        depth: nested.depth + 1,
+        figure: if problem.is_some() {
+            String::new()
+        } else {
+            cost::compact(tokens)
+        },
+        when_used: None,
+        dimmed: problem.is_some(),
+        tooltip: tooltip(&[
+            &import.path.display().to_string(),
+            problem.as_deref().unwrap_or(""),
+        ]),
+        places: Places {
+            file: Some(file_id(&import.path)),
+            ..places.clone()
+        },
+        category,
     }
 }
 
@@ -259,7 +293,8 @@ pub(super) fn file_name(path: &Path) -> String {
         .unwrap_or_else(|| path.display().to_string())
 }
 
-fn item_places(item: &EnvItem) -> Places {
+/// Where an item's row lives in each mode.
+pub fn item_places(item: &EnvItem) -> Places {
     let location = location_key(&item.source);
     Places {
         sources: Some(item.source.key()),

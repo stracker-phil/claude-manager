@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { ListRow, SidebarMode, SidebarSelection, UiState } from "../api";
+import type { Category, ListRow, SidebarMode, SidebarSelection, UiState } from "../api";
 import { modeSwitch } from "./rows";
 
 const ENVIRONMENT: SidebarSelection = { kind: "environment" };
@@ -22,6 +22,8 @@ export interface ListState {
   folded: Record<string, true>;
   /** The sidebar selection each mode showed last, for switching back without a selected row. */
   sidebarByMode: Partial<Record<SidebarMode, SidebarSelection>>;
+  /** The donut's category whose rows stay bright; the list dims the others. Not saved. */
+  highlight: Category | null;
 
   restore: (ui: UiState) => void;
   /** Sources / Types / Files; the selection stays and the sidebar selects the group that holds it. */
@@ -38,6 +40,7 @@ export interface ListState {
   setSearch: (search: string) => void;
   focusSearch: () => void;
   toggleFolded: (id: string) => void;
+  toggleHighlight: (category: Category) => void;
 }
 
 /** The mode's sidebar selection remembered for switching back to it. */
@@ -57,6 +60,7 @@ export const useList = create<ListState>()((set, get) => ({
   searchFocus: 0,
   folded: {},
   sidebarByMode: {},
+  highlight: null,
 
   restore: (ui) =>
     set({
@@ -94,6 +98,7 @@ export const useList = create<ListState>()((set, get) => ({
       else folded[id] = true;
       return { folded };
     }),
+  toggleHighlight: (category) => set((s) => ({ highlight: s.highlight === category ? null : category })),
 }));
 
 /** What `ui.json` keeps of the list state. */

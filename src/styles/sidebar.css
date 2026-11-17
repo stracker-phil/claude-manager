@@ -43,3 +43,45 @@
 }
 .mode-switch button[aria-pressed="true"] { background: var(--control-bg); box-shadow: var(--control-shadow); color: var(--text); }
 .mode-switch button:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus-ring); }
+
+/* The cost summary below the groups: the donut beside its legend. Segments fade to show the hovered or highlighted
+   category; the legend's rows show it by color only. */
+.cost-summary {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 12px 14px;
+  border-top: 1px solid var(--hairline);
+  animation: fade-in var(--motion-base) var(--ease-out);
+}
+.donut { flex: none; overflow: visible; }
+.donut__arc { fill: none; cursor: pointer; pointer-events: stroke; transition: opacity var(--motion-base) var(--ease-out); }
+.donut__arc--faded { opacity: 0.3; }
+.donut__total { fill: var(--text-secondary); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.cost-legend { display: flex; flex: 1; flex-direction: column; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.cost-legend__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 20px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 11px;
+  text-align: left;
+  white-space: nowrap;
+  transition: background-color var(--motion-fast) var(--ease-out);
+}
+.cost-legend__row--hovered, .cost-legend__row:hover { background: var(--fill-hover); }
+.cost-legend__row[aria-pressed="true"] { background: var(--selection-bg); color: var(--selection-text); }
+.cost-legend__row:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.cost-legend__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cost-legend__amount { flex: none; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.cost-legend__row[aria-pressed="true"] .cost-legend__amount { color: inherit; }
+
+.category-dot { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; }

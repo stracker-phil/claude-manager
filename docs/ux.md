@@ -30,8 +30,12 @@ Costs are estimates and show with ≈ where they appear as totals; no "~".
 - **Sidebar**: Environment (overview and insights) and Session Preview at the top; below, a segmented
   Sources / Types / Files switch and the groups of the chosen mode, each with one count (items, or every-session
   cost when sorted by cost; a group at 0 stays). Rows 28px with an 18px icon; the selected row on
-  `--selection-bg`; the switch is three equal segments on `--segmented-bg`. A cost summary (donut by category)
-  sits at the bottom. The sidebar keeps its width in every mode.
+  `--selection-bg`; the switch is three equal segments on `--segmented-bg`. A cost summary sits at the bottom
+  below a hairline: a 76px donut of the every-session cost by category (the total in its middle, 2px gaps between
+  segments) beside its legend (20px rows: dot, label, amount). Hovering a segment or a legend row highlights the
+  other (the other segments fade); a click on either highlights the category: its legend row takes
+  `--selection-bg` and the list fades the rows of the other categories; a second click ends it. The sidebar keeps
+  its width in every mode.
 - **List**: every item in the sidebar selection, grouped by the other dimension under sticky group headers
   (Sources → by type, Types → by source; Environment and Session Preview list everything by the mode's own) with
   the shared note under the title; flat when sorted by cost; a tree for CLAUDE.md files, rules and memory notes
@@ -52,8 +56,14 @@ Costs are estimates and show with ≈ where they appear as totals; no "~".
 - **Editing**: Save opens the plan review (whole file as a diff, inline or side by side, the cost change in the
   footer, Back to Editor · Apply). New Item, Duplicate, Move, Rename and Convert to Skill are sheets that end in
   the same review.
-- **Status bar** ([ADR 0036](adr/0036-a-status-bar-for-environment-facts.md)): the environment's every-session cost (≈), the change while previewing,
-  the warning tone above the threshold, and scanning progress.
+- **Environment** (detail): the profile and project, three tiles (Every session, When used, Model), a meter per
+  context window, "Worth a look" (one tinted row per insight: tone icon, text, the rows it is about) and the
+  breakdown, whose categories unfold into their items. A click on a row selects it in the list.
+- **Session Preview** (detail): the total with the window shares and the delta, the sources as switches (filled
+  when on, outlined when off, the same size; Turn All On keeps its slot), then the blocks in session order (a
+  category dot, title, amount, where it comes from, its imports or listed items).
+- **Status bar** ([ADR 0036](adr/0036-a-status-bar-for-environment-facts.md)): the environment's every-session cost (≈), the change while previewing
+  (`≈ 18k → 12k tokens`), the warning tone (`--warning-text`) above the threshold, and scanning progress.
 
 - **Metrics** (`src/styles/shell.css`): sidebar 248px on `--window-bg`, the traffic lights in its 52px top
   strip; toolbar 52px above the content panel; the panel inset (12px radius, `--shadow-panel`, 8px from the
@@ -116,7 +126,8 @@ Palettes define the same token set (`color-palettes`); groups: Surfaces (`--wind
 `--fill-subtle`, `--fill-hover`, `--segmented-bg`, `--scrim`), Text (`--text`, `--text-secondary`,
 `--text-tertiary`, `--text-muted`, `--text-faint`, `--danger-text`, `--text-on-accent`, `--link`), Lines
 (`--border`, `--border-strong`, `--hairline`), Accent (`--accent`, `--selection-*`, `--button-primary-*`,
-`--focus-ring`), Messages (`--banner-{info,warn,error}-*`), Shadows (`--shadow-{panel,popover,palette,…}`),
+`--focus-ring`), Messages (`--banner-{info,warn,error}-*`, `--warning-text`), Charts (`--chart-*`: one per cost category in donut
+order, the core neutral), Shadows (`--shadow-{panel,popover,palette,…}`),
 Hover (`--hover-bg`, `--row-hover-bg`), Settings (`--settings-*`), Tooltip (`--tooltip-bg`). The text
 contrast checks: 4.5:1 body, 3:1 meta and large text. An app using the scheme-per-mode option
 (`appearance`) also has sidebar tokens and opacity levels (`--o2` 68%, `--o3` 52%; see Daybook `docs/ux.md`

@@ -15,6 +15,7 @@ pub mod schema;
 mod sources;
 pub mod types;
 
+use std::collections::HashMap;
 use std::thread;
 
 use serde::Serialize;
@@ -51,6 +52,14 @@ impl Scan {
     fn extend(&mut self, other: Scan) {
         self.items.extend(other.items);
         self.problems.extend(other.problems);
+    }
+
+    /// The items by id.
+    pub fn by_id(&self) -> HashMap<&str, &Item> {
+        self.items
+            .iter()
+            .map(|item| (item.id.as_str(), item))
+            .collect()
     }
 }
 
@@ -259,6 +268,7 @@ mod tests {
                 "{project:?}"
             );
             assert!(managed.iter().all(|item| item.read_only), "{project:?}");
+            assert_eq!(managed[0].name, "CLAUDE.md", "{project:?}");
             assert_eq!(managed[1].description, "permissions, env", "{project:?}");
         }
     }

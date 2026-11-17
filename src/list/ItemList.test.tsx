@@ -82,6 +82,37 @@ describe("ItemList", () => {
     });
   });
 
+  describe("highlighting a category", () => {
+    const categorized = () =>
+      listView({
+        sections: [
+          section({
+            rows: [
+              row({ id: "a", name: "Alpha", category: "skills" }),
+              row({ id: "b", name: "Beta", category: "contextFiles" }),
+              row({ id: "c", name: "Gamma" }),
+            ],
+          }),
+        ],
+      });
+
+    it("fades the rows outside the highlighted category, rows without one included", () => {
+      resetList({ highlight: "skills" });
+
+      render(<ItemList view={categorized()} />);
+
+      expect(option("Alpha")).not.toHaveClass("list-row--faded");
+      expect(option("Beta")).toHaveClass("list-row--faded");
+      expect(option("Gamma")).toHaveClass("list-row--faded");
+    });
+
+    it("fades nothing without a highlight", () => {
+      render(<ItemList view={categorized()} />);
+
+      screen.getAllByRole("option").forEach((o) => expect(o).not.toHaveClass("list-row--faded"));
+    });
+  });
+
   describe("folders", () => {
     it("folds the files below a folder when it is clicked and unfolds them on the next click", async () => {
       render(<ItemList view={filesView()} />);

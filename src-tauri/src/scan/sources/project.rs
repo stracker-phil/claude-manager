@@ -50,14 +50,22 @@ pub fn scan(target: &Target) -> Scan {
 fn claude_mds(scan: &mut Scan, origin: &Origin, project: &ProjectPaths) {
     for file in project.ancestor_claude_mds() {
         if file.is_file() {
-            context::claude_md(scan, origin, &file, &file.to_string_lossy());
+            let name = context::parent_folder_name(&file);
+            context::claude_md(scan, origin, &file, &file.to_string_lossy(), &name);
         }
     }
-    context::claude_md(scan, origin, &project.claude_md(), CLAUDE_MD);
-    context::claude_md(scan, origin, &project.dot_claude_md(), ".claude/CLAUDE.md");
+    context::claude_md(scan, origin, &project.claude_md(), CLAUDE_MD, CLAUDE_MD);
+    let dot_claude_md = ".claude/CLAUDE.md";
+    context::claude_md(
+        scan,
+        origin,
+        &project.dot_claude_md(),
+        dot_claude_md,
+        dot_claude_md,
+    );
     for file in nested_claude_mds(project) {
         let slug = relative_slug(project.root(), &file);
-        context::claude_md(scan, origin, &file, &slug);
+        context::claude_md(scan, origin, &file, &slug, &slug);
     }
 }
 
@@ -120,6 +128,34 @@ mod tests {
                 "CLAUDE.md",
                 ".claude/CLAUDE.md",
                 "pkg/CLAUDE.md"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_parent_folders_claude_md_is_named_after_its_folder_and_the_projects_own_are_named_like_their_slug()
+     {
+        let world = World::new();
+        let parent = world.write("work/CLAUDE.md", "Parent");
+        world.write("work/app/CLAUDE.md", "Root");
+        world.write("work/app/.claude/CLAUDE.md", "Dot");
+        world.write("work/app/pkg/CLAUDE.md", "Nested");
+
+        let found = scan(&world.target(Some("work/app")));
+
+        let names: Vec<(&str, &str)> = found
+            .items
+            .iter()
+            .filter(|item| item.item_type == ItemType::ClaudeMd)
+            .map(|item| (item.name.as_str(), item.slug.as_str()))
+            .collect();
+        assert_eq!(
+            names,
+            [
+                ("CLAUDE.md in work", path_text(&parent).as_str()),
+                ("CLAUDE.md", "CLAUDE.md"),
+                (".claude/CLAUDE.md", ".claude/CLAUDE.md"),
+                ("pkg/CLAUDE.md", "pkg/CLAUDE.md"),
             ]
         );
     }

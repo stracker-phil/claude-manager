@@ -4,6 +4,7 @@ import { DetailStrip } from "../detail/DetailStrip";
 import { ItemList } from "../list/ItemList";
 import { ListStrip } from "../list/ListStrip";
 import { useCurrentListView } from "../list/useCurrentListView";
+import { CostSummary } from "../sidebar/CostSummary";
 import { Sidebar } from "../sidebar/Sidebar";
 import { useStore } from "../state/store";
 
@@ -19,6 +20,7 @@ export function Shell({ status }: { status?: ReactNode }) {
           <div className="sidebar__body scroller">
             <Sidebar view={view} />
           </div>
+          <CostSummary />
         </aside>
       )}
       <div className="shell__content">

@@ -7,6 +7,7 @@ vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await impo
 
 import { api, type ImportEntry, type ItemDetail } from "../api";
 import { resetList, useList } from "../list/state";
+import { resetPreview } from "../preview/state";
 import { createQueryClient } from "../queries/queryClient";
 import { heading, itemDetail, paragraph } from "../test/itemDetail";
 import { CLAUDE_MD_ID, FILE_ID, IMPORT_ID, SKILL_ID, filesView, listView, row, section } from "../test/listView";
@@ -15,6 +16,7 @@ import { resetDetail } from "./state";
 
 const mocked = vi.mocked(api, true);
 
+const USER_GROUP = { kind: "group", key: "user" } as const;
 const SELECT_HINT = "Select an item to see what it loads and what it costs.";
 const skill = () => listView().sections[0].rows.find((r) => r.id === SKILL_ID)!;
 const claudeMd = () => listView().sections[0].rows.find((r) => r.id === CLAUDE_MD_ID)!;
@@ -48,12 +50,13 @@ beforeEach(() => {
   mocked.itemDetail.mockImplementation(async (id: string) => itemDetail({ id }));
   resetList();
   resetDetail();
+  resetPreview();
 });
 
 describe("DetailPane", () => {
   describe("without an item", () => {
     it("asks for a selection when the selected row is no longer in the list", () => {
-      resetList({ selected: SKILL_ID, selectedRow: skill() });
+      resetList({ sidebar: USER_GROUP, selected: SKILL_ID, selectedRow: skill() });
 
       renderPane(listView({ sections: [section({ rows: [row({ id: "other", name: "Other" })] })] }));
 
@@ -61,14 +64,16 @@ describe("DetailPane", () => {
       expect(screen.getByText(SELECT_HINT)).toBeInTheDocument();
     });
 
-    it("asks for a selection when nothing is selected", () => {
+    it("asks for a selection when nothing is selected in a group", () => {
+      resetList({ sidebar: USER_GROUP });
+
       renderPane();
 
       expect(screen.getByText(SELECT_HINT)).toBeInTheDocument();
     });
 
     it("asks for a selection before the list has arrived", () => {
-      resetList({ selected: SKILL_ID, selectedRow: skill() });
+      resetList({ sidebar: USER_GROUP, selected: SKILL_ID, selectedRow: skill() });
 
       render(
         <QueryClientProvider client={createQueryClient()}>
@@ -79,12 +84,28 @@ describe("DetailPane", () => {
       expect(screen.getByText(SELECT_HINT)).toBeInTheDocument();
     });
 
-    it("describes the session preview while it is selected", () => {
+    it("shows the environment overview while the Environment entry is selected", async () => {
+      renderPane();
+
+      expect(await screen.findByRole("article", { name: "Environment" })).toBeInTheDocument();
+      expect(screen.queryByText(SELECT_HINT)).not.toBeInTheDocument();
+    });
+
+    it("shows the session preview while the Session Preview entry is selected", async () => {
       resetList({ sidebar: { kind: "sessionPreview" } });
 
       renderPane();
 
-      expect(screen.getByText("What a new session starts with, in order, shows here.")).toBeInTheDocument();
+      expect(await screen.findByRole("article", { name: "Session Preview" })).toBeInTheDocument();
+    });
+
+    it("shows a selected item instead of the overview", async () => {
+      showDetail({});
+
+      renderPane();
+
+      expect(await screen.findByRole("heading", { name: "Release Notes" })).toBeInTheDocument();
+      expect(screen.queryByRole("article", { name: "Environment" })).not.toBeInTheDocument();
     });
   });
 

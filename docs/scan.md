@@ -49,7 +49,11 @@ are left out.
 - Commands (`commands/**/*.md`, 4 deep): slug = path with `:` for `/`; description falls back to the first
   line; `notice` = `COMMAND_NOTICE` (Claude Code merges commands into skills).
 - Rules (`rules/**/*.md`, 5 deep): slug = path inside `rules/`, `paths` from the frontmatter, imports.
-- CLAUDE.md files: no frontmatter; the whole text is the body; imports.
+- CLAUDE.md files: no frontmatter; the whole text is the body; imports. Inside the profile or project folder
+  the slug and the name are the path relative to it (`CLAUDE.md`, `.claude/CLAUDE.md`, `docs/CLAUDE.md`,
+  `CLAUDE.local.md`). Outside it the slug is the absolute path and the name says where it is: the managed one
+  is `CLAUDE.md` (its source says where), a parent folder's is `CLAUDE.md in <folder>`
+  (`context::parent_folder_name`).
 
 ## Frontmatter (`frontmatter.rs`, `schema.rs`, `schema.json`)
 

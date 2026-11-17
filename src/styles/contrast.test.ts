@@ -104,6 +104,10 @@ describe.each(SCHEMES)("%s palette contrast", (scheme) => {
     },
   );
 
+  it.each(["--window-bg", "--panel-bg"])("--warning-text reads at 3:1 on %s", (bg) => {
+    expect(ratio("--warning-text", bg)).toBeGreaterThanOrEqual(3);
+  });
+
   it.each(["--settings-bg", "--settings-chrome"])("--settings-text-tertiary reads at 3:1 on %s", (bg) => {
     expect(ratio("--settings-text-tertiary", bg)).toBeGreaterThanOrEqual(3);
   });

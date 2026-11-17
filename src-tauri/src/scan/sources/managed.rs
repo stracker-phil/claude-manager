@@ -17,7 +17,14 @@ pub fn scan(target: &Target) -> Scan {
         namespace: None,
     };
     let claude_md = managed.claude_md();
-    context::claude_md(&mut scan, &origin, &claude_md, &claude_md.to_string_lossy());
+    // One per Mac: the source says where it lives.
+    context::claude_md(
+        &mut scan,
+        &origin,
+        &claude_md,
+        &claude_md.to_string_lossy(),
+        "CLAUDE.md",
+    );
     claude_dir::scan_items(&mut scan, &origin, &managed.item_dirs());
 
     config::settings_file(&mut scan, &source, &managed.settings(), None);

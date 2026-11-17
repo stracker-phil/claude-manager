@@ -29,7 +29,8 @@ shows them, the core share from Settings and what the profile's `.claude.json` k
 
 `EnvItem` is an item as rows need it (no body, no imports): identity, source with its label, name, slug, path,
 description, rule globs, `readOnly`, `notice`, `origin`, `modified`, `cost`, `state` (`active`, `shadowed`,
-`needsApproval`, `inactiveStyle`) and `shadowedBy`.
+`needsApproval`, `inactiveStyle`) and `shadowedBy`. `loads_every_session` says it is active and costs something
+in every session.
 
 ## Cost (`cost/`)
 
@@ -51,10 +52,12 @@ for structured text (JSON, command lines); blank text is 0, anything else at lea
 
 `totals(loaded, core) -> Totals`: the every-session sum with the core share, the when-used sum, every
 `Category` in list order (Claude Code core, Context files, Memory, Skills, Agents, Output style, MCP; categories
-at 0 stay), and the share of each `CONTEXT_WINDOWS` (200k, 1M). Only `Active` items count. Rust formats the
+at 0 stay), the share of each `CONTEXT_WINDOWS` (200k, 1M) and `warning` above `WARNING_TOKENS` (half the 200k
+window). Only `Active` items count. Rust formats the
 numbers: `format_tokens` (`≈ 9.9k`, `≈ 18k`), `compact` (`200k`, `1M`), window percentages (`9%`, `<1%`). The core share
 is `coreTokens` in `settings.json` (default `DEFAULT_CORE_TOKENS`, 16 000; at most `MAX_CORE_TOKENS`;
-`set_core_tokens`).
+`set_core_tokens`). The overview, the donut and the session preview build on these totals
+([overview.md](overview.md)).
 
 ## Profiles and projects (`profiles.rs`, `selection.rs`)
 
@@ -75,7 +78,8 @@ is `coreTokens` in `settings.json` (default `DEFAULT_CORE_TOKENS`, 16 000; at mo
 
 `EnvironmentState` (in `AppState`) holds the selection, the last scan of it and the text of `claude mcp list`.
 `get_environment` runs on a blocking thread: it scans when no scan is kept (a scan that started before an
-invalidation isn't kept), then resolves with the current core share. File changes drop the scan but keep the
+invalidation isn't kept), then resolves with the current core share (`with_context` hands out the scan and the
+`ResolveContext` instead, for the session preview). File changes drop the scan but keep the
 `claude mcp list` text (it can take seconds); Reload (⌘R, `environment:reload`, `reload_environment`) drops
 both and emits `environment_changed` (`reload`).
 
@@ -124,7 +128,11 @@ locations' folders in Files mode and runs it; `list_view` calls that on a blocki
 - **Sections** (`sections.rs`): a group's items by the other dimension (Sources → by type, Types → by source),
   everything by the mode's own; each with a shared note (how the type loads, what the source is). Sorted by cost,
   one flat section, most expensive first, ties by name ignoring case. CLAUDE.md files, rules and memory notes nest their imports below them.
-- **Rows** (`rows.rs`): the file or folder it stands for (`path`), name, the slug muted (left out when it repeats the name), one figure (every session; none
+  `nested_imports` walks an item's imports depth first with their row ids (`import_row_id`); the detail pane, the
+  overview and the session preview walk them the same way.
+- **Rows** (`rows.rs`): the file or folder it stands for (`path`), the cost `category` (an import's is its parent's,
+  a file's its first item's; none for folders, hooks, settings and files nothing loads; the donut's highlight
+  dims by it), name, the slug muted (left out when it repeats the name), one figure (every session; none
   for what never reaches the context), `whenUsed` for the selected row, and grayed rows with the reason (the
   winner named for a shadowed item). `places` says which group and row stand for the row in each mode, so the
   selection follows a mode switch.
@@ -142,4 +150,5 @@ locations' folders in Files mode and runs it; `list_view` calls that on a blocki
 `src/queries/useEnvironment.ts`: `useEnvironment`, `useProfiles`, `useRecentProjects`; `useListView.ts` keeps
 the last list while the next loads. `useEvents.ts` makes all four stale on `environment_changed` and the
 environment and the list on `settings_changed`. The status bar shows the
-every-session total (`shell/EnvironmentTotal.tsx`, the window shares and the model in its tooltip).
+every-session total (`shell/EnvironmentTotal.tsx`, the window shares and the model in its tooltip; the warning tone
+above the threshold; the session preview's change while it leaves sources out).

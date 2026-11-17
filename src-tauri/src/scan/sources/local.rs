@@ -22,6 +22,7 @@ pub fn scan(target: &Target) -> Scan {
         &origin,
         &project.local_claude_md(),
         "CLAUDE.local.md",
+        "CLAUDE.local.md",
     );
     config::settings_file(&mut scan, &source, &project.settings_local(), None);
 

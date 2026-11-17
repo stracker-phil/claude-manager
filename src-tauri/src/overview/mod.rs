@@ -1,0 +1,656 @@
+//! The environment overview: what a new session costs and in which windows it fits, "Worth a look" (`insights`),
+//! the cost broken down by category and item, and the donut of the sidebar's cost summary. Pure: `build` takes the
+//! resolved environment and its scan; the page only renders the result (ADR 0001).
+
+pub mod commands;
+mod imports;
+mod insights;
+
+use std::path::Path;
+
+use serde::Serialize;
+use ts_rs::TS;
+
+use crate::cost::{self, CATEGORIES, CORE_NOTE, Category, WindowShare};
+use crate::environment::{EnvItem, Environment};
+use crate::list::{Places, item_places};
+use crate::scan::Scan;
+
+pub use insights::{Insight, InsightKind, InsightTone};
+use insights::{InsightContext, insights};
+
+/// What the model line says without a `model` setting.
+pub const DEFAULT_MODEL: &str = "Claude Code’s default";
+
+/// A row the overview or the session preview points to; a click selects it in the list.
+#[derive(Serialize, TS, Debug, Clone, PartialEq)]
+#[ts(export, export_to = "src/api/types.gen.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct Link {
+    pub label: String,
+    /// Muted after the label: the source, or the item an import hangs below.
+    pub detail: String,
+    /// The row in each mode (`item` in Sources and Types mode, `file` in Files mode), else the sidebar group.
+    pub places: Places,
+}
+
+impl Link {
+    /// The item's row, with its source as the detail.
+    pub fn for_item(item: &EnvItem) -> Self {
+        Self {
+            label: item.name.clone(),
+            detail: item.source_label.clone(),
+            places: item_places(item),
+        }
+    }
+}
+
+#[derive(Serialize, TS, Debug, Clone, PartialEq)]
+#[ts(export, export_to = "src/api/types.gen.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct Overview {
+    /// `≈ 18k`, the core share included.
+    pub every_session: String,
+    pub when_used: String,
+    pub windows: Vec<WindowShare>,
+    /// The `model` setting that wins, or `DEFAULT_MODEL`.
+    pub model: String,
+    /// The every-session total is above the warning threshold.
+    pub warning: bool,
+    pub insights: Vec<Insight>,
+    /// Every category with every-session tokens, in list order.
+    pub breakdown: Vec<BreakdownCategory>,
+    /// The sidebar's donut: the same categories as arcs.
+    pub donut: Vec<DonutSegment>,
+}
+
+#[derive(Serialize, TS, Debug, Clone, PartialEq)]
+#[ts(export, export_to = "src/api/types.gen.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct BreakdownCategory {
+    pub category: Category,
+    pub label: String,
+    pub tokens: u32,
+    /// `16k`.
+    pub amount: String,
+    /// Of the every-session total: `62%`, `<1%`.
+    pub percent: String,
+    /// What it holds, most expensive first; none for the core.
+    pub items: Vec<BreakdownItem>,
+    /// What a category without items is.
+    pub note: Option<String>,
+}
+
+#[derive(Serialize, TS, Debug, Clone, PartialEq)]
+#[ts(export, export_to = "src/api/types.gen.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct BreakdownItem {
+    pub link: Link,
+    pub amount: String,
+}
+
+/// One arc of the donut, as fractions of the full circle starting at the top, clockwise.
+#[derive(Serialize, TS, Debug, Clone, PartialEq)]
+#[ts(export, export_to = "src/api/types.gen.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct DonutSegment {
+    pub category: Category,
+    pub label: String,
+    pub amount: String,
+    pub percent: String,
+    pub start: f64,
+    pub sweep: f64,
+}
+
+/// The overview of `environment`; `now` (milliseconds since the epoch) dates the memory notes.
+pub fn build(environment: &Environment, scan: &Scan, home: &Path, now: i64) -> Overview {
+    let totals = &environment.totals;
+    let breakdown = breakdown(environment);
+    Overview {
+        every_session: totals.label.clone(),
+        when_used: cost::format_tokens(totals.when_used),
+        windows: totals.windows.clone(),
+        model: environment
+            .model
+            .clone()
+            .unwrap_or_else(|| DEFAULT_MODEL.into()),
+        warning: totals.warning,
+        insights: insights(environment, &InsightContext { scan, home, now }),
+        donut: donut(&breakdown, totals.every_session),
+        breakdown,
+    }
+}
+
+/// `part` of `whole` as the app shows it: `62%`, `<1%`.
+fn percent(part: u32, whole: u32) -> String {
+    if whole == 0 || part == 0 {
+        return "0%".into();
+    }
+    let percent = f64::from(part) / f64::from(whole) * 100.0;
+    if percent < 1.0 {
+        "<1%".into()
+    } else {
+        format!("{}%", percent.round())
+    }
+}
+
+fn breakdown(environment: &Environment) -> Vec<BreakdownCategory> {
+    let total = environment.totals.every_session;
+    environment
+        .totals
+        .categories
+        .iter()
+        .filter(|category| category.tokens > 0)
+        .map(|category| BreakdownCategory {
+            category: category.category,
+            label: category.label.clone(),
+            tokens: category.tokens,
+            amount: cost::compact(category.tokens),
+            percent: percent(category.tokens, total),
+            note: (category.category == Category::Core).then(|| CORE_NOTE.into()),
+            items: category_items(environment, category.category)
+                .into_iter()
+                .map(breakdown_item)
+                .collect(),
+        })
+        .collect()
+}
+
+/// The items of `category` that load every session, most expensive first.
+fn category_items(environment: &Environment, category: Category) -> Vec<&EnvItem> {
+    let mut items: Vec<_> = environment
+        .items
+        .iter()
+        .filter(|item| {
+            item.loads_every_session() && cost::category_of(item.item_type) == Some(category)
+        })
+        .collect();
+    items.sort_by(|a, b| {
+        b.cost
+            .every_session
+            .cmp(&a.cost.every_session)
+            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+    });
+    items
+}
+
+fn breakdown_item(item: &EnvItem) -> BreakdownItem {
+    BreakdownItem {
+        link: Link::for_item(item),
+        amount: cost::compact(item.cost.every_session),
+    }
+}
+
+fn donut(breakdown: &[BreakdownCategory], total: u32) -> Vec<DonutSegment> {
+    if total == 0 {
+        return Vec::new();
+    }
+    let mut start = 0.0;
+    CATEGORIES
+        .iter()
+        .filter_map(|category| breakdown.iter().find(|entry| entry.category == *category))
+        .map(|entry| {
+            let sweep = f64::from(entry.tokens) / f64::from(total);
+            let segment = DonutSegment {
+                category: entry.category,
+                label: entry.label.clone(),
+                amount: entry.amount.clone(),
+                percent: entry.percent.clone(),
+                start,
+                sweep,
+            };
+            start += sweep;
+            segment
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    use serde_json::json;
+
+    use super::*;
+    use crate::claude_paths::ClaudePaths;
+    use crate::cost::Cost;
+    use crate::environment::selection::Selection;
+    use crate::environment::session::EnvironmentState;
+    use crate::environment::{ItemState, ProfileInfo};
+    use crate::scan::{Item, ItemType, Source};
+    use crate::test_support::demo::seed;
+    use crate::test_support::fakes::StandInMcpList;
+    use crate::test_support::temp_config_dir;
+
+    const HOME: &str = "/w/home";
+    const NOW: i64 = 1_800_000_000_000;
+
+    type Spec = (Item, Cost, ItemState);
+
+    fn item(item_type: ItemType, slug: &str, name: &str) -> Item {
+        Item::new(Source::User, item_type, slug, slug.into(), name.into())
+    }
+
+    fn active(item: Item, every_session: u32) -> Spec {
+        (item, Cost::every_session(every_session), ItemState::Active)
+    }
+
+    fn world(specs: Vec<Spec>, core: u32) -> (Environment, Scan) {
+        let paths = ClaudePaths::in_world(Path::new("/w"));
+        let items: Vec<EnvItem> = specs
+            .iter()
+            .map(|(item, cost, state)| EnvItem::new(item, *cost, *state, None))
+            .collect();
+        let totals = cost::totals(
+            specs
+                .iter()
+                .filter(|spec| spec.2 == ItemState::Active)
+                .map(|spec| (spec.0.item_type, spec.1)),
+            core,
+        );
+        let environment = Environment {
+            profile: ProfileInfo::new(&paths, &paths.default_profile()),
+            project: None,
+            items,
+            problems: Vec::new(),
+            totals,
+            model: None,
+            output_style: None,
+        };
+        let scan = Scan {
+            items: specs.into_iter().map(|spec| spec.0).collect(),
+            problems: Vec::new(),
+        };
+        (environment, scan)
+    }
+
+    fn overview_of(world: &(Environment, Scan)) -> Overview {
+        build(&world.0, &world.1, Path::new(HOME), NOW)
+    }
+
+    /// Core 1000; context files 900 (three of 300); skills 100 (900 when used): 2000 in every session.
+    fn sample() -> (Environment, Scan) {
+        world(
+            vec![
+                active(item(ItemType::ClaudeMd, "CLAUDE.md", "CLAUDE.md"), 300),
+                active(item(ItemType::Rule, "beta", "beta rule"), 300),
+                active(item(ItemType::Rule, "alpha", "Alpha rule"), 300),
+                (
+                    item(ItemType::Rule, "lost", "Lost rule"),
+                    Cost::every_session(5_000),
+                    ItemState::Shadowed,
+                ),
+                active(item(ItemType::Rule, "free", "Free rule"), 0),
+                active(item(ItemType::Hook, "Stop", "Stop"), 999),
+                (
+                    item(ItemType::Skill, "release", "Release"),
+                    Cost {
+                        every_session: 100,
+                        when_used: 900,
+                    },
+                    ItemState::Active,
+                ),
+            ],
+            1_000,
+        )
+    }
+
+    fn assert_close(actual: f64, expected: f64) {
+        assert!((actual - expected).abs() < 1e-9, "{actual} != {expected}");
+    }
+
+    #[test]
+    fn a_link_to_an_item_is_labelled_with_its_name_and_source_and_carries_its_places() {
+        let world = sample();
+        let skill = &world.0.items[6];
+
+        assert_eq!(
+            Link::for_item(skill),
+            Link {
+                label: "Release".into(),
+                detail: "User".into(),
+                places: item_places(skill),
+            }
+        );
+    }
+
+    #[test]
+    fn a_scan_finds_its_items_by_id() {
+        let (_, scan) = sample();
+
+        let by_id = scan.by_id();
+
+        assert_eq!(by_id.len(), 7);
+        assert_eq!(by_id["user/skill/release"].name, "Release");
+        assert!(by_id.get("user/skill/gone").is_none());
+    }
+
+    #[test]
+    fn an_item_loads_every_session_when_it_is_active_and_costs_something() {
+        let world = sample();
+        let loads: Vec<(&str, bool)> = world
+            .0
+            .items
+            .iter()
+            .map(|item| (item.name.as_str(), item.loads_every_session()))
+            .collect();
+
+        assert_eq!(
+            loads,
+            [
+                ("CLAUDE.md", true),
+                ("beta rule", true),
+                ("Alpha rule", true),
+                ("Lost rule", false),
+                ("Free rule", false),
+                ("Stop", true),
+                ("Release", true),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_part_of_a_whole_reads_as_a_rounded_percent_below_one_percent_or_zero() {
+        for (part, whole, expected) in [
+            (0, 0, "0%"),
+            (5, 0, "0%"),
+            (0, 10, "0%"),
+            (1, 1_000, "<1%"),
+            (995, 100_000, "<1%"),
+            (10, 1_000, "1%"),
+            (1, 3, "33%"),
+            (2, 3, "67%"),
+            (62, 100, "62%"),
+            (150, 100, "150%"),
+        ] {
+            assert_eq!(percent(part, whole), expected, "{part}/{whole}");
+        }
+    }
+
+    #[test]
+    fn the_overview_carries_the_totals_the_windows_and_the_warning_flag() {
+        let world = sample();
+
+        let overview = overview_of(&world);
+
+        assert_eq!(overview.every_session, "≈ 2k");
+        assert_eq!(overview.when_used, "≈ 900");
+        assert_eq!(overview.windows, world.0.totals.windows);
+        assert!(!overview.warning);
+    }
+
+    #[test]
+    fn a_total_above_the_warning_threshold_sets_the_flag_and_adds_the_warning_insight() {
+        let world = world(
+            vec![active(
+                item(ItemType::McpServer, "db", "db"),
+                cost::WARNING_TOKENS + 1,
+            )],
+            0,
+        );
+
+        let overview = overview_of(&world);
+
+        assert!(overview.warning);
+        assert_eq!(overview.insights[0].kind, InsightKind::OverWarning);
+    }
+
+    #[test]
+    fn the_model_is_the_winning_setting_or_claude_codes_default() {
+        for (setting, expected) in [(Some("opus"), "opus"), (None, DEFAULT_MODEL)] {
+            let mut world = sample();
+            world.0.model = setting.map(String::from);
+
+            assert_eq!(overview_of(&world).model, expected, "{setting:?}");
+        }
+    }
+
+    #[test]
+    fn the_breakdown_keeps_the_categories_that_cost_something_in_list_order() {
+        let overview = overview_of(&sample());
+
+        let categories: Vec<(Category, &str, u32, &str, &str)> = overview
+            .breakdown
+            .iter()
+            .map(|entry| {
+                (
+                    entry.category,
+                    entry.label.as_str(),
+                    entry.tokens,
+                    entry.amount.as_str(),
+                    entry.percent.as_str(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            categories,
+            [
+                (Category::Core, "Claude Code core", 1_000, "1k", "50%"),
+                (Category::ContextFiles, "Context files", 900, "900", "45%"),
+                (Category::Skills, "Skills", 100, "100", "5%"),
+            ]
+        );
+    }
+
+    #[test]
+    fn only_the_core_has_a_note_and_no_items() {
+        let overview = overview_of(&sample());
+
+        let notes: Vec<(Option<&str>, usize)> = overview
+            .breakdown
+            .iter()
+            .map(|entry| (entry.note.as_deref(), entry.items.len()))
+            .collect();
+        assert_eq!(notes, [(Some(CORE_NOTE), 0), (None, 3), (None, 1)]);
+    }
+
+    #[test]
+    fn a_categorys_items_are_sorted_by_cost_then_name_and_only_loading_ones_count() {
+        let world = sample();
+
+        let overview = overview_of(&world);
+
+        let context_files = &overview.breakdown[1];
+        assert_eq!(
+            context_files
+                .items
+                .iter()
+                .map(|entry| (entry.link.label.as_str(), entry.amount.as_str()))
+                .collect::<Vec<_>>(),
+            [
+                ("Alpha rule", "300"),
+                ("beta rule", "300"),
+                ("CLAUDE.md", "300")
+            ]
+        );
+        assert_eq!(
+            context_files.items[0].link,
+            Link {
+                label: "Alpha rule".into(),
+                detail: "User".into(),
+                places: item_places(&world.0.items[2]),
+            }
+        );
+    }
+
+    #[test]
+    fn a_costlier_item_comes_before_a_cheaper_one_whatever_its_name() {
+        let world = world(
+            vec![
+                active(item(ItemType::Rule, "a", "Aardvark"), 10),
+                active(item(ItemType::Rule, "z", "Zebra"), 500),
+            ],
+            0,
+        );
+
+        let overview = overview_of(&world);
+
+        assert_eq!(
+            overview.breakdown[0]
+                .items
+                .iter()
+                .map(|entry| entry.link.label.as_str())
+                .collect::<Vec<_>>(),
+            ["Zebra", "Aardvark"]
+        );
+    }
+
+    #[test]
+    fn the_donut_has_an_arc_per_category_starting_at_the_top_and_adding_up_to_the_circle() {
+        let overview = overview_of(&sample());
+
+        let arcs: Vec<(Category, &str, &str, &str)> = overview
+            .donut
+            .iter()
+            .map(|arc| {
+                (
+                    arc.category,
+                    arc.label.as_str(),
+                    arc.amount.as_str(),
+                    arc.percent.as_str(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            arcs,
+            [
+                (Category::Core, "Claude Code core", "1k", "50%"),
+                (Category::ContextFiles, "Context files", "900", "45%"),
+                (Category::Skills, "Skills", "100", "5%"),
+            ]
+        );
+        for (arc, (start, sweep)) in
+            overview
+                .donut
+                .iter()
+                .zip([(0.0, 0.5), (0.5, 0.45), (0.95, 0.05)])
+        {
+            assert_close(arc.start, start);
+            assert_close(arc.sweep, sweep);
+        }
+        let last = overview.donut.last().unwrap();
+        assert_close(last.start + last.sweep, 1.0);
+    }
+
+    #[test]
+    fn the_core_alone_fills_the_whole_donut() {
+        let overview = overview_of(&world(Vec::new(), 1_000));
+
+        assert_eq!(overview.donut.len(), 1);
+        assert_eq!(overview.donut[0].category, Category::Core);
+        assert_close(overview.donut[0].start, 0.0);
+        assert_close(overview.donut[0].sweep, 1.0);
+    }
+
+    #[test]
+    fn with_nothing_in_every_session_the_donut_and_the_breakdown_are_empty() {
+        let overview = overview_of(&world(Vec::new(), 0));
+
+        assert_eq!(overview.every_session, "≈ 0");
+        assert_eq!(overview.donut, Vec::new());
+        assert_eq!(overview.breakdown, Vec::new());
+        assert_eq!(overview.insights, Vec::new());
+    }
+
+    #[test]
+    fn an_overview_serializes_with_the_names_the_page_reads() {
+        let value = serde_json::to_value(overview_of(&sample())).unwrap();
+
+        let mut keys: Vec<&str> = value
+            .as_object()
+            .unwrap()
+            .keys()
+            .map(String::as_str)
+            .collect();
+        keys.sort();
+        assert_eq!(
+            keys,
+            [
+                "breakdown",
+                "donut",
+                "everySession",
+                "insights",
+                "model",
+                "warning",
+                "whenUsed",
+                "windows"
+            ]
+        );
+        assert_eq!(
+            value["breakdown"][0],
+            json!({
+                "category": "core",
+                "label": "Claude Code core",
+                "tokens": 1000,
+                "amount": "1k",
+                "percent": "50%",
+                "items": [],
+                "note": CORE_NOTE,
+            })
+        );
+        assert_eq!(
+            value["donut"][0],
+            json!({
+                "category": "core",
+                "label": "Claude Code core",
+                "amount": "1k",
+                "percent": "50%",
+                "start": 0.0,
+                "sweep": 0.5,
+            })
+        );
+        assert_eq!(value["model"], DEFAULT_MODEL);
+    }
+
+    #[test]
+    fn the_demo_world_shows_its_problems_its_stale_note_and_its_fine_descriptions() {
+        let dir = temp_config_dir();
+        let demo = seed(dir.path()).unwrap();
+        let state = EnvironmentState::new(Selection {
+            profile: demo.default_profile().dir().to_path_buf(),
+            project: Some(demo.northwind()),
+        });
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as i64;
+
+        let overview = state.with_scan(
+            demo.paths(),
+            &StandInMcpList,
+            16_000,
+            |environment, scan, _| build(&environment, scan, demo.paths().home(), now),
+        );
+
+        assert_eq!(
+            overview
+                .insights
+                .iter()
+                .map(|insight| (insight.kind, insight.tone))
+                .collect::<Vec<_>>(),
+            [
+                (InsightKind::Problem, InsightTone::Attention),
+                (InsightKind::Problem, InsightTone::Attention),
+                (InsightKind::StaleMemory, InsightTone::Info),
+                (InsightKind::Descriptions, InsightTone::Fine),
+                (InsightKind::Descriptions, InsightTone::Fine),
+                (InsightKind::Descriptions, InsightTone::Fine),
+            ]
+        );
+        assert_eq!(
+            overview.insights[2].text,
+            "1 memory note hasn’t changed in 60 days."
+        );
+        assert_eq!(
+            overview.insights[3..]
+                .iter()
+                .map(|insight| insight.key.as_str())
+                .collect::<Vec<_>>(),
+            [
+                "descriptions:skill",
+                "descriptions:agent",
+                "descriptions:command"
+            ]
+        );
+    }
+}
