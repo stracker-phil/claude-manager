@@ -35,9 +35,32 @@ pub struct EditForm {
     /// The type's label (`Skill`), or `File`.
     pub kind_label: String,
     pub display_path: String,
+    /// How the source editor shows the body or text.
+    pub language: SourceLanguage,
     /// The file's fingerprint when the draft was made; planning refuses a file that changed since.
     pub base: String,
     pub check: DraftCheck,
+}
+
+/// The source editor's syntax colors: Markdown for Markdown items (also one edited as text because its
+/// frontmatter doesn't parse) and `.md` files, none for other text.
+#[derive(Serialize, TS, Debug, Clone, Copy, PartialEq, Eq)]
+#[ts(export, export_to = "src/api/types.gen.ts")]
+#[serde(rename_all = "camelCase")]
+pub enum SourceLanguage {
+    Markdown,
+    Plain,
+}
+
+fn source_language(target: &Target) -> SourceLanguage {
+    let markdown_file = target.path.extension().is_some_and(|extension| {
+        extension.eq_ignore_ascii_case("md") || extension.eq_ignore_ascii_case("markdown")
+    });
+    if markdown_file || matches!(target.kind, EditKind::Markdown(_)) {
+        SourceLanguage::Markdown
+    } else {
+        SourceLanguage::Plain
+    }
 }
 
 /// A draft's errors and what it does to the item's cost.
@@ -111,6 +134,7 @@ pub fn form(context: &EditContext, id: &str) -> AppResult<EditForm> {
         title,
         kind_label,
         display_path: tildify(context.detail.paths.home(), &target.path),
+        language: source_language(&target),
         base: fingerprint(&text),
         check,
     })
@@ -1035,6 +1059,7 @@ mod tests {
                 "id",
                 "kept",
                 "kindLabel",
+                "language",
                 "specs",
                 "title",
                 "titleField"
@@ -1043,5 +1068,56 @@ mod tests {
         assert_eq!(json["check"]["errors"], serde_json::json!([]));
         assert_eq!(json["check"]["cost"]["counted"], true);
         assert_eq!(json["draft"]["kind"], "markdown");
+        assert_eq!(json["language"], "markdown");
+    }
+
+    fn language_of_file(world: &World, relative: &str) -> SourceLanguage {
+        let path = world.world.default_profile().dir().join(relative);
+        world.form(&file_id(&path)).unwrap().language
+    }
+
+    #[test]
+    fn a_markdown_item_is_edited_with_markdown_colors() {
+        let world = world();
+
+        assert_eq!(
+            world.form(&world.agent_id()).unwrap().language,
+            SourceLanguage::Markdown
+        );
+    }
+
+    #[test]
+    fn a_settings_file_is_edited_without_syntax_colors() {
+        let world = world();
+        let id = world.first_id_of(Source::User, ItemType::Settings);
+
+        assert_eq!(world.form(&id).unwrap().language, SourceLanguage::Plain);
+    }
+
+    #[test]
+    fn files_are_colored_by_their_extension() {
+        let world = world();
+
+        for (relative, expected) in [
+            (
+                "skills/release-notes/scripts/collect.sh",
+                SourceLanguage::Plain,
+            ),
+            ("skills/release-notes/template.md", SourceLanguage::Markdown),
+        ] {
+            assert_eq!(language_of_file(&world, relative), expected, "{relative}");
+        }
+    }
+
+    #[test]
+    fn a_markdown_item_with_broken_frontmatter_stays_markdown_while_edited_as_text() {
+        let world = world();
+        let id = world.agent_id();
+        fs::write(world.path_of(&id), "---\nname: [unclosed\n---\nBody.\n").unwrap();
+
+        let form = world.form(&id).unwrap();
+
+        assert!(matches!(form.draft, Draft::Text { .. }));
+        assert_eq!(form.language, SourceLanguage::Markdown);
     }
 }

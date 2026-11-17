@@ -55,13 +55,14 @@ export function editForm(patch: Partial<EditForm> = {}): EditForm {
     title: "Release Notes",
     kindLabel: "Skill",
     displayPath: "~/.claude/skills/release-notes/SKILL.md",
+    language: "markdown",
     base: "base-1",
     check: noErrors(),
     ...patch,
   };
 }
 
-/** A form for a file edited as text. */
+/** A form for a file edited as text; the demo file is Markdown, pass `language: "plain"` for other text. */
 export function textForm(patch: Partial<EditForm> = {}): EditForm {
   return editForm({
     id: "file:/Users/demo/.claude/skills/notes.md",

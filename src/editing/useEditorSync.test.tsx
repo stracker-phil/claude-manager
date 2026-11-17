@@ -14,6 +14,7 @@ import { resetList, useList } from "../list/state";
 import { createQueryClient } from "../queries/queryClient";
 import { resetStore } from "../state/store";
 import type { createApiMock } from "../test/apiMock";
+import { setText, typeAtEnd } from "../test/codeMirror";
 import { editForm } from "../test/editing";
 import { CLAUDE_MD_ID, SKILL_ID, listView } from "../test/listView";
 import { resetEditor, useEditor } from "./state";
@@ -87,10 +88,10 @@ describe("useEditorSync", () => {
       renderWindow();
       await startEditing();
 
-      await userEvent.type(body(), "x");
+      typeAtEnd(body(), "x");
       await waitFor(() => expect(mocked.setUnsavedChanges).toHaveBeenLastCalledWith(true));
 
-      await userEvent.type(body(), "{Backspace}");
+      setText(body(), "Collect the merged pull requests and group them by area.");
       await waitFor(() => expect(mocked.setUnsavedChanges).toHaveBeenLastCalledWith(false));
     });
 
@@ -119,7 +120,7 @@ describe("useEditorSync", () => {
       async function changeThenSelectOther() {
         renderWindow();
         await startEditing();
-        await userEvent.type(body(), " More.");
+        typeAtEnd(body(), " More.");
         select(claudeMd);
       }
 
@@ -128,7 +129,7 @@ describe("useEditorSync", () => {
 
         expect(await screen.findByRole("alertdialog", { name: "Discard your changes?" })).toBeInTheDocument();
         expect(useList.getState().selected).toBe(SKILL_ID);
-        expect(body()).toHaveValue("Collect the merged pull requests and group them by area. More.");
+        expect(body()).toHaveTextContent("Collect the merged pull requests and group them by area. More.");
       });
 
       it("moves on to the other row, leaving the editor, when the owner discards", async () => {
@@ -146,7 +147,7 @@ describe("useEditorSync", () => {
         await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cancel" }));
 
         expect(useList.getState().selected).toBe(SKILL_ID);
-        expect(body()).toHaveValue("Collect the merged pull requests and group them by area. More.");
+        expect(body()).toHaveTextContent("Collect the merged pull requests and group them by area. More.");
       });
     });
   });

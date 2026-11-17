@@ -10,6 +10,7 @@ import "./shell.css";
 import "./sidebar.css";
 import "./list.css";
 import "./detail.css";
+import "./codemirror.css";
 import "./editing.css";
 import "./operations.css";
 import "./overview.css";

@@ -98,7 +98,9 @@ Costs are estimates and show with ≈ where they appear as totals; no "~".
   actions, and Go to Winning Item on a shadowed row.
 - **Editing**: Edit (⌘E) turns the detail into the editor: the title is a field in place, the description the
   lead, the property table keeps its rows with a control in each value (lists as tokens, fields the schema
-  doesn't know as they read), the body a monospaced text area on `--field-bg` that grows with its text; Rust's
+  doesn't know as they read), the body a monospaced source editor on `--field-bg` with Markdown syntax colors,
+  every character visible (no live rendering), that grows with its text so the pane scrolls; ⌘F finds in the
+  body while it has the focus, Tab moves on; Rust's
   error in red under its field and the cost change in the head. Cancel asks when there are changes; so do
   selecting another row, another profile or project, and closing the window. Save (⌘S) and Show Changes (⇧⌘D)
   open the plan review: a wide sheet with the whole file as a diff (`--diff-removed-bg`, `--diff-added-bg`),

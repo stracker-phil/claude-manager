@@ -201,6 +201,10 @@ One line per module, added with the code.
 
 - CSP in `src-tauri/tauri.conf.json` (`csp` and `devCsp`): `script-src 'self'`, `style-src-elem 'self'`, no
   frames, objects, base URI or form actions, `connect-src` only to IPC ([ADR 0017](adr/0017-hardened-runtime-strict-csp-and-no-navigation.md)).
+  `style-src-elem` is in `csp` only; the debug build runs `csp` too (`devCsp` is for `tauri dev`). It blocks the
+  `<style>` element CodeMirror's style-mod adds to the document (constructed sheets only for shadow roots), so
+  the source editor's base rules ship as `src/styles/codemirror.css`; the blocked element leaves one CSP report
+  in the console.
 - `window/navigation.rs` keeps every webview on the app's own pages; web links go through `open_url`.
 - The bundle is signed with the hardened runtime (`scripts/sign-app.sh`).
 

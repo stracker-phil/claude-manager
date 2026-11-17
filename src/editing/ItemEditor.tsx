@@ -3,6 +3,7 @@ import { api, type Draft, type EditForm, type ItemDetail } from "../api";
 import { KindLine } from "../detail/KindLine";
 import { AutoTextarea, FieldMessage } from "./controls";
 import { EditableProperties } from "./EditableProperties";
+import { MarkdownSourceEditor } from "./MarkdownSourceEditor";
 import { errorFor, fieldValue, useEditor, withField, withText, type FieldErrors } from "./state";
 
 const CHECK_DELAY_MS = 200;
@@ -85,12 +86,13 @@ export function ItemEditor({ form, draft, detail }: { form: EditForm; draft: Dra
           onChange={(key, value) => setDraft(withField(draft, key, value))}
         />
       )}
-      <AutoTextarea
-        className={`edit-body${errorFor(errors, textField) ? " edit-control--invalid" : ""}`}
-        aria-label={draft.kind === "markdown" ? "Body" : "Text"}
+      <MarkdownSourceEditor
+        className="edit-body"
+        label={draft.kind === "markdown" ? "Body" : "Text"}
+        language={form.language}
+        invalid={!!errorFor(errors, textField)}
         value={text}
-        spellCheck={false}
-        onChange={(e) => setDraft(withText(draft, e.target.value))}
+        onChange={(next) => setDraft(withText(draft, next))}
       />
       <FieldMessage error={errorFor(errors, textField)} />
     </article>

@@ -10,9 +10,10 @@ import { DetailPane } from "../detail/DetailPane";
 import { resetDetail } from "../detail/state";
 import { resetList } from "../list/state";
 import { createQueryClient } from "../queries/queryClient";
+import { typeAtEnd } from "../test/codeMirror";
 import { SKILL_SPECS, editForm, flag, list, noErrors, skillDraft, text, textForm } from "../test/editing";
 import { FILE_ID, SKILL_ID, filesView, listView } from "../test/listView";
-import { resetEditor } from "./state";
+import { resetEditor, useEditor } from "./state";
 
 const mocked = vi.mocked(api, true);
 
@@ -195,22 +196,38 @@ describe("ItemEditor", () => {
       expect(within(kept).queryByRole("textbox")).not.toBeInTheDocument();
     });
 
-    it("edits the body in a text area", async () => {
+    it("edits the body in the source editor", async () => {
       await renderEditor();
 
-      await userEvent.type(screen.getByRole("textbox", { name: "Body" }), " More.");
+      typeAtEnd(await screen.findByRole("textbox", { name: "Body" }), " More.");
 
-      expect(screen.getByRole("textbox", { name: "Body" })).toHaveValue("Collect the merged pull requests and group them by area. More.");
+      expect(screen.getByRole("textbox", { name: "Body" })).toHaveTextContent("Collect the merged pull requests and group them by area. More.");
+      expect(useEditor.getState().draft).toEqual(skillDraft({}, "Collect the merged pull requests and group them by area. More."));
     });
 
-    it("edits a file shown as text in one text area", async () => {
+    it("edits a file shown as text in one source editor", async () => {
       await renderEditor(textForm(), fileRow(), filesView());
 
-      const area = screen.getByRole("textbox", { name: "Text" });
-      await userEvent.type(area, "Third line");
+      typeAtEnd(await screen.findByRole("textbox", { name: "Text" }), "Third line");
 
-      expect(area).toHaveValue("First line\nSecond line\nThird line");
+      expect(screen.getByRole("textbox", { name: "Text" })).toHaveTextContent("First lineSecond lineThird line");
+      expect(useEditor.getState().draft).toEqual({ kind: "text", text: "First line\nSecond line\nThird line" });
       expect(screen.queryByRole("table", { name: "Properties" })).not.toBeInTheDocument();
+    });
+
+    it("colors a Markdown file's text as Markdown", async () => {
+      await renderEditor(textForm({ draft: { kind: "text", text: "# Title\n" } }), fileRow(), filesView());
+      await screen.findByRole("textbox", { name: "Text" });
+
+      const heading = [...document.querySelectorAll(".syntax-heading")].map((span) => span.textContent).join("");
+      expect(heading).toContain("Title");
+    });
+
+    it("leaves a file that isn't Markdown uncolored", async () => {
+      await renderEditor(textForm({ displayPath: "~/.claude/settings.json", language: "plain", draft: { kind: "text", text: "# Title\n" } }), fileRow(), filesView());
+      await screen.findByRole("textbox", { name: "Text" });
+
+      expect(document.querySelector("[class*='syntax-']")).toBeNull();
     });
   });
 
@@ -232,7 +249,19 @@ describe("ItemEditor", () => {
       await renderEditor(editForm({ check: { errors: [{ field, message }], cost: null } }));
 
       expect(screen.getByRole("alert")).toHaveTextContent(message);
-      expect(screen.getByRole("textbox", { name: label })).toBeInTheDocument();
+      expect(await screen.findByRole("textbox", { name: label })).toBeInTheDocument();
+    });
+
+    it("marks the body invalid when Rust refuses it", async () => {
+      await renderEditor(editForm({ check: { errors: [{ field: "body", message: "The body can't start with ---" }], cost: null } }));
+
+      expect(await screen.findByRole("textbox", { name: "Body" })).toHaveAttribute("aria-invalid", "true");
+    });
+
+    it("marks a file's text invalid when Rust refuses it", async () => {
+      await renderEditor(textForm({ check: { errors: [{ field: "text", message: "Not valid JSON" }], cost: null } }), fileRow(), filesView());
+
+      expect(await screen.findByRole("textbox", { name: "Text" })).toHaveAttribute("aria-invalid", "true");
     });
 
     it("shows a file's error under its text", async () => {

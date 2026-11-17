@@ -14,6 +14,7 @@ import { resetHistory, useHistory } from "../history/state";
 import { resetList } from "../list/state";
 import { createQueryClient } from "../queries/queryClient";
 import { resetStore, useStore } from "../state/store";
+import { typeAtEnd } from "../test/codeMirror";
 import { editForm, skillDraft } from "../test/editing";
 import { itemDetail, outlineEntry, outlinedBody, paragraph } from "../test/itemDetail";
 import { FOLDER_ID, FOLDER_PATH, SKILL_ID, SKILL_PATH, filesView, listView, row } from "../test/listView";
@@ -165,7 +166,7 @@ describe("DetailStrip", () => {
       renderStrip();
       await waitFor(() => expect(editButton()).toBeEnabled());
       await userEvent.click(editButton());
-      await userEvent.type(await screen.findByRole("textbox", { name: "Body" }), " More.");
+      typeAtEnd(await screen.findByRole("textbox", { name: "Body" }), " More.");
 
       await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
@@ -241,7 +242,7 @@ describe("DetailStrip", () => {
           renderStrip();
           await waitFor(() => expect(editButton()).toBeEnabled());
           await userEvent.click(editButton());
-          await userEvent.type(await screen.findByRole("textbox", { name: "Body" }), " More.");
+          typeAtEnd(await screen.findByRole("textbox", { name: "Body" }), " More.");
           await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
         }
 
@@ -259,7 +260,7 @@ describe("DetailStrip", () => {
           await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cancel" }));
 
           expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
-          expect(screen.getByRole("textbox", { name: "Body" })).toHaveValue("Collect the merged pull requests and group them by area. More.");
+          expect(screen.getByRole("textbox", { name: "Body" })).toHaveTextContent("Collect the merged pull requests and group them by area. More.");
         });
 
         it("leaves the editor when the owner discards", async () => {

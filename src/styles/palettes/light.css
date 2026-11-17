@@ -62,6 +62,17 @@
   /* Diffs: removed and added lines in the review. */
   --diff-removed-bg: color-mix(in srgb, var(--banner-error-dot) 14%, var(--panel-bg));
   --diff-added-bg: color-mix(in srgb, var(--success-icon) 14%, var(--panel-bg));
+  /* Markdown source (editing): syntax colors, every marker still visible; the selection, caret and find
+     matches of the source editor on --field-bg. */
+  --md-heading: var(--text);
+  --md-code: #8e3fb8;
+  --md-link: var(--link);
+  --md-meta: var(--text-muted);
+  --md-quote: var(--text-secondary);
+  --md-caret: var(--text);
+  --md-selection-bg: color-mix(in srgb, var(--accent) 22%, var(--field-bg));
+  --md-match-bg: color-mix(in srgb, var(--swatch-yellow) 45%, var(--field-bg));
+  --md-match-current-bg: color-mix(in srgb, var(--swatch-orange) 40%, var(--field-bg));
 
   /* Charts: the cost categories in donut order, Apple's system hues kept at 3:1 on the window, the panel and
      the selection; the core stays neutral. */

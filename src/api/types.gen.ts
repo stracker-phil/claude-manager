@@ -237,6 +237,10 @@ titleField: string | null, title: string,
  */
 kindLabel: string, displayPath: string, 
 /**
+ * How the source editor shows the body or text.
+ */
+language: SourceLanguage, 
+/**
  * The file's fingerprint when the draft was made; planning refuses a file that changed since.
  */
 base: string, check: DraftCheck, };
@@ -1193,6 +1197,12 @@ size: string, target: RowTarget, };
  * Where an item comes from.
  */
 export type Source = { "kind": "managed" } | { "kind": "synced" } | { "kind": "user" } | { "kind": "project" } | { "kind": "projectLocal" } | { "kind": "memory" } | { "kind": "plugin", id: string, } | { "kind": "connectors" };
+
+/**
+ * The source editor's syntax colors: Markdown for Markdown items (also one edited as text because its
+ * frontmatter doesn't parse) and `.md` files, none for other text.
+ */
+export type SourceLanguage = "markdown" | "plain";
 
 export type SourceText = { text: string, 
 /**

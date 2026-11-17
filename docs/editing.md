@@ -79,7 +79,7 @@ it) beside its plan ([file-operations.md](file-operations.md)).
 
 | Tauri command | Does |
 |---|---|
-| `item_draft(id)` | `EditForm`: the draft, the specs, fields the schema doesn't know (`kept`, shown, saved as they are), the field the title edits (`name` for skills, agents and output styles), the file's fingerprint (`base`) and the first check |
+| `item_draft(id)` | `EditForm`: the draft, the specs, fields the schema doesn't know (`kept`, shown, saved as they are), the field the title edits (`name` for skills, agents and output styles), the source editor's `language`, the file's fingerprint (`base`) and the first check |
 | `check_draft(id, draft)` | `DraftCheck { errors, cost }`; nothing is written |
 | `plan_item_edit(id, draft, base)` | `conflict` when the file no longer matches `base` (changed on disk since editing began), the first error as `invalid` with its `field`, else the plan, held by id |
 | `apply_plan(id)` | Writes it through `FileWriter` (`conflict` when a file changed since planning, `read_only` per the policy) and records it in the history ([history.md](history.md)), then scans again and emits `environment_changed` (`applied`) |
@@ -101,8 +101,22 @@ it) beside its plan ([file-operations.md](file-operations.md)).
   another environment opens.
 - `ItemEditor.tsx`: the title in place, the description as the lead, `EditableProperties.tsx` (the property
   table with a control per field: text, a menu of options, Not set / On / Off, `TokenField.tsx` for lists;
-  unknown fields as they read), the body as a monospaced text area that grows with its text; errors under each
-  field; the cost change in the head, checked again 200 ms after typing stops.
+  unknown fields as they read), the body in `MarkdownSourceEditor.tsx`; errors under each field; the cost change
+  in the head, checked again 200 ms after typing stops.
+- `MarkdownSourceEditor.tsx`: the body (or a text file's whole text) as plain source in CodeMirror 6, with the
+  textarea's contract: `value`, `onChange`, the accessible name (`Body` / `Text`) on its text box, `invalid`; a
+  `value` from outside replaces the text outside the undo history; its height follows the text. Rust decides
+  the `language` (`EditForm.language`, `SourceLanguage` in `edits/editor.rs`): Markdown for Markdown items, also
+  one edited as text because its frontmatter doesn't parse, and `.md` files; plain for other text. CodeMirror
+  loads on first use (`sourceView.ts`, its own chunk), into a field that already has its 160px minimum, so
+  nothing jumps; the text box appears once it has loaded. `sourceExtensions.ts`: history, drawn selection, line wrapping,
+  find (⌘F, in a panel at the top), the default, history, search and fold keymaps, Edit menu Undo/Redo routed to
+  the editor's history; no `indentWithTab`, so Tab keeps moving the focus. `markdownSyntax.ts`: GitHub-flavored
+  Markdown from `markdownLanguage` (not `markdown()`, which would bundle the HTML, CSS and JavaScript parsers),
+  a `Frontmatter` node for a `---` block on the first line, syntax as `syntax-*` classes (colored in
+  `editing.css` with the palette's `--md-*` tokens), list continuation on ↵ and folding by heading. Only
+  classes and marks: every character stays visible; a fold is the only thing that hides text, and only on ⌥⌘[.
+  CodeMirror's own CSS lives in `src/styles/codemirror.css` (see `architecture.md` → Webview hardening).
 - `src/review/ReviewSheet.tsx` + `DiffView.tsx` (shown by `ReviewHost.tsx`): the summary and file, Inline / Side by Side, the diff scrolled to the first
   change, the cost change in the footer, Back to Editor (Esc) and Apply (⌘↩).
 

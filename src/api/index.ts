@@ -88,6 +88,7 @@ export type {
   FieldError,
   FieldKind,
   FieldSpec,
+  SourceLanguage,
   FileDiff,
   GlossaryEntry,
   GoToItem,
