@@ -14,6 +14,7 @@ use it, see the [project README](../README.md).
 | [overview.md](overview.md) | The environment overview ("Worth a look", breakdown, windows), the donut, the session preview with its layers |
 | [navigation.md](navigation.md) | Back and forward, Go To and the project switcher in the palette, recently opened items, the glossary |
 | [editing.md](editing.md) | The item and file editor, drafts and frontmatter in place, plans with their diff and cost change, the review sheet |
+| [file-operations.md](file-operations.md) | New Item, New File, Duplicate, Move, Rename and Convert to Skill: places, templates, folder moves, landing |
 | [reading.md](reading.md) | The detail pane: Markdown as a block tree, the property table, readable settings, imports, the Item menu |
 | [testing.md](testing.md) | Unit and integration tests, the test agents, the demo seed, scripts that drive the app, signing |
 | [adapting.md](adapting.md) | Identity (names, ids, paths), network hosts, platform-specific code, conventions to keep |

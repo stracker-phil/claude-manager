@@ -50,8 +50,18 @@ ones included, as `DraftValue` text, flag or list) or `Text { text }`.
 ## Plans (`edits/plan/`)
 
 `Plan { summary, files, cost }`: each `PlannedFile` holds its `FileChange` (a `Write` with the `Fingerprint`
-of the content it was planned from) and its `FileDiff`. `Plan::apply` writes the changed files through the
-writer, in order. `PlanView` is what the review shows (`changed` turns Apply off when nothing would change).
+of the content it was planned from; the file operations also `Create`, `Copy`, `Delete` and `RemoveDir`), its
+`FileDiff` (with a `note` such as "Moved from ~/…" for a file an operation makes) and whether the review lists it
+(`shown`: the sources a move deletes and the folders it prunes are not listed; the moved file says so).
+`PlanView` is what the review shows (`changed` turns Apply off when nothing would change; a write that leaves the
+content as it is changes nothing, every other change does).
+
+`Plan::apply` (`apply.rs`) first runs `FileWriter::precheck` on every change, so a stale fingerprint, a taken
+target or a read-only path refuses the plan before anything is written. When a write still fails midway, the
+files the plan only added (`Create`, `Copy`) are removed again and the error says "Nothing was changed"; after a
+change that altered or removed a file, the error lists exactly what was already done. The error keeps its kind.
+`store::Plans::hold_landing` keeps an operation's `Landing` (the file it makes and the environment that lists
+it) beside its plan ([file-operations.md](file-operations.md)).
 
 - `diff.rs`: a line diff (common prefix and suffix, then the longest common subsequence; a middle larger than
   `MAX_COMPARED_PAIRS` shows as removed, then added). `lines` for the inline view (numbers in both files),
@@ -93,7 +103,7 @@ writer, in order. `PlanView` is what the review shows (`changed` turns Apply off
   table with a control per field: text, a menu of options, Not set / On / Off, `TokenField.tsx` for lists;
   unknown fields as they read), the body as a monospaced text area that grows with its text; errors under each
   field; the cost change in the head, checked again 200 ms after typing stops.
-- `ReviewSheet.tsx` + `DiffView.tsx`: the summary and file, Inline / Side by Side, the diff scrolled to the first
+- `src/review/ReviewSheet.tsx` + `DiffView.tsx` (shown by `ReviewHost.tsx`): the summary and file, Inline / Side by Side, the diff scrolled to the first
   change, the cost change in the footer, Back to Editor (Esc) and Apply (⌘↩).
 
 The Item menu's Edit (⌘E), Save (⌘S) and Show Changes (⇧⌘D) are page commands (`src/commands/editCommands.ts`):
@@ -101,5 +111,7 @@ Edit while a row is selected and not edited, Save and Show Changes while it is (
 edited comes from Rust. The detail strip's first slot
 holds Edit, or Cancel · Save while editing; Outline and Show Source turn off while editing.
 
-Left for later steps: history and revert (step 14), new, duplicate, move, rename (step 13). Quitting with
+New Item, New File, Duplicate, Move, Rename and Convert to Skill: [file-operations.md](file-operations.md).
+`ReviewSheet` takes the plan, Apply and the back action as props, so the operations reuse it ("Back" returns to
+their sheet). Left for later steps: history and revert (step 14). Quitting with
 unsaved changes doesn't ask.

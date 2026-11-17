@@ -5,7 +5,8 @@ import { useMainCommands } from "./commands";
 import { ConfirmHost } from "./components/ConfirmSheet";
 import { MenuHost } from "./components/menu";
 import { Toasts } from "./components/Toasts";
-import { ReviewHost } from "./editing/ReviewSheet";
+import { ReviewHost } from "./editing/ReviewHost";
+import { OperationsHost } from "./operations/OperationsHost";
 import { useEditorSync } from "./editing/useEditorSync";
 import { TooltipHost } from "./components/TooltipHost";
 import { useAppearance } from "./lib/theme";
@@ -44,6 +45,7 @@ function MainRoot() {
       <CommandPalette />
       <MenuHost />
       <ReviewHost />
+      <OperationsHost />
       <Toasts />
       <ConfirmHost />
       <TooltipHost />

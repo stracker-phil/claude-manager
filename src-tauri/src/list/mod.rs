@@ -16,6 +16,7 @@ use ts_rs::TS;
 
 use crate::claude_paths::ClaudePaths;
 use crate::cost::Category;
+use crate::edits::ops::Operation;
 use crate::environment::Environment;
 use crate::environment::selection::Selection;
 use crate::scan::Scan;
@@ -165,6 +166,11 @@ pub struct ListRow {
     pub dimmed: bool,
     pub tooltip: Option<String>,
     pub places: Places,
+    /// The file operations its menus offer, Convert to Skill only for a legacy command; none for folders and
+    /// imports.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<Operation>>", optional)]
+    pub operations: Vec<Operation>,
     /// The cost category the donut highlights; none for folders, files nothing loads, hooks and settings.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
@@ -1060,6 +1066,66 @@ mod tests {
     }
 
     #[test]
+    fn item_rows_offer_duplicate_move_and_rename_and_only_a_command_offers_convert() {
+        let (environment, scan) = environment(
+            false,
+            vec![
+                spec(
+                    at(
+                        item(Source::User, ItemType::Command, "standup", "Standup"),
+                        "/w/home/.claude/commands/standup.md",
+                    ),
+                    5,
+                    0,
+                    ItemState::Active,
+                ),
+                spec(
+                    item(
+                        Source::User,
+                        ItemType::Skill,
+                        "release-notes",
+                        "Release notes",
+                    ),
+                    5,
+                    0,
+                    ItemState::Active,
+                ),
+            ],
+        );
+        let basics = vec![
+            crate::edits::ops::Operation::Duplicate,
+            crate::edits::ops::Operation::Move,
+            crate::edits::ops::Operation::Rename,
+        ];
+
+        let view = build(&environment, &scan, &[], &query(SidebarMode::Sources));
+
+        assert_eq!(
+            row(&view, "user/command/standup").operations,
+            [basics.clone(), vec![crate::edits::ops::Operation::Convert]].concat()
+        );
+        assert_eq!(row(&view, "user/skill/release-notes").operations, basics);
+    }
+
+    #[test]
+    fn import_and_folder_rows_offer_no_file_operations() {
+        let sources = view(&query(SidebarMode::Sources));
+        let files = files_view(&[user_place()], &query(SidebarMode::Files));
+
+        let imports: Vec<&ListRow> = sources
+            .sections
+            .iter()
+            .flat_map(|section| &section.rows)
+            .filter(|row| row.kind == RowKind::Import)
+            .collect();
+        assert!(!imports.is_empty());
+        assert!(imports.iter().all(|row| row.operations.is_empty()));
+        let folder = row(&files, "folder:/w/home/.claude/rules");
+        assert_eq!(folder.kind, RowKind::Folder);
+        assert!(folder.operations.is_empty());
+    }
+
+    #[test]
     fn a_search_needs_every_word_in_any_case_across_name_slug_description_and_source() {
         for (search, expected) in [
             ("release", vec![USER_SKILL, PROJECT_SKILL]),
@@ -1458,6 +1524,7 @@ mod tests {
                     "item": PROJECT_SKILL,
                     "file": null,
                 },
+                "operations": ["duplicate", "move", "rename"],
                 "category": "skills",
             })
         );

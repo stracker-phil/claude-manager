@@ -82,6 +82,18 @@ pub const ITEM_EDIT: &[Item] = &[
     item("Save", "page:item.save", "CmdOrCtrl+S"),
     item("Show Changes", "page:item.showChanges", "CmdOrCtrl+Shift+D"),
 ];
+/// New items and files; the page opens their sheets.
+pub const NEW: &[Item] = &[
+    item("New Item…", "page:item.new", "CmdOrCtrl+N"),
+    item("New File…", "page:file.new", "CmdOrCtrl+Alt+N"),
+];
+/// Whole-file operations on the selected item; the page opens their sheets, Rust says why one can't be done.
+pub const ITEM_FILE_OPS: &[Item] = &[
+    item("Duplicate", "page:item.duplicate", "CmdOrCtrl+D"),
+    plain("Move…", "page:item.move"),
+    plain("Rename…", "page:item.rename"),
+    plain("Convert to Skill", "page:item.convertToSkill"),
+];
 /// The selected row's reading actions; the page enables them (an item or file with a path is selected).
 pub const ITEM_VIEW: &[Item] = &[
     plain("Outline", "page:item.outline"),
@@ -114,7 +126,7 @@ pub type MenuDef = (&'static str, &'static [&'static [Item]]);
 
 /// macOS's standard items (About, Services, Hide, …) go around these: Settings above Services, Quit below Hide.
 pub const APP_MENU: MenuDef = (crate::APP_NAME, &[&[SETTINGS], &[QUIT]]);
-pub const FILE_MENU: MenuDef = ("File", &[&[OPEN_PROJECT, SWITCH_PROJECT], &[CLOSE]]);
+pub const FILE_MENU: MenuDef = ("File", &[NEW, &[OPEN_PROJECT, SWITCH_PROJECT], &[CLOSE]]);
 /// macOS's standard editing items only.
 pub const EDIT_MENU: MenuDef = ("Edit", &[]);
 /// The window's appearance only, above macOS's Enter Full Screen; what the list shows lives in Go and List.
@@ -129,8 +141,8 @@ pub const GO_MENU: MenuDef = (
     ],
 );
 pub const LIST_MENU: MenuDef = ("List", &[&[FIND, EVERY_SESSION_ONLY, SORT_BY_COST]]);
-/// What the selected item or file offers: editing it, then reading it.
-pub const ITEM_MENU: MenuDef = ("Item", &[ITEM_EDIT, ITEM_VIEW, ITEM_FILE]);
+/// What the selected item or file offers: editing it, its file operations, then reading it.
+pub const ITEM_MENU: MenuDef = ("Item", &[ITEM_EDIT, ITEM_FILE_OPS, ITEM_VIEW, ITEM_FILE]);
 /// macOS's standard window items only.
 pub const WINDOW_MENU: MenuDef = ("Window", &[]);
 pub const HELP_MENU: MenuDef = ("Help", &[HELP]);
@@ -282,6 +294,8 @@ mod tests {
         assert_eq!(
             page_commands,
             [
+                "page:item.new",
+                "page:file.new",
                 "page:palette.projects",
                 "page:view.toggleSidebar",
                 "page:palette.open",
@@ -309,6 +323,10 @@ mod tests {
                 "page:item.edit",
                 "page:item.save",
                 "page:item.showChanges",
+                "page:item.duplicate",
+                "page:item.move",
+                "page:item.rename",
+                "page:item.convertToSkill",
                 "page:item.outline",
                 "page:item.showSource",
                 "page:item.revealInFinder",
@@ -380,7 +398,7 @@ mod tests {
     }
 
     #[test]
-    fn the_file_menu_opens_and_switches_projects_above_close() {
+    fn the_file_menu_makes_new_things_then_opens_and_switches_projects_above_close() {
         let (title, groups) = FILE_MENU;
 
         let shown: Vec<Vec<(&str, &str, Option<&str>)>> = groups
@@ -396,6 +414,10 @@ mod tests {
         assert_eq!(
             shown,
             [
+                vec![
+                    ("New Item…", "page:item.new", Some("CmdOrCtrl+N")),
+                    ("New File…", "page:file.new", Some("CmdOrCtrl+Alt+N")),
+                ],
                 vec![
                     ("Open Project…", "project:open", Some("CmdOrCtrl+O")),
                     (
@@ -430,7 +452,7 @@ mod tests {
     }
 
     #[test]
-    fn the_item_menu_splits_editing_reading_and_file_actions_with_their_keys() {
+    fn the_item_menu_splits_editing_file_operations_reading_and_file_actions_with_their_keys() {
         let (title, groups) = ITEM_MENU;
 
         let shown: Vec<Vec<(&str, &str, Option<&str>)>> = groups
@@ -454,6 +476,12 @@ mod tests {
                         "page:item.showChanges",
                         Some("CmdOrCtrl+Shift+D")
                     ),
+                ],
+                vec![
+                    ("Duplicate", "page:item.duplicate", Some("CmdOrCtrl+D")),
+                    ("Move…", "page:item.move", None),
+                    ("Rename…", "page:item.rename", None),
+                    ("Convert to Skill", "page:item.convertToSkill", None),
                 ],
                 vec![
                     ("Outline", "page:item.outline", None),
@@ -516,6 +544,8 @@ mod tests {
             [
                 (crate::APP_NAME, "app:settings"),
                 (crate::APP_NAME, "app:quit"),
+                ("File", "page:item.new"),
+                ("File", "page:file.new"),
                 ("File", "project:open"),
                 ("File", "page:palette.projects"),
                 ("File", "window:close"),
@@ -546,6 +576,10 @@ mod tests {
                 ("Item", "page:item.edit"),
                 ("Item", "page:item.save"),
                 ("Item", "page:item.showChanges"),
+                ("Item", "page:item.duplicate"),
+                ("Item", "page:item.move"),
+                ("Item", "page:item.rename"),
+                ("Item", "page:item.convertToSkill"),
                 ("Item", "page:item.outline"),
                 ("Item", "page:item.showSource"),
                 ("Item", "page:item.revealInFinder"),

@@ -98,10 +98,14 @@ impl ClaudePaths {
         ProjectPaths::new(root.to_path_buf(), self.ceiling.clone())
     }
 
-    /// Folders the app only reads: the managed settings and each profile's plugins.
+    /// Folders the app only reads: the managed settings, and each profile's plugins and synced skills.
     pub fn read_only_roots(&self, profiles: &[Profile]) -> Vec<PathBuf> {
         std::iter::once(self.managed.clone())
-            .chain(profiles.iter().map(Profile::plugins_dir))
+            .chain(
+                profiles
+                    .iter()
+                    .flat_map(|profile| [profile.plugins_dir(), profile.synced_skills_dir()]),
+            )
             .collect()
     }
 }
@@ -349,7 +353,7 @@ mod tests {
     }
 
     #[test]
-    fn read_only_roots_are_the_managed_folder_and_each_profiles_plugins() {
+    fn read_only_roots_are_the_managed_folder_and_each_profiles_plugins_and_synced_skills() {
         let paths = ClaudePaths::in_world(Path::new("/w"));
         let profiles = [
             paths.default_profile(),
@@ -361,7 +365,9 @@ mod tests {
             vec![
                 p("/w/managed"),
                 p("/w/home/.claude/plugins"),
+                p("/w/home/.claude/skills/synced"),
                 p("/w/home/.claude-work/plugins"),
+                p("/w/home/.claude-work/skills/synced"),
             ]
         );
         assert_eq!(paths.read_only_roots(&[]), vec![p("/w/managed")]);

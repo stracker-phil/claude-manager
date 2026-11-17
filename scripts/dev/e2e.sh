@@ -111,6 +111,33 @@ sleep 1
       ? window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
       : readableRow().dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 120, clientY: 200 }));
     await toggleTwice('row menu', rowMenu, Object.keys(parts()));
+    // New Item: the sheet lies over the window and opens the same way twice; typing a name (the target line and the
+    // errors come and go) moves none of its rows.
+    const sheetOpen = () => !!document.querySelector('.operation-sheet');
+    const newItem = () => sheetOpen()
+      ? [...document.querySelectorAll('.operation-sheet button')].find((b) => b.textContent === 'Cancel').click()
+      : window.__TAURI_INTERNALS__.invoke('run_command', { id: 'page:item.new' });
+    await toggleTwice('new item', newItem, Object.keys(parts()));
+    const sheetParts = () => ['.operation-sheet', '.operation-row:nth-child(3)', '.operation-sheet__target', '.operation-sheet .actions'].map(rect).join(' ');
+    const openSheets = [];
+    for (const _ of [1, 2]) {
+      newItem();
+      await wait(600);
+      openSheets.push(sheetParts());
+      newItem();
+      await wait(400);
+    }
+    if (openSheets[0] !== openSheets[1]) drift.push('new item reopened: ' + openSheets.join(' -> '));
+    newItem();
+    await wait(600);
+    const beforeTyping = sheetParts();
+    const name = document.querySelector('.operation-sheet input[aria-label=\"Name\"]');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(name, 'Not A Slug');
+    name.dispatchEvent(new Event('input', { bubbles: true }));
+    await wait(600);
+    if (sheetParts() !== beforeTyping) drift.push('new item typing: ' + beforeTyping + ' -> ' + sheetParts());
+    newItem();
+    await wait(400);
     // The palette lies over the window: nothing under it moves, also when it opens as Go To (@) or the projects (:).
     const palette = (text) => () => store.getState().setPaletteOpen(!store.getState().paletteOpen, text);
     await toggleTwice('palette', palette(''), Object.keys(parts()));

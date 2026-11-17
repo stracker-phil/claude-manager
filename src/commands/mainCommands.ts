@@ -3,6 +3,7 @@ import { EDIT_COMMANDS } from "./editCommands";
 import { ITEM_COMMANDS } from "./itemCommands";
 import { LIST_COMMANDS } from "./listCommands";
 import { NAVIGATION_COMMANDS } from "./navigationCommands";
+import { OPERATION_COMMANDS } from "./operationCommands";
 import type { PageCommand } from "./registry";
 
 /** The main window's commands. All take their keys from the menus (`page:<id>`), so they carry no binding here. */
@@ -12,5 +13,6 @@ export const MAIN_COMMANDS: PageCommand[] = [
   ...NAVIGATION_COMMANDS,
   ...LIST_COMMANDS,
   ...EDIT_COMMANDS,
+  ...OPERATION_COMMANDS,
   ...ITEM_COMMANDS,
 ];

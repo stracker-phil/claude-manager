@@ -83,7 +83,7 @@ fn list_error(spec: &FieldSpec, items: &[String]) -> Option<String> {
 }
 
 /// `release-notes`: lowercase letters and digits in words joined by single hyphens.
-fn is_slug(text: &str) -> bool {
+pub fn is_slug(text: &str) -> bool {
     !text.is_empty()
         && text.split('-').all(|word| {
             !word.is_empty()

@@ -78,6 +78,11 @@ pub struct FileDiff {
     pub first_row: Option<u32>,
     pub added: u32,
     pub removed: u32,
+    /// What happens to the file besides its lines: "New file", "Moved from ~/…", "Copied from ~/…"; none for a
+    /// file whose content changes in place.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub note: Option<String>,
 }
 
 /// The diff of `before` and `after`, the file at `path`.
@@ -98,6 +103,7 @@ pub fn file_diff(path: &Path, display_path: String, before: &str, after: &str) -
         removed: count(LineKind::Removed),
         lines,
         rows,
+        note: None,
     }
 }
 
@@ -554,6 +560,19 @@ mod tests {
             diff_of(&before, &apart).hunks,
             [Hunk { start: 0, end: 5 }, Hunk { start: 6, end: 12 }]
         );
+    }
+
+    #[test]
+    fn a_note_is_serialized_only_when_it_is_set() {
+        let plain = serde_json::to_value(diff_of("a\n", "b\n")).unwrap();
+        let noted = serde_json::to_value(FileDiff {
+            note: Some("Copied from ~/old.md".into()),
+            ..diff_of("a\n", "b\n")
+        })
+        .unwrap();
+
+        assert!(plain.get("note").is_none());
+        assert_eq!(noted["note"], "Copied from ~/old.md");
     }
 
     #[test]

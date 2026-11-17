@@ -87,6 +87,7 @@ export function listView(patch: Partial<ListView> = {}): ListView {
             detail: "release-notes",
             figure: "≈ 90",
             whenUsed: "+1.2k when used",
+            operations: ["duplicate", "move", "rename"],
             places: { sources: "user", types: "skill", files: "user", item: SKILL_ID, file: "file:/Users/demo/.claude/skills/release-notes/SKILL.md" },
           }),
           row({

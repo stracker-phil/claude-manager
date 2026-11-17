@@ -34,12 +34,7 @@ impl WritePolicy {
     }
 
     pub fn check(&self, path: &Path) -> AppResult<()> {
-        if !path.is_absolute() || path.components().any(|c| c == Component::ParentDir) {
-            return Err(AppError::Invalid(format!(
-                "{} is not an absolute path without `..`",
-                path.display()
-            )));
-        }
+        plain(path)?;
         let roots = match self {
             Self::RefuseAll => {
                 return Err(AppError::ReadOnly(
@@ -59,6 +54,17 @@ impl WritePolicy {
     }
 }
 
+/// `path` is absolute and has no `..`; `invalid` otherwise.
+pub fn plain(path: &Path) -> AppResult<()> {
+    if !path.is_absolute() || path.components().any(|c| c == Component::ParentDir) {
+        return Err(AppError::Invalid(format!(
+            "{} is not an absolute path without `..`",
+            path.display()
+        )));
+    }
+    Ok(())
+}
+
 /// Whether `path`, or its symlink-resolved form `resolved`, lies inside `root` or the folder `root` links to.
 fn is_within(root: &Path, path: &Path, resolved: &Path) -> bool {
     path.starts_with(root)
@@ -71,7 +77,7 @@ fn resolved_root(root: &Path) -> PathBuf {
 }
 
 /// `path` with symlinks resolved in its nearest existing ancestor, so a link can't lead into a read-only folder.
-fn resolved(path: &Path) -> PathBuf {
+pub fn resolved(path: &Path) -> PathBuf {
     let mut existing = path;
     let mut rest = Vec::new();
     loop {
@@ -220,7 +226,7 @@ mod tests {
     }
 
     #[test]
-    fn managed_settings_and_plugins_of_the_open_profiles_are_read_only() {
+    fn managed_settings_plugins_and_synced_skills_of_the_open_profiles_are_read_only() {
         let dir = temp_config_dir();
         let paths = ClaudePaths::in_world(dir.path());
         let work = paths.profile(&paths.home().join(".claude-work"));
@@ -230,6 +236,11 @@ mod tests {
             paths.managed().settings(),
             paths.default_profile().plugins_dir().join("cache/x.md"),
             work.plugins_dir().join("installed_plugins.json"),
+            paths
+                .default_profile()
+                .synced_skills_dir()
+                .join("deploy/SKILL.md"),
+            work.synced_skills_dir().join("deploy/new.md"),
         ] {
             assert_eq!(
                 kind(&policy, &path),

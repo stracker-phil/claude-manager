@@ -88,6 +88,19 @@ pub fn select_profile(app: AppHandle, path: PathBuf) -> AppResult<()> {
     lifecycle::open(&app, Selection { profile, project })
 }
 
+/// Opens the profile in the folder `profile` with the project folder `project` (`None`: no project) at once,
+/// to show what an operation put elsewhere.
+#[tauri::command]
+pub fn select_environment(
+    app: AppHandle,
+    profile: PathBuf,
+    project: Option<PathBuf>,
+) -> AppResult<()> {
+    let profile = existing_folder(&profile)?;
+    let project = project.as_deref().map(existing_folder).transpose()?;
+    lifecycle::open(&app, Selection { profile, project })
+}
+
 /// Every profile, the Default one first.
 #[tauri::command]
 pub fn list_profiles(state: State<'_, AppState>) -> Vec<ProfileInfo> {

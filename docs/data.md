@@ -60,14 +60,17 @@ What the scan makes of these files: [scan.md](scan.md).
 | `Write` | replaces the content, keeping permissions; a symlink keeps its target | `conflict` when the file is gone or no longer matches `expected` |
 | `Delete` | removes the file | `conflict` as for `Write` |
 | `Rename` | moves the file, creating the target's folders | `conflict` when the source changed or the target exists |
+| `Copy` | a new file with the bytes and permissions of another (a skill's other files); only the target is checked against the policy, so the source may be read-only | `conflict` when the source changed or the target exists |
+| `RemoveDir` | removes a folder holding nothing but Finder's `.DS_Store`; a folder that still holds something stays | never |
 
 `expected` is the `Fingerprint` (length and hash) of the content the plan was made from. `FileWriter::check`
-asks the policy without writing (the editor's Edit button and plans use it). What builds the changes:
+asks the policy without writing (the editor's Edit button and plans use it); `FileWriter::precheck` asks whether a
+whole change would go through now (policy, fingerprints, targets still free), also without writing. What builds the changes:
 [editing.md](editing.md). Changes to one file
-run one at a time. `WritePolicy` refuses relative paths and `..` (`invalid`), paths inside the managed folder or
-a profile's plugins (`read_only`, also through symlinks), and every write while a debug build reads the real
-files (`WritePolicy::for_paths`). `set_policy` follows the open environment: every discovered profile's plugins
-are read-only.
+run one at a time. `WritePolicy` refuses relative paths and `..` (`invalid`), paths inside the managed folder,
+a profile's plugins or its synced skills (`read_only`, also through symlinks), and every write while a debug build
+reads the real files (`WritePolicy::for_paths`). `set_policy` follows the open environment: every discovered
+profile's plugins and synced skills are read-only.
 
 ## Outside programs
 

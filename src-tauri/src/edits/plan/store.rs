@@ -4,7 +4,7 @@
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use super::Plan;
+use super::{Landing, Plan};
 use crate::error::{AppError, AppResult};
 use crate::lock::MutexExt;
 
@@ -16,6 +16,7 @@ pub const PLAN_LIFETIME: Duration = Duration::from_secs(30 * 60);
 struct Held {
     id: String,
     plan: Plan,
+    landing: Option<Landing>,
     made: Instant,
 }
 
@@ -27,6 +28,11 @@ pub struct Plans {
 impl Plans {
     /// Holds `plan` made at `now`; its id.
     pub fn hold(&self, plan: Plan, now: Instant) -> String {
+        self.hold_landing(plan, None, now)
+    }
+
+    /// Holds `plan` with where its result shows once applied (`landing`); its id.
+    pub fn hold_landing(&self, plan: Plan, landing: Option<Landing>, now: Instant) -> String {
         let id = uuid::Uuid::new_v4().to_string();
         let mut held = self.held.lock_unpoisoned();
         held.retain(|entry| !expired(entry, now));
@@ -36,6 +42,7 @@ impl Plans {
         held.push(Held {
             id: id.clone(),
             plan,
+            landing,
             made: now,
         });
         id
@@ -43,6 +50,11 @@ impl Plans {
 
     /// Takes the plan `id` out to apply it; `not_found` when it was never made, discarded, dropped or expired.
     pub fn take(&self, id: &str, now: Instant) -> AppResult<Plan> {
+        self.take_landing(id, now).map(|(plan, _)| plan)
+    }
+
+    /// Like `take`, with the plan's landing.
+    pub fn take_landing(&self, id: &str, now: Instant) -> AppResult<(Plan, Option<Landing>)> {
         let mut held = self.held.lock_unpoisoned();
         held.retain(|entry| !expired(entry, now));
         let at = held
@@ -51,7 +63,8 @@ impl Plans {
             .ok_or_else(|| {
                 AppError::NotFound("This change is no longer waiting; save it again".into())
             })?;
-        Ok(held.remove(at).plan)
+        let entry = held.remove(at);
+        Ok((entry.plan, entry.landing))
     }
 
     pub fn discard(&self, id: &str) {
@@ -70,6 +83,8 @@ fn expired(entry: &Held, now: Instant) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
+
     use super::*;
     use crate::error::ErrorKind;
 
@@ -247,6 +262,65 @@ mod tests {
         for id in &ids {
             assert!(not_found(plans.take(id, now)), "{id}");
         }
+    }
+
+    fn landing(label: &str) -> Landing {
+        Landing {
+            path: PathBuf::from("/w/home/.claude/skills/deploy/SKILL.md"),
+            profile: PathBuf::from("/w/home/.claude"),
+            project: Some(PathBuf::from("/w/app")),
+            label: label.into(),
+            in_current: false,
+            message: format!("Moved to {label}"),
+        }
+    }
+
+    #[test]
+    fn a_plan_held_with_a_landing_is_taken_with_it() {
+        let plans = Plans::default();
+        let now = Instant::now();
+        let id = plans.hold_landing(plan("Move"), Some(landing("User · Work")), now);
+
+        let (taken, taken_landing) = plans.take_landing(&id, now).unwrap();
+
+        assert_eq!(taken, plan("Move"));
+        assert_eq!(taken_landing, Some(landing("User · Work")));
+    }
+
+    #[test]
+    fn a_plan_held_without_a_landing_is_taken_without_one() {
+        let plans = Plans::default();
+        let now = Instant::now();
+        let plain = plans.hold(plan("Save"), now);
+        let explicit = plans.hold_landing(plan("Move"), None, now);
+
+        assert_eq!(plans.take_landing(&plain, now).unwrap().1, None);
+        assert_eq!(plans.take_landing(&explicit, now).unwrap().1, None);
+    }
+
+    #[test]
+    fn a_plan_with_a_landing_can_be_taken_by_take_and_only_once() {
+        let plans = Plans::default();
+        let now = Instant::now();
+        let id = plans.hold_landing(plan("Move"), Some(landing("User · Work")), now);
+
+        assert_eq!(plans.take(&id, now).unwrap(), plan("Move"));
+        assert!(plans.take_landing(&id, now).is_err());
+    }
+
+    #[test]
+    fn a_landing_follows_its_own_plan_and_expires_with_it() {
+        let plans = Plans::default();
+        let start = Instant::now();
+        let first = plans.hold_landing(plan("one"), Some(landing("One")), start);
+        let second = plans.hold_landing(plan("two"), Some(landing("Two")), start);
+
+        assert_eq!(
+            plans.take_landing(&second, start).unwrap().1,
+            Some(landing("Two"))
+        );
+        let expired = plans.take_landing(&first, start + PLAN_LIFETIME);
+        assert!(matches!(expired, Err(e) if e.kind() == ErrorKind::NotFound));
     }
 
     #[test]

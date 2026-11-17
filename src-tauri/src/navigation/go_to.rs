@@ -47,7 +47,8 @@ pub fn items_for(environment: &Environment, recent: &[String]) -> Vec<GoToItem> 
     recents
 }
 
-fn go_to_item(item: &EnvItem, recent: bool) -> GoToItem {
+/// How Go To lists `item`; `recent` when it was opened lately.
+pub fn go_to_item(item: &EnvItem, recent: bool) -> GoToItem {
     GoToItem {
         id: item.id.clone(),
         name: item.name.clone(),

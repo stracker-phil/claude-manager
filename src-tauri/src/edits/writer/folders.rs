@@ -1,0 +1,63 @@
+//! The writer's changes that move whole folders along: copying a file (a skill's other files) and removing a
+//! folder a move left empty.
+
+use std::fs;
+use std::io;
+use std::os::unix::fs::PermissionsExt;
+use std::path::Path;
+
+use super::{FINDER_FILE, Fingerprint, create_with, io_error, name_of};
+use crate::error::{AppError, AppResult};
+
+/// A new file `to` with the bytes and permissions `from` holds, when they are still the planned ones.
+pub(super) fn copy(from: &Path, to: &Path, expected: &Fingerprint) -> AppResult<()> {
+    let content = match fs::read(from) {
+        Ok(content) => content,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {
+            return Err(AppError::Conflict(format!(
+                "{} was deleted since the change was planned",
+                name_of(from)
+            )));
+        }
+        Err(e) => return Err(io_error(from)(e)),
+    };
+    if Fingerprint::of(&content) != *expected {
+        return Err(AppError::Conflict(format!(
+            "{} changed since the change was planned",
+            name_of(from)
+        )));
+    }
+    let mode = fs::metadata(from)
+        .map_err(io_error(from))?
+        .permissions()
+        .mode()
+        & 0o777;
+    create_with(to, &content, Some(mode))
+}
+
+/// Removes `path` when it is a folder (not a link to one) holding nothing but Finder's file.
+pub(super) fn remove_empty_dir(path: &Path) -> AppResult<()> {
+    let Ok(meta) = fs::symlink_metadata(path) else {
+        return Ok(());
+    };
+    if !meta.is_dir() {
+        return Ok(());
+    }
+    let names: Vec<String> = fs::read_dir(path)
+        .map_err(io_error(path))?
+        .filter_map(Result::ok)
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .collect();
+    if names.iter().any(|name| name != FINDER_FILE) {
+        return Ok(());
+    }
+    if !names.is_empty() {
+        fs::remove_file(path.join(FINDER_FILE)).map_err(io_error(path))?;
+    }
+    match fs::remove_dir(path) {
+        Ok(()) => Ok(()),
+        // Something landed in it meanwhile: it stays.
+        Err(e) if e.kind() == io::ErrorKind::DirectoryNotEmpty => Ok(()),
+        Err(e) => Err(io_error(path)(e)),
+    }
+}

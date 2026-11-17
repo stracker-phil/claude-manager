@@ -154,7 +154,35 @@ describe("ItemList", () => {
       expect(option("Release Notes")).toHaveAttribute("aria-selected", "true");
       expect(screen.getByRole("menu", { name: "Release Notes" })).toBeInTheDocument();
       expect(screen.getByRole("menuitemcheckbox", { name: "Show Source" })).toBeInTheDocument();
-      expect(menuItems()).toEqual(["Reveal in Finder", "Copy Path"]);
+      expect(menuItems().slice(0, 2)).toEqual(["Reveal in Finder", "Copy Path"]);
+    });
+
+    it("adds the file operations below the reading actions for an item", () => {
+      renderWithMenu();
+
+      fireEvent.contextMenu(option("Release Notes"));
+
+      expect(menuItems()).toEqual(["Reveal in Finder", "Copy Path", "Duplicate", "Move…", "Rename…", "Convert to Skill"]);
+      expect(screen.getByRole("menuitem", { name: "Convert to Skill" })).toHaveAttribute("aria-disabled", "true");
+    });
+
+    it("asks Rust for the Duplicate sheet of the row when Duplicate is chosen", async () => {
+      renderWithMenu();
+      fireEvent.contextMenu(option("Release Notes"));
+
+      await userEvent.click(screen.getByRole("menuitem", { name: "Duplicate" }));
+
+      expect(mocked.transferForm).toHaveBeenCalledWith("duplicate", SKILL_ID);
+    });
+
+    it("offers New File on a folder in Files mode", async () => {
+      resetList({ mode: "files" });
+      renderWithMenu(filesView());
+      fireEvent.contextMenu(option("skills"));
+
+      await userEvent.click(screen.getByRole("menuitem", { name: "New File…" }));
+
+      expect(mocked.newFileForm).toHaveBeenCalledWith(FOLDER_ID);
     });
 
     it.each([false, true])("checks Show Source in the menu to match Show Source being %s", (showSource) => {
@@ -205,7 +233,7 @@ describe("ItemList", () => {
       expect(screen.getByRole("menuitemcheckbox", { name: "Show Source" })).not.toHaveAttribute("aria-disabled");
     });
 
-    it("offers a folder only Reveal in Finder and Copy Path and leaves it unselected", () => {
+    it("offers a folder outside Files mode only Reveal in Finder and Copy Path and leaves it unselected", () => {
       renderWithMenu(filesView());
 
       fireEvent.contextMenu(option("skills"));

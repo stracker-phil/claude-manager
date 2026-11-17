@@ -10,6 +10,7 @@ import "./sidebar.css";
 import "./list.css";
 import "./detail.css";
 import "./editing.css";
+import "./operations.css";
 import "./overview.css";
 import "./overlays.css";
 import "./menu.css";

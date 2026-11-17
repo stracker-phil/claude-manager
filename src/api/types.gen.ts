@@ -269,7 +269,12 @@ displayPath: string, lines: Array<DiffLine>, rows: Array<DiffRow>, hunks: Array<
 /**
  * The first changed line in `lines` and in `rows`, where the review opens.
  */
-firstLine: number | null, firstRow: number | null, added: number, removed: number, };
+firstLine: number | null, firstRow: number | null, added: number, removed: number, 
+/**
+ * What happens to the file besides its lines: "New file", "Moved from ~/…", "Copied from ~/…"; none for a
+ * file whose content changes in place.
+ */
+note?: string, };
 
 /**
  * A term and what it means.
@@ -497,6 +502,28 @@ export type ItemState = "active" | "shadowed" | "needsApproval" | "inactiveStyle
 export type ItemType = "claudeMd" | "rule" | "skill" | "agent" | "command" | "hook" | "mcpServer" | "outputStyle" | "settings" | "memoryNote";
 
 /**
+ * Where the result of a plan shows once it is applied: the file it made and the environment that lists it.
+ */
+export type Landing = { path: string, profile: string, project: string | null, 
+/**
+ * The place it went to: `User · Work`.
+ */
+label: string, 
+/**
+ * The open environment lists it; otherwise Show opens that environment first.
+ */
+inCurrent: boolean, 
+/**
+ * What the toast says once it is applied: the plan's summary, with the place when it went elsewhere.
+ */
+message: string, };
+
+/**
+ * Where the page goes to show what an operation made.
+ */
+export type LandingRow = { "kind": "item", item: GoToItem, } | { "kind": "file", mode: SidebarMode, sidebar: SidebarSelection, selected: string, };
+
+/**
  * Something the page acts on once it listens: from the launch that started the app or a later one.
  */
 export type LaunchEvent = { "type": "error", message: string, } | { "type": "activate" };
@@ -561,6 +588,11 @@ whenUsed: string | null,
  */
 dimmed: boolean, tooltip: string | null, places: Places, 
 /**
+ * The file operations its menus offer, Convert to Skill only for a legacy command; none for folders and
+ * imports.
+ */
+operations?: Array<Operation>, 
+/**
  * The cost category the donut highlights; none for folders, files nothing loads, hooks and settings.
  */
 category?: Category, };
@@ -603,6 +635,62 @@ export type MenuShortcut = { menu: string, label: string, command: string, defau
 key: string | null, };
 
 /**
+ * What the New File sheet starts from.
+ */
+export type NewFileForm = { row: string, folder: string, 
+/**
+ * `~/.claude/skills/release-notes`.
+ */
+displayFolder: string, check: OperationCheck, };
+
+/**
+ * What the page asks to make: a file named `name` in the folder of the row `row`.
+ */
+export type NewFileRequest = { row: string, name: string, };
+
+/**
+ * What the New Item sheet starts from.
+ */
+export type NewItemForm = { types: Array<TypeChoice>, places: Array<PlaceInfo>, type: ItemType, place: PlaceRef, check: OperationCheck, };
+
+/**
+ * What the sheet is preselected from: the selected row and the sidebar group.
+ */
+export type NewItemHint = { row: string | null, group: string | null, };
+
+/**
+ * What the page asks to make.
+ */
+export type NewItemRequest = { type: ItemType, place: PlaceRef, 
+/**
+ * A skill's or agent's name, a rule's or output style's file name; unused for a CLAUDE.md file.
+ */
+name: string, description: string, 
+/**
+ * A rule's globs ("Applies to").
+ */
+paths: Array<string>, };
+
+export type Operation = "duplicate" | "move" | "rename" | "convert";
+
+/**
+ * What a sheet shows while the owner types: the file it would make, what blocks it and what to know.
+ */
+export type OperationCheck = { 
+/**
+ * `~/.claude/skills/release-summary/SKILL.md`; none while the name is missing.
+ */
+target: string | null, 
+/**
+ * Each blocks the operation; `field` is `name`, `description`, `paths` or `place`.
+ */
+errors: Array<FieldError>, 
+/**
+ * Doesn't block: another item of the same type and name elsewhere.
+ */
+warning: string | null, };
+
+/**
  * A heading as the Outline lists it.
  */
 export type OutlineEntry = { id: string, level: number, text: string, };
@@ -634,6 +722,34 @@ export type Pair = { key: string, value: string,
  * The value is a secret and shows as `MASK`.
  */
 masked: boolean, };
+
+/**
+ * A place as pickers show it.
+ */
+export type PlaceInfo = { place: PlaceRef, 
+/**
+ * `User · Default`, `Project · acme-api`, `Project (Only You) · acme-api`.
+ */
+label: string, 
+/**
+ * `~/.claude`.
+ */
+displayPath: string, 
+/**
+ * It belongs to the open environment, so what lands there is shown at once.
+ */
+current: boolean, 
+/**
+ * Only a CLAUDE.md file goes here.
+ */
+claudeMdOnly: boolean, };
+
+export type PlaceKind = "user" | "project" | "projectLocal";
+
+/**
+ * A place as the page names it: its kind and the profile or project folder.
+ */
+export type PlaceRef = { kind: PlaceKind, root: string, };
 
 /**
  * Where a row lives in each mode: the sidebar group that holds it and the row that stands for it, so the
@@ -862,6 +978,34 @@ label: string,
  * Every category in list order, the core first; categories at 0 stay.
  */
 categories: Array<CategoryTotal>, windows: Array<WindowShare>, warning: boolean, };
+
+/**
+ * What the operation's sheet starts from.
+ */
+export type TransferForm = { operation: Operation, id: string, 
+/**
+ * `Duplicate Release notes`.
+ */
+title: string, 
+/**
+ * The button that reviews it: `Duplicate`, `Move`, `Rename`, `Convert`.
+ */
+action: string, name: string, 
+/**
+ * The name field shows (not for Move, which keeps the name, nor for a CLAUDE.md file).
+ */
+nameEditable: boolean, 
+/**
+ * Where it may go; empty when the place is fixed (Rename, Convert).
+ */
+places: Array<PlaceInfo>, place: PlaceRef | null, check: OperationCheck, };
+
+/**
+ * What the page asks for: the operation on the row `id`, to `place` (Duplicate, Move) as `name`.
+ */
+export type TransferRequest = { operation: Operation, id: string, place: PlaceRef | null, name: string, };
+
+export type TypeChoice = { type: ItemType, label: string, };
 
 export type TypeInfo = { type: ItemType, 
 /**

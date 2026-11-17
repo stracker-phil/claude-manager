@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, type MouseEvent } from "react";
 import type { ListRow, ListView } from "../api";
 import { openContextMenu } from "../components/menu";
 import { rowMenu } from "../detail/actions";
+import { operationEntries } from "../operations/rows";
 import { useListGlide } from "../lib/motion";
 import { ListRowView } from "./ListRowView";
 import { findRow, selectableRows, shownSections } from "./rows";
@@ -52,7 +53,7 @@ export function ItemList({ view }: { view: ListView | undefined }) {
   // A right-click selects what it opens the menu for, as Finder does; a folder only folds, so it stays unselected.
   const openRowMenu = (row: ListRow, e: MouseEvent) => {
     if (row.kind !== "folder") select(row);
-    openContextMenu(e, rowMenu(row), row.name);
+    openContextMenu(e, [...rowMenu(row), ...operationEntries(row)], row.name);
   };
 
   useEffect(() => {

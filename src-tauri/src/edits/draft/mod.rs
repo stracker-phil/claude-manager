@@ -22,7 +22,7 @@ use crate::scan::{Field, ItemType, frontmatter};
 
 pub use compose::compose;
 pub use fields::DraftValue;
-pub use validate::FieldError;
+pub use validate::{FieldError, is_slug};
 
 /// Larger files aren't edited in the app.
 pub const MAX_EDIT_BYTES: u64 = 512 * 1024;

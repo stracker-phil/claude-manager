@@ -4,6 +4,7 @@ use tauri::ipc::Invoke;
 
 use crate::detail::commands as detail;
 use crate::edits::commands as edits;
+use crate::edits::ops::commands as ops;
 use crate::environment::commands as environment;
 use crate::list::commands as list;
 use crate::navigation::commands as navigation;
@@ -31,6 +32,7 @@ pub fn handlers() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         environment::get_environment,
         environment::select_project,
         environment::select_profile,
+        environment::select_environment,
         environment::list_profiles,
         environment::recent_projects,
         environment::reload_environment,
@@ -47,6 +49,17 @@ pub fn handlers() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         edits::apply_plan,
         edits::discard_plan,
         edits::set_unsaved_changes,
+        ops::new_item_form,
+        ops::check_new_item,
+        ops::plan_new_item,
+        ops::new_file_form,
+        ops::check_new_file,
+        ops::plan_new_file,
+        ops::transfer_form,
+        ops::check_transfer,
+        ops::plan_transfer,
+        ops::apply_operation,
+        ops::landing_row,
         overview::get_overview,
         preview::session_preview,
         navigation::go_to_items,

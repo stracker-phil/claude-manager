@@ -1,9 +1,10 @@
 import { vi } from "vitest";
-import type { Api, AppStatus, EventName, EventPayloads, Settings, UiState } from "../api";
+import type { Api, AppStatus, EventName, EventPayloads, Operation, Settings, UiState } from "../api";
 import { editForm, noErrors, planView } from "./editing";
 import { environment } from "./environment";
 import { itemDetail } from "./itemDetail";
 import { listView } from "./listView";
+import { landing, landingRow, newFileForm, newItemForm, operationCheck, transferForm } from "./operations";
 import { overview, sessionPreview } from "./overview";
 
 type Handler = (payload: unknown) => void;
@@ -71,6 +72,18 @@ export function createApiMock(): Api & { emit: <E extends EventName>(event: E, p
     planItemEdit: vi.fn().mockResolvedValue(planView()),
     applyPlan: vi.fn().mockResolvedValue(undefined),
     discardPlan: vi.fn().mockResolvedValue(undefined),
+    selectEnvironment: vi.fn().mockResolvedValue(undefined),
+    newItemForm: vi.fn().mockImplementation(async () => newItemForm()),
+    checkNewItem: vi.fn().mockImplementation(async () => operationCheck()),
+    planNewItem: vi.fn().mockImplementation(async () => planView()),
+    newFileForm: vi.fn().mockImplementation(async () => newFileForm()),
+    checkNewFile: vi.fn().mockImplementation(async () => operationCheck()),
+    planNewFile: vi.fn().mockImplementation(async () => planView()),
+    transferForm: vi.fn().mockImplementation(async (operation: Operation, id: string) => transferForm({ operation, id })),
+    checkTransfer: vi.fn().mockImplementation(async () => operationCheck()),
+    planTransfer: vi.fn().mockImplementation(async () => planView()),
+    applyOperation: vi.fn().mockImplementation(async () => landing()),
+    landingRow: vi.fn().mockImplementation(async () => landingRow()),
     reviewLayout: vi.fn().mockResolvedValue("inline"),
     setReviewLayout: vi.fn().mockResolvedValue(undefined),
     setUnsavedChanges: vi.fn().mockResolvedValue(undefined),

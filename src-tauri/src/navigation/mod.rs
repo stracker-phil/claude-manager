@@ -7,4 +7,4 @@ mod glossary;
 mod go_to;
 
 pub use glossary::{GLOSSARY, GlossaryEntry};
-pub use go_to::{GoToItem, items_for};
+pub use go_to::{GoToItem, go_to_item, items_for};

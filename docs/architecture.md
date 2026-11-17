@@ -55,7 +55,7 @@ These rules hold everywhere in the code. Keep them when you change things.
   `ui.json`, `environment.json`, and `history/` with the before-content of each applied plan.
 - **Writes:** `edits::plan` builds a plan held by id; applying it checks the planned-against hashes and writes
   through `edits::writer::FileWriter` (per-file serialization, temp + rename, `conflict` on change, `read_only`
-  for managed and plugin files), then emits `environment_changed` (`applied`). Details: [data.md](data.md),
+  for managed, plugin and synced files; every change pre-checked before the first write), then emits `environment_changed` (`applied`). Details: [data.md](data.md),
   [editing.md](editing.md).
 
 ## Repository map
@@ -107,6 +107,9 @@ One line per module, added with the code.
   category with the core share and the context-window shares.
 - `edits/writer/`: `FileWriter`, the one write path into Claude Code's files, with `Fingerprint` conflicts and
   `WritePolicy` for read-only places.
+- `edits/ops/`: New Item (templates per type), New File, Duplicate, Move, Rename and Convert to Skill as plans;
+  the places items may go (`places.rs`), the item an operation starts from (`source.rs`), names (`names.rs`), the
+  Tauri commands ([file-operations.md](file-operations.md)).
 - `edits/`: what a row edits (`target.rs`), drafts and composing a file's new text with the frontmatter changed in
   place (`draft/`), plans with their diff and cost change held by id (`plan/`), the editor's core (`editor.rs`) and
   its commands; `Editing` (held plans, unsaved changes) in `AppState` ([editing.md](editing.md)).
@@ -135,7 +138,12 @@ One line per module, added with the code.
   right-click opens its reading actions.
 - `editing/`: the item editor ([editing.md](editing.md)): `state.ts` (`useEditor`), `actions.ts` (Edit, Cancel,
   Save, Apply, the unsaved-changes questions), `useEditorSync.ts`, `ItemEditor.tsx`, `EditableProperties.tsx`,
-  `controls.tsx`, `TokenField.tsx`, `ReviewSheet.tsx`, `DiffView.tsx`.
+  `controls.tsx`, `TokenField.tsx`, `ReviewHost.tsx` (the editor's review).
+- `review/`: the review sheet the editor and the operations share: `ReviewSheet.tsx`, `DiffView.tsx`.
+- `operations/`: the operation sheets ([file-operations.md](file-operations.md)): `state.ts` (`useOperations`),
+  `actions.ts` (open, check, review, apply, select the result or Show), `NewItemSheet.tsx`, `NewFileSheet.tsx`,
+  `TransferSheet.tsx`, `SheetParts.tsx`, `OperationsHost.tsx` (the sheet or its review), `offers.ts` (which
+  operations Rust offers on a row), `rows.ts` (the row menu's entries).
 - `detail/`: the detail pane ([reading.md](reading.md)): `DetailPane.tsx` (the shown row's detail or the empty
   state), `DetailStrip.tsx` (Outline, Show Source, Reveal in Finder), `ItemDetailView.tsx`, `DetailHeader.tsx`,
   `PropertyTable.tsx`, `ImportList.tsx`, `MarkdownView.tsx` + `Inlines.tsx` (the block tree), `folding.ts`,
@@ -162,7 +170,7 @@ One line per module, added with the code.
   (palette and Settings search ranking), `windowFocus.ts`, `useLaunchEvents.ts`.
 - `state/store.ts` (UI-only zustand state: sidebar, palette, toasts, the open question), `state/attempt.ts`.
 - `styles/`: `palettes/` (every color), `accent.css`, `motion.css`, `base.css`, `controls.css`, `shell.css`,
-  `sidebar.css`, `list.css`, `detail.css`, `editing.css`, `overview.css`, `overlays.css`, `menu.css`, `palette.css`, `settings.css`; `index.ts` is the cascade.
+  `sidebar.css`, `list.css`, `detail.css`, `editing.css`, `operations.css`, `overview.css`, `overlays.css`, `menu.css`, `palette.css`, `settings.css`; `index.ts` is the cascade.
 - `test/`: `apiMock.ts` and the boundary test.
 
 ## Webview hardening

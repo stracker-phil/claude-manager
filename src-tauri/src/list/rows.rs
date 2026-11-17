@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 use super::{Icon, ListRow, Places, RowKind};
 use crate::cost::{self, Category, ContentKind};
+use crate::edits::ops::offered;
 use crate::environment::{EnvItem, Environment, ItemState};
 use crate::scan::{Import, ImportState, Item, ItemType, MAX_IMPORT_HOPS, Scan, Source, type_info};
 
@@ -76,6 +77,7 @@ impl<'a> RowContext<'a> {
             dimmed: reason.is_some(),
             tooltip: tooltip(&[&item.description, reason.as_deref().unwrap_or("")]),
             places: item_places(item),
+            operations: offered(Some(item.item_type)),
             category: cost::category_of(item.item_type),
         }
     }
@@ -124,6 +126,7 @@ impl<'a> RowContext<'a> {
                 file: Some(id),
                 ..item_places(first)
             },
+            operations: offered(Some(first.item_type)),
             category: cost::category_of(first.item_type),
         }
     }
@@ -150,6 +153,7 @@ fn unlisted_file_row(path: &Path, name: String, depth: u32, location: &str) -> L
             file: Some(id),
             ..Places::default()
         },
+        operations: offered(None),
         category: None,
     }
 }
@@ -186,6 +190,7 @@ pub fn folder_row(path: &Path, name: String, depth: u32, files: u32) -> ListRow 
         dimmed: false,
         tooltip: None,
         places: Places::default(),
+        operations: Vec::new(),
         category: None,
     }
 }
@@ -283,6 +288,7 @@ fn import_row(nested: &NestedImport, places: &Places, category: Option<Category>
             file: Some(file_id(&import.path)),
             ..places.clone()
         },
+        operations: Vec::new(),
         category,
     }
 }

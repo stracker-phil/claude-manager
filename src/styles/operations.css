@@ -1,0 +1,23 @@
+/* New Item, New File, Duplicate, Move, Rename and Convert to Skill sheets (docs/file-operations.md); every line
+   keeps its height, so nothing moves while Rust's check comes and goes. */
+.dialog.sheet.operation-sheet { width: min(520px, calc(100vw - 32px)); }
+.operation-sheet__form { display: flex; flex-direction: column; gap: 12px; }
+.operation-sheet__rows { display: flex; flex-direction: column; gap: 2px; }
+.operation-row { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: start; column-gap: 12px; }
+.operation-row__label { padding-top: 5px; color: var(--text-secondary); text-align: right; white-space: nowrap; }
+.operation-row__control { min-width: 0; }
+.operation-row__control select.edit-control { width: 100%; }
+.operation-row__control input.edit-control { height: 24px; }
+.dialog.sheet .operation-row__value { overflow: hidden; padding-top: 5px; color: var(--text); font-family: var(--font-mono); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.dialog.sheet .operation-row__error { min-height: 16px; margin: 2px 0 0; color: var(--danger-text); font-size: 11px; line-height: 16px; }
+.dialog.sheet .operation-sheet__target { min-height: 16px; overflow: hidden; color: var(--text-muted); font-family: var(--font-mono); font-size: 11px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
+.operation-sheet__verb { color: var(--text-secondary); font-family: var(--font-ui); }
+.dialog.sheet .operation-sheet__warning { display: flex; align-items: center; gap: 4px; min-height: 16px; color: var(--warning-text); font-size: 11px; line-height: 16px; }
+.operation-sheet__warning svg { flex: none; }
+
+/* The review of an operation: a file that is new, copied or moved says so beside its path; with several files,
+   each has a head above its diff. */
+.review-sheet__path { display: block; }
+.review-sheet__note { color: var(--text-secondary); }
+.review-sheet__file-head { position: sticky; top: 0; z-index: 1; margin: 0; padding: 6px 20px; border-bottom: 1px solid var(--hairline); background: var(--panel-bg); font-size: 11px; font-weight: 600; }
+.review-sheet__file + .review-sheet__file { border-top: 1px solid var(--hairline); }

@@ -13,11 +13,20 @@ import type {
   GlossaryEntry,
   GoToItem,
   ItemDetail,
+  Landing,
+  LandingRow,
   LaunchEvent,
   ListQuery,
   ListView,
   MenuCommand,
   MenuShortcut,
+  NewFileForm,
+  NewFileRequest,
+  NewItemForm,
+  NewItemHint,
+  NewItemRequest,
+  Operation,
+  OperationCheck,
   Overview,
   PlanView,
   ProfileInfo,
@@ -25,6 +34,8 @@ import type {
   ReviewLayout,
   SessionPreview,
   Settings,
+  TransferForm,
+  TransferRequest,
   UiState,
 } from "./types.gen";
 
@@ -70,6 +81,9 @@ export type {
   InsightTone,
   ItemDetail,
   ItemState,
+  ItemType,
+  Landing,
+  LandingRow,
   LaunchEvent,
   LineKind,
   Link,
@@ -79,9 +93,19 @@ export type {
   ListView,
   MenuCommand,
   MenuShortcut,
+  NewFileForm,
+  NewFileRequest,
+  NewItemForm,
+  NewItemHint,
+  NewItemRequest,
+  Operation,
+  OperationCheck,
   OutlineEntry,
   Overview,
   Pair,
+  PlaceInfo,
+  PlaceKind,
+  PlaceRef,
   Places,
   PlanView,
   ProfileInfo,
@@ -100,6 +124,9 @@ export type {
   SidebarSelection,
   SourceText,
   Totals,
+  TransferForm,
+  TransferRequest,
+  TypeChoice,
   UiState,
   WindowShare,
 } from "./types.gen";
@@ -149,6 +176,8 @@ export const api = {
   selectProject: (path: string | null) => invoke<void>("select_project", { path }),
   /** Opens the profile folder at `path`, keeping the project. */
   selectProfile: (path: string) => invoke<void>("select_profile", { path }),
+  /** Opens a profile and a project (`null`: none) at once, to show what an operation put elsewhere. */
+  selectEnvironment: (profile: string, project: string | null) => invoke<void>("select_environment", { profile, project }),
   /** Every profile, Default first. */
   listProfiles: () => invoke<ProfileInfo[]>("list_profiles"),
   /** The recent projects that still exist, most recent first. */
@@ -184,6 +213,24 @@ export const api = {
   applyPlan: (id: string) => invoke<void>("apply_plan", { id }),
   /** Drops a plan (Back to Editor). */
   discardPlan: (id: string) => invoke<void>("discard_plan", { id }),
+  /** The New Item sheet, preselected from the selected row and the sidebar group. */
+  newItemForm: (hint: NewItemHint) => invoke<NewItemForm>("new_item_form", { hint }),
+  /** The file a new item would make and what blocks it; nothing is written. */
+  checkNewItem: (request: NewItemRequest) => invoke<OperationCheck>("check_new_item", { request }),
+  /** Plans a new item; held by id for the review. */
+  planNewItem: (request: NewItemRequest) => invoke<PlanView>("plan_new_item", { request }),
+  /** The New File sheet for the folder of a row. */
+  newFileForm: (row: string) => invoke<NewFileForm>("new_file_form", { row }),
+  checkNewFile: (request: NewFileRequest) => invoke<OperationCheck>("check_new_file", { request }),
+  planNewFile: (request: NewFileRequest) => invoke<PlanView>("plan_new_file", { request }),
+  /** The sheet of Duplicate, Move, Rename or Convert to Skill; `read_only` or `invalid` with the reason when it can't be done. */
+  transferForm: (operation: Operation, id: string) => invoke<TransferForm>("transfer_form", { operation, id }),
+  checkTransfer: (request: TransferRequest) => invoke<OperationCheck>("check_transfer", { request }),
+  planTransfer: (request: TransferRequest) => invoke<PlanView>("plan_transfer", { request }),
+  /** Applies an operation's reviewed plan by id; where its result shows. */
+  applyOperation: (id: string) => invoke<Landing>("apply_operation", { id }),
+  /** The item (or file row) that shows the file at `path` in the open environment. */
+  landingRow: (path: string) => invoke<LandingRow>("landing_row", { path }),
   /** How the review shows a change, as it was left. */
   reviewLayout: () => invoke<ReviewLayout>("review_layout"),
   setReviewLayout: (layout: ReviewLayout) => invoke<void>("set_review_layout", { layout }),

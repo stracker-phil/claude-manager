@@ -5,11 +5,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api, type PlanView, type ReviewLayout } from "../api";
+import { ReviewHost } from "../editing/ReviewHost";
+import { resetEditor, useEditor } from "../editing/state";
 import { resetStore, useStore } from "../state/store";
 import { editForm, planView } from "../test/editing";
 import { SKILL_ID } from "../test/listView";
-import { ReviewHost } from "./ReviewSheet";
-import { resetEditor, useEditor } from "./state";
+import { ReviewSheet } from "./ReviewSheet";
 
 const mocked = vi.mocked(api, true);
 
@@ -205,6 +206,49 @@ describe("ReviewSheet", () => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
       expect(toasts()).toEqual([["error", "The file changed since it was opened"]]);
       expect(useEditor.getState()).toMatchObject({ form: { id: SKILL_ID }, busy: false });
+    });
+  });
+
+  describe("for an operation", () => {
+    const second = () => ({ ...planView().files[0], path: "/Users/demo/.claude/skills/release-notes-copy/SKILL.md", displayPath: "~/.claude/skills/release-notes-copy/SKILL.md" });
+    const renderOperation = (plan: PlanView, onApply = vi.fn(), onBack = vi.fn()) => {
+      render(<ReviewSheet plan={plan} busy={false} onApply={onApply} onBack={onBack} backLabel="Back" />);
+      return { onApply, onBack };
+    };
+
+    it("names the back button after the sheet it returns to and calls back on it and on Escape", async () => {
+      const { onBack } = renderOperation(planView());
+
+      await userEvent.click(screen.getByRole("button", { name: "Back" }));
+      await userEvent.keyboard("{Escape}");
+
+      expect(screen.queryByRole("button", { name: "Back to Editor" })).not.toBeInTheDocument();
+      expect(onBack).toHaveBeenCalledTimes(2);
+    });
+
+    it("applies through the given handler on Apply and on ⌘↩", async () => {
+      const { onApply } = renderOperation(planView());
+
+      await userEvent.click(apply());
+      await userEvent.keyboard("{Meta>}{Enter}{/Meta}");
+
+      expect(onApply).toHaveBeenCalledTimes(2);
+    });
+
+    it("counts the files in the header and gives each file its own head", () => {
+      renderOperation(planView({ files: [planView().files[0], second()] }));
+
+      expect(screen.getByText("2 files")).toBeInTheDocument();
+      expect(screen.getAllByRole("heading", { level: 3 }).map((head) => head.textContent)).toEqual([
+        "~/.claude/skills/release-notes/SKILL.md",
+        "~/.claude/skills/release-notes-copy/SKILL.md",
+      ]);
+    });
+
+    it("shows what happens to a file beside its path", () => {
+      renderOperation(planView({ files: [{ ...planView().files[0], note: "Moved from ~/.claude/skills/old/SKILL.md" }] }));
+
+      expect(screen.getByText("· Moved from ~/.claude/skills/old/SKILL.md")).toBeInTheDocument();
     });
   });
 

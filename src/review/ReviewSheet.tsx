@@ -1,56 +1,70 @@
 import { useEffect, useId, useLayoutEffect, useRef } from "react";
-import type { PlanView, ReviewLayout } from "../api";
+import type { FileDiff, PlanView, ReviewLayout } from "../api";
 import { Modal } from "../components/Modal";
-import { applyReview, backToEditor, setReviewLayout } from "./actions";
+import { setReviewLayout } from "../editing/actions";
+import { useEditor } from "../editing/state";
 import { DiffView } from "./DiffView";
-import { useEditor } from "./state";
+
+/** A file's path, with what happens to it ("Moved from …") after it. */
+function FilePath({ file }: { file: FileDiff }) {
+  return (
+    <span className="review-sheet__path" title={file.path}>
+      {file.displayPath}
+      {file.note && <span className="review-sheet__note"> · {file.note}</span>}
+    </span>
+  );
+}
 
 const LAYOUTS: { layout: ReviewLayout; label: string }[] = [
   { layout: "inline", label: "Inline" },
   { layout: "sideBySide", label: "Side by Side" },
 ];
 
-/** Shows the plan the editor asked for, while there is one. */
-export function ReviewHost() {
-  const review = useEditor((s) => s.review);
-  return review ? <ReviewSheet plan={review} /> : null;
-}
-
 /** ⌘↩ applies while the sheet is open. */
-function useApplyKey() {
+function useApplyKey(apply: () => unknown) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Enter" || !(e.metaKey || e.ctrlKey)) return;
       e.preventDefault();
-      void applyReview();
+      void apply();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [apply]);
 }
 
-/** The review (ADR 0015): the whole file as a diff, opened at the first change. */
-function ReviewSheet({ plan }: { plan: PlanView }) {
+interface ReviewProps {
+  plan: PlanView;
+  busy: boolean;
+  onApply: () => unknown;
+  /** Esc and the button left of Apply: back to the editor or the operation's sheet. */
+  onBack: () => void;
+  backLabel: string;
+}
+
+/** The review (ADR 0015): each file as a diff, opened at the first change; a file an operation creates, copies
+ *  or moves says so beside its path. */
+export function ReviewSheet({ plan, busy, onApply, onBack, backLabel }: ReviewProps) {
   const layout = useEditor((s) => s.layout);
-  const busy = useEditor((s) => s.busy);
   const titleId = useId();
   const body = useRef<HTMLDivElement>(null);
-  useApplyKey();
+  useApplyKey(onApply);
   useLayoutEffect(() => body.current?.focus(), []);
   useLayoutEffect(() => {
     body.current?.querySelector("[data-first-change]")?.scrollIntoView?.({ block: "center" });
   }, [plan.id, layout]);
   const footnote = plan.changed ? plan.cost?.text : "Nothing changed";
+  const single = plan.files.length === 1 ? plan.files[0] : null;
   return (
-    <Modal onClose={backToEditor} labelledBy={titleId} className="review-sheet">
+    <Modal onClose={onBack} labelledBy={titleId} className="review-sheet">
       <header className="review-sheet__head">
         <div className="review-sheet__titles">
           <h2 id={titleId}>{plan.summary}</h2>
-          {plan.files.map((file) => (
-            <p key={file.path} className="review-sheet__path" title={file.path}>
-              {file.displayPath}
-            </p>
-          ))}
+          {single ? (
+            <FilePath file={single} />
+          ) : (
+            <p className="review-sheet__path">{plan.files.length} files</p>
+          )}
         </div>
         <div className="segmented review-sheet__layout" role="group" aria-label="Layout">
           {LAYOUTS.map((option) => (
@@ -68,15 +82,22 @@ function ReviewSheet({ plan }: { plan: PlanView }) {
       </header>
       <div ref={body} className="review-sheet__body scroller" tabIndex={0} aria-label="Changes">
         {plan.files.map((file) => (
-          <DiffView key={file.path} file={file} layout={layout} />
+          <section key={file.path} className="review-sheet__file" aria-label={file.displayPath}>
+            {!single && (
+              <h3 className="review-sheet__file-head">
+                <FilePath file={file} />
+              </h3>
+            )}
+            <DiffView file={file} layout={layout} />
+          </section>
         ))}
       </div>
       <footer className="review-sheet__foot">
         <p className="review-sheet__cost">{footnote}</p>
-        <button type="button" className="btn" onClick={backToEditor} title="Back to Editor (⎋)">
-          Back to Editor
+        <button type="button" className="btn" onClick={onBack} title={`${backLabel} (⎋)`}>
+          {backLabel}
         </button>
-        <button type="button" className="btn btn-primary" disabled={!plan.changed || busy} onClick={() => void applyReview()} title="Apply (⌘↵)">
+        <button type="button" className="btn btn-primary" disabled={!plan.changed || busy} onClick={() => void onApply()} title="Apply (⌘↵)">
           Apply
         </button>
       </footer>

@@ -1,9 +1,10 @@
 //! The one write path into Claude Code's files (ADR 0007). Changes to one file run one at a time; each checks
 //! the file still holds the content it was planned against (`Fingerprint`) and reports `conflict` otherwise;
-//! content lands through a temp file and a rename; a create or a rename never replaces an existing file; and
-//! `WritePolicy` refuses read-only places.
+//! content lands through a temp file and a rename; a create, copy or rename never replaces an existing file; and
+//! `WritePolicy` refuses read-only places. `precheck` tells whether a change would go through without writing.
 
 mod fingerprint;
+mod folders;
 mod policy;
 
 use std::collections::HashMap;
@@ -15,10 +16,13 @@ use std::sync::{Arc, Mutex, RwLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub use fingerprint::Fingerprint;
-pub use policy::WritePolicy;
+pub use policy::{WritePolicy, plain, resolved};
 
 use crate::error::{AppError, AppResult};
 use crate::lock::{MutexExt, RwLockExt};
+
+/// What Finder leaves in a folder: never copied along, and it doesn't keep a folder from counting as empty.
+pub const FINDER_FILE: &str = ".DS_Store";
 
 /// One change to one file, with the content it was planned against.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -41,15 +45,48 @@ pub enum FileChange {
         to: PathBuf,
         expected: Fingerprint,
     },
+    /// A new file `to` with the bytes and permissions of `from` (and its folders); refused when `to` exists.
+    /// `from` is only read, so it may lie in a read-only place.
+    Copy {
+        from: PathBuf,
+        to: PathBuf,
+        expected: Fingerprint,
+    },
+    /// Removes the folder when nothing but Finder's `.DS_Store` is left in it; a folder that still holds
+    /// something, or is gone, stays as it is.
+    RemoveDir { path: PathBuf },
 }
 
 impl FileChange {
+    /// Every path the change touches, in the order it names them.
     fn paths(&self) -> Vec<&Path> {
         match self {
             FileChange::Create { path, .. }
             | FileChange::Write { path, .. }
-            | FileChange::Delete { path, .. } => vec![path],
-            FileChange::Rename { from, to, .. } => vec![from, to],
+            | FileChange::Delete { path, .. }
+            | FileChange::RemoveDir { path } => vec![path],
+            FileChange::Rename { from, to, .. } | FileChange::Copy { from, to, .. } => {
+                vec![from, to]
+            }
+        }
+    }
+
+    /// The paths the change writes, which the policy must allow.
+    pub fn written(&self) -> Vec<&Path> {
+        match self {
+            FileChange::Copy { to, .. } => vec![to],
+            other => other.paths(),
+        }
+    }
+
+    /// The file or folder the change leaves new or changed (the target of a copy or rename).
+    pub fn path(&self) -> &Path {
+        match self {
+            FileChange::Create { path, .. }
+            | FileChange::Write { path, .. }
+            | FileChange::Delete { path, .. }
+            | FileChange::RemoveDir { path } => path,
+            FileChange::Rename { to, .. } | FileChange::Copy { to, .. } => to,
         }
     }
 }
@@ -77,21 +114,44 @@ impl FileWriter {
         self.policy.read_unpoisoned().check(path)
     }
 
-    pub fn apply(&self, change: &FileChange) -> AppResult<()> {
-        let mut paths = change.paths();
-        {
-            let policy = self.policy.read_unpoisoned();
-            for path in &paths {
-                policy.check(path)?;
+    /// Whether `change` would go through now: the policy allows its paths, the files it starts from hold the
+    /// planned content, and the files it creates don't exist yet. Nothing is written.
+    pub fn precheck(&self, change: &FileChange) -> AppResult<()> {
+        self.check_policy(change)?;
+        match change {
+            FileChange::Create { path, .. } => absent(path),
+            FileChange::Write { path, expected, .. } => {
+                let target = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+                ensure_unchanged(&target, expected).map(drop)
             }
+            FileChange::Delete { path, expected } => ensure_unchanged(path, expected).map(drop),
+            FileChange::Rename { from, to, expected } | FileChange::Copy { from, to, expected } => {
+                ensure_unchanged(from, expected)?;
+                absent(to)
+            }
+            FileChange::RemoveDir { .. } => Ok(()),
         }
+    }
+
+    fn check_policy(&self, change: &FileChange) -> AppResult<()> {
+        let policy = self.policy.read_unpoisoned();
+        for path in change.written() {
+            policy.check(path)?;
+        }
+        // A copy only reads its source, but never through `..` or a relative path.
+        change.paths().into_iter().try_for_each(policy::plain)
+    }
+
+    pub fn apply(&self, change: &FileChange) -> AppResult<()> {
+        self.check_policy(change)?;
+        let mut paths = change.paths();
         // Always taken in the same order, so two renames between the same files can't wait on each other.
         paths.sort();
         paths.dedup();
         let gates: Vec<_> = paths.iter().map(|path| self.gate(path)).collect();
         let _turns: Vec<_> = gates.iter().map(|gate| gate.lock_unpoisoned()).collect();
         match change {
-            FileChange::Create { path, content } => create(path, content),
+            FileChange::Create { path, content } => create_with(path, content.as_bytes(), None),
             FileChange::Write {
                 path,
                 expected,
@@ -99,6 +159,8 @@ impl FileWriter {
             } => write(path, expected, content),
             FileChange::Delete { path, expected } => delete(path, expected),
             FileChange::Rename { from, to, expected } => rename(from, to, expected),
+            FileChange::Copy { from, to, expected } => folders::copy(from, to, expected),
+            FileChange::RemoveDir { path } => folders::remove_empty_dir(path),
         }
     }
 
@@ -149,14 +211,22 @@ fn already_exists(path: &Path) -> AppError {
     AppError::Conflict(format!("{} already exists", name_of(path)))
 }
 
-fn create(path: &Path, content: &str) -> AppResult<()> {
-    if fs::symlink_metadata(path).is_ok() {
-        return Err(already_exists(path));
+/// Nothing is at `path`, not even a dangling symlink.
+fn absent(path: &Path) -> AppResult<()> {
+    match fs::symlink_metadata(path) {
+        Ok(_) => Err(already_exists(path)),
+        Err(_) => Ok(()),
     }
+}
+
+/// A new file at `path` with `content` and, when given, the permissions `mode`; its folders are made as needed.
+/// The content lands in a temp file first and is then linked in place, so an existing file is never replaced.
+fn create_with(path: &Path, content: &[u8], mode: Option<u32>) -> AppResult<()> {
+    absent(path)?;
     let dir = path.parent().unwrap_or(Path::new("/"));
     fs::create_dir_all(dir).map_err(io_error(dir))?;
     let tmp = temp_path(path);
-    let landed = write_new(&tmp, content, None).and_then(|()| fs::hard_link(&tmp, path));
+    let landed = write_new(&tmp, content, mode).and_then(|()| fs::hard_link(&tmp, path));
     let _ = fs::remove_file(&tmp);
     match landed {
         Ok(()) => Ok(()),
@@ -170,7 +240,7 @@ fn write(path: &Path, expected: &Fingerprint, content: &str) -> AppResult<()> {
     let meta = ensure_unchanged(&target, expected)?;
     let tmp = temp_path(&target);
     let mode = meta.permissions().mode() & 0o7777;
-    if let Err(e) = write_new(&tmp, content, Some(mode)) {
+    if let Err(e) = write_new(&tmp, content.as_bytes(), Some(mode)) {
         let _ = fs::remove_file(&tmp);
         return Err(io_error(&target)(e));
     }
@@ -210,12 +280,12 @@ fn rename(from: &Path, to: &Path, expected: &Fingerprint) -> AppResult<()> {
 }
 
 /// Writes and syncs a file that must not exist yet; `mode` sets its permissions.
-fn write_new(path: &Path, content: &str, mode: Option<u32>) -> io::Result<()> {
+fn write_new(path: &Path, content: &[u8], mode: Option<u32>) -> io::Result<()> {
     let mut file = OpenOptions::new().write(true).create_new(true).open(path)?;
     if let Some(mode) = mode {
         file.set_permissions(fs::Permissions::from_mode(mode))?;
     }
-    file.write_all(content.as_bytes())?;
+    file.write_all(content)?;
     file.sync_all()
 }
 
@@ -576,6 +646,476 @@ mod tests {
             .collect();
         assert_eq!(lines, expected);
         assert_eq!(names_in(dir.path()), ["log.md"]);
+    }
+
+    fn copy_change(from: &Path, to: &Path, expected: &str) -> FileChange {
+        FileChange::Copy {
+            from: from.to_path_buf(),
+            to: to.to_path_buf(),
+            expected: fp(expected),
+        }
+    }
+
+    fn remove_dir(path: &Path) -> FileChange {
+        FileChange::RemoveDir {
+            path: path.to_path_buf(),
+        }
+    }
+
+    fn mode_of(path: &Path) -> u32 {
+        fs::metadata(path).unwrap().permissions().mode() & 0o777
+    }
+
+    #[test]
+    fn copy_makes_a_new_file_with_the_bytes_of_the_source_and_keeps_the_source() {
+        let dir = temp_config_dir();
+        let from = dir.path().join("a.md");
+        let to = dir.path().join("b.md");
+        fs::write(&from, "body\n").unwrap();
+
+        writer().apply(&copy_change(&from, &to, "body\n")).unwrap();
+
+        assert_eq!(fs::read_to_string(&to).unwrap(), "body\n");
+        assert_eq!(fs::read_to_string(&from).unwrap(), "body\n");
+        assert_eq!(names_in(dir.path()), ["a.md", "b.md"]);
+    }
+
+    #[test]
+    fn copy_keeps_the_mode_of_the_source() {
+        let dir = temp_config_dir();
+        for mode in [0o600, 0o644, 0o755] {
+            let from = dir.path().join(format!("from-{mode:o}"));
+            let to = dir.path().join(format!("to-{mode:o}"));
+            fs::write(&from, "x").unwrap();
+            fs::set_permissions(&from, fs::Permissions::from_mode(mode)).unwrap();
+
+            writer().apply(&copy_change(&from, &to, "x")).unwrap();
+
+            assert_eq!(mode_of(&to), mode, "{mode:o}");
+        }
+    }
+
+    #[test]
+    fn copy_keeps_bytes_that_are_not_text() {
+        let dir = temp_config_dir();
+        let from = dir.path().join("icon.bin");
+        let to = dir.path().join("icon-copy.bin");
+        let bytes = [0u8, 159, 146, 150, 255, 10, 0];
+        fs::write(&from, bytes).unwrap();
+        let expected = Fingerprint::of(&bytes);
+
+        writer()
+            .apply(&FileChange::Copy {
+                from: from.clone(),
+                to: to.clone(),
+                expected,
+            })
+            .unwrap();
+
+        assert_eq!(fs::read(&to).unwrap(), bytes);
+    }
+
+    #[test]
+    fn copy_makes_the_folders_of_the_target_and_leaves_no_temp_file_behind() {
+        let dir = temp_config_dir();
+        let from = dir.path().join("a.md");
+        let to = dir.path().join("x/y/b.md");
+        fs::write(&from, "body").unwrap();
+
+        writer().apply(&copy_change(&from, &to, "body")).unwrap();
+
+        assert_eq!(names_in(&dir.path().join("x/y")), ["b.md"]);
+        assert_eq!(names_in(dir.path()), ["a.md", "x"]);
+    }
+
+    #[test]
+    fn copy_never_overwrites_an_existing_target() {
+        let dir = temp_config_dir();
+        let from = dir.path().join("a.md");
+        let to = dir.path().join("b.md");
+        fs::write(&from, "source").unwrap();
+        fs::write(&to, "mine").unwrap();
+
+        let result = writer().apply(&copy_change(&from, &to, "source"));
+
+        assert_eq!(kind(result), ErrorKind::Conflict);
+        assert_eq!(fs::read_to_string(&to).unwrap(), "mine");
+        assert_eq!(names_in(dir.path()), ["a.md", "b.md"]);
+    }
+
+    #[test]
+    fn copy_refuses_a_target_that_is_a_dangling_symlink() {
+        let dir = temp_config_dir();
+        let from = dir.path().join("a.md");
+        let link = dir.path().join("link.md");
+        let missing = dir.path().join("missing.md");
+        fs::write(&from, "source").unwrap();
+        symlink(&missing, &link).unwrap();
+
+        let result = writer().apply(&copy_change(&from, &link, "source"));
+
+        assert_eq!(kind(result), ErrorKind::Conflict);
+        assert!(!missing.exists());
+    }
+
+    #[test]
+    fn copy_conflicts_when_the_source_changed_and_creates_nothing() {
+        let dir = temp_config_dir();
+        let from = dir.path().join("a.md");
+        let to = dir.path().join("sub/b.md");
+        fs::write(&from, "edited elsewhere").unwrap();
+
+        let result = writer().apply(&copy_change(&from, &to, "planned against"));
+
+        assert_eq!(kind(result), ErrorKind::Conflict);
+        assert_eq!(names_in(dir.path()), ["a.md"]);
+    }
+
+    #[test]
+    fn copy_conflicts_when_the_source_was_deleted() {
+        let dir = temp_config_dir();
+        let from = dir.path().join("a.md");
+        let to = dir.path().join("b.md");
+
+        let result = writer().apply(&copy_change(&from, &to, "body"));
+
+        assert_eq!(kind(result), ErrorKind::Conflict);
+        assert!(names_in(dir.path()).is_empty());
+    }
+
+    #[test]
+    fn copy_may_read_from_a_read_only_place_but_not_write_into_one() {
+        let dir = temp_config_dir();
+        let managed = dir.path().join("plugins");
+        fs::create_dir_all(&managed).unwrap();
+        let inside = managed.join("skill.md");
+        let outside = dir.path().join("copy.md");
+        fs::write(&inside, "body").unwrap();
+        let writer = FileWriter::new(WritePolicy::new(vec![managed.clone()]));
+
+        writer
+            .apply(&copy_change(&inside, &outside, "body"))
+            .unwrap();
+        let refused = writer.apply(&copy_change(&outside, &managed.join("copy.md"), "body"));
+
+        assert_eq!(fs::read_to_string(&outside).unwrap(), "body");
+        assert_eq!(kind(refused), ErrorKind::ReadOnly);
+        assert_eq!(names_in(&managed), ["skill.md"]);
+    }
+
+    #[test]
+    fn copy_refuses_a_source_that_is_relative_or_goes_through_parent_folders() {
+        let dir = temp_config_dir();
+        let to = dir.path().join("b.md");
+        fs::write(dir.path().join("a.md"), "body").unwrap();
+        let escaping = dir.path().join("sub/../a.md");
+
+        for from in [PathBuf::from("a.md"), escaping] {
+            let result = writer().apply(&copy_change(&from, &to, "body"));
+            assert_eq!(kind(result), ErrorKind::Invalid, "{}", from.display());
+        }
+        assert_eq!(names_in(dir.path()), ["a.md"]);
+    }
+
+    #[test]
+    fn copy_is_refused_for_every_target_while_the_real_files_are_read_only() {
+        let dir = temp_config_dir();
+        let from = dir.path().join("a.md");
+        fs::write(&from, "body").unwrap();
+        let writer = FileWriter::new(WritePolicy::refuse_all());
+
+        let result = writer.apply(&copy_change(&from, &dir.path().join("b.md"), "body"));
+
+        assert_eq!(kind(result), ErrorKind::ReadOnly);
+        assert_eq!(names_in(dir.path()), ["a.md"]);
+    }
+
+    #[test]
+    fn remove_dir_removes_an_empty_folder() {
+        let dir = temp_config_dir();
+        let folder = dir.path().join("skills/old");
+        fs::create_dir_all(&folder).unwrap();
+
+        writer().apply(&remove_dir(&folder)).unwrap();
+
+        assert!(!folder.exists());
+        assert_eq!(names_in(&dir.path().join("skills")), Vec::<String>::new());
+    }
+
+    #[test]
+    fn remove_dir_removes_a_folder_that_only_holds_the_finder_file() {
+        let dir = temp_config_dir();
+        let folder = dir.path().join("old");
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join(".DS_Store"), [0u8, 1]).unwrap();
+
+        writer().apply(&remove_dir(&folder)).unwrap();
+
+        assert!(!folder.exists());
+    }
+
+    #[test]
+    fn remove_dir_leaves_a_folder_that_still_holds_something() {
+        let dir = temp_config_dir();
+        let folder = dir.path().join("old");
+        fs::create_dir_all(folder.join("nested")).unwrap();
+        fs::write(folder.join(".DS_Store"), "").unwrap();
+        fs::write(folder.join("keep.md"), "mine").unwrap();
+
+        writer().apply(&remove_dir(&folder)).unwrap();
+
+        assert_eq!(names_in(&folder), [".DS_Store", "keep.md", "nested"]);
+        assert_eq!(fs::read_to_string(folder.join("keep.md")).unwrap(), "mine");
+    }
+
+    #[test]
+    fn remove_dir_leaves_a_folder_that_only_holds_an_empty_subfolder() {
+        let dir = temp_config_dir();
+        let folder = dir.path().join("old");
+        fs::create_dir_all(folder.join("nested")).unwrap();
+
+        writer().apply(&remove_dir(&folder)).unwrap();
+
+        assert_eq!(names_in(&folder), ["nested"]);
+    }
+
+    #[test]
+    fn remove_dir_keeps_the_finder_file_of_a_folder_that_stays() {
+        let dir = temp_config_dir();
+        let folder = dir.path().join("old");
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join(".DS_Store"), "").unwrap();
+        fs::write(folder.join("keep.md"), "mine").unwrap();
+
+        writer().apply(&remove_dir(&folder)).unwrap();
+
+        assert!(folder.join(".DS_Store").exists());
+    }
+
+    #[test]
+    fn remove_dir_of_a_missing_folder_does_nothing() {
+        let dir = temp_config_dir();
+
+        writer()
+            .apply(&remove_dir(&dir.path().join("gone")))
+            .unwrap();
+
+        assert!(names_in(dir.path()).is_empty());
+    }
+
+    #[test]
+    fn remove_dir_never_removes_a_file() {
+        let dir = temp_config_dir();
+        let file = dir.path().join("note.md");
+        fs::write(&file, "mine").unwrap();
+
+        writer().apply(&remove_dir(&file)).unwrap();
+
+        assert_eq!(fs::read_to_string(&file).unwrap(), "mine");
+    }
+
+    #[test]
+    fn remove_dir_never_removes_a_link_to_a_folder_or_the_folder_it_links_to() {
+        let dir = temp_config_dir();
+        let real = dir.path().join("real");
+        let link = dir.path().join("link");
+        fs::create_dir_all(&real).unwrap();
+        symlink(&real, &link).unwrap();
+
+        writer().apply(&remove_dir(&link)).unwrap();
+
+        assert!(fs::symlink_metadata(&link).unwrap().is_symlink());
+        assert!(real.is_dir());
+    }
+
+    #[test]
+    fn remove_dir_is_refused_inside_a_read_only_place_and_for_unplain_paths() {
+        let dir = temp_config_dir();
+        let managed = dir.path().join("plugins");
+        let folder = managed.join("old");
+        fs::create_dir_all(&folder).unwrap();
+        let guarded = FileWriter::new(WritePolicy::new(vec![managed]));
+
+        assert_eq!(
+            kind(guarded.apply(&remove_dir(&folder))),
+            ErrorKind::ReadOnly
+        );
+        assert!(folder.is_dir());
+        for path in [PathBuf::from("old"), dir.path().join("a/../old")] {
+            assert_eq!(
+                kind(writer().apply(&remove_dir(&path))),
+                ErrorKind::Invalid,
+                "{}",
+                path.display()
+            );
+        }
+    }
+
+    #[test]
+    fn precheck_accepts_changes_that_would_go_through_and_writes_nothing() {
+        let dir = temp_config_dir();
+        let existing = dir.path().join("existing.md");
+        let folder = dir.path().join("empty");
+        fs::write(&existing, "old").unwrap();
+        fs::create_dir_all(&folder).unwrap();
+        let link_target = dir.path().join("store.md");
+        let link = dir.path().join("link.md");
+        fs::write(&link_target, "linked").unwrap();
+        symlink(&link_target, &link).unwrap();
+        let before = names_in(dir.path());
+
+        for change in [
+            create(&dir.path().join("new/deep.md"), "x"),
+            write_change(&existing, "old", "new"),
+            write_change(&link, "linked", "new"),
+            FileChange::Delete {
+                path: existing.clone(),
+                expected: fp("old"),
+            },
+            rename_change(&existing, &dir.path().join("moved/new.md"), "old"),
+            copy_change(&existing, &dir.path().join("copy/new.md"), "old"),
+            remove_dir(&folder),
+        ] {
+            writer().precheck(&change).unwrap();
+        }
+
+        assert_eq!(names_in(dir.path()), before);
+        assert_eq!(fs::read_to_string(&existing).unwrap(), "old");
+        assert_eq!(fs::read_to_string(&link_target).unwrap(), "linked");
+        assert!(folder.is_dir());
+    }
+
+    #[test]
+    fn precheck_conflicts_for_a_taken_target_a_stale_source_or_a_missing_source() {
+        let dir = temp_config_dir();
+        let existing = dir.path().join("existing.md");
+        let taken = dir.path().join("taken.md");
+        let missing = dir.path().join("missing.md");
+        fs::write(&existing, "current").unwrap();
+        fs::write(&taken, "mine").unwrap();
+        let dangling = dir.path().join("dangling.md");
+        symlink(&missing, &dangling).unwrap();
+
+        let cases = [
+            ("create over a file", create(&taken, "x")),
+            ("create over a dangling link", create(&dangling, "x")),
+            (
+                "write against old content",
+                write_change(&existing, "stale", "x"),
+            ),
+            ("write to a missing file", write_change(&missing, "a", "x")),
+            (
+                "delete against old content",
+                FileChange::Delete {
+                    path: existing.clone(),
+                    expected: fp("stale"),
+                },
+            ),
+            (
+                "delete of a missing file",
+                FileChange::Delete {
+                    path: missing.clone(),
+                    expected: fp("a"),
+                },
+            ),
+            (
+                "rename onto a file",
+                rename_change(&existing, &taken, "current"),
+            ),
+            (
+                "rename of a stale source",
+                rename_change(&existing, &dir.path().join("free.md"), "stale"),
+            ),
+            (
+                "copy onto a file",
+                copy_change(&existing, &taken, "current"),
+            ),
+            (
+                "copy onto a dangling link",
+                copy_change(&existing, &dangling, "current"),
+            ),
+            (
+                "copy of a stale source",
+                copy_change(&existing, &dir.path().join("free.md"), "stale"),
+            ),
+            (
+                "copy of a missing source",
+                copy_change(&missing, &dir.path().join("free.md"), "a"),
+            ),
+        ];
+
+        for (name, change) in cases {
+            let result = writer().precheck(&change);
+            assert_eq!(result.unwrap_err().kind(), ErrorKind::Conflict, "{name}");
+        }
+        assert_eq!(fs::read_to_string(&existing).unwrap(), "current");
+        assert_eq!(fs::read_to_string(&taken).unwrap(), "mine");
+    }
+
+    #[test]
+    fn precheck_applies_the_policy_to_what_a_change_writes_and_to_every_path_it_names() {
+        let dir = temp_config_dir();
+        let managed = dir.path().join("plugins");
+        fs::create_dir_all(&managed).unwrap();
+        let inside = managed.join("a.md");
+        let outside = dir.path().join("b.md");
+        fs::write(&inside, "body").unwrap();
+        fs::write(&outside, "body").unwrap();
+        let writer = FileWriter::new(WritePolicy::new(vec![managed.clone()]));
+
+        writer
+            .precheck(&copy_change(&inside, &dir.path().join("c.md"), "body"))
+            .unwrap();
+        for (name, change, expected) in [
+            (
+                "copy into",
+                copy_change(&outside, &managed.join("c.md"), "body"),
+                ErrorKind::ReadOnly,
+            ),
+            (
+                "rename out of",
+                rename_change(&inside, &dir.path().join("c.md"), "body"),
+                ErrorKind::ReadOnly,
+            ),
+            (
+                "create in",
+                create(&managed.join("new.md"), "x"),
+                ErrorKind::ReadOnly,
+            ),
+            (
+                "copy from a relative path",
+                copy_change(Path::new("a.md"), &dir.path().join("c.md"), "body"),
+                ErrorKind::Invalid,
+            ),
+        ] {
+            assert_eq!(
+                writer.precheck(&change).unwrap_err().kind(),
+                expected,
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_change_names_what_it_writes_and_what_it_leaves_new_or_changed() {
+        let (a, b) = (PathBuf::from("/w/a.md"), PathBuf::from("/w/b.md"));
+
+        let copy = copy_change(&a, &b, "x");
+        let rename = rename_change(&a, &b, "x");
+        let created = create(&a, "x");
+        let write = write_change(&a, "x", "y");
+        let folder = remove_dir(&a);
+
+        assert_eq!(copy.written(), [b.as_path()]);
+        assert_eq!(rename.written(), [a.as_path(), b.as_path()]);
+        assert_eq!(created.written(), [a.as_path()]);
+        assert_eq!(write.written(), [a.as_path()]);
+        assert_eq!(folder.written(), [a.as_path()]);
+        assert_eq!(copy.path(), b);
+        assert_eq!(rename.path(), b);
+        assert_eq!(created.path(), a);
+        assert_eq!(write.path(), a);
+        assert_eq!(folder.path(), a);
     }
 
     #[test]

@@ -36,6 +36,12 @@ Outline, Show Source (⌥⌘U), Reveal in Finder (⌥⌘R), Copy Path (⌥⌘C).
 path for the last two), so they neither run nor show in the palette without one; a row's right-click menu offers
 them in the page ([reading.md](reading.md)).
 
+The file operations are page commands too (`src/commands/operationCommands.ts`,
+[file-operations.md](file-operations.md)): File → New Item… (⌘N) and New File… (⌥⌘N, in Files mode with a row that
+has a path); Item → Duplicate (⌘D), Move…, Rename… (with an item or file row selected) and Convert to Skill (a
+command row). Rust says why one can't be done when it runs (a toast); a row's right-click menu offers them below
+its reading actions, and a folder row's offers New File….
+
 Editing is page commands in the Item menu too (`src/commands/editCommands.ts`, [editing.md](editing.md)): Edit
 (⌘E), Save (⌘S) and Show Changes (⇧⌘D). Two page commands without menu items answer Rust when the window closes or
 Open Project… runs while the page has unsaved changes: `editor.confirmClose`, `editor.confirmOpenProject`.
