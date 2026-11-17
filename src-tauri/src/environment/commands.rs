@@ -15,6 +15,7 @@ use crate::claude_paths::ClaudePaths;
 use crate::error::{AppError, AppResult};
 use crate::scan::Scan;
 use crate::state::AppState;
+use crate::window;
 
 fn existing_folder(path: &Path) -> AppResult<PathBuf> {
     if path.is_absolute() && path.is_dir() {
@@ -108,8 +109,16 @@ pub fn reload_environment(app: AppHandle) {
     lifecycle::reload(&app);
 }
 
+/// The page command that asks whether to discard unsaved changes, then runs Open Project… again.
+const CONFIRM_OPEN_PROJECT: &str = "editor.confirmOpenProject";
+
 /// The folder panel; the chosen folder opens as the project. Debug builds start in the demo world's projects.
+/// With unsaved changes in the window, the page asks first.
 async fn choose_project(app: AppHandle) -> AppResult<()> {
+    if app.state::<AppState>().editing.unsaved() {
+        window::run_page_command(&app, CONFIRM_OPEN_PROJECT);
+        return Ok(());
+    }
     let (tx, rx) = tokio::sync::oneshot::channel();
     let mut dialog = app.dialog().file().set_title("Open Project");
     if let Some(world) = app.state::<AppState>().claude.world_root() {

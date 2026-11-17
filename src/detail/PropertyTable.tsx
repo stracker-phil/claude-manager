@@ -13,7 +13,7 @@ export function PropertyTable({ rows, label }: { rows: Property[]; label: string
               {row.label}
             </th>
             <td className="properties__value">
-              <Value value={row.value} />
+              <PropertyValueView value={row.value} />
             </td>
           </tr>
         ))}
@@ -22,7 +22,8 @@ export function PropertyTable({ rows, label }: { rows: Property[]; label: string
   );
 }
 
-function Value({ value }: { value: PropertyValue }) {
+/** A property's value as the reading view shows it. */
+export function PropertyValueView({ value }: { value: PropertyValue }) {
   switch (value.kind) {
     case "text":
       return value.text;

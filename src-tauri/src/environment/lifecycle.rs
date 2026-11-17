@@ -24,6 +24,8 @@ pub enum EnvironmentChange {
     Files,
     /// The owner asked to scan again.
     Reload,
+    /// A change the owner reviewed was applied.
+    Applied,
 }
 
 fn announce(app: &AppHandle, change: EnvironmentChange) {
@@ -93,6 +95,12 @@ fn remember(app: &AppHandle, selection: &Selection) -> AppResult<()> {
         state.recents.touch_profile(&selection.profile)?;
     }
     Ok(())
+}
+
+/// A plan wrote Claude Code's files: the next read scans again.
+pub fn applied(app: &AppHandle) {
+    app.state::<AppState>().environment.invalidate();
+    announce(app, EnvironmentChange::Applied);
 }
 
 /// Scans again, `claude mcp list` included.

@@ -1,0 +1,257 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
+
+import { api, type EditForm } from "../api";
+import { DetailPane } from "../detail/DetailPane";
+import { resetDetail } from "../detail/state";
+import { resetList } from "../list/state";
+import { createQueryClient } from "../queries/queryClient";
+import { editForm, flag, list, noErrors, skillDraft, text, textForm } from "../test/editing";
+import { FILE_ID, SKILL_ID, filesView, listView } from "../test/listView";
+import { resetEditor } from "./state";
+
+const mocked = vi.mocked(api, true);
+
+const skillRow = () => listView().sections[0].rows.find((r) => r.id === SKILL_ID)!;
+const fileRow = () => filesView().sections[0].rows.find((r) => r.id === FILE_ID)!;
+
+async function renderEditor(form: EditForm = editForm(), row = skillRow(), view = listView()) {
+  resetList({ selected: row.id, selectedRow: row });
+  resetEditor({ form, draft: form.draft, check: form.check });
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <DetailPane view={view} />
+    </QueryClientProvider>,
+  );
+  await screen.findByRole("article", { name: `Editing ${form.title}` });
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  resetList();
+  resetDetail();
+  resetEditor();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("ItemEditor", () => {
+  describe("the head", () => {
+    it("shows the type, source and Editing above the title field and the description", async () => {
+      await renderEditor();
+
+      const article = screen.getByRole("article", { name: "Editing Release Notes" });
+      expect(await within(article).findByText("Skill · User · Editing")).toBeInTheDocument();
+      expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue("Release Notes");
+      expect(screen.getByRole("textbox", { name: "Description" })).toHaveValue("Drafts release notes from merged pull requests.");
+    });
+
+    it("keeps the title as a heading when the title is the file's name", async () => {
+      await renderEditor(textForm(), fileRow(), filesView());
+
+      expect(screen.getByRole("heading", { name: "notes.md" })).toBeInTheDocument();
+      expect(screen.queryByRole("textbox", { name: "Name" })).not.toBeInTheDocument();
+    });
+
+    it("states the cost change Rust computed", async () => {
+      await renderEditor(
+        editForm({ check: { errors: [], cost: { before: { everySession: 90, whenUsed: 0 }, after: { everySession: 110, whenUsed: 0 }, counted: true, text: "Every session ≈ 90 → 110 (+20)" } } }),
+      );
+
+      expect(screen.getByText("Every session ≈ 90 → 110 (+20)")).toBeInTheDocument();
+    });
+
+    it("shows the file's path below the fields", async () => {
+      await renderEditor();
+
+      expect(screen.getByText("~/.claude/skills/release-notes/SKILL.md")).toBeInTheDocument();
+    });
+  });
+
+  describe("field controls", () => {
+    it("edits a text field in place", async () => {
+      await renderEditor();
+
+      await userEvent.type(screen.getByRole("textbox", { name: "Name" }), "-2");
+
+      expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue("Release Notes-2");
+    });
+
+    it("offers a fixed enum as a menu of its options and Not set", async () => {
+      await renderEditor();
+
+      const effort = screen.getByRole("combobox", { name: "Effort" });
+
+      expect(effort.tagName).toBe("SELECT");
+      expect(within(effort).getAllByRole("option").map((option) => option.textContent)).toEqual(["Not set", "low", "medium", "high"]);
+    });
+
+    it("sets a fixed enum from its menu", async () => {
+      await renderEditor();
+
+      await userEvent.selectOptions(screen.getByRole("combobox", { name: "Effort" }), "high");
+
+      expect(screen.getByRole("combobox", { name: "Effort" })).toHaveValue("high");
+    });
+
+    it("keeps a value outside a fixed enum selectable so it isn't silently dropped", async () => {
+      await renderEditor(editForm({ draft: skillDraft({ effort: text("extreme") }) }));
+
+      const effort = screen.getByRole("combobox", { name: "Effort" });
+
+      expect(effort).toHaveValue("extreme");
+      expect(within(effort).getByRole("option", { name: "extreme" })).toBeInTheDocument();
+    });
+
+    it("takes any text in an enum that allows custom values, suggesting the options", async () => {
+      await renderEditor();
+
+      const model = screen.getByRole("combobox", { name: "Model" });
+      await userEvent.type(model, "claude-custom-1");
+
+      expect(model.tagName).toBe("INPUT");
+      expect(model).toHaveValue("claude-custom-1");
+      const options = document.getElementById(model.getAttribute("list")!)!.querySelectorAll("option");
+      expect([...options].map((option) => option.value)).toEqual(["sonnet", "opus", "haiku"]);
+    });
+
+    it("shows a flag's default in the unset choice and switches it on and off", async () => {
+      await renderEditor();
+      const flagSelect = screen.getByRole("combobox", { name: "Disable Model Invocation" });
+      expect(within(flagSelect).getByRole("option", { name: "Default (Off)" })).toBeInTheDocument();
+
+      await userEvent.selectOptions(flagSelect, "On");
+      expect(flagSelect).toHaveValue("true");
+
+      await userEvent.selectOptions(flagSelect, "Off");
+      expect(flagSelect).toHaveValue("false");
+
+      await userEvent.selectOptions(flagSelect, "Default (Off)");
+      expect(flagSelect).toHaveValue("");
+    });
+
+    it("shows a flag that is on as On", async () => {
+      await renderEditor(editForm({ draft: skillDraft({ "disable-model-invocation": flag(true) }) }));
+
+      expect(screen.getByRole("combobox", { name: "Disable Model Invocation" })).toHaveValue("true");
+    });
+
+    it("shows a comma-separated field as tokens and adds one on a comma", async () => {
+      await renderEditor();
+      const table = screen.getByRole("table", { name: "Properties" });
+      expect(within(table).getByText("Read")).toBeInTheDocument();
+      expect(within(table).getByText("Grep")).toBeInTheDocument();
+
+      await userEvent.type(within(table).getByRole("textbox", { name: "Allowed Tools" }), "Edit,");
+
+      expect(within(table).getByRole("button", { name: "Remove Edit" })).toBeInTheDocument();
+    });
+
+    it("shows a list field's entries and removes one", async () => {
+      await renderEditor(editForm({ draft: skillDraft({ paths: list("src/**", "docs/**") }) }));
+
+      await userEvent.click(screen.getByRole("button", { name: "Remove src/**" }));
+
+      expect(screen.queryByRole("button", { name: "Remove src/**" })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Remove docs/**" })).toBeInTheDocument();
+    });
+
+    it("shows fields the schema doesn't know as they are, without an editor", async () => {
+      await renderEditor();
+
+      const kept = within(screen.getByRole("table", { name: "Properties" })).getByRole("row", { name: /x-team/ });
+
+      expect(within(kept).getByText("docs")).toBeInTheDocument();
+      expect(within(kept).queryByRole("textbox")).not.toBeInTheDocument();
+    });
+
+    it("edits the body in a text area", async () => {
+      await renderEditor();
+
+      await userEvent.type(screen.getByRole("textbox", { name: "Body" }), " More.");
+
+      expect(screen.getByRole("textbox", { name: "Body" })).toHaveValue("Collect the merged pull requests and group them by area. More.");
+    });
+
+    it("edits a file shown as text in one text area", async () => {
+      await renderEditor(textForm(), fileRow(), filesView());
+
+      const area = screen.getByRole("textbox", { name: "Text" });
+      await userEvent.type(area, "Third line");
+
+      expect(area).toHaveValue("First line\nSecond line\nThird line");
+      expect(screen.queryByRole("table", { name: "Properties" })).not.toBeInTheDocument();
+    });
+  });
+
+  describe("errors", () => {
+    it("shows Rust's message under the field and marks the field invalid", async () => {
+      await renderEditor(editForm({ check: { errors: [{ field: "effort", message: "Choose one of the listed values" }], cost: null } }));
+
+      const row = screen.getByRole("row", { name: /Effort/ });
+
+      expect(within(row).getByRole("alert")).toHaveTextContent("Choose one of the listed values");
+      expect(within(row).getByRole("combobox", { name: "Effort" })).toBeInvalid();
+    });
+
+    it.each([
+      ["name", "Lowercase letters, digits and hyphens only", "Name"],
+      ["description", "Keep it to one line", "Description"],
+      ["body", "The body can't start with ---", "Body"],
+    ])("shows the message for %s beside its field", async (field, message, label) => {
+      await renderEditor(editForm({ check: { errors: [{ field, message }], cost: null } }));
+
+      expect(screen.getByRole("alert")).toHaveTextContent(message);
+      expect(screen.getByRole("textbox", { name: label })).toBeInTheDocument();
+    });
+
+    it("shows a file's error under its text", async () => {
+      await renderEditor(textForm({ check: { errors: [{ field: "text", message: "Not valid JSON" }], cost: null } }), fileRow(), filesView());
+
+      expect(screen.getByRole("alert")).toHaveTextContent("Not valid JSON");
+    });
+  });
+
+  describe("checking the draft", () => {
+    it("asks Rust about the draft once typing pauses, then shows the errors and cost it answers", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      mocked.checkDraft.mockResolvedValue({
+        errors: [{ field: "description", message: "Keep it to one line" }],
+        cost: { before: { everySession: 90, whenUsed: 0 }, after: { everySession: 95, whenUsed: 0 }, counted: true, text: "Every session ≈ 90 → 95 (+5)" },
+      });
+      await renderEditor();
+
+      await userEvent.type(screen.getByRole("textbox", { name: "Description" }), "!");
+      expect(mocked.checkDraft).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(300);
+
+      expect(mocked.checkDraft).toHaveBeenCalledWith(
+        SKILL_ID,
+        skillDraft({ description: text("Drafts release notes from merged pull requests.!") }),
+      );
+      expect(await screen.findByRole("alert")).toHaveTextContent("Keep it to one line");
+      expect(screen.getByText("Every session ≈ 90 → 95 (+5)")).toBeInTheDocument();
+    });
+
+    it("ignores an answer for a draft that has changed since", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      let answer: (check: ReturnType<typeof noErrors>) => void = () => {};
+      mocked.checkDraft.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+      await renderEditor();
+
+      await userEvent.type(screen.getByRole("textbox", { name: "Description" }), "!");
+      await vi.advanceTimersByTimeAsync(300);
+      await userEvent.type(screen.getByRole("textbox", { name: "Description" }), "?");
+      answer({ errors: [{ field: "description", message: "Stale error" }], cost: null });
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(screen.queryByText("Stale error")).not.toBeInTheDocument();
+    });
+  });
+});

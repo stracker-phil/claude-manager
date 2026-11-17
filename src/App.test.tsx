@@ -1,14 +1,17 @@
 import { act, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("./api", async (orig) => ({ ...(await orig<object>()), api: (await import("./test/apiMock")).createApiMock() }));
 
 import { api } from "./api";
 import App from "./App";
+import { resetEditor, useEditor } from "./editing/state";
 import { resetList } from "./list/state";
 import { createQueryClient } from "./queries/queryClient";
 import { resetStore } from "./state/store";
 import { DEFAULT_UI, type createApiMock } from "./test/apiMock";
+import { SKILL_ID } from "./test/listView";
 
 const mocked = vi.mocked(api, true) as ReturnType<typeof createApiMock> & ReturnType<typeof vi.mocked<typeof api>>;
 
@@ -20,6 +23,7 @@ beforeEach(() => {
   mocked.getUiState.mockResolvedValue(DEFAULT_UI);
   resetStore();
   resetList();
+  resetEditor();
 });
 
 describe("App", () => {
@@ -101,6 +105,55 @@ describe("App", () => {
 
       await screen.findByRole("region", { name: "Items" });
       await vi.waitFor(() => expect(screen.queryByRole("complementary", { name: "Sidebar" })).not.toBeInTheDocument());
+    });
+  });
+
+  describe("editing", () => {
+    async function selectSkill() {
+      renderApp();
+      await userEvent.click(await screen.findByRole("option", { name: /Release Notes/ }));
+      await vi.waitFor(() => expect(mocked.on).toHaveBeenCalledWith("page_command", expect.any(Function)));
+      await screen.findByRole("heading", { name: "Release Notes" });
+    }
+
+    it("restores the review's layout Rust remembered", async () => {
+      mocked.reviewLayout.mockResolvedValue("sideBySide");
+
+      renderApp();
+
+      await vi.waitFor(() => expect(useEditor.getState().layout).toBe("sideBySide"));
+    });
+
+    it("opens the editor on the Item menu's Edit and the review on its Save", async () => {
+      await selectSkill();
+
+      await act(async () => mocked.emit("page_command", "item.edit"));
+      expect(await screen.findByRole("article", { name: "Editing Release Notes" })).toBeInTheDocument();
+      await act(async () => mocked.emit("page_command", "item.save"));
+
+      expect(await screen.findByRole("dialog", { name: "Save Release Notes" })).toBeInTheDocument();
+      expect(mocked.planItemEdit).toHaveBeenCalledWith(SKILL_ID, expect.objectContaining({ kind: "markdown" }), "base-1");
+    });
+
+    it("ignores the Item menu's Save while the item is only being read", async () => {
+      await selectSkill();
+
+      await act(async () => mocked.emit("page_command", "item.save"));
+
+      expect(screen.queryByRole("dialog", { name: "Save Release Notes" })).not.toBeInTheDocument();
+    });
+
+    it("shows the editor again after the review is applied", async () => {
+      await selectSkill();
+      await act(async () => mocked.emit("page_command", "item.edit"));
+      await screen.findByRole("article", { name: "Editing Release Notes" });
+      await act(async () => mocked.emit("page_command", "item.save"));
+
+      await userEvent.click(await screen.findByRole("button", { name: "Apply" }));
+
+      await vi.waitFor(() => expect(mocked.applyPlan).toHaveBeenCalledWith("plan-1"));
+      expect(await screen.findByRole("article", { name: "Editing Release Notes" })).toBeInTheDocument();
+      expect(screen.queryByRole("dialog", { name: "Save Release Notes" })).not.toBeInTheDocument();
     });
   });
 

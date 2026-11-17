@@ -1,0 +1,105 @@
+# Editing
+
+How the owner changes an item or a file: the editor in the detail pane, the plan Rust makes of a draft, the
+review sheet and the one write ([ADR 0007](adr/0007-one-write-path-for-app-data-and-claude-code-files.md),
+[ADR 0015](adr/0015-edits-are-planned-reviewed-and-applied-by-id.md)). Rust: `src-tauri/src/edits/`; the page:
+`src/editing/`.
+
+## What a row edits (`edits/target.rs`)
+
+`target::resolve(context, row id)` names the file and how it is edited (`EditKind`):
+
+| Row | Edited as |
+|---|---|
+| A Markdown item (CLAUDE.md, rule, skill, agent, command, output style, memory note), or its `file:` row | `Markdown(type)`: the schema's fields and the body; a CLAUDE.md file only its body |
+| A settings file | `Text { json: true }`: the whole file, which must stay valid JSON |
+| The `file:` row of a JSON file whose one item is a hook or an MCP server (a lone server's `.mcp.json`) | `Text { json: true }`: the whole file, as for a file with several entries |
+| Any other file the environment knows (Files mode, an import) | `Text`: the whole file |
+
+Refused with `read_only` and a reason (shown as Edit's tooltip through `ItemDetail.editBlocked`): items of
+Managed, Synced, plugins and Connectors, files of read-only locations or imported by a read-only item, hooks and
+MCP servers (entries inside a JSON file: edit the file in Files mode), folders ("A folder has no text to edit"),
+and everything while a debug build reads the real files. The writer's `WritePolicy` is checked as well (`FileWriter::check`) and has the last word when
+a plan is applied. A Markdown item whose frontmatter doesn't parse is edited as text (`draft::effective_kind`).
+Files larger than `MAX_EDIT_BYTES` (512 KB) or not UTF-8 aren't edited.
+
+## Drafts (`edits/draft/`)
+
+`Draft` is what the editor holds: `Markdown { fields, body }` (every schema field of the type in order, empty
+ones included, as `DraftValue` text, flag or list) or `Text { text }`.
+
+- `draft_of` builds it from the file: the body without its leading and trailing blank lines (`body.rs`),
+  `\r\n` as `\n`, a byte order mark left out.
+- `compose` (`compose.rs`) makes the new text. A byte order mark stays (CLAUDE.md files too). Line endings
+  follow the ones most of the file's lines use (`body::uses_crlf`); a body or text the draft shows unchanged
+  keeps its bytes as they are, mixed endings included. Only the frontmatter lines of fields whose value changed are written again
+  (`yaml.rs` `patch`); unknown fields, comments, quoting and blank lines stay; a list keeps the entry lines it
+  had; a new field goes after the field the schema lists before it. A field emptied is removed; a block left
+  empty is removed together with the blank lines that separated it from the body. A comma-separated field stays
+  a string, a YAML list stays a list; a list with an entry that has a comma of its own (`src/{a,b}/**`) is
+  written as a YAML list. The body goes back between
+  the blank lines the file had, with the file's line endings. The result must parse back into the drafted
+  fields, the file's unknown fields and the drafted body; otherwise the block is written anew from the fields
+  (`yaml::serialize`), and if that doesn't read back either nothing is planned (`internal`).
+- `errors` (`validate.rs`): required fields, `maxLength`, one line for string and enum fields, enum options
+  (unless `allowCustom`), list entries (no comma in a comma-separated field), a skill's or agent's `name` as
+  lowercase words joined by hyphens, a body that would read as frontmatter, JSON for JSON files. All rules
+  apply only to fields the draft changed: a required field the file already lacks doesn't block saving another
+  change, but emptying one that had a value does. `FieldError { field, message }`: the field's key, `body` or `text`.
+
+## Plans (`edits/plan/`)
+
+`Plan { summary, files, cost }`: each `PlannedFile` holds its `FileChange` (a `Write` with the `Fingerprint`
+of the content it was planned from) and its `FileDiff`. `Plan::apply` writes the changed files through the
+writer, in order. `PlanView` is what the review shows (`changed` turns Apply off when nothing would change).
+
+- `diff.rs`: a line diff (common prefix and suffix, then the longest common subsequence; a middle larger than
+  `MAX_COMPARED_PAIRS` shows as removed, then added). `lines` for the inline view (numbers in both files),
+  `rows` for side by side (a change's removed and added lines paired), `hunks` (each change with
+  `CONTEXT_LINES` around it), `firstLine` / `firstRow` (where the review opens). Lines compare with their
+  endings.
+- `cost.rs`: `CostChange { before, after, counted, text }`: the item read again from the new text
+  (`scan::reparse`, imports as scanned; it derives description, globs, slug and name through `scan::derive`
+  as the scan does, so a removed `name` falls back to the skill's folder or the agent's file name) and estimated before and after; `text` is
+  `Every session ≈ 29 → 16 (−13) · When used ≈ 53 → 58 (+5)` or "The cost stays the same".
+- `store.rs`: `Plans` holds at most `MAX_PLANS` (8) by id for `PLAN_LIFETIME` (30 minutes); `take` removes a
+  plan to apply it (`not_found` once it is gone); every plan is dropped when the main window closes.
+
+## Commands (`edits/commands.rs`, `edits/editor.rs`)
+
+| Tauri command | Does |
+|---|---|
+| `item_draft(id)` | `EditForm`: the draft, the specs, fields the schema doesn't know (`kept`, shown, saved as they are), the field the title edits (`name` for skills, agents and output styles), the file's fingerprint (`base`) and the first check |
+| `check_draft(id, draft)` | `DraftCheck { errors, cost }`; nothing is written |
+| `plan_item_edit(id, draft, base)` | `conflict` when the file no longer matches `base` (changed on disk since editing began), the first error as `invalid` with its `field`, else the plan, held by id |
+| `apply_plan(id)` | Writes it through `FileWriter` (`conflict` when a file changed since planning, `read_only` per the policy), then scans again and emits `environment_changed` (`applied`) |
+| `discard_plan(id)` | Drops it |
+| `review_layout`, `set_review_layout(layout)` (`list/commands.rs`) | Inline or side by side, kept in `ui.json` beside the window state |
+| `set_unsaved_changes(unsaved)` | While set, closing the main window and Open Project… ask the page (`editor.confirmClose`, `editor.confirmOpenProject`) instead |
+
+## The page (`src/editing/`)
+
+- `state.ts` (`useEditor`): the form, the draft, the latest check, the field error the last save was refused
+  with (`saveError`, until the next check), the review's plan and layout; `isDirty`, `isEditing`, `errorFor`
+  (the check's error for a field, else the save's).
+- `actions.ts`: Edit, Cancel (asks when dirty), Save and Show Changes (both plan and open the review), Back to
+  Editor (drops the plan), Apply (writes it, then opens the editor again on the saved file), the questions
+  before closing the window or opening a project, `leaveEditing` for the profile and project pickers.
+- `useEditorSync.ts`: restores the layout; `useUnsavedChangesSync` reports unsaved changes to Rust;
+  `useSelectionGuard` ends editing when the selection leaves the edited row, and with changes puts the list back
+  (`revertList`), asks, and moves on only after Discard; `useEnvironmentChangeGuard` closes the editor when
+  another environment opens.
+- `ItemEditor.tsx`: the title in place, the description as the lead, `EditableProperties.tsx` (the property
+  table with a control per field: text, a menu of options, Not set / On / Off, `TokenField.tsx` for lists;
+  unknown fields as they read), the body as a monospaced text area that grows with its text; errors under each
+  field; the cost change in the head, checked again 200 ms after typing stops.
+- `ReviewSheet.tsx` + `DiffView.tsx`: the summary and file, Inline / Side by Side, the diff scrolled to the first
+  change, the cost change in the footer, Back to Editor (Esc) and Apply (⌘↩).
+
+The Item menu's Edit (⌘E), Save (⌘S) and Show Changes (⇧⌘D) are page commands (`src/commands/editCommands.ts`):
+Edit while a row is selected and not edited, Save and Show Changes while it is (`isEditing`); why a row can't be
+edited comes from Rust. The detail strip's first slot
+holds Edit, or Cancel · Save while editing; Outline and Show Source turn off while editing.
+
+Left for later steps: history and revert (step 14), new, duplicate, move, rename (step 13). Quitting with
+unsaved changes doesn't ask.

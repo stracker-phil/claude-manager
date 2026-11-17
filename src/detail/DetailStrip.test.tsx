@@ -1,18 +1,21 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api, type ItemDetail, type ListRow } from "../api";
+import { ConfirmHost } from "../components/ConfirmSheet";
 import { MenuHost } from "../components/menu";
 import { useMenu } from "../components/menu/state";
+import { resetEditor, useEditor } from "../editing/state";
 import { resetList } from "../list/state";
 import { createQueryClient } from "../queries/queryClient";
 import { resetStore, useStore } from "../state/store";
+import { editForm, skillDraft } from "../test/editing";
 import { itemDetail, outlineEntry, outlinedBody, paragraph } from "../test/itemDetail";
-import { SKILL_ID, listView, row } from "../test/listView";
+import { FOLDER_ID, FOLDER_PATH, SKILL_ID, filesView, listView, row } from "../test/listView";
 import { DetailPane } from "./DetailPane";
 import { DetailStrip } from "./DetailStrip";
 import { resetDetail, useDetail } from "./state";
@@ -34,6 +37,7 @@ function renderStrip(detail: Partial<ItemDetail> = {}, selected: ListRow = skill
       <DetailStrip view={view} />
       <DetailPane view={view} />
       <MenuHost />
+      <ConfirmHost />
     </QueryClientProvider>,
   );
 }
@@ -41,9 +45,11 @@ function renderStrip(detail: Partial<ItemDetail> = {}, selected: ListRow = skill
 beforeEach(() => {
   vi.clearAllMocks();
   mocked.revealInFinder.mockResolvedValue(undefined);
+  mocked.itemDraft.mockImplementation(async (id: string) => editForm({ id }));
   resetStore();
   resetList();
   resetDetail();
+  resetEditor();
   useMenu.setState({ menu: null });
 });
 
@@ -61,6 +67,180 @@ describe("DetailStrip", () => {
     );
 
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  describe("Edit", () => {
+    const editButton = () => screen.getByRole("button", { name: "Edit" });
+
+    it("is disabled until the item's detail has arrived", () => {
+      renderStrip();
+
+      expect(editButton()).toBeDisabled();
+    });
+
+    it("opens the editor on the shown item, with Cancel and Save in its place", async () => {
+      renderStrip();
+      await waitFor(() => expect(editButton()).toBeEnabled());
+
+      await userEvent.click(editButton());
+
+      expect(await screen.findByRole("article", { name: "Editing Release Notes" })).toBeInTheDocument();
+      expect(mocked.itemDraft).toHaveBeenCalledWith(SKILL_ID);
+      expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+      expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
+    });
+
+    it("is disabled with its reason as the tooltip when Rust says the row can't be edited", async () => {
+      renderStrip({ editBlocked: "Comes with the review-kit plugin; read-only" });
+      await screen.findByRole("heading", { name: "Release Notes" });
+
+      expect(editButton()).toBeDisabled();
+      expect(screen.getByTitle("Edit: Comes with the review-kit plugin; read-only")).toBeInTheDocument();
+    });
+
+    it("is disabled for a folder, which has no text", async () => {
+      const folder = filesView().sections[0].rows.find((r) => r.id === FOLDER_ID)!;
+      renderStrip({ path: FOLDER_PATH, editBlocked: "A folder has no text to edit" }, folder);
+      await screen.findByRole("heading");
+
+      expect(editButton()).toBeDisabled();
+      expect(screen.getByTitle("Edit: A folder has no text to edit")).toBeInTheDocument();
+    });
+
+    it("shows Rust's reason in a toast when the row can't be opened for editing", async () => {
+      mocked.itemDraft.mockRejectedValue({ kind: "read_only", message: "Synced items are read-only", field: null });
+      renderStrip();
+      await waitFor(() => expect(editButton()).toBeEnabled());
+
+      await userEvent.click(editButton());
+
+      await waitFor(() => expect(useStore.getState().toasts.map((t) => [t.kind, t.message])).toEqual([["error", "Can't edit this: Synced items are read-only"]]));
+      expect(screen.getByRole("button", { name: "Edit" })).toBeInTheDocument();
+    });
+
+    it("turns Outline and Show Source off while editing", async () => {
+      renderStrip({ ...outlinedBody(), source: { text: "# Overview", language: "markdown" } });
+      await waitFor(() => expect(outlineButton()).toBeEnabled());
+
+      await userEvent.click(editButton());
+      await screen.findByRole("article", { name: "Editing Release Notes" });
+
+      expect(outlineButton()).toBeDisabled();
+      expect(sourceButton()).toBeDisabled();
+    });
+
+    it("asks Rust to plan the draft with the file's fingerprint on Save", async () => {
+      renderStrip();
+      await waitFor(() => expect(editButton()).toBeEnabled());
+      await userEvent.click(editButton());
+      await userEvent.type(await screen.findByRole("textbox", { name: "Body" }), " More.");
+
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      expect(mocked.planItemEdit).toHaveBeenCalledWith(SKILL_ID, skillDraft({}, "Collect the merged pull requests and group them by area. More."), "base-1");
+      await waitFor(() => expect(useEditor.getState().review).toMatchObject({ id: "plan-1" }));
+    });
+
+    it("shows what Rust refused under the field and in a toast when saving fails", async () => {
+      mocked.planItemEdit.mockRejectedValue({
+        kind: "invalid",
+        message: "`name`: Lowercase letters, digits and hyphens only",
+        field: { path: "name", message: "Lowercase letters, digits and hyphens only" },
+      });
+      renderStrip();
+      await waitFor(() => expect(editButton()).toBeEnabled());
+      await userEvent.click(editButton());
+      await screen.findByRole("article", { name: "Editing Release Notes" });
+
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("Lowercase letters, digits and hyphens only");
+      expect(useStore.getState().toasts.map((t) => t.message)).toEqual(["Can't save: Lowercase letters, digits and hyphens only"]);
+      expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+    });
+
+    it("clears the refused field's error once the next check of the draft comes back clean", async () => {
+      mocked.planItemEdit.mockRejectedValue({
+        kind: "invalid",
+        message: "`name`: Lowercase letters, digits and hyphens only",
+        field: { path: "name", message: "Lowercase letters, digits and hyphens only" },
+      });
+      renderStrip();
+      await waitFor(() => expect(editButton()).toBeEnabled());
+      await userEvent.click(editButton());
+      await screen.findByRole("article", { name: "Editing Release Notes" });
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("Lowercase letters");
+
+      await userEvent.clear(screen.getByRole("textbox", { name: "Name" }));
+      await userEvent.type(screen.getByRole("textbox", { name: "Name" }), "release-notes");
+
+      await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+    });
+
+    it("shows the message of a failure that is about no field", async () => {
+      mocked.planItemEdit.mockRejectedValue({ kind: "conflict", message: "The file changed since it was opened", field: null });
+      renderStrip();
+      await waitFor(() => expect(editButton()).toBeEnabled());
+      await userEvent.click(editButton());
+      await screen.findByRole("article", { name: "Editing Release Notes" });
+
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      await waitFor(() => expect(useStore.getState().toasts.map((t) => t.message)).toEqual(["The file changed since it was opened"]));
+    });
+
+    describe("Cancel", () => {
+      it("leaves without asking when nothing was changed", async () => {
+        renderStrip();
+        await waitFor(() => expect(editButton()).toBeEnabled());
+        await userEvent.click(editButton());
+        await screen.findByRole("article", { name: "Editing Release Notes" });
+
+        await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+        expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+        expect(await screen.findByRole("heading", { name: "Release Notes" })).toBeInTheDocument();
+        expect(editButton()).toBeEnabled();
+      });
+
+      describe("with changes", () => {
+        async function editThenCancel() {
+          renderStrip();
+          await waitFor(() => expect(editButton()).toBeEnabled());
+          await userEvent.click(editButton());
+          await userEvent.type(await screen.findByRole("textbox", { name: "Body" }), " More.");
+          await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+        }
+
+        it("asks before discarding them", async () => {
+          await editThenCancel();
+
+          const sheet = await screen.findByRole("alertdialog", { name: "Discard your changes?" });
+
+          expect(sheet).toHaveTextContent("Your changes to Release Notes are lost; the file stays as it is.");
+        });
+
+        it("keeps the editor and the changes when the owner cancels the question", async () => {
+          await editThenCancel();
+
+          await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cancel" }));
+
+          expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+          expect(screen.getByRole("textbox", { name: "Body" })).toHaveValue("Collect the merged pull requests and group them by area. More.");
+        });
+
+        it("leaves the editor when the owner discards", async () => {
+          await editThenCancel();
+
+          await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Discard" }));
+
+          expect(await screen.findByRole("heading", { name: "Release Notes" })).toBeInTheDocument();
+          expect(screen.queryByRole("textbox", { name: "Body" })).not.toBeInTheDocument();
+        });
+      });
+    });
   });
 
   describe("Outline", () => {

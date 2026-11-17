@@ -77,6 +77,7 @@ pub fn detail(
         groups: groups(scanned),
         imports: imports(&scanned.id, &scanned.imports, home),
         source: source(scanned, markdown_body),
+        edit_blocked: None,
     }
 }
 

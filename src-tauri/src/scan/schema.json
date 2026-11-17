@@ -3,7 +3,7 @@
   "types": {
     "skill": [
       { "key": "name", "label": "Name", "kind": "string", "required": true, "maxLength": 64, "description": "How the skill is addressed, e.g. /review-pr." },
-      { "key": "description", "label": "Description", "kind": "text", "required": true, "description": "What it does and when Claude should use it. Listed in every session." },
+      { "key": "description", "label": "Description", "kind": "text", "required": true, "maxLength": 1024, "description": "What it does and when Claude should use it. Listed in every session." },
       { "key": "argument-hint", "label": "Argument hint", "kind": "string", "description": "Shown when you type the slash command." },
       { "key": "allowed-tools", "label": "Allowed tools", "kind": "csv", "description": "Tools the skill may use without asking." },
       { "key": "model", "label": "Model", "kind": "enum", "options": ["inherit", "opus", "sonnet", "haiku"], "allowCustom": true, "description": "Model to use while the skill runs." },

@@ -5,10 +5,10 @@
 mod blocks;
 pub mod commands;
 mod config;
-mod file;
-mod item;
+pub mod file;
+pub mod item;
 mod markdown;
-mod properties;
+pub mod properties;
 mod settings;
 
 use std::path::PathBuf;
@@ -61,6 +61,11 @@ pub struct ItemDetail {
     pub imports: Vec<ImportEntry>,
     /// The raw text Show Source switches to.
     pub source: Option<SourceText>,
+    /// Why Edit is off for the row (a read-only source, an entry inside a JSON file); missing when it can be
+    /// edited. Filled by `item_detail`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub edit_blocked: Option<String>,
 }
 
 /// An item's cost as the detail states it.
@@ -145,13 +150,13 @@ pub fn row_path(context: &DetailContext, id: &str) -> AppResult<PathBuf> {
 }
 
 /// `import:<parent row>:<absolute path>` → the path.
-fn import_path(id: &str) -> Option<PathBuf> {
+pub fn import_path(id: &str) -> Option<PathBuf> {
     let rest = id.strip_prefix("import:")?;
     let at = rest.rfind(":/")?;
     Some(PathBuf::from(&rest[at + 1..]))
 }
 
-fn not_found(id: &str) -> AppError {
+pub fn not_found(id: &str) -> AppError {
     AppError::NotFound(format!("Nothing in this environment is {id}"))
 }
 
@@ -812,6 +817,28 @@ mod tests {
                 "imports": [],
                 "source": null,
             })
+        );
+    }
+
+    #[test]
+    fn edit_blocked_is_sent_only_when_the_row_cannot_be_edited() {
+        let rule = at(
+            item(Source::User, ItemType::Rule, "r", "r-rule", "R"),
+            "/w/home/.claude/rules/r.md",
+        );
+        let hand = Hand::new(vec![spec(rule, 5, 0, ItemState::Active)]);
+        let mut detail = hand.detail("user/rule/r");
+
+        assert_eq!(
+            serde_json::to_value(&detail).unwrap().get("editBlocked"),
+            None
+        );
+
+        detail.edit_blocked = Some("Managed by your organization; read-only".into());
+
+        assert_eq!(
+            serde_json::to_value(&detail).unwrap()["editBlocked"],
+            json!("Managed by your organization; read-only")
         );
     }
 

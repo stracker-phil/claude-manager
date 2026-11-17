@@ -87,6 +87,26 @@ sleep 1
     // Reading an item: Show Source keeps the strip and the head in place; a row's menu lies over the window.
     await readItem();
     await toggleTwice('show source', click('.detail-strip [aria-label=\"Show Source\"]'), [...frame, 'detailButtons', 'detailHead']);
+    // Editing: Edit and Cancel (no changes, so no question) keep the strip; Save opens the review over the window and
+    // Back to Editor closes it.
+    const editOrCancel = () => {
+      const cancel = [...document.querySelectorAll('.detail-strip__edit button')].find((b) => b.textContent === 'Cancel');
+      (cancel ?? document.querySelector('.detail-strip [aria-label=\"Edit\"]')).click();
+    };
+    list.getState().jumpToType('skill');
+    await wait(800);
+    document.querySelector('.list-row[aria-label=\"Meeting summary\"]').click();
+    await wait(800);
+    await toggleTwice('edit mode', editOrCancel, [...frame, 'detailButtons']);
+    editOrCancel();
+    await wait(600);
+    const review = () => {
+      const back = [...document.querySelectorAll('.review-sheet button')].find((b) => b.textContent === 'Back to Editor');
+      (back ?? [...document.querySelectorAll('.detail-strip__edit button')].find((b) => b.textContent === 'Save')).click();
+    };
+    await toggleTwice('review', review, Object.keys(parts()));
+    editOrCancel();
+    await wait(400);
     const rowMenu = () => document.querySelector('[role=menu]')
       ? window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
       : readableRow().dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 120, clientY: 200 }));

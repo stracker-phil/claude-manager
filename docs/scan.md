@@ -42,10 +42,15 @@ output styles and memory notes, the memory index is "Memory index".
 MCP servers switched off for the project in `.claude.json` (`disabledMcpServers`, `disabledMcpjsonServers`)
 are left out.
 
-## Markdown items (`claude_dir.rs`, `context.rs`)
+## Markdown items (`claude_dir.rs`, `derive.rs`, `context.rs`)
+
+What an item takes from its frontmatter and body (description, a rule's globs, a declared slug or name) is set
+in one place, `derive::fill`, which `scan::reparse` uses too, so an edited item reads as the scan reads it.
 
 - Skills: `skills/<folder>/SKILL.md` directly in the folder; slug = frontmatter `name`, else the folder.
-- Agents (`agents/**/*.md`, 3 deep), output styles (`output-styles/*.md`): slug = `name`, else the file name.
+- Agents (`agents/**/*.md`, 3 deep): slug = `name`, else the file name.
+- Output styles (`output-styles/*.md`) and memory notes: slug = the file name (a note's path inside `memory/`);
+  name = `name`, else the slug in words (the memory index is always "Memory index").
 - Commands (`commands/**/*.md`, 4 deep): slug = path with `:` for `/`; description falls back to the first
   line; `notice` = `COMMAND_NOTICE` (Claude Code merges commands into skills).
 - Rules (`rules/**/*.md`, 5 deep): slug = path inside `rules/`, `paths` from the frontmatter, imports.

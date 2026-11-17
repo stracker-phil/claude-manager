@@ -55,7 +55,8 @@ These rules hold everywhere in the code. Keep them when you change things.
   `ui.json`, `environment.json`, and `history/` with the before-content of each applied plan.
 - **Writes:** `edits::plan` builds a plan held by id; applying it checks the planned-against hashes and writes
   through `edits::writer::FileWriter` (per-file serialization, temp + rename, `conflict` on change, `read_only`
-  for managed and plugin files), then emits `environment_changed`. Details: [data.md](data.md).
+  for managed and plugin files), then emits `environment_changed` (`applied`). Details: [data.md](data.md),
+  [editing.md](editing.md).
 
 ## Repository map
 
@@ -106,6 +107,9 @@ One line per module, added with the code.
   category with the core share and the context-window shares.
 - `edits/writer/`: `FileWriter`, the one write path into Claude Code's files, with `Fingerprint` conflicts and
   `WritePolicy` for read-only places.
+- `edits/`: what a row edits (`target.rs`), drafts and composing a file's new text with the frontmatter changed in
+  place (`draft/`), plans with their diff and cost change held by id (`plan/`), the editor's core (`editor.rs`) and
+  its commands; `Editing` (held plans, unsaved changes) in `AppState` ([editing.md](editing.md)).
 - `connectors/`: `McpList` and `ClaudeCli` (`claude mcp list`, with a timeout), `listing.rs` parses its
   output; `terminal/`: `TerminalLauncher`.
 - `state.rs`: `AppState` and `Sources` (real or faked outside sources, picked in `lib.rs` `sources`).
@@ -129,6 +133,9 @@ One line per module, added with the code.
   rows ↑↓ move through, the selection after a mode switch, the query), `ItemList.tsx`, `ListRowView.tsx`,
   `ListStrip.tsx` (search and toggles), `useListKeys.ts` (↑↓, type-to-select), `useCurrentListView.ts`; a row's
   right-click opens its reading actions.
+- `editing/`: the item editor ([editing.md](editing.md)): `state.ts` (`useEditor`), `actions.ts` (Edit, Cancel,
+  Save, Apply, the unsaved-changes questions), `useEditorSync.ts`, `ItemEditor.tsx`, `EditableProperties.tsx`,
+  `controls.tsx`, `TokenField.tsx`, `ReviewSheet.tsx`, `DiffView.tsx`.
 - `detail/`: the detail pane ([reading.md](reading.md)): `DetailPane.tsx` (the shown row's detail or the empty
   state), `DetailStrip.tsx` (Outline, Show Source, Reveal in Finder), `ItemDetailView.tsx`, `DetailHeader.tsx`,
   `PropertyTable.tsx`, `ImportList.tsx`, `MarkdownView.tsx` + `Inlines.tsx` (the block tree), `folding.ts`,
@@ -155,7 +162,7 @@ One line per module, added with the code.
   (palette and Settings search ranking), `windowFocus.ts`, `useLaunchEvents.ts`.
 - `state/store.ts` (UI-only zustand state: sidebar, palette, toasts, the open question), `state/attempt.ts`.
 - `styles/`: `palettes/` (every color), `accent.css`, `motion.css`, `base.css`, `controls.css`, `shell.css`,
-  `sidebar.css`, `list.css`, `detail.css`, `overview.css`, `overlays.css`, `menu.css`, `palette.css`, `settings.css`; `index.ts` is the cascade.
+  `sidebar.css`, `list.css`, `detail.css`, `editing.css`, `overview.css`, `overlays.css`, `menu.css`, `palette.css`, `settings.css`; `index.ts` is the cascade.
 - `test/`: `apiMock.ts` and the boundary test.
 
 ## Webview hardening

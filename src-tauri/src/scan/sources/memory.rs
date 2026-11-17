@@ -7,13 +7,13 @@ use std::path::Path;
 use crate::scan::claude_dir::{Origin, markdown_item};
 use crate::scan::files::{is_markdown, modified_ms, relative_slug, walk};
 use crate::scan::item::{ItemType, Source};
-use crate::scan::{Scan, Target, frontmatter, imports};
+use crate::scan::{Scan, Target, imports};
 
 /// Claude Code loads only this many lines of the memory index.
 pub const MEMORY_INDEX_LINES: usize = 200;
 
-const INDEX: &str = "MEMORY.md";
-const INDEX_NAME: &str = "Memory index";
+pub(crate) const INDEX: &str = "MEMORY.md";
+pub(crate) const INDEX_NAME: &str = "Memory index";
 const NOTES_DEPTH: usize = 2;
 
 pub fn scan(target: &Target) -> Scan {
@@ -40,16 +40,9 @@ pub fn scan(target: &Target) -> Scan {
 
 fn note(scan: &mut Scan, origin: &Origin, dir: &Path, file: &Path) {
     let slug = relative_slug(dir, file);
-    let Some(mut item) = markdown_item(scan, origin, ItemType::MemoryNote, file, |_| slug.clone())
-    else {
+    let Some(mut item) = markdown_item(scan, origin, ItemType::MemoryNote, file, slug) else {
         return;
     };
-    let declared = frontmatter::text(&item.fields, "name");
-    if slug == INDEX {
-        item.name = INDEX_NAME.into();
-    } else if !declared.is_empty() {
-        item.name = declared;
-    }
     item.modified = modified_ms(file);
     item.imports = imports::resolve(file, &item.body, origin.home, &item.id, scan);
     scan.items.push(item);

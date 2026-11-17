@@ -55,8 +55,14 @@ Costs are estimates and show with ≈ where they appear as totals; no "~".
   file. The detail strip's slot order is Edit (or Cancel · Save), Outline (a menu of the headings), Show Source (a
   toggle, state by color), Reveal in Finder; each keeps its slot and only turns off; the slot keeps its width in
   both states. A row's right-click menu offers the same reading actions.
-- **Editing**: Save opens the plan review (whole file as a diff, inline or side by side, the cost change in the
-  footer, Back to Editor · Apply). New Item, Duplicate, Move, Rename and Convert to Skill are sheets that end in
+- **Editing**: Edit (⌘E) turns the detail into the editor: the title is a field in place, the description the
+  lead, the property table keeps its rows with a control in each value (lists as tokens, fields the schema
+  doesn't know as they read), the body a monospaced text area on `--field-bg` that grows with its text; Rust's
+  error in red under its field and the cost change in the head. Cancel asks when there are changes; so do
+  selecting another row, another profile or project, and closing the window. Save (⌘S) and Show Changes (⇧⌘D)
+  open the plan review: a wide sheet with the whole file as a diff (`--diff-removed-bg`, `--diff-added-bg`),
+  Inline / Side by Side (remembered), opened at the first change, the cost change in the footer, Back to Editor
+  (Esc) · Apply (⌘↩); after Apply the editor stays open on the saved file. New Item, Duplicate, Move, Rename and Convert to Skill are sheets that end in
   the same review.
 - **Environment** (detail): the profile and project, three tiles (Every session, When used, Model), a meter per
   context window, "Worth a look" (one tinted row per insight: tone icon, text, the rows it is about) and the

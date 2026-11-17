@@ -6,40 +6,27 @@ use std::path::Path;
 
 use super::blocks::{Block, outline};
 use super::{DetailContext, ItemDetail, SourceText, item, markdown, not_found};
+use crate::environment::EnvItem;
 use crate::environment::profiles::tildify;
 use crate::error::AppResult;
 use crate::list::{Icon, Location, NOT_LOADED, import_problem, locations};
-use crate::scan::{Import, ItemType, Scan};
+use crate::scan::{Import, Item, ItemType, Scan};
 
 /// Larger files show a note instead of their text.
 const MAX_SHOWN_BYTES: u64 = 512 * 1024;
 
 /// A file of Files mode: the item it stands for (a settings file before its hooks), else its text.
 pub fn file_row(context: &DetailContext, id: &str, path: &Path) -> AppResult<ItemDetail> {
-    let listed: Vec<_> = context
-        .environment
-        .items
-        .iter()
-        .filter(|item| item.path.as_deref() == Some(path))
-        .collect();
-    let shown = listed
-        .iter()
-        .find(|item| item.item_type == ItemType::Settings)
-        .or(listed.first().filter(|_| listed.len() == 1));
-    if let Some(listed) = shown
-        && let Some(scanned) = item::scanned(context, &listed.id)
-    {
+    if let Some((scanned, listed)) = item_of_file(context, path) {
         return Ok(item::detail(context, id, scanned, listed));
     }
+    let listed = listed_in(context, path);
     if !listed.is_empty() {
         let names: Vec<&str> = listed.iter().map(|item| item.name.as_str()).collect();
         let note = format!("Defines {}", names.join(", "));
         return Ok(file_detail(context, id, path, Some(note), None));
     }
-    let found = locations(context.paths, context.selection, context.scan);
-    let location = found
-        .iter()
-        .find(|location| location.files.iter().any(|file| file == path));
+    let location = location_of(context, path);
     if location.is_none() && !in_scan(context.scan, path) {
         return Err(not_found(id));
     }
@@ -48,8 +35,46 @@ pub fn file_row(context: &DetailContext, id: &str, path: &Path) -> AppResult<Ite
         id,
         path,
         Some(NOT_LOADED.into()),
-        location,
+        location.as_ref(),
     ))
+}
+
+fn listed_in<'a>(context: &DetailContext<'a>, path: &Path) -> Vec<&'a EnvItem> {
+    context
+        .environment
+        .items
+        .iter()
+        .filter(|item| item.path.as_deref() == Some(path))
+        .collect()
+}
+
+/// The item a file stands for: a settings file for itself (not its hooks), a file of one item for that item.
+pub fn item_of_file<'a>(
+    context: &DetailContext<'a>,
+    path: &Path,
+) -> Option<(&'a Item, &'a EnvItem)> {
+    let listed = listed_in(context, path);
+    let shown = listed
+        .iter()
+        .find(|item| item.item_type == ItemType::Settings)
+        .or(listed.first().filter(|_| listed.len() == 1))?;
+    Some((item::scanned(context, &shown.id)?, shown))
+}
+
+/// The Files mode location that lists `path`.
+pub fn location_of(context: &DetailContext, path: &Path) -> Option<Location> {
+    locations(context.paths, context.selection, context.scan)
+        .into_iter()
+        .find(|location| location.files.iter().any(|file| file == path))
+}
+
+/// The item that imports `path`, directly or through another import.
+pub fn importer_of<'a>(context: &DetailContext<'a>, path: &Path) -> Option<&'a Item> {
+    context
+        .scan
+        .items
+        .iter()
+        .find(|item| find_import(&item.imports, path).is_some())
 }
 
 /// A file a CLAUDE.md, rule or memory note imports.
@@ -132,6 +157,7 @@ fn file_detail(
         groups: Vec::new(),
         imports: Vec::new(),
         source,
+        edit_blocked: None,
     }
 }
 

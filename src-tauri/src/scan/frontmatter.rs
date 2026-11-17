@@ -40,6 +40,30 @@ pub fn parse(text: &str, item_type: ItemType) -> Parsed {
     }
 }
 
+/// Where a file's frontmatter lies, as byte offsets into the text as written (a leading byte order mark
+/// included): the YAML between the fences, and where the body starts.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Sections {
+    pub block: std::ops::Range<usize>,
+    pub body: usize,
+}
+
+/// The frontmatter's place in `text`; `None` without a closed `---` block.
+pub fn sections(text: &str) -> Option<Sections> {
+    let bom = if text.starts_with('\u{feff}') {
+        '\u{feff}'.len_utf8()
+    } else {
+        0
+    };
+    let (block, body) = split(&text[bom..])?;
+    let start = block.as_ptr() as usize - text.as_ptr() as usize;
+    let body_start = body.as_ptr() as usize - text.as_ptr() as usize;
+    Some(Sections {
+        block: start..start + block.len(),
+        body: body_start,
+    })
+}
+
 /// `(frontmatter, body)` when `text` opens with a `---` line and closes it with another.
 fn split(text: &str) -> Option<(&str, &str)> {
     let first = first_line(text);

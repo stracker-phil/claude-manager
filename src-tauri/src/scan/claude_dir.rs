@@ -6,10 +6,9 @@ use crate::claude_paths::ItemDirs;
 
 use super::Scan;
 use super::files::{all_files, is_markdown, relative_slug, stem, subfolders, walk};
-use super::frontmatter::{self, Parsed};
-use super::imports;
+use super::frontmatter;
 use super::item::{Item, ItemType, Problem, ProblemKind, Source};
-use super::names::humanize;
+use super::{derive, imports};
 
 const SKILL_FILE: &str = "SKILL.md";
 const RULES_DEPTH: usize = 5;
@@ -56,9 +55,8 @@ pub(super) fn skills(scan: &mut Scan, origin: &Origin, dir: &Path) {
         if !file.is_file() {
             continue;
         }
-        let Some(mut item) = markdown_item(scan, origin, ItemType::Skill, &file, |parsed| {
-            origin.qualify(&declared_name(parsed).unwrap_or(folder))
-        }) else {
+        let own = origin.qualify(&folder);
+        let Some(mut item) = markdown_item(scan, origin, ItemType::Skill, &file, own) else {
             continue;
         };
         item.extra_files = all_files(&path, SKILL_FILES_DEPTH)
@@ -72,12 +70,9 @@ pub(super) fn skills(scan: &mut Scan, origin: &Origin, dir: &Path) {
 fn rules(scan: &mut Scan, origin: &Origin, dir: &Path) {
     for file in walk(dir, RULES_DEPTH, &is_markdown) {
         let relative = relative_slug(dir, &file);
-        let Some(mut item) = markdown_item(scan, origin, ItemType::Rule, &file, |_| relative)
-        else {
+        let Some(mut item) = markdown_item(scan, origin, ItemType::Rule, &file, relative) else {
             continue;
         };
-        item.paths = frontmatter::list(&item.fields, "paths");
-        item.description = first_line(&item.body);
         item.imports = imports::resolve(&file, &item.body, origin.home, &item.id, scan);
         scan.items.push(item);
     }
@@ -85,9 +80,8 @@ fn rules(scan: &mut Scan, origin: &Origin, dir: &Path) {
 
 fn agents(scan: &mut Scan, origin: &Origin, dir: &Path) {
     for file in walk(dir, AGENTS_DEPTH, &is_markdown) {
-        if let Some(item) = markdown_item(scan, origin, ItemType::Agent, &file, |parsed| {
-            origin.qualify(&declared_name(parsed).unwrap_or_else(|| stem(&file)))
-        }) {
+        let own = origin.qualify(&stem(&file));
+        if let Some(item) = markdown_item(scan, origin, ItemType::Agent, &file, own) {
             scan.items.push(item);
         }
     }
@@ -99,14 +93,10 @@ fn commands(scan: &mut Scan, origin: &Origin, dir: &Path) {
         let name = relative_slug(dir, &file)
             .trim_end_matches(".md")
             .replace('/', ":");
-        let Some(mut item) = markdown_item(scan, origin, ItemType::Command, &file, |_| {
-            origin.qualify(&name)
-        }) else {
+        let own = origin.qualify(&name);
+        let Some(mut item) = markdown_item(scan, origin, ItemType::Command, &file, own) else {
             continue;
         };
-        if item.description.is_empty() {
-            item.description = first_line(&item.body);
-        }
         item.notice = Some(COMMAND_NOTICE.into());
         scan.items.push(item);
     }
@@ -114,52 +104,39 @@ fn commands(scan: &mut Scan, origin: &Origin, dir: &Path) {
 
 fn output_styles(scan: &mut Scan, origin: &Origin, dir: &Path) {
     for file in walk(dir, 0, &is_markdown) {
-        let Some(mut item) = markdown_item(scan, origin, ItemType::OutputStyle, &file, |_| {
-            origin.qualify(&stem(&file))
-        }) else {
-            continue;
-        };
-        let declared = frontmatter::text(&item.fields, "name");
-        if !declared.is_empty() {
-            item.name = declared;
+        let own = origin.qualify(&stem(&file));
+        if let Some(item) = markdown_item(scan, origin, ItemType::OutputStyle, &file, own) {
+            scan.items.push(item);
         }
-        scan.items.push(item);
     }
 }
 
-/// The item of a Markdown file with frontmatter, named by `slug_of`; `None` when the file is missing or
-/// unreadable. A broken frontmatter is recorded as a problem of the item.
+/// The item of a Markdown file with frontmatter; `own_slug` is the slug its place gives it (`derive::fill`).
+/// `None` when the file is missing or unreadable. A broken frontmatter is recorded as a problem of the item.
 pub(super) fn markdown_item(
     scan: &mut Scan,
     origin: &Origin,
     item_type: ItemType,
     path: &Path,
-    slug_of: impl FnOnce(&Parsed) -> String,
+    own_slug: String,
 ) -> Option<Item> {
     let text = scan.read_text(path)?;
-    let parsed = frontmatter::parse(&text, item_type);
-    let slug = slug_of(&parsed);
+    let mut parsed = frontmatter::parse(&text, item_type);
     let mut item = Item::for_file(
         origin.source.clone(),
         item_type,
         path,
-        slug.clone(),
-        humanize(&slug),
+        own_slug.clone(),
+        String::new(),
     );
-    if let Some(error) = parsed.error {
+    if let Some(error) = parsed.error.take() {
         scan.problem(Problem {
             item: Some(item.id.clone()),
             ..Problem::new(path, ProblemKind::InvalidFrontmatter, error)
         });
     }
-    item.description = frontmatter::text(&parsed.fields, "description");
-    item.fields = parsed.fields;
-    item.body = parsed.body;
+    derive::fill(&mut item, parsed, own_slug, origin.namespace);
     Some(item)
-}
-
-fn declared_name(parsed: &Parsed) -> Option<String> {
-    Some(frontmatter::text(&parsed.fields, "name")).filter(|name| !name.is_empty())
 }
 
 /// The first non-empty line of `body` without a heading's `#`s, shortened to one row.

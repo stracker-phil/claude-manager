@@ -1,0 +1,74 @@
+/* The item editor in the detail pane and the review sheet (docs/editing.md). */
+.detail-strip__edit { display: flex; justify-content: flex-end; gap: 6px; width: 132px; }
+.detail-strip__tip { display: inline-flex; }
+.detail-strip__text-btn { height: 24px; min-width: 60px; }
+
+/* Edit areas look like fields: the field fill and line, the focus ring of every control. */
+.edit-control, .edit-title, .edit-lead, .edit-body, .token-field {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: 4px 8px;
+  border: none;
+  border-radius: 6px;
+  background: var(--field-bg);
+  box-shadow: inset 0 0 0 1px var(--field-line);
+  color: var(--text);
+  font: inherit;
+}
+.edit-control:focus, .edit-title:focus, .edit-lead:focus, .edit-body:focus, .token-field:focus-within {
+  outline: none;
+  box-shadow: inset 0 0 0 1px var(--field-line), 0 0 0 3px var(--focus-ring);
+}
+.edit-control--invalid, .edit-control--invalid:focus { box-shadow: inset 0 0 0 1px var(--danger-text); }
+.edit-control { font-size: 12px; }
+select.edit-control { width: auto; min-width: 140px; height: 24px; }
+textarea.edit-control, .edit-lead, .edit-body { resize: none; overflow: hidden; }
+.edit-title { font-size: 17px; font-weight: 600; }
+.edit-lead { margin-top: 4px; font-size: 14px; line-height: 1.45; }
+.edit-body {
+  min-height: 160px;
+  padding: 8px 10px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  tab-size: 4;
+}
+.edit-error { margin: 4px 0 0; color: var(--danger-text); font-size: 11px; }
+
+.properties--editing .properties__label { padding-top: 9px; }
+.properties--editing .properties__value { padding: 4px 0; }
+.properties__kept .properties__label { color: var(--text-faint); }
+
+.token-field { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 26px; padding: 2px 4px; cursor: text; }
+.token { display: inline-flex; align-items: center; gap: 2px; padding: 1px 2px 1px 6px; border-radius: 6px; background: var(--fill-subtle); font-family: var(--font-mono); font-size: 11px; }
+.token__remove { display: inline-grid; place-items: center; width: 14px; height: 14px; padding: 0; border: none; border-radius: 4px; background: none; color: var(--text-muted); }
+.token__remove:hover { background: var(--fill-hover); color: var(--text); }
+.token-field__input { flex: 1 0 80px; min-width: 80px; height: 20px; padding: 0 2px; border: none; background: none; color: var(--text); font-family: var(--font-mono); font-size: 11px; outline: none; }
+
+/* The review sheet: wide, the diff scrolls between the head and the footer. */
+.dialog.sheet.review-sheet { width: min(980px, calc(100vw - 48px)); height: calc(100vh - 80px); padding: 0; gap: 0; overflow: hidden; }
+.review-sheet__head { display: flex; align-items: center; gap: 16px; padding: 16px 20px 12px; border-bottom: 1px solid var(--hairline); }
+.review-sheet__titles { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.dialog.sheet .review-sheet__path { overflow: hidden; color: var(--text-muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.review-sheet__body { flex: 1; min-height: 0; overflow: auto; outline: none; }
+.review-sheet__foot { display: flex; align-items: center; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--hairline); }
+.review-sheet__foot .btn { height: 28px; min-width: 90px; border-radius: 8px; }
+.dialog.sheet .review-sheet__cost { flex: 1; min-width: 0; overflow: hidden; color: var(--text-secondary); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+
+.segmented { display: inline-grid; grid-auto-columns: 1fr; grid-auto-flow: column; gap: 2px; padding: 2px; border-radius: 8px; background: var(--segmented-bg); }
+.segmented__option { height: 22px; padding: 0 12px; border: none; border-radius: 6px; background: none; color: var(--text-secondary); font-size: 12px; white-space: nowrap; }
+.segmented__option[aria-pressed="true"] { background: var(--control-bg); box-shadow: var(--control-shadow); color: var(--text); }
+
+.diff { width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-size: 12px; line-height: 1.5; table-layout: fixed; }
+
+.diff__number { padding: 0 8px; color: var(--text-faint); text-align: right; vertical-align: top; user-select: none; -webkit-user-select: none; }
+.diff--inline .diff__number { width: 36px; }
+.diff__sign { width: 16px; color: var(--text-muted); text-align: center; vertical-align: top; user-select: none; -webkit-user-select: none; }
+.diff__text { padding: 0 12px 0 4px; white-space: pre-wrap; overflow-wrap: anywhere; vertical-align: top; user-select: text; -webkit-user-select: text; }
+.diff__line--removed, .diff__cell--removed { background: var(--diff-removed-bg); }
+.diff__line--added, .diff__cell--added { background: var(--diff-added-bg); }
+.diff__cell--empty { background: var(--fill-subtle); }
+.diff--sides .diff__number-col { width: 44px; }
+.diff--sides .diff__text + .diff__number { border-left: 1px solid var(--hairline); }

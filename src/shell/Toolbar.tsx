@@ -3,6 +3,7 @@ import type { MouseEvent } from "react";
 import { api, type MenuShortcut, type ProfileInfo, type ProjectInfo } from "../api";
 import { bindingLabel } from "../commands/registry";
 import { openMenu, type MenuEntry, type MenuItem } from "../components/menu";
+import { leaveEditing } from "../editing/actions";
 import { GlyphIcon } from "../lib/icons";
 import { useHistory } from "../navigation/history";
 import { canGoBack, canGoForward, goBack, goForward } from "../navigation/travel";
@@ -57,7 +58,7 @@ function profileMenu(profiles: ProfileInfo[], open: string | undefined): MenuEnt
   return profiles.map((profile) => ({
     text: profile.name,
     checked: profile.path === open,
-    run: () => void attempt(api.selectProfile(profile.path), "Could not open the profile"),
+    run: () => void leaveEditing().then((left) => left && attempt(api.selectProfile(profile.path), "Could not open the profile")),
   }));
 }
 

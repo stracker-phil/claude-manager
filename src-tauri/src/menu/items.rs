@@ -75,6 +75,13 @@ pub const TYPE_JUMPS: &[Item] = &[
     item("Settings Files", "page:go.type.settings", "CmdOrCtrl+Alt+9"),
     plain("Memory Notes", "page:go.type.memory"),
 ];
+/// Editing the selected row; the page enables them (Edit while reading an editable row, Save and Show Changes
+/// while editing).
+pub const ITEM_EDIT: &[Item] = &[
+    item("Edit", "page:item.edit", "CmdOrCtrl+E"),
+    item("Save", "page:item.save", "CmdOrCtrl+S"),
+    item("Show Changes", "page:item.showChanges", "CmdOrCtrl+Shift+D"),
+];
 /// The selected row's reading actions; the page enables them (an item or file with a path is selected).
 pub const ITEM_VIEW: &[Item] = &[
     plain("Outline", "page:item.outline"),
@@ -122,8 +129,8 @@ pub const GO_MENU: MenuDef = (
     ],
 );
 pub const LIST_MENU: MenuDef = ("List", &[&[FIND, EVERY_SESSION_ONLY, SORT_BY_COST]]);
-/// What the selected item or file offers while reading it.
-pub const ITEM_MENU: MenuDef = ("Item", &[ITEM_VIEW, ITEM_FILE]);
+/// What the selected item or file offers: editing it, then reading it.
+pub const ITEM_MENU: MenuDef = ("Item", &[ITEM_EDIT, ITEM_VIEW, ITEM_FILE]);
 /// macOS's standard window items only.
 pub const WINDOW_MENU: MenuDef = ("Window", &[]);
 pub const HELP_MENU: MenuDef = ("Help", &[HELP]);
@@ -299,6 +306,9 @@ mod tests {
                 "page:list.search",
                 "page:list.everySessionOnly",
                 "page:list.sortByCost",
+                "page:item.edit",
+                "page:item.save",
+                "page:item.showChanges",
                 "page:item.outline",
                 "page:item.showSource",
                 "page:item.revealInFinder",
@@ -420,7 +430,7 @@ mod tests {
     }
 
     #[test]
-    fn the_item_menu_splits_reading_from_file_actions_with_their_keys() {
+    fn the_item_menu_splits_editing_reading_and_file_actions_with_their_keys() {
         let (title, groups) = ITEM_MENU;
 
         let shown: Vec<Vec<(&str, &str, Option<&str>)>> = groups
@@ -436,6 +446,15 @@ mod tests {
         assert_eq!(
             shown,
             [
+                vec![
+                    ("Edit", "page:item.edit", Some("CmdOrCtrl+E")),
+                    ("Save", "page:item.save", Some("CmdOrCtrl+S")),
+                    (
+                        "Show Changes",
+                        "page:item.showChanges",
+                        Some("CmdOrCtrl+Shift+D")
+                    ),
+                ],
                 vec![
                     ("Outline", "page:item.outline", None),
                     (
@@ -524,6 +543,9 @@ mod tests {
                 ("List", "page:list.search"),
                 ("List", "page:list.everySessionOnly"),
                 ("List", "page:list.sortByCost"),
+                ("Item", "page:item.edit"),
+                ("Item", "page:item.save"),
+                ("Item", "page:item.showChanges"),
                 ("Item", "page:item.outline"),
                 ("Item", "page:item.showSource"),
                 ("Item", "page:item.revealInFinder"),

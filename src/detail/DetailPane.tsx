@@ -3,6 +3,8 @@ import { findRow } from "../list/rows";
 import { useList } from "../list/state";
 import { OverviewView } from "../overview/OverviewView";
 import { SessionPreviewView } from "../preview/SessionPreviewView";
+import { ItemEditor } from "../editing/ItemEditor";
+import { useEditor } from "../editing/state";
 import { useItemDetail } from "../queries/useItemDetail";
 import { ItemDetailView } from "./ItemDetailView";
 import { useShownRow } from "./useShownRow";
@@ -21,6 +23,9 @@ function ShownDetail({ id, view }: { id: string; view: ListView | undefined }) {
   const { data: detail, error } = useItemDetail(id);
   const mode = useList((s) => s.mode);
   const select = useList((s) => s.select);
+  const form = useEditor((s) => s.form);
+  const draft = useEditor((s) => s.draft);
+  if (form?.id === id && draft) return <ItemEditor form={form} draft={draft} detail={detail?.id === id ? detail : undefined} />;
   // An import's row in Sources and Types mode, its file's row in Files mode; sorted by cost the list has neither.
   const importRow = (entry: ImportEntry) => findRow(view, mode === "files" ? entry.fileRowId : entry.rowId);
   if (error && detail?.id !== id) {

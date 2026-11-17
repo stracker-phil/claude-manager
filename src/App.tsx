@@ -5,6 +5,8 @@ import { useMainCommands } from "./commands";
 import { ConfirmHost } from "./components/ConfirmSheet";
 import { MenuHost } from "./components/menu";
 import { Toasts } from "./components/Toasts";
+import { ReviewHost } from "./editing/ReviewSheet";
+import { useEditorSync } from "./editing/useEditorSync";
 import { TooltipHost } from "./components/TooltipHost";
 import { useAppearance } from "./lib/theme";
 import { useLaunchEvents } from "./lib/useLaunchEvents";
@@ -27,6 +29,7 @@ function MainRoot() {
   useMainCommands();
   useUiStateSync();
   useNavigationSync();
+  useEditorSync();
   const toast = useStore((s) => s.toast);
   const onLaunch = useCallback(
     (event: LaunchEvent) => {
@@ -40,6 +43,7 @@ function MainRoot() {
       <Shell status={<EnvironmentTotal />} />
       <CommandPalette />
       <MenuHost />
+      <ReviewHost />
       <Toasts />
       <ConfirmHost />
       <TooltipHost />

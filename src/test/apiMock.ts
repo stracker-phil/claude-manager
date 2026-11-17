@@ -1,5 +1,6 @@
 import { vi } from "vitest";
 import type { Api, AppStatus, EventName, EventPayloads, Settings, UiState } from "../api";
+import { editForm, noErrors, planView } from "./editing";
 import { environment } from "./environment";
 import { itemDetail } from "./itemDetail";
 import { listView } from "./listView";
@@ -63,8 +64,16 @@ export function createApiMock(): Api & { emit: <E extends EventName>(event: E, p
     noteItemOpened: vi.fn().mockResolvedValue(undefined),
     glossary: vi.fn().mockResolvedValue([]),
     revealInFinder: vi.fn().mockResolvedValue(undefined),
-    getUiState:vi.fn().mockResolvedValue(DEFAULT_UI),
+    getUiState: vi.fn().mockResolvedValue(DEFAULT_UI),
     saveUiState: vi.fn().mockResolvedValue(undefined),
+    itemDraft: vi.fn().mockImplementation(async (id: string) => editForm({ id })),
+    checkDraft: vi.fn().mockResolvedValue(noErrors()),
+    planItemEdit: vi.fn().mockResolvedValue(planView()),
+    applyPlan: vi.fn().mockResolvedValue(undefined),
+    discardPlan: vi.fn().mockResolvedValue(undefined),
+    reviewLayout: vi.fn().mockResolvedValue("inline"),
+    setReviewLayout: vi.fn().mockResolvedValue(undefined),
+    setUnsavedChanges: vi.fn().mockResolvedValue(undefined),
     on: vi.fn(async (event: string, handler: Handler) => {
       const handlers = byEvent.get(event) ?? new Set<Handler>();
       handlers.add(handler);

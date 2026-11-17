@@ -101,6 +101,11 @@ export const useList = create<ListState>()((set, get) => ({
   toggleHighlight: (category) => set((s) => ({ highlight: s.highlight === category ? null : category })),
 }));
 
+/** Puts the list back as `snapshot` had it: a selection change the editor refused, or one it then allowed. */
+export function revertList(snapshot: ListState) {
+  useList.setState(snapshot, true);
+}
+
 /** What `ui.json` keeps of the list state. */
 export function savedPart(state: ListState, sidebarHidden: boolean): UiState {
   return {

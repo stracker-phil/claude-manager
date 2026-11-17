@@ -55,14 +55,19 @@ pub struct ResolveContext {
     pub project_state: Option<Map<String, Value>>,
 }
 
-/// Resolves `scan` as Claude Code would load it.
-pub fn resolve(scan: &Scan, context: &ResolveContext) -> Environment {
-    let cost_context = CostContext {
+/// What an item's cost depends on in this environment.
+pub fn cost_context(context: &ResolveContext) -> CostContext {
+    CostContext {
         project_root: context
             .project
             .as_ref()
             .map(|project| PathBuf::from(&project.path)),
-    };
+    }
+}
+
+/// Resolves `scan` as Claude Code would load it.
+pub fn resolve(scan: &Scan, context: &ResolveContext) -> Environment {
+    let cost_context = cost_context(context);
     let model = rules::setting_text(&scan.items, "model");
     let output_style = rules::setting_text(&scan.items, "outputStyle");
     let states = rules::states(

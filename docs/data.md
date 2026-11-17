@@ -21,7 +21,7 @@ a 0700 dir) and goes through `JsonStore` over `JsonFile`:
 | `keybindings.json` | `store/settings/keybindings.rs` | shortcut overrides (`null` = no key) | entries that are no string or null, blank commands and blank keys dropped; trimmed |
 | `recents.json` | `store/recents.rs` (`RecentsStore`) | recent projects and profiles, most recent first | no absolute path, repeats and entries beyond `MAX_RECENTS` dropped |
 | `recent-items.json` | `store/recent_items.rs` (`RecentItemsStore`) | per environment (profile + project) the item ids opened last, most recent first, for Go To | environments without an absolute profile or without items, repeats, blank ids and entries beyond `MAX_ITEMS` / `MAX_ENVIRONMENTS` dropped |
-| `ui.json` | `store/ui.rs` (`UiStore`) | sidebar hidden, sidebar mode and selection, selected row, every-session filter, sort by cost (`get_ui_state`, `save_ui_state`) | wrong shapes → defaults |
+| `ui.json` | `store/ui.rs` (`UiStore`) | sidebar hidden, sidebar mode and selection, selected row, every-session filter, sort by cost (`get_ui_state`, `save_ui_state`); beside them the review's layout (`review_layout`, `set_review_layout` in `list/commands.rs`) | wrong shapes → defaults |
 | `environment.json` | `store/open_environment.rs` (`OpenEnvironmentStore`) | the open profile and project, reopened on start ([environment.md](environment.md)) | paths that are not absolute → none |
 
 `SettingsStore` reads both of its files as one `Settings` (the IPC type stays the same).
@@ -61,7 +61,9 @@ What the scan makes of these files: [scan.md](scan.md).
 | `Delete` | removes the file | `conflict` as for `Write` |
 | `Rename` | moves the file, creating the target's folders | `conflict` when the source changed or the target exists |
 
-`expected` is the `Fingerprint` (length and hash) of the content the plan was made from. Changes to one file
+`expected` is the `Fingerprint` (length and hash) of the content the plan was made from. `FileWriter::check`
+asks the policy without writing (the editor's Edit button and plans use it). What builds the changes:
+[editing.md](editing.md). Changes to one file
 run one at a time. `WritePolicy` refuses relative paths and `..` (`invalid`), paths inside the managed folder or
 a profile's plugins (`read_only`, also through symlinks), and every write while a debug build reads the real
 files (`WritePolicy::for_paths`). `set_policy` follows the open environment: every discovered profile's plugins

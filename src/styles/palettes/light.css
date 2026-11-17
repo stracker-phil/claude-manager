@@ -55,6 +55,9 @@
   --banner-error-dot: #dc2626;
   --success-icon: #15803d;
   --warning-text: #b45309;
+  /* Diffs: removed and added lines in the review. */
+  --diff-removed-bg: color-mix(in srgb, var(--banner-error-dot) 14%, var(--panel-bg));
+  --diff-added-bg: color-mix(in srgb, var(--success-icon) 14%, var(--panel-bg));
 
   /* Charts: the cost categories in donut order; the core stays neutral. */
   --chart-core: #8e8e96;

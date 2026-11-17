@@ -6,11 +6,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api, type MenuShortcut } from "../api";
+import { ConfirmHost } from "../components/ConfirmSheet";
 import { MenuHost } from "../components/menu";
+import { resetEditor } from "../editing/state";
 import { resetList, useList } from "../list/state";
 import { resetHistory, useHistory } from "../navigation/history";
 import { createQueryClient } from "../queries/queryClient";
 import { resetStore, useStore } from "../state/store";
+import { editForm, skillDraft } from "../test/editing";
 import { DEMO_PROFILE, DEMO_PROJECT, environment } from "../test/environment";
 import { Toolbar } from "./Toolbar";
 
@@ -26,8 +29,14 @@ function renderToolbar() {
     <QueryClientProvider client={createQueryClient()}>
       <Toolbar />
       <MenuHost />
+      <ConfirmHost />
     </QueryClientProvider>,
   );
+}
+
+function startDirtyEdit() {
+  const form = editForm();
+  resetEditor({ form, draft: skillDraft({}, "Changed body.") });
 }
 
 const back = () => screen.getByRole("button", { name: "Back" });
@@ -47,6 +56,7 @@ beforeEach(() => {
   resetStore();
   resetList({ restored: true });
   resetHistory();
+  resetEditor();
   mocked.menuShortcuts.mockResolvedValue([]);
   mocked.getEnvironment.mockResolvedValue(environment());
   mocked.recentProjects.mockResolvedValue([DEMO_PROJECT, OTHER_PROJECT]);
@@ -156,7 +166,7 @@ describe("Toolbar", () => {
 
       await userEvent.click(within(menu).getByRole("menuitemradio", { name: "orchard-api" }));
 
-      expect(mocked.selectProject).toHaveBeenCalledWith(OTHER_PROJECT.path);
+      await waitFor(() => expect(mocked.selectProject).toHaveBeenCalledWith(OTHER_PROJECT.path));
     });
 
     it("closes the project on No Project", async () => {
@@ -164,7 +174,32 @@ describe("Toolbar", () => {
 
       await userEvent.click(within(menu).getByRole("menuitemradio", { name: "No Project" }));
 
-      expect(mocked.selectProject).toHaveBeenCalledWith(null);
+      await waitFor(() => expect(mocked.selectProject).toHaveBeenCalledWith(null));
+    });
+
+    describe("while an edit has unsaved changes", () => {
+      it("asks first and opens the project once the changes are discarded", async () => {
+        startDirtyEdit();
+        const menu = await openProjectMenu();
+
+        await userEvent.click(within(menu).getByRole("menuitemradio", { name: "orchard-api" }));
+        const sheet = await screen.findByRole("alertdialog", { name: "Discard your changes?" });
+        expect(mocked.selectProject).not.toHaveBeenCalled();
+        await userEvent.click(within(sheet).getByRole("button", { name: "Discard" }));
+
+        await waitFor(() => expect(mocked.selectProject).toHaveBeenCalledWith(OTHER_PROJECT.path));
+      });
+
+      it("keeps the project when the owner cancels", async () => {
+        startDirtyEdit();
+        const menu = await openProjectMenu();
+
+        await userEvent.click(within(menu).getByRole("menuitemradio", { name: "No Project" }));
+        await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cancel" }));
+
+        expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+        expect(mocked.selectProject).not.toHaveBeenCalled();
+      });
     });
 
     it("runs Open Project on the Rust bus", async () => {
@@ -212,7 +247,21 @@ describe("Toolbar", () => {
 
       await userEvent.click(within(menu).getByRole("menuitemradio", { name: "Work" }));
 
-      expect(mocked.selectProfile).toHaveBeenCalledWith(OTHER_PROFILE.path);
+      await waitFor(() => expect(mocked.selectProfile).toHaveBeenCalledWith(OTHER_PROFILE.path));
+    });
+
+    it("asks before leaving unsaved changes and opens the profile once they are discarded", async () => {
+      startDirtyEdit();
+      renderToolbar();
+      await waitFor(() => expect(mocked.listProfiles).toHaveBeenCalled());
+      await userEvent.click(screen.getByRole("button", { name: "Profile" }));
+
+      await userEvent.click(within(await screen.findByRole("menu", { name: "Profile" })).getByRole("menuitemradio", { name: "Work" }));
+      const sheet = await screen.findByRole("alertdialog", { name: "Discard your changes?" });
+      expect(mocked.selectProfile).not.toHaveBeenCalled();
+      await userEvent.click(within(sheet).getByRole("button", { name: "Discard" }));
+
+      await waitFor(() => expect(mocked.selectProfile).toHaveBeenCalledWith(OTHER_PROFILE.path));
     });
   });
 });

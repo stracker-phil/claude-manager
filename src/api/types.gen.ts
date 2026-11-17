@@ -87,6 +87,16 @@ everySession: number,
  */
 whenUsed: number, };
 
+export type CostChange = { before: Cost, after: Cost, 
+/**
+ * The item loads in this environment, so the change counts towards its totals.
+ */
+counted: boolean, 
+/**
+ * `Every session ≈ 90 → 110 (+20)`, or that the cost stays the same.
+ */
+text: string, };
+
 /**
  * An item's cost as the detail states it.
  */
@@ -101,9 +111,79 @@ everySession: string | null, whenUsed: string | null,
 counted: boolean, };
 
 /**
+ * One side of a side-by-side row.
+ */
+export type DiffCell = { number: number, text: string, changed: boolean, };
+
+/**
+ * One line of the inline view, with its numbers in the old and the new file (1-based).
+ */
+export type DiffLine = { kind: LineKind, old: number | null, new: number | null, 
+/**
+ * Without its line ending.
+ */
+text: string, };
+
+/**
+ * A side-by-side row: the old line on the left, the new one on the right; a side is empty where the other file
+ * has more lines.
+ */
+export type DiffRow = { left: DiffCell | null, right: DiffCell | null, };
+
+/**
  * One arc of the donut, as fractions of the full circle starting at the top, clockwise.
  */
 export type DonutSegment = { category: Category, label: string, amount: string, percent: string, start: number, sweep: number, };
+
+/**
+ * What the editor sends back: the fields and body of a Markdown item, or a file's whole text.
+ */
+export type Draft = { "kind": "markdown", fields: Array<DraftField>, body: string, } | { "kind": "text", text: string, };
+
+/**
+ * A draft's errors and what it does to the item's cost.
+ */
+export type DraftCheck = { errors: Array<FieldError>, 
+/**
+ * `None` for a file that is no item.
+ */
+cost: CostChange | null, };
+
+export type DraftField = { key: string, value: DraftValue, };
+
+/**
+ * A field's value in the editor; an empty one leaves the field out of the file.
+ */
+export type DraftValue = { "kind": "text", text: string, } | { "kind": "flag", on: boolean | null, } | { "kind": "list", items: Array<string>, };
+
+/**
+ * What the editor starts from for a row.
+ */
+export type EditForm = { 
+/**
+ * The row id it was asked for.
+ */
+id: string, draft: Draft, 
+/**
+ * The schema's fields of `draft.fields`, in order; empty for a file edited as text.
+ */
+specs: Array<FieldSpec>, 
+/**
+ * Frontmatter fields the schema doesn't know, shown as they are; saving keeps them.
+ */
+kept: Array<Property>, 
+/**
+ * The field the title edits in place (`name`); `None` when the title is the file's name.
+ */
+titleField: string | null, title: string, 
+/**
+ * The type's label (`Skill`), or `File`.
+ */
+kindLabel: string, displayPath: string, 
+/**
+ * The file's fingerprint when the draft was made; planning refuses a file that changed since.
+ */
+base: string, check: DraftCheck, };
 
 /**
  * Why the list is empty, and which narrowing a button clears.
@@ -152,7 +232,7 @@ outputStyle: string | null, };
 /**
  * The payload of `environment_changed`.
  */
-export type EnvironmentChange = "selection" | "files" | "reload";
+export type EnvironmentChange = "selection" | "files" | "reload" | "applied";
 
 export type ErrorKind = "io" | "invalid" | "not_found" | "conflict" | "read_only" | "internal";
 
@@ -160,6 +240,11 @@ export type ErrorKind = "io" | "invalid" | "not_found" | "conflict" | "read_only
  * One frontmatter field as written in the file.
  */
 export type Field = { key: string, value: unknown, };
+
+/**
+ * What is wrong with one field of a draft; `field` is the field's key, `body` or `text`.
+ */
+export type FieldError = { field: string, message: string, };
 
 export type FieldKind = "string" | "text" | "boolean" | "enum" | "csv" | "list";
 
@@ -172,6 +257,19 @@ allowCustom: boolean, maxLength: number | null,
  * What Claude Code assumes when the field is missing.
  */
 default: unknown, };
+
+/**
+ * One file of a plan as the review shows it.
+ */
+export type FileDiff = { path: string, 
+/**
+ * The path with `~` for the home folder.
+ */
+displayPath: string, lines: Array<DiffLine>, rows: Array<DiffRow>, hunks: Array<Hunk>, 
+/**
+ * The first changed line in `lines` and in `rows`, where the review opens.
+ */
+firstLine: number | null, firstRow: number | null, added: number, removed: number, };
 
 /**
  * A term and what it means.
@@ -210,6 +308,11 @@ everySession: boolean,
  * One of the items opened last in this environment.
  */
 recent: boolean, };
+
+/**
+ * Lines `start..end` of `lines`: a change and the unchanged lines around it.
+ */
+export type Hunk = { start: number, end: number, };
 
 /**
  * Which icon a sidebar group or a row shows.
@@ -376,7 +479,12 @@ imports: Array<ImportEntry>,
 /**
  * The raw text Show Source switches to.
  */
-source: SourceText | null, };
+source: SourceText | null, 
+/**
+ * Why Edit is off for the row (a read-only source, an entry inside a JSON file); missing when it can be
+ * edited. Filled by `item_detail`.
+ */
+editBlocked?: string, };
 
 /**
  * Whether an item loads in this environment.
@@ -392,6 +500,8 @@ export type ItemType = "claudeMd" | "rule" | "skill" | "agent" | "command" | "ho
  * Something the page acts on once it listens: from the launch that started the app or a later one.
  */
 export type LaunchEvent = { "type": "error", message: string, } | { "type": "activate" };
+
+export type LineKind = "same" | "removed" | "added";
 
 /**
  * A row the overview or the session preview points to; a click selects it in the list.
@@ -539,6 +649,15 @@ item: string | null,
  */
 file: string | null, };
 
+/**
+ * A plan as the review shows it.
+ */
+export type PlanView = { id: string, summary: string, files: Array<FileDiff>, cost: CostChange | null, 
+/**
+ * Some file would change; Apply is off otherwise.
+ */
+changed: boolean, };
+
 export type PreviewBlock = { 
 /**
  * Stable across reads: `core`, an item id, `skills`, `agents`, `mcp`.
@@ -634,6 +753,11 @@ export type Property = { key: string, label: string, value: PropertyValue, };
 export type PropertyGroup = { title: string, rows: Array<Property>, };
 
 export type PropertyValue = { "kind": "text", text: string, } | { "kind": "code", text: string, } | { "kind": "list", items: Array<string>, code: boolean, } | { "kind": "pairs", pairs: Array<Pair>, };
+
+/**
+ * How the review shows a change.
+ */
+export type ReviewLayout = "inline" | "sideBySide";
 
 export type RowKind = "item" | "import" | "folder" | "file";
 

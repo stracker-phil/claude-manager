@@ -1,4 +1,5 @@
 import { api, type GoToItem, type ProjectInfo } from "../api";
+import { leaveEditing } from "../editing/actions";
 import { focusList } from "../lib/focus";
 import { goToItem } from "../navigation/travel";
 import { attempt } from "../state/attempt";
@@ -47,7 +48,8 @@ export interface ProjectChoices {
 export const OPEN_PROJECT_COMMAND = "project:open";
 
 export function projectChoices(projects: ProjectInfo[], open: string | null): ProjectChoices {
-  const select = (path: string | null) => () => void attempt(api.selectProject(path), "Could not open the project");
+  const select = (path: string | null) => () =>
+    void leaveEditing().then((left) => left && attempt(api.selectProject(path), "Could not open the project"));
   return {
     recent: projects.map((project) => ({
       id: `switch:${project.path}`,

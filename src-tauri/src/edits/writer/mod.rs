@@ -72,6 +72,11 @@ impl FileWriter {
         *self.policy.write_unpoisoned() = policy;
     }
 
+    /// Whether the policy lets the writer write `path`; `read_only` or `invalid` when it doesn't.
+    pub fn check(&self, path: &Path) -> AppResult<()> {
+        self.policy.read_unpoisoned().check(path)
+    }
+
     pub fn apply(&self, change: &FileChange) -> AppResult<()> {
         let mut paths = change.paths();
         {

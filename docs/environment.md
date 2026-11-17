@@ -95,8 +95,8 @@ all the time), parent folders' CLAUDE.md files and plugins installed outside the
 
 ## Commands
 
-`commands.rs` holds thin wrappers; `lifecycle.rs` does the work (`start` at launch, `open`, `reload`) and
-emits `environment_changed` (`EnvironmentChange`).
+`commands.rs` holds thin wrappers; `lifecycle.rs` does the work (`start` at launch, `open`, `reload`, `applied`
+after a reviewed change was written, [editing.md](editing.md)) and emits `environment_changed` (`EnvironmentChange`).
 
 | Tauri command | Does |
 |---|---|

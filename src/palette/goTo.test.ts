@@ -3,8 +3,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api } from "../api";
+import { resetEditor, useEditor } from "../editing/state";
 import { resetList, useList } from "../list/state";
 import { resetStore, useStore } from "../state/store";
+import { editForm, skillDraft } from "../test/editing";
 import { DEMO_PROJECT } from "../test/environment";
 import { goToItem } from "../test/goTo";
 import { itemCommands, projectCommands } from "./goTo";
@@ -16,6 +18,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   resetStore();
   resetList({ restored: true });
+  resetEditor();
 });
 
 describe("itemCommands", () => {
@@ -70,16 +73,46 @@ describe("projectCommands", () => {
     expect(all(null).map((c) => c.checked)).toEqual([false, true, undefined]);
   });
 
-  it("opens the project that is chosen", () => {
+  it("opens the project that is chosen", async () => {
     byLabel(commands, "northwind-notes").run();
 
-    expect(mocked.selectProject).toHaveBeenCalledWith(DEMO_PROJECT.path);
+    await vi.waitFor(() => expect(mocked.selectProject).toHaveBeenCalledWith(DEMO_PROJECT.path));
   });
 
-  it("closes the project when No Project is chosen", () => {
+  it("closes the project when No Project is chosen", async () => {
     byLabel(commands, "No Project").run();
 
-    expect(mocked.selectProject).toHaveBeenCalledWith(null);
+    await vi.waitFor(() => expect(mocked.selectProject).toHaveBeenCalledWith(null));
+  });
+
+  describe("while an edit has unsaved changes", () => {
+    const form = editForm();
+    const startDirtyEdit = () => resetEditor({ form, draft: skillDraft({}, "Changed body.") });
+    const answer = (confirmed: boolean) => useStore.getState().confirmation!.answer(confirmed);
+
+    it("asks first and opens the project once the changes are discarded", async () => {
+      startDirtyEdit();
+
+      byLabel(commands, "northwind-notes").run();
+      await vi.waitFor(() => expect(useStore.getState().confirmation).toMatchObject({ title: "Discard your changes?", action: "Discard" }));
+      expect(mocked.selectProject).not.toHaveBeenCalled();
+      answer(true);
+
+      await vi.waitFor(() => expect(mocked.selectProject).toHaveBeenCalledWith(DEMO_PROJECT.path));
+      expect(useEditor.getState().form).toBeNull();
+    });
+
+    it("stays on the project and keeps the editor when the owner cancels", async () => {
+      startDirtyEdit();
+
+      byLabel(commands, "No Project").run();
+      await vi.waitFor(() => expect(useStore.getState().confirmation).not.toBeNull());
+      answer(false);
+
+      await vi.waitFor(() => expect(useStore.getState().confirmation).toBeNull());
+      expect(mocked.selectProject).not.toHaveBeenCalled();
+      expect(useEditor.getState().form).not.toBeNull();
+    });
   });
 
   it("runs Open Project on the Rust bus and shows its key", () => {

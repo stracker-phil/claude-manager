@@ -1,0 +1,93 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
+import { describe, expect, it } from "vitest";
+import { TokenField } from "./TokenField";
+
+function Harness({ initial = [], commaSeparated }: { initial?: string[]; commaSeparated: boolean }) {
+  const [items, setItems] = useState(initial);
+  return <TokenField items={items} onChange={setItems} label="Tools" commaSeparated={commaSeparated} />;
+}
+
+const field = () => screen.getByRole("textbox", { name: "Tools" });
+const tokens = () => screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"));
+
+describe("TokenField", () => {
+  it("adds what was typed as a token on Enter", async () => {
+    render(<Harness commaSeparated={false} />);
+
+    await userEvent.type(field(), "Read{Enter}");
+
+    expect(tokens()).toEqual(["Remove Read"]);
+    expect(field()).toHaveValue("");
+  });
+
+  it("adds what was typed when the field loses focus", async () => {
+    render(<Harness commaSeparated={false} />);
+
+    await userEvent.type(field(), "Read");
+    await userEvent.tab();
+
+    expect(tokens()).toEqual(["Remove Read"]);
+  });
+
+  it("adds nothing for blank text", async () => {
+    render(<Harness commaSeparated={false} />);
+
+    await userEvent.type(field(), "   {Enter}");
+
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("adds a token on a comma in a comma-separated field", async () => {
+    render(<Harness commaSeparated />);
+
+    await userEvent.type(field(), "Read,Grep,");
+
+    expect(tokens()).toEqual(["Remove Read", "Remove Grep"]);
+  });
+
+  it("splits pasted comma-separated text into tokens", async () => {
+    render(<Harness commaSeparated />);
+
+    await userEvent.click(field());
+    await userEvent.paste("Read, Grep ,Edit");
+    await userEvent.keyboard("{Enter}");
+
+    expect(tokens()).toEqual(["Remove Read", "Remove Grep", "Remove Edit"]);
+  });
+
+  it("keeps a comma inside the entry of a list field", async () => {
+    render(<Harness commaSeparated={false} />);
+
+    await userEvent.type(field(), "src/a,b/**{Enter}");
+
+    expect(tokens()).toEqual(["Remove src/a,b/**"]);
+  });
+
+  it("removes a token with its × button", async () => {
+    render(<Harness initial={["Read", "Grep"]} commaSeparated />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Remove Read" }));
+
+    expect(tokens()).toEqual(["Remove Grep"]);
+  });
+
+  it("removes the last token on Backspace in the empty field", async () => {
+    render(<Harness initial={["Read", "Grep"]} commaSeparated />);
+
+    await userEvent.click(field());
+    await userEvent.keyboard("{Backspace}");
+
+    expect(tokens()).toEqual(["Remove Read"]);
+  });
+
+  it("keeps the tokens on Backspace while there is text to delete", async () => {
+    render(<Harness initial={["Read"]} commaSeparated />);
+
+    await userEvent.type(field(), "Gr{Backspace}");
+
+    expect(tokens()).toEqual(["Remove Read"]);
+    expect(field()).toHaveValue("G");
+  });
+});

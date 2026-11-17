@@ -36,6 +36,10 @@ Outline, Show Source (⌥⌘U), Reveal in Finder (⌥⌘R), Copy Path (⌥⌘C).
 path for the last two), so they neither run nor show in the palette without one; a row's right-click menu offers
 them in the page ([reading.md](reading.md)).
 
+Editing is page commands in the Item menu too (`src/commands/editCommands.ts`, [editing.md](editing.md)): Edit
+(⌘E), Save (⌘S) and Show Changes (⇧⌘D). Two page commands without menu items answer Rust when the window closes or
+Open Project… runs while the page has unsaved changes: `editor.confirmClose`, `editor.confirmOpenProject`.
+
 The page runs a bus command with `api.runCommand(id)` (`run_command`); menu clicks spawn it (`menu::clicked`).
 
 ## The menu bar

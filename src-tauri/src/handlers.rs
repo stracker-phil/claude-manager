@@ -3,6 +3,7 @@
 use tauri::ipc::Invoke;
 
 use crate::detail::commands as detail;
+use crate::edits::commands as edits;
 use crate::environment::commands as environment;
 use crate::list::commands as list;
 use crate::navigation::commands as navigation;
@@ -36,8 +37,16 @@ pub fn handlers() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         list::list_view,
         list::get_ui_state,
         list::save_ui_state,
+        list::review_layout,
+        list::set_review_layout,
         detail::item_detail,
         detail::reveal_in_finder,
+        edits::item_draft,
+        edits::check_draft,
+        edits::plan_item_edit,
+        edits::apply_plan,
+        edits::discard_plan,
+        edits::set_unsaved_changes,
         overview::get_overview,
         preview::session_preview,
         navigation::go_to_items,

@@ -4,6 +4,7 @@ use std::path::Path;
 
 use crate::claude_paths::ClaudePaths;
 use crate::connectors::McpList;
+use crate::edits::Editing;
 use crate::edits::writer::{FileWriter, WritePolicy};
 use crate::environment::selection::Selection;
 use crate::environment::session::EnvironmentState;
@@ -32,6 +33,7 @@ pub struct AppState {
     pub open_environment: OpenEnvironmentStore,
     pub claude: ClaudePaths,
     pub writer: FileWriter,
+    pub editing: Editing,
     pub environment: EnvironmentState,
     pub mcp: Box<dyn McpList>,
     pub terminal: Box<dyn TerminalLauncher>,
@@ -54,6 +56,7 @@ impl AppState {
             open_environment,
             claude: sources.claude,
             writer: FileWriter::new(policy),
+            editing: Editing::default(),
             environment: EnvironmentState::new(selection),
             mcp: sources.mcp,
             terminal: sources.terminal,

@@ -304,7 +304,7 @@ describe("CommandPalette", () => {
 
       await userEvent.click(await screen.findByRole("option", { name: /orchard-api/ }));
 
-      expect(mocked.selectProject).toHaveBeenCalledWith(OTHER_PROJECT.path);
+      await vi.waitFor(() => expect(mocked.selectProject).toHaveBeenCalledWith(OTHER_PROJECT.path));
       expect(useStore.getState().paletteOpen).toBe(false);
     });
 
@@ -313,7 +313,7 @@ describe("CommandPalette", () => {
 
       await userEvent.click(await screen.findByRole("option", { name: /No Project/ }));
 
-      expect(mocked.selectProject).toHaveBeenCalledWith(null);
+      await vi.waitFor(() => expect(mocked.selectProject).toHaveBeenCalledWith(null));
     });
 
     it("runs Open Project and shows its key", async () => {

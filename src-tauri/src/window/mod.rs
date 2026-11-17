@@ -7,6 +7,7 @@ pub mod settings;
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
 use crate::events::{PAGE_COMMAND_EVENT, WINDOW_OPENED_EVENT};
+use crate::state::AppState;
 
 pub const MAIN: &str = "main";
 
@@ -53,8 +54,18 @@ pub fn main_visible(app: &AppHandle) -> bool {
         .unwrap_or(false)
 }
 
-/// Hides a regular window on close and returns true, so the close doesn't proceed.
+/// The page command that asks whether to discard unsaved changes, then closes the window.
+const CONFIRM_CLOSE: &str = "editor.confirmClose";
+
+/// Hides a regular window on close and returns true, so the close doesn't proceed. The main window with unsaved
+/// changes stays and asks its page instead; once it hides, the plans waiting for review are dropped (ADR 0015).
 pub fn close_requested(app: &AppHandle, label: &str) -> bool {
+    if label == MAIN {
+        if asks_page_about_unsaved(app) {
+            return true;
+        }
+        app.state::<AppState>().editing.plans.clear();
+    }
     let ours = REGULAR.contains(&label);
     if ours
         && let Some(window) = app.get_webview_window(label)
@@ -63,6 +74,17 @@ pub fn close_requested(app: &AppHandle, label: &str) -> bool {
         log::warn!("Couldn't hide the {label} window: {e}");
     }
     ours
+}
+
+/// With unsaved changes, asks the main window's page to confirm the close and returns true.
+fn asks_page_about_unsaved(app: &AppHandle) -> bool {
+    if !app.state::<AppState>().editing.unsaved() {
+        return false;
+    }
+    if let Err(e) = app.emit_to(MAIN, PAGE_COMMAND_EVENT, CONFIRM_CLOSE) {
+        log::warn!("Couldn't ask the window about its unsaved changes: {e}");
+    }
+    true
 }
 
 fn focused_window(app: &AppHandle) -> Option<WebviewWindow> {

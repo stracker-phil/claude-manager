@@ -7,6 +7,8 @@ use tauri::AppHandle;
 use tauri_plugin_opener::OpenerExt;
 
 use super::{DetailContext, ItemDetail, for_row, row_path};
+use crate::edits::commands::with_editor;
+use crate::edits::editor;
 use crate::environment::commands::with_scan;
 use crate::error::{AppError, AppResult};
 
@@ -26,10 +28,15 @@ async fn with_context<R: Send + 'static>(
     .await?
 }
 
-/// What the detail pane shows for the row `id`.
+/// What the detail pane shows for the row `id`, with why it can't be edited.
 #[tauri::command]
 pub async fn item_detail(app: AppHandle, id: String) -> AppResult<ItemDetail> {
-    with_context(app, move |context| for_row(context, &id)).await
+    with_editor(app, move |context| {
+        let mut detail = for_row(context.detail, &id)?;
+        detail.edit_blocked = editor::blocked(context, &id);
+        Ok(detail)
+    })
+    .await
 }
 
 /// Shows the file or folder of the row `id` in Finder.
