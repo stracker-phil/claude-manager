@@ -87,6 +87,37 @@ describe("Sidebar", () => {
     expect(plugins).toContainElement(group("acme-tools"));
   });
 
+  describe("a plugin that is off", () => {
+    const pluginViews = (dimmed: boolean) =>
+      listView({
+        sidebar: [
+          {
+            title: "Plugins",
+            groups: [{ key: "plugin:acme-tools", label: "acme-tools", icon: "plugin", count: 2, countLabel: "off", tooltip: "Off", dimmed }],
+          },
+        ],
+      });
+
+    it("is dimmed and counts as off", () => {
+      renderSidebar(pluginViews(true));
+
+      expect(group("acme-tools")).toHaveClass("sidebar-row--dimmed");
+      expect(group("acme-tools")).toHaveTextContent("off");
+    });
+
+    it("is not dimmed while the plugin is on", () => {
+      renderSidebar(pluginViews(false));
+
+      expect(group("acme-tools")).not.toHaveClass("sidebar-row--dimmed");
+    });
+
+    it("leaves the other groups undimmed", () => {
+      renderSidebar();
+
+      expect(group("User")).not.toHaveClass("sidebar-row--dimmed");
+    });
+  });
+
   it("shows no caption when no section has a title", () => {
     renderSidebar(listView({ sidebar: [{ title: null, groups: listView().sidebar[0].groups }] }));
 

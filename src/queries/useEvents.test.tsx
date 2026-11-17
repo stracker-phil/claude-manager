@@ -14,7 +14,7 @@ import { SKILL_ID, SKILL_PATH, listView } from "../test/listView";
 import { overview, sessionPreview } from "../test/overview";
 import { createQueryClient } from "./queryClient";
 import { useAppStatus } from "./useAppStatus";
-import { useEnvironment, useProfiles, useRecentProjects } from "./useEnvironment";
+import { useEnvironment, useProfileEntries, useProfiles, useRecentProjects } from "./useEnvironment";
 import { useEvents } from "./useEvents";
 import { useFileHistory, useHistoryInfo } from "./useHistory";
 import { useItemDetail } from "./useItemDetail";
@@ -49,6 +49,7 @@ function renderReads() {
         environment: useEnvironment().data,
         profiles: useProfiles().data,
         recent: useRecentProjects().data,
+        profileEntries: useProfileEntries().data,
         list: useListView({ mode: "sources", group: null, search: "", everySessionOnly: false, sortByCost: false }, true).data,
         detail: useItemDetail(SKILL_ID).data,
         overview: useOverview().data,
@@ -71,6 +72,7 @@ beforeEach(() => {
   mocked.getEnvironment.mockResolvedValue(environment());
   mocked.listProfiles.mockResolvedValue([]);
   mocked.recentProjects.mockResolvedValue([]);
+  mocked.profileEntries.mockResolvedValue([]);
   mocked.listView.mockResolvedValue(listView());
   mocked.itemDetail.mockResolvedValue(itemDetail());
   mocked.getOverview.mockResolvedValue(overview());
@@ -141,7 +143,31 @@ describe("useEvents", () => {
   it.each<[EventName, EventPayloads[EventName]]>([
     ["settings_changed", null],
     ["environment_changed", "files"],
-  ])("reads the list again on %s", async (event, payload) => {
+  ])("reads Settings' profile entries again on %s", async (event, payload) => {
+    const { result } = renderReads();
+    await waitFor(() => expect(result.current.profileEntries).toEqual([]));
+    const entry = { profile: DEMO_PROFILE, origin: "default", note: "Claude Code's default", removable: false } as const;
+    mocked.profileEntries.mockResolvedValue([entry]);
+
+    await emit(event, payload);
+
+    await waitFor(() => expect(result.current.profileEntries).toEqual([entry]));
+  });
+
+  it("reads the profiles again on settings_changed, for the folders added in Settings", async () => {
+    const { result } = renderReads();
+    await waitFor(() => expect(result.current.profiles).toEqual([]));
+    mocked.listProfiles.mockResolvedValue([DEMO_PROFILE]);
+
+    await emit("settings_changed");
+
+    await waitFor(() => expect(result.current.profiles).toEqual([DEMO_PROFILE]));
+  });
+
+  it.each<[EventName, EventPayloads[EventName]]>([
+    ["settings_changed", null],
+    ["environment_changed", "files"],
+  ])("reads the list again on %s",async (event, payload) => {
     const { result } = renderReads();
     await waitFor(() => expect(result.current.list?.sidebar[0].groups[0].count).toBe(4));
     mocked.listView.mockResolvedValue(

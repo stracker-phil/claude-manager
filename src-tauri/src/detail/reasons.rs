@@ -7,7 +7,7 @@ use super::properties::{Property, PropertyValue};
 use crate::environment::profiles::tildify;
 use crate::environment::{EnvItem, ItemState};
 use crate::scan::schema::schema;
-use crate::scan::{Item, ItemType, MEMORY_INDEX_LINES, frontmatter};
+use crate::scan::{Item, ItemType, MEMORY_INDEX_LINES, frontmatter, hook_adds_context};
 
 const MEMORY_INDEX: &str = "MEMORY.md";
 const MANUAL_ONLY: &str = "disable-model-invocation";
@@ -45,6 +45,9 @@ pub fn load_reason(listed: &EnvItem, scanned: &Item, home: &Path) -> Option<Stri
         }
         ItemType::OutputStyle => "Loads at session start as the chosen output style".into(),
         ItemType::McpServer => "Its tools load at session start".into(),
+        ItemType::Hook if hook_adds_context(slug) => format!(
+            "Runs on {slug}; what it prints is added to the context, so its cost depends on the output"
+        ),
         ItemType::Hook => format!("Runs on {slug}; not loaded into context"),
         ItemType::Settings => return None,
     })
@@ -193,6 +196,50 @@ mod tests {
                 reason(item_type, slug, every_session).as_deref(),
                 Some(expected),
                 "{item_type:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_hook_on_a_context_event_says_its_output_is_added_to_the_context() {
+        for event in [
+            "SessionStart",
+            "UserPromptSubmit",
+            "PostToolUse",
+            "SubagentStart",
+        ] {
+            assert_eq!(
+                reason(ItemType::Hook, event, 0),
+                Some(format!(
+                    "Runs on {event}; what it prints is added to the context, so its cost depends on the output"
+                )),
+                "{event}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_hook_on_another_event_is_not_loaded_into_context() {
+        for event in ["Stop", "PreToolUse", "Notification"] {
+            assert_eq!(
+                reason(ItemType::Hook, event, 0),
+                Some(format!("Runs on {event}; not loaded into context")),
+                "{event}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_item_that_is_off_has_no_load_reason() {
+        for state in [
+            ItemState::Unavailable,
+            ItemState::Disabled,
+            ItemState::PluginDisabled,
+        ] {
+            assert_eq!(
+                reason_with(&scanned(ItemType::Hook, "SessionStart"), 0, state),
+                None,
+                "{state:?}"
             );
         }
     }

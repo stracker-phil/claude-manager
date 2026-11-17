@@ -27,9 +27,17 @@ shows them, the core share from Settings and what the profile's `.claude.json` k
 | Agents, output styles | Managed, Project, User |
 | MCP servers | Managed, Project (Only You), Project, User |
 
+- **Switched off** (`switched_off.rs`, before the rules above count): the items of a plugin that is off are
+  `PluginDisabled` ("Plugin turned off in User settings", the settings file that decides); a connector named in
+  the project's `disabledMcpServers` (`.claude.json`) is `Disabled` ("Turned off for this project in /mcp"); a
+  connector `claude mcp list` didn't report connected is `Unavailable` with a reason for its health (needs
+  authentication, failed, pending, disabled, unknown). Their reason is `state_reason`; rows show them dimmed with
+  no figure (`ItemState::is_off`), the detail's fact row says "Not loaded into context". `EnvItem::cost` keeps
+  what they would cost, for the session preview's "turn on" (step 26).
+
 `EnvItem` is an item as rows need it (no body, no imports): identity, source with its label, name, slug, path,
 description, rule globs, `readOnly`, `notice`, `origin`, `modified`, `cost`, `state` (`active`, `shadowed`,
-`needsApproval`, `inactiveStyle`) and `shadowedBy`. `loads_every_session` says it is active and costs something
+`needsApproval`, `inactiveStyle`, `unavailable`, `disabled`, `pluginDisabled`), `shadowedBy` and `stateReason`. `loads_every_session` says it is active and costs something
 in every session.
 
 ## Cost (`cost/`)
@@ -65,7 +73,16 @@ is `coreTokens` in `settings.json` (default `DEFAULT_CORE_TOKENS`, 16 000; at mo
 
 - `profiles::discover`: the Default profile (`~/.claude`, even before it exists), then sibling folders
   `~/.claude-<name>` / `~/.claude_<name>` holding `settings.json`, `CLAUDE.md`, `projects` or `plugins`, by
-  name, then the profiles in `recents.json` that still exist. `ProfileInfo`: path, name (`Default`, `Work`),
+  name, then the extra folders that still exist. `ProfileSources` (`AppState::profile_sources`) names the extra
+  ones in order: the launching environment's `CLAUDE_CONFIG_DIR` (`AppState::launch_profile`; absolute folders
+  only, never while a made-up world is read), the folders added in Settings → Profiles (`extraProfileDirs` in
+  `settings.json`) and the profiles in `recents.json`; `AppState::profiles` is every profile. `entries` words
+  them for Settings → Profiles (`ProfileEntry`: origin Default, Sibling, Environment, Added or Recent, a note,
+  `removable` for added and recent ones); `checked_new_profile` refuses a missing folder and one already listed.
+- Projects (`selection.rs`): `recent_projects` lists the recent projects that still exist, then the ones the open
+  profile ran Claude Code in (`profile_projects`: `.claude.json` → `projects`, newest `lastStartTime` first,
+  folders that are gone left out), each once (`known_projects`). The project pop-up, the `:` palette and the
+  places of New Item, Duplicate and Move (`AppState::known_projects`) use them. `ProfileInfo`: path, name (`Default`, `Work`),
   `~`-path, `isDefault`.
 - `Selection` (profile folder + optional project) is restored on start from `environment.json`
   (`store::open_environment`); before the first choice it is the Default profile with the most recent project.
@@ -110,8 +127,10 @@ Connectors at once. File changes drop the scan but keep the answers; Reload (⌘
 keeps it from firing on Claude Code's busy files: in the profile only `CLAUDE.md`, `settings.json`, the item
 folders, `plugins/`, `remote-settings.json`, `policy-limits.json` and the project's memory folder; in the
 project `.claude/`, `.mcp.json` and CLAUDE.md files outside hidden, dependency and build folders
-(`scan::SKIPPED_FOLDERS`); everything in the managed folder. Not watched: `.claude.json` (Claude Code rewrites it
-all the time), parent folders' CLAUDE.md files and plugins installed outside the profile; Reload picks them up.
+(`scan::SKIPPED_FOLDERS`); everything in the managed folder; plugins installed outside the profile (a local
+marketplace, a folder in development), everything in them but `.git` and dependency or build folders. Not
+watched: `.claude.json` (Claude Code rewrites it all the time) and parent folders' CLAUDE.md files; Reload picks
+them up. Reload also asks the login shell for `claude` again where that lookup runs ([adapting.md](adapting.md)).
 
 ## Commands
 
@@ -124,7 +143,10 @@ after a reviewed change was written, [editing.md](editing.md)) and emits `enviro
 | `select_project(path \| null)` | Opens a project in the open profile, or closes it; `not_found` for a missing folder |
 | `select_profile(path)` | Opens a profile, keeping the project |
 | `list_profiles` | Every profile |
-| `recent_projects` | Recent projects that still exist |
+| `profile_entries` | Every profile for Settings → Profiles, with where it was found |
+| `choose_profile_dir` | Add Folder…: the folder panel; the chosen folder is added to `extraProfileDirs`, `settings_changed` |
+| `remove_profile_dir(path)` | Takes an added or recently opened profile off both lists, `settings_changed` |
+| `recent_projects` | Recent projects that still exist, then the profile's from `.claude.json` |
 | `reload_environment` | Scans again |
 | `list_view(query)` | The sidebar's groups and the list's sections |
 | `selection_summary(query, sidebar, row \| null)` | The status bar's line about the shown row, else the sidebar's page or group |
@@ -142,12 +164,15 @@ locations' folders in Files mode and runs it; `list_view` calls that on a blocki
 `search` (every word in the name, slug, description or source; in Files mode the path too) and the
 `everySessionOnly` and `sortByCost` switches.
 
+- **Scope** (`scope.rs`): `view_for` adds `ListView.scope` for a selected plugin group, the plugin's facts the
+  detail pane shows while no row is (status, version, marketplace and its source, install scope, each settings
+  file's switch, folder).
 - **Sidebar** (`sidebar.rs`): `ListView.all` is the All Items row (All Locations in Files mode, key `all`, the
   `SidebarSelection::All` the sidebar selects by default) with the groups' counts and costs summed; it lists
   everything by the mode's own groups, like Environment and Session Preview. Sources lists the sources with items, User always
   (titled with its profile, "User (Default)", in Files mode too) and both project sources while a project is open,
   in the prototype's order (Managed, Synced, Connectors, User, Project, Project (Only You), Memory), plugins under
-  "Plugins"; Types lists the types of `TYPES` the environment has items of, plus the selected one (the Go
+  "Plugins" (a plugin that is off `dimmed`, `off` in its count slot); Types lists the types of `TYPES` the environment has items of, plus the selected one (the Go
   jumps address types by id, so a hidden type is still reachable); Files lists the locations. Counts follow the
   search and the filter and stay at 0; sorted by cost they show the every-session cost instead.
 - **Header** (`header.rs`): `ListView.title` is the selected group's label, else the All row's ("All Items",

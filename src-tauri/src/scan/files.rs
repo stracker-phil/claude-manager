@@ -169,7 +169,7 @@ pub(super) fn stem(path: &Path) -> String {
 }
 
 /// The JSON object in `path`, or `None` without recording anything: for a file another source reports on.
-pub(super) fn json_quietly(path: &Path) -> Option<Map<String, Value>> {
+pub fn json_quietly(path: &Path) -> Option<Map<String, Value>> {
     match serde_json::from_slice(&fs::read(path).ok()?).ok()? {
         Value::Object(map) => Some(map),
         _ => None,

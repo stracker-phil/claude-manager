@@ -82,7 +82,8 @@ pub fn server_rows(config: &Value) -> Vec<Property> {
     rows
 }
 
-/// `stdio`, `HTTP`, `SSE`: the entry's `type` or `transport`, else what its keys imply.
+/// `stdio`, `HTTP`, `SSE`, a built-in server or a claude.ai connector: the entry's `type` or `transport`, else what
+/// its keys imply.
 fn transport(config: &Value) -> String {
     let named = ["type", "transport"]
         .iter()
@@ -91,6 +92,8 @@ fn transport(config: &Value) -> String {
         Some("http") => "HTTP".into(),
         Some("sse") => "SSE".into(),
         Some("stdio") => "stdio".into(),
+        Some("builtin") => "Built into Claude Code".into(),
+        Some("connector") => "claude.ai connector".into(),
         Some(other) => other.into(),
         None if config.get("url").is_some() => "HTTP".into(),
         None => "stdio".into(),
@@ -282,6 +285,8 @@ mod tests {
             (json!({ "type": "http" }), "HTTP"),
             (json!({ "type": "HTTP" }), "HTTP"),
             (json!({ "transport": "sse" }), "SSE"),
+            (json!({ "transport": "builtIn" }), "Built into Claude Code"),
+            (json!({ "transport": "connector" }), "claude.ai connector"),
             (
                 json!({ "type": "stdio", "url": "https://example.com" }),
                 "stdio",

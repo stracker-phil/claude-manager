@@ -11,7 +11,7 @@ use crate::state::AppState;
 use crate::terminal::TerminalApp;
 
 /// Refreshes the menu bar and tells every window, when something changed.
-fn announce(app: &AppHandle, changed: bool) {
+pub fn announce(app: &AppHandle, changed: bool) {
     if !changed {
         return;
     }

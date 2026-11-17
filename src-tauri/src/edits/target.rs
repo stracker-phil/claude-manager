@@ -302,6 +302,7 @@ mod tests {
             items: vec![item],
             problems: Vec::new(),
             connectors_pending: false,
+            plugins: Vec::new(),
         };
         let context = DetailContext {
             paths: &paths,

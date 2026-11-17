@@ -108,7 +108,7 @@ impl Location {
 }
 
 /// Every location of the open environment, in source order: Managed and Synced when they hold files, User,
-/// Project and Project (Only You) while a project is open, Memory when it holds notes, then each enabled plugin.
+/// Project and Project (Only You) while a project is open, Memory when it holds notes, then each installed plugin, on or off.
 pub fn locations(paths: &ClaudePaths, selection: &Selection, scan: &Scan) -> Vec<Location> {
     let target = selection.target(paths);
     let profile = &target.profile;
@@ -233,7 +233,6 @@ fn project_locations(
 fn plugins(paths: &ClaudePaths, target: &Target, scan: &Scan) -> Vec<Location> {
     scan::installed_plugins(&mut Scan::default(), target)
         .into_iter()
-        .filter(|plugin| plugin.enabled)
         .map(|plugin| {
             let source = Source::Plugin { id: plugin.id };
             let files = with_items(scan, &source, walk(&plugin.root));
@@ -436,7 +435,8 @@ mod tests {
                 "project",
                 "project-local",
                 "memory",
-                "plugin:review-kit@example-tools"
+                "plugin:review-kit@example-tools",
+                "plugin:lint-helpers@example-tools"
             ]
         );
         assert_eq!(location(&found, "user").display_root, "~/.claude");
@@ -460,7 +460,12 @@ mod tests {
 
         assert_eq!(
             keys(&found),
-            ["managed", "user", "plugin:review-kit@example-tools"]
+            [
+                "managed",
+                "user",
+                "plugin:review-kit@example-tools",
+                "plugin:lint-helpers@example-tools"
+            ]
         );
     }
 
@@ -592,7 +597,7 @@ mod tests {
     }
 
     #[test]
-    fn only_enabled_plugins_get_a_location() {
+    fn a_plugin_that_is_turned_off_still_gets_its_location() {
         let demo = demo();
         fs::write(
             demo.world.default_profile().settings(),
@@ -602,7 +607,26 @@ mod tests {
 
         let found = demo.locations(None);
 
-        assert!(!keys(&found).iter().any(|key| key.starts_with("plugin:")));
+        assert!(keys(&found).contains(&"plugin:review-kit@example-tools"));
+    }
+
+    #[test]
+    fn a_plugin_installed_outside_the_profile_lists_the_files_of_its_own_folder() {
+        let demo = demo();
+
+        let found = demo.locations(None);
+
+        let plugin = location(&found, "plugin:lint-helpers@example-tools");
+        assert!(plugin.is_plugin());
+        assert_eq!(plugin.root, demo.world.dev_plugin_dir());
+        assert_lists(
+            plugin,
+            &[
+                "skills/fix-lint/SKILL.md",
+                "hooks/hooks.json",
+                "notes/lint-rules.md",
+            ],
+        );
     }
 
     #[test]

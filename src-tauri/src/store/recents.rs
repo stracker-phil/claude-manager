@@ -90,6 +90,10 @@ impl RecentsStore {
         self.edit(|recents| recents.projects.retain(|p| p != project))
     }
 
+    pub fn forget_profile(&self, profile: &Path) -> AppResult<bool> {
+        self.edit(|recents| recents.profiles.retain(|p| p != profile))
+    }
+
     /// Replaces everything (the demo seed).
     pub fn replace(&self, recents: Recents) -> AppResult<bool> {
         self.edit(|current| *current = recents)
@@ -250,6 +254,26 @@ mod tests {
         assert_eq!(store.forget_project(Path::new("/demo/a")), Ok(false));
 
         assert_eq!(store.get().projects, paths(&["/demo/b"]));
+    }
+
+    #[test]
+    fn forgetting_a_profile_removes_it_and_leaves_the_projects() {
+        let dir = temp_config_dir();
+        let store = RecentsStore::open(dir.path());
+        store.touch_project(Path::new("/demo/a")).unwrap();
+        store.touch_profile(Path::new("/demo/p1")).unwrap();
+        store.touch_profile(Path::new("/demo/p2")).unwrap();
+
+        assert_eq!(store.forget_profile(Path::new("/demo/p1")), Ok(true));
+        assert_eq!(store.forget_profile(Path::new("/demo/p1")), Ok(false));
+
+        assert_eq!(
+            store.get(),
+            Recents {
+                projects: paths(&["/demo/a"]),
+                profiles: paths(&["/demo/p2"]),
+            }
+        );
     }
 
     #[test]

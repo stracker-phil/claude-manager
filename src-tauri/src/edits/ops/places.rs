@@ -1,4 +1,4 @@
-//! Where New Item, Duplicate, Move and Convert put an item: any profile's user folder, any recent project (and the
+//! Where New Item, Duplicate, Move and Convert put an item: any profile's user folder, any known project (and the
 //! open one), and a project's files only the owner sees (CLAUDE.local.md). The page names a place; Rust only
 //! accepts the places it listed, and knows where each item type lives in it.
 

@@ -4,15 +4,16 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
+use super::figures::{active_cost, adds_output, figure, item_figure, shown_cost, when_used};
 use super::files::Location;
-use super::labels::type_icon;
+use super::labels::{ADDS_OUTPUT, type_icon};
 use super::lines::{Line, item_line, row_text};
 use super::roles::{FileRoles, load_label, load_of};
 use super::states::import_problem;
 use super::{Icon, ListRow, Places, RowKind};
 use crate::cost::{self, Category, ContentKind, format_size};
 use crate::edits::ops::offered;
-use crate::environment::{EnvItem, Environment, ItemState};
+use crate::environment::{EnvItem, Environment};
 use crate::navigation::RowTarget;
 use crate::scan::{Import, Item, Scan, Source, type_info};
 
@@ -91,10 +92,14 @@ impl<'a> RowContext<'a> {
             detail: slug_unless_name(item),
             description: row_text(reason.as_deref(), &line, shared),
             warning: line.warning,
-            figure: figure(item.cost.every_session, item.cost.when_used),
-            when_used: when_used(item.cost.when_used, cost::when_used_words(item.item_type)),
+            figure: item_figure(item),
+            when_used: when_used(shown_cost(item).1, cost::when_used_words(item.item_type)),
             dimmed: reason.is_some(),
-            tooltip: tooltip(&[&item.description, reason.as_deref().unwrap_or("")]),
+            tooltip: tooltip(&[
+                &item.description,
+                reason.as_deref().unwrap_or(""),
+                if adds_output(item) { ADDS_OUTPUT } else { "" },
+            ]),
             reason,
             winner,
             places: item_places(item),
@@ -196,15 +201,6 @@ pub fn path_cost(context: &RowContext, path: &Path) -> (u32, u32) {
         .iter()
         .map(|item| active_cost(item))
         .fold((0, 0), |sum, cost| (sum.0 + cost.0, sum.1 + cost.1))
-}
-
-/// What an item adds while it loads: (every session, when used).
-pub fn active_cost(item: &EnvItem) -> (u32, u32) {
-    if item.state == ItemState::Active {
-        (item.cost.every_session, item.cost.when_used)
-    } else {
-        (0, 0)
-    }
 }
 
 /// Whether New File… can add a file beside the file at `path`.
@@ -340,20 +336,6 @@ fn slug_unless_name(item: &EnvItem) -> String {
     } else {
         item.slug.clone()
     }
-}
-
-/// The every-session cost; nothing for what never reaches the context.
-fn figure(every_session: u32, when_used: u32) -> String {
-    if every_session == 0 && when_used == 0 {
-        String::new()
-    } else {
-        cost::compact(every_session)
-    }
-}
-
-/// `+53 when used`, or `+53 in its own context` for an agent.
-fn when_used(tokens: u32, words: &str) -> Option<String> {
-    (tokens > 0).then(|| format!("+{} {words}", cost::compact(tokens)))
 }
 
 fn tooltip(parts: &[&str]) -> Option<String> {

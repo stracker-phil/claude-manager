@@ -8,15 +8,16 @@ use ts_rs::TS;
 
 use crate::cost::{self, ContentKind};
 use crate::environment::{EnvItem, ItemState};
-use crate::scan::{Item, ItemType, Problem, ProblemKind};
+use crate::list::ADDS_OUTPUT;
+use crate::scan::{Item, ItemType, Problem, ProblemKind, hook_adds_context};
 
 /// The fact row: what the item costs, and how many issues it has.
 #[derive(Serialize, TS, Debug, Clone, PartialEq, Eq)]
 #[ts(export, export_to = "src/api/types.gen.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct DetailFacts {
-    /// `67 every session`, `687 in its own context`, `1.4k every session (+3.4k imported)`, or `Not loaded into
-    /// context`.
+    /// `67 every session`, `687 in its own context`, `1.4k every session (+3.4k imported)`, `Adds its output to the
+    /// context` (a hook on a context event), or `Not loaded into context` (also for an item that is off).
     pub costs: Vec<String>,
     /// It counts towards the totals (it loads in this environment); the costs show muted otherwise.
     pub counted: bool,
@@ -111,7 +112,14 @@ pub fn facts(listed: &EnvItem, scanned: &Item, issues: &[Issue]) -> DetailFacts 
             }
         })
         .collect();
-    if costs.is_empty() {
+    if listed.state.is_off() {
+        costs = vec![NOT_LOADED.into()];
+    } else if listed.item_type == ItemType::Hook
+        && listed.state == ItemState::Active
+        && hook_adds_context(&listed.slug)
+    {
+        costs = vec![ADDS_OUTPUT.into()];
+    } else if costs.is_empty() {
         costs.push(NOT_LOADED.into());
     }
     DetailFacts {
@@ -284,6 +292,62 @@ mod tests {
                 expected,
                 "{item_type:?} {every_session} {when_used}"
             );
+        }
+    }
+
+    #[test]
+    fn a_hook_on_a_context_event_adds_its_output_and_one_on_another_event_loads_nothing() {
+        for (event, expected) in [
+            ("SessionStart", "Adds its output to the context"),
+            ("UserPromptSubmit", "Adds its output to the context"),
+            ("PostToolUse", "Adds its output to the context"),
+            ("SubagentStart", "Adds its output to the context"),
+            ("Stop", "Not loaded into context"),
+            ("PreToolUse", "Not loaded into context"),
+        ] {
+            let item = scanned(ItemType::Hook, event);
+
+            let shown = facts(&listed(&item, 0, 0, ItemState::Active), &item, &[]);
+
+            assert_eq!(shown.costs, [expected], "{event}");
+        }
+    }
+
+    #[test]
+    fn a_context_hook_adds_its_output_only_while_it_is_active() {
+        for (state, expected) in [
+            (ItemState::Active, "Adds its output to the context"),
+            (ItemState::Shadowed, "Not loaded into context"),
+            (ItemState::NeedsApproval, "Not loaded into context"),
+            (ItemState::InactiveStyle, "Not loaded into context"),
+        ] {
+            let item = scanned(ItemType::Hook, "SessionStart");
+
+            let shown = facts(&listed(&item, 0, 0, state), &item, &[]);
+
+            assert_eq!(shown.costs, [expected], "{state:?}");
+        }
+    }
+
+    #[test]
+    fn an_item_that_is_off_says_it_is_not_loaded_and_does_not_count() {
+        for state in [
+            ItemState::Unavailable,
+            ItemState::Disabled,
+            ItemState::PluginDisabled,
+        ] {
+            for (item_type, slug) in [
+                (ItemType::Skill, "release-notes"),
+                (ItemType::McpServer, "docs"),
+                (ItemType::Hook, "SessionStart"),
+            ] {
+                let item = scanned(item_type, slug);
+
+                let shown = facts(&listed(&item, 30, 900, state), &item, &[]);
+
+                assert_eq!(shown.costs, ["Not loaded into context"], "{state:?} {slug}");
+                assert!(!shown.counted, "{state:?} {slug}");
+            }
         }
     }
 

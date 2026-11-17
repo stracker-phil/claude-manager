@@ -207,6 +207,30 @@ mod tests {
                     "Needs authentication"
                 ),
                 server(
+                    "claude.ai Example Drive",
+                    "https://drive.example.com/mcp",
+                    Transport::Connector,
+                    Health::Connected,
+                    "Connected"
+                ),
+                ListedServer {
+                    issue: Some("The server answered 503".into()),
+                    ..server(
+                        "claude.ai Example Wiki",
+                        "https://wiki.example.com/mcp",
+                        Transport::Connector,
+                        Health::Failed,
+                        "Failed to connect"
+                    )
+                },
+                server(
+                    "claude.ai Example Mail",
+                    "https://mail.example.com/mcp",
+                    Transport::Connector,
+                    Health::Pending,
+                    "Pending"
+                ),
+                server(
                     "acme-db",
                     "npx -y @example/postgres-mcp postgres://localhost/acme",
                     Transport::Stdio,

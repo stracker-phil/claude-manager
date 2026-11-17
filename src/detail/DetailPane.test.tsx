@@ -110,6 +110,63 @@ describe("DetailPane", () => {
       expect(await screen.findByRole("article", { name: "Session Preview" })).toBeInTheDocument();
     });
 
+    describe("with a group selected", () => {
+      const scope = { title: "acme-tools", lead: "Release helpers.", facts: [
+        { label: "Status", value: "Off" },
+        { label: "Folder", value: "~/.claude/plugins/acme-tools", code: true },
+      ] };
+      const PLUGIN_GROUP = { kind: "group", key: "plugin:acme-tools" } as const;
+
+      it("shows the group's summary with its lead and facts", () => {
+        resetList({ sidebar: PLUGIN_GROUP });
+
+        renderPane(listView({ scope }));
+
+        const article = screen.getByRole("article", { name: "acme-tools" });
+        expect(within(article).getByRole("heading", { name: "acme-tools" })).toBeInTheDocument();
+        expect(within(article).getByText("Release helpers.")).toBeInTheDocument();
+        expect(within(article).getByRole("rowheader", { name: "Status" })).toBeInTheDocument();
+        expect(within(article).getByRole("row", { name: /^Status\s*Off$/ })).toBeInTheDocument();
+        expect(screen.queryByText(SELECT_HINT)).not.toBeInTheDocument();
+      });
+
+      it("shows a fact's value as code only when it is machine text", () => {
+        resetList({ sidebar: PLUGIN_GROUP });
+
+        renderPane(listView({ scope }));
+
+        expect(screen.getByText("~/.claude/plugins/acme-tools").tagName).toBe("CODE");
+        expect(screen.getByText("Off").tagName).toBe("TD");
+      });
+
+      it("leaves out the lead when the group has none", () => {
+        resetList({ sidebar: PLUGIN_GROUP });
+
+        renderPane(listView({ scope: { ...scope, lead: null } }));
+
+        expect(screen.queryByText("Release helpers.")).not.toBeInTheDocument();
+        expect(screen.getByRole("heading", { name: "acme-tools" })).toBeInTheDocument();
+      });
+
+      it("asks for a selection when the group has no summary", () => {
+        resetList({ sidebar: PLUGIN_GROUP });
+
+        renderPane(listView({ scope: undefined }));
+
+        expect(screen.getByText(SELECT_HINT)).toBeInTheDocument();
+      });
+
+      it("shows the selected row's detail instead of the summary", async () => {
+        showDetail({});
+        resetList({ sidebar: PLUGIN_GROUP, selected: SKILL_ID, selectedRow: skill() });
+
+        renderPane(listView({ scope }));
+
+        expect(await screen.findByRole("heading", { name: "Release Notes" })).toBeInTheDocument();
+        expect(screen.queryByRole("article", { name: "acme-tools" })).not.toBeInTheDocument();
+      });
+    });
+
     it("shows a selected item instead of the overview", async () => {
       showDetail({});
 

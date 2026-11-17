@@ -95,9 +95,17 @@ fn system_terminal(home: &Path) -> terminal::SystemTerminal {
 fn sources(config_dir: &Path, home: &Path) -> Sources {
     Sources {
         claude: ClaudePaths::for_build(config_dir, home, false),
-        mcp: Box::new(connectors::ClaudeCli::new(home)),
+        mcp: Box::new(claude_cli(home)),
         terminal: Box::new(system_terminal(home)),
     }
+}
+
+/// The real `claude mcp list`, which starts looking for `claude` through a login shell when it isn't in a fixed
+/// place.
+fn claude_cli(home: &Path) -> connectors::ClaudeCli {
+    let cli = connectors::ClaudeCli::new(home);
+    cli.look_up();
+    cli
 }
 
 /// The demo world, the stand-in `claude mcp list` and the recording launcher, unless
@@ -107,7 +115,7 @@ fn sources(config_dir: &Path, home: &Path) -> Sources {
     use crate::test_support::fakes;
     let real_claude = dev::real_claude();
     let mcp: Box<dyn connectors::McpList> = if real_claude {
-        Box::new(connectors::ClaudeCli::new(home))
+        Box::new(claude_cli(home))
     } else if let Some(delay) = dev::stand_in_mcp_delay() {
         Box::new(fakes::SlowStandInMcpList { delay })
     } else {

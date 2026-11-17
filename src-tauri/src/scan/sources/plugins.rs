@@ -1,12 +1,16 @@
-//! Plugins: each installed plugin that is enabled for the target contributes its skills, agents, commands,
-//! output styles, hooks and MCP servers, addressed as `plugin:item`. Installed plugins are listed in the
-//! profile's `plugins/installed_plugins.json`; `enabledPlugins` in the user, project and local settings switches
-//! them (the last one that names a plugin wins; a plugin no settings name is on).
+//! Plugins: each installed plugin that applies to the target contributes its skills, agents, commands, output
+//! styles, hooks and MCP servers, addressed as `plugin:item`, switched on or not (the environment keeps the items
+//! of a plugin that is off from loading). Installed plugins are listed in the profile's
+//! `plugins/installed_plugins.json`; `enabledPlugins` in the user, project and local settings switches them (the
+//! last one that names a plugin wins; a plugin no settings name is on). Each one's facts go into `Scan::plugins`.
 
 use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value};
 
+use super::plugin_info::{
+    PluginInfo, PluginSwitch, manifest_text, marketplace_source, marketplace_sources,
+};
 use crate::claude_paths::PluginPaths;
 use crate::scan::claude_dir::{self, Origin};
 use crate::scan::files::json_quietly;
@@ -20,24 +24,42 @@ pub struct InstalledPlugin {
     pub id: String,
     pub root: PathBuf,
     pub enabled: bool,
+    /// The install's `scope` (`user`, `project`, `local`).
+    pub scope: Option<String>,
+    /// The install's `version`.
+    pub version: Option<String>,
+    /// The settings files that name it, in rising precedence.
+    pub switches: Vec<PluginSwitch>,
 }
 
 pub fn scan(target: &Target) -> Scan {
     let mut scan = Scan::default();
+    let marketplaces = marketplace_sources(&target.profile);
     for plugin in installed(&mut scan, target) {
-        if plugin.enabled {
-            let fallback = plugin.id.split('@').next().unwrap_or(&plugin.id);
-            let source = Source::Plugin {
-                id: plugin.id.clone(),
-            };
-            scan_plugin(
-                &mut scan,
-                &source,
-                target.paths.home(),
-                &PluginPaths::new(&plugin.root),
-                fallback,
-            );
-        }
+        let (fallback, marketplace) = plugin.id.split_once('@').unwrap_or((&plugin.id, ""));
+        let source = Source::Plugin {
+            id: plugin.id.clone(),
+        };
+        let manifest = scan_plugin(
+            &mut scan,
+            &source,
+            target.paths.home(),
+            &PluginPaths::new(&plugin.root),
+            fallback,
+        );
+        let info = PluginInfo {
+            name: manifest_text(&manifest, "name").unwrap_or_else(|| fallback.to_string()),
+            version: manifest_text(&manifest, "version").or(plugin.version),
+            description: manifest_text(&manifest, "description"),
+            marketplace_source: marketplace_source(&marketplaces, marketplace),
+            marketplace: marketplace.to_string(),
+            id: plugin.id,
+            root: plugin.root,
+            enabled: plugin.enabled,
+            scope: plugin.scope,
+            switches: plugin.switches,
+        };
+        scan.plugins.push(info);
     }
     scan
 }
@@ -52,27 +74,37 @@ pub fn installed(scan: &mut Scan, target: &Target) -> Vec<InstalledPlugin> {
         return Vec::new();
     };
     let project = target.project.as_ref().map(|project| project.root());
-    let switches = enabled_switches(target);
+    let settings = enabled_settings(target);
     plugins
         .iter()
         .filter_map(|(id, installs)| {
-            let root = install_root(installs, project)?;
-            let enabled = switches
+            let install = install_for(installs, project)?;
+            let root = PathBuf::from(install.get("installPath")?.as_str()?);
+            let switches: Vec<PluginSwitch> = settings
                 .iter()
-                .rev()
-                .find_map(|switch| switch.get(id).and_then(Value::as_bool))
-                .unwrap_or(true);
+                .filter_map(|(file, label, enabled)| {
+                    Some(PluginSwitch {
+                        file: file.clone(),
+                        label: (*label).into(),
+                        on: enabled.get(id)?.as_bool()?,
+                    })
+                })
+                .collect();
+            let text = |key: &str| install.get(key).and_then(Value::as_str).map(String::from);
             Some(InstalledPlugin {
                 id: id.clone(),
                 root,
-                enabled,
+                enabled: switches.last().is_none_or(|switch| switch.on),
+                scope: text("scope"),
+                version: text("version"),
+                switches,
             })
         })
         .collect()
 }
 
 /// The install for `project`, else the one made for no project.
-fn install_root(installs: &Value, project: Option<&Path>) -> Option<PathBuf> {
+fn install_for<'a>(installs: &'a Value, project: Option<&Path>) -> Option<&'a Map<String, Value>> {
     let installs: Vec<&Map<String, Value>> = match installs {
         Value::Array(list) => list.iter().filter_map(Value::as_object).collect(),
         Value::Object(single) => vec![single],
@@ -84,42 +116,48 @@ fn install_root(installs: &Value, project: Option<&Path>) -> Option<PathBuf> {
             .and_then(Value::as_str)
             .map(PathBuf::from)
     };
-    let install = installs
+    installs
         .iter()
         .find(|install| project_of(install).as_deref() == project)
         .or_else(|| {
             installs
                 .iter()
                 .find(|install| project_of(install).is_none())
-        })?;
-    install
-        .get("installPath")
-        .and_then(Value::as_str)
-        .map(PathBuf::from)
+        })
+        .copied()
 }
 
-/// `enabledPlugins` of the user, project and local settings, in that order. The sources that own the files
-/// report broken ones.
-fn enabled_switches(target: &Target) -> Vec<Map<String, Value>> {
-    let mut files = vec![target.profile.settings()];
+/// `enabledPlugins` of the user, project and local settings, in that order, with each file and its label. The
+/// sources that own the files report broken ones.
+fn enabled_settings(target: &Target) -> Vec<(PathBuf, &'static str, Map<String, Value>)> {
+    let mut files = vec![(target.profile.settings(), "User settings")];
     if let Some(project) = &target.project {
-        files.extend([project.settings(), project.settings_local()]);
+        files.extend([
+            (project.settings(), "Project settings"),
+            (project.settings_local(), "Local settings"),
+        ]);
     }
     files
-        .iter()
-        .filter_map(|file| json_quietly(file))
-        .filter_map(|settings| settings.get("enabledPlugins")?.as_object().cloned())
+        .into_iter()
+        .filter_map(|(file, label)| {
+            let enabled = json_quietly(&file)?
+                .get("enabledPlugins")?
+                .as_object()?
+                .clone();
+            Some((file, label, enabled))
+        })
         .collect()
 }
 
-/// Everything a plugin folder brings, its items named after the manifest's `name` (else `fallback_name`).
+/// Everything a plugin folder brings, its items named after the manifest's `name` (else `fallback_name`); returns
+/// the manifest.
 pub(crate) fn scan_plugin(
     scan: &mut Scan,
     source: &Source,
     home: &Path,
     plugin: &PluginPaths,
     fallback_name: &str,
-) {
+) -> Map<String, Value> {
     let manifest_path = plugin.manifest();
     let manifest = scan.read_json(&manifest_path).unwrap_or_default();
     let name = manifest
@@ -151,6 +189,7 @@ pub(crate) fn scan_plugin(
     if let Some(servers) = manifest.get("mcpServers") {
         config::mcp_servers(scan, source, &manifest_path, servers, &[]);
     }
+    manifest
 }
 
 #[cfg(test)]
@@ -195,7 +234,7 @@ mod tests {
     }
 
     #[test]
-    fn only_enabled_plugins_contribute() {
+    fn plugins_that_are_off_are_scanned_and_their_state_is_recorded() {
         let world = World::new();
         for plugin in ["alpha", "beta"] {
             skill(&world, plugin, "helper");
@@ -220,13 +259,129 @@ mod tests {
 
         let found = scan(&world.target(None));
 
-        assert_eq!(slugs(&found, ItemType::Skill), vec!["alpha:helper"]);
         assert_eq!(
-            of_type(&found, ItemType::Skill)[0].source,
+            slugs(&found, ItemType::Skill),
+            vec!["alpha:helper", "beta:helper"]
+        );
+        assert_eq!(
+            of_type(&found, ItemType::Skill)[1].source,
             Source::Plugin {
-                id: "alpha@example-tools".into()
+                id: "beta@example-tools".into()
             }
         );
+        assert_eq!(
+            found
+                .plugins
+                .iter()
+                .map(|plugin| (plugin.id.as_str(), plugin.enabled))
+                .collect::<Vec<_>>(),
+            vec![("alpha@example-tools", true), ("beta@example-tools", false)]
+        );
+    }
+
+    #[test]
+    fn a_plugin_is_described_by_its_manifest_its_install_and_its_marketplace() {
+        let (world, root) = world_with_plugin(&[(
+            ".claude-plugin/plugin.json",
+            json!({
+                "name": " Review Kit ",
+                "version": "2.1.0",
+                "description": "  Checks pull requests.  "
+            }),
+        )]);
+        world.write_json(
+            INSTALLED,
+            &json!({ "plugins": { (ID): [{
+                "scope": "project",
+                "version": "1.0.0",
+                "installPath": path_text(&root),
+                "projectPath": path_text(&world.path("app"))
+            }] } }),
+        );
+        world.write_json(
+            "home/.claude/plugins/known_marketplaces.json",
+            &json!({ "example-tools": { "source": { "source": "github", "repo": "example/tools" } } }),
+        );
+
+        let found = scan(&world.target(Some("app")));
+
+        assert_eq!(
+            found.plugins,
+            vec![PluginInfo {
+                id: ID.into(),
+                name: "Review Kit".into(),
+                root,
+                enabled: true,
+                version: Some("2.1.0".into()),
+                description: Some("Checks pull requests.".into()),
+                marketplace: "example-tools".into(),
+                marketplace_source: Some("github.com/example/tools".into()),
+                scope: Some("project".into()),
+                switches: Vec::new(),
+            }]
+        );
+    }
+
+    #[test]
+    fn a_plugin_without_a_manifest_takes_its_name_from_the_id_and_its_version_from_the_install() {
+        let world = World::new();
+        let root = world.path("plugins-src/demo");
+        write_installed(
+            &world,
+            vec![(
+                ID,
+                json!([{ "scope": "user", "version": "0.3.0", "installPath": path_text(&root) }]),
+            )],
+        );
+
+        let found = scan(&world.target(None));
+
+        let plugin = &found.plugins[0];
+        assert_eq!(plugin.name, "demo-plugin");
+        assert_eq!(plugin.version.as_deref(), Some("0.3.0"));
+        assert_eq!(plugin.description, None);
+        assert_eq!(plugin.marketplace_source, None);
+    }
+
+    #[test]
+    fn the_settings_files_that_name_a_plugin_are_listed_with_their_labels_in_rising_precedence() {
+        let (world, _) = world_with_plugin(&[]);
+        for (file, on) in [
+            ("app/.claude/settings.local.json", true),
+            ("home/.claude/settings.json", true),
+            ("app/.claude/settings.json", false),
+        ] {
+            world.write_json(file, &json!({ "enabledPlugins": { (ID): on } }));
+        }
+
+        let found = scan(&world.target(Some("app")));
+
+        let plugin = &found.plugins[0];
+        assert_eq!(
+            plugin
+                .switches
+                .iter()
+                .map(|switch| (switch.label.as_str(), switch.on, switch.file.clone()))
+                .collect::<Vec<_>>(),
+            vec![
+                (
+                    "User settings",
+                    true,
+                    world.path("home/.claude/settings.json")
+                ),
+                (
+                    "Project settings",
+                    false,
+                    world.path("app/.claude/settings.json")
+                ),
+                (
+                    "Local settings",
+                    true,
+                    world.path("app/.claude/settings.local.json")
+                ),
+            ]
+        );
+        assert!(plugin.enabled);
     }
 
     #[test]
@@ -339,7 +494,10 @@ mod tests {
             vec![InstalledPlugin {
                 id: ID.into(),
                 root,
-                enabled: true
+                enabled: true,
+                scope: None,
+                version: None,
+                switches: Vec::new(),
             }]
         );
     }

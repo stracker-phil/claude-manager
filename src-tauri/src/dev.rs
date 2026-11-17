@@ -31,7 +31,7 @@ pub fn real_launch() -> bool {
     std::env::var("CLAUDE_MANAGER_REAL_LAUNCH").is_ok_and(|v| v == "1")
 }
 
-/// `claude-manager dev seed --yes`: a fresh demo world and its recents, and no history. Refused without `yes`, and while the
+/// `claude-manager dev seed --yes`: a fresh demo world, its recents and its added profile folder, and no history. Refused without `yes`, and while the
 /// app reads the real Claude Code files.
 pub fn seed(app: &tauri::AppHandle, yes: bool) -> crate::error::AppResult<String> {
     use crate::error::AppError;
@@ -49,6 +49,12 @@ pub fn seed(app: &tauri::AppHandle, yes: bool) -> crate::error::AppResult<String
     }
     let world = crate::test_support::demo::seed(&crate::config_dir())?;
     state.recents.replace(world.recents())?;
+    if state
+        .settings
+        .add_profile_dir(world.sandbox_profile().dir())?
+    {
+        crate::store::settings::commands::announce(app, true);
+    }
     state.history.clear()?;
     crate::history::announce_changed(app);
     Ok(format!(

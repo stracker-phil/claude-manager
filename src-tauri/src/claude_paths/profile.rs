@@ -83,6 +83,11 @@ impl Profile {
         self.plugins_dir().join("installed_plugins.json")
     }
 
+    /// The marketplaces plugins were installed from, with where each one comes from.
+    pub fn known_marketplaces(&self) -> PathBuf {
+        self.plugins_dir().join("known_marketplaces.json")
+    }
+
     pub fn item_dirs(&self) -> ItemDirs {
         ItemDirs::in_dir(&self.dir)
     }

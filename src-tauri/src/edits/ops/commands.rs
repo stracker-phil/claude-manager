@@ -15,7 +15,7 @@ use super::{
 use crate::edits::commands::with_editor;
 use crate::edits::plan::{Landing, Plan, PlanView};
 use crate::environment::commands::with_scan;
-use crate::environment::{lifecycle, profiles};
+use crate::environment::lifecycle;
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
 
@@ -27,10 +27,9 @@ async fn with_ops<R: Send + 'static>(
     let handle = app.clone();
     with_editor(app, move |edit| {
         let state = handle.state::<AppState>();
-        let recents = state.recents.get();
         let places = Places::new(
-            profiles::discover(&state.claude, &recents.profiles),
-            &recents.projects,
+            state.profiles(),
+            &state.known_projects(),
             edit.detail.selection,
         );
         operation(&OpsContext {

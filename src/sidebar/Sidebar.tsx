@@ -16,19 +16,21 @@ function sameSelection(a: SidebarSelection, b: SidebarSelection): boolean {
   return a.kind === b.kind && (a.kind !== "group" || (b.kind === "group" && a.key === b.key));
 }
 
-function SidebarRow({ selection, icon, label, count, tooltip }: {
+function SidebarRow({ selection, icon, label, count, tooltip, dimmed }: {
   selection: SidebarSelection;
   icon: ReactNode;
   label: string;
   count?: string;
   tooltip?: string | null;
+  /** Nothing in it loads (a plugin that is off). */
+  dimmed?: boolean;
 }) {
   const selected = useList((s) => sameSelection(s.sidebar, selection));
   const selectSidebar = useList((s) => s.selectSidebar);
   return (
     <button
       type="button"
-      className={`sidebar-row${selected ? " sidebar-row--selected" : ""}`}
+      className={`sidebar-row${selected ? " sidebar-row--selected" : ""}${dimmed ? " sidebar-row--dimmed" : ""}`}
       aria-current={selected || undefined}
       title={tooltip ?? undefined}
       onClick={() => selectSidebar(selection)}
@@ -73,6 +75,7 @@ function GroupRow({ group }: { group: SidebarGroup }) {
       label={group.label}
       count={group.countLabel}
       tooltip={tooltip(group.tooltip, term && define(term))}
+      dimmed={group.dimmed}
     />
   );
 }

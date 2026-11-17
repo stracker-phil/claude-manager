@@ -1,8 +1,8 @@
 //! The list's header: the sidebar selection's name and what its scope holds, before the search and the filter
 //! narrow it, so the header stays put while typing.
 
+use super::figures::active_cost;
 use super::files::Location;
-use super::rows::active_cost;
 use super::sections::in_group;
 use super::{SidebarGroup, SidebarSection};
 use crate::cost;

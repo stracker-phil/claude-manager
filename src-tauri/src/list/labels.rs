@@ -40,13 +40,18 @@ pub fn type_note(item_type: ItemType) -> &'static str {
         ItemType::Skill | ItemType::Agent | ItemType::Command => {
             "Descriptions load every session, the rest when used"
         }
-        ItemType::Hook => "Run on events; not loaded into context",
+        ItemType::Hook => "Run on events; some add their output to the context",
         ItemType::McpServer => "Tool lists load every session",
         ItemType::OutputStyle => "The chosen style loads every session",
         ItemType::Settings => "Not loaded into context",
         ItemType::MemoryNote => "The index loads every session, notes when used",
     }
 }
+
+/// What a hook on a context event adds (`scan::hook_adds_context`): its output, so its cost varies.
+pub const ADDS_OUTPUT: &str = "Adds its output to the context";
+/// The row figure of such a hook while it is active.
+pub const VARIES: &str = "varies";
 
 /// The Connectors' note while `claude mcp list` hasn't answered.
 pub const CONNECTORS_PENDING: &str = "Checking MCP servers…";

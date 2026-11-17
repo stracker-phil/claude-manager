@@ -266,6 +266,7 @@ mod tests {
             items: specs.into_iter().map(|spec| spec.0).collect(),
             problems: Vec::new(),
             connectors_pending: false,
+            plugins: Vec::new(),
         };
         (environment, scan)
     }
@@ -639,6 +640,7 @@ mod tests {
                 (InsightKind::Problem, InsightTone::Attention),
                 (InsightKind::Problem, InsightTone::Attention),
                 (InsightKind::StaleMemory, InsightTone::Info),
+                (InsightKind::ContextHooks, InsightTone::Info),
                 (InsightKind::Descriptions, InsightTone::Fine),
                 (InsightKind::Descriptions, InsightTone::Fine),
                 (InsightKind::Descriptions, InsightTone::Fine),
@@ -649,7 +651,19 @@ mod tests {
             "1 memory note hasn’t changed in 60 days."
         );
         assert_eq!(
-            overview.insights[3..]
+            overview.insights[3].text,
+            "2 hooks add their output to every session. What they print isn’t in the estimate."
+        );
+        assert_eq!(
+            overview.insights[3]
+                .links
+                .iter()
+                .map(|link| link.label.as_str())
+                .collect::<Vec<_>>(),
+            ["PostToolUse · Edit|Write", "SessionStart"]
+        );
+        assert_eq!(
+            overview.insights[4..]
                 .iter()
                 .map(|insight| insight.key.as_str())
                 .collect::<Vec<_>>(),

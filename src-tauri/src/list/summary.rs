@@ -506,6 +506,7 @@ mod tests {
             items: specs.into_iter().map(|spec| spec.0).collect(),
             problems: Vec::new(),
             connectors_pending: false,
+            plugins: Vec::new(),
         };
         let locations = vec![
             location(

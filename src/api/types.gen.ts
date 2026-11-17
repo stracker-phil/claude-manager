@@ -149,8 +149,8 @@ counted: boolean, };
  */
 export type DetailFacts = { 
 /**
- * `67 every session`, `687 in its own context`, `1.4k every session (+3.4k imported)`, or `Not loaded into
- * context`.
+ * `67 every session`, `687 in its own context`, `1.4k every session (+3.4k imported)`, `Adds its output to the
+ * context` (a hook on a context event), or `Not loaded into context` (also for an item that is off).
  */
 costs: Array<string>, 
 /**
@@ -282,7 +282,12 @@ cost: Cost, state: ItemState,
 /**
  * The id of the item that wins over this one.
  */
-shadowedBy: string | null, };
+shadowedBy: string | null, 
+/**
+ * Why it is off, for the states whose reason the item itself holds (`Unavailable`, `Disabled`,
+ * `PluginDisabled`).
+ */
+stateReason?: string, };
 
 /**
  * The open environment as the page sees it.
@@ -487,7 +492,7 @@ key: string, kind: InsightKind, tone: InsightTone, text: string,
  */
 links: Array<Link>, };
 
-export type InsightKind = "overWarning" | "problem" | "largestFile" | "descriptions" | "duplicate" | "heavyImport" | "staleMemory";
+export type InsightKind = "overWarning" | "problem" | "largestFile" | "descriptions" | "duplicate" | "heavyImport" | "staleMemory" | "contextHooks";
 
 /**
  * How urgent an insight is; insights are listed in this order.
@@ -650,7 +655,7 @@ editBlocked?: string, };
 /**
  * Whether an item loads in this environment.
  */
-export type ItemState = "active" | "shadowed" | "needsApproval" | "inactiveStyle";
+export type ItemState = "active" | "shadowed" | "needsApproval" | "inactiveStyle" | "unavailable" | "disabled" | "pluginDisabled";
 
 /**
  * The kinds of things Claude Code loads; `types::TYPES` describes each.
@@ -816,7 +821,11 @@ all: SidebarGroup, sidebar: Array<SidebarSection>, sections: Array<ListSection>,
 /**
  * Set when no row shows: why, and which narrowing to clear.
  */
-empty: EmptyList | null, };
+empty: EmptyList | null, 
+/**
+ * What the detail pane shows for the selected sidebar group while no row is shown: a plugin's facts.
+ */
+scope?: ScopeSummary, };
 
 /**
  * When a file's content reaches the context: the Files mode dot.
@@ -1056,6 +1065,19 @@ item: string | null, };
 
 export type ProblemKind = "unreadable" | "invalidFrontmatter" | "invalidJson" | "brokenImport" | "connectorsUnavailable";
 
+/**
+ * A profile on Settings → Profiles.
+ */
+export type ProfileEntry = { profile: ProfileInfo, origin: ProfileOrigin, 
+/**
+ * The label shown after the path on Settings → Profiles.
+ */
+note: string, 
+/**
+ * Added in Settings or opened before, so Remove takes it off the list.
+ */
+removable: boolean, };
+
 export type ProfileInfo = { 
 /**
  * The config folder; `CLAUDE_CONFIG_DIR` unless it is the default.
@@ -1069,6 +1091,11 @@ name: string,
  * `~/.claude-work`.
  */
 displayPath: string, isDefault: boolean, };
+
+/**
+ * Where a profile was found.
+ */
+export type ProfileOrigin = "default" | "sibling" | "environment" | "added" | "recent";
 
 /**
  * A project folder as pickers show it.
@@ -1120,6 +1147,24 @@ id: string, places: Places,
  * It loads into every session, so "Every Session Only" keeps it.
  */
 everySession: boolean, };
+
+/**
+ * One labeled fact of a summary.
+ */
+export type ScopeFact = { label: string, value: string, 
+/**
+ * Machine text (a folder, a repository), in the monospaced font.
+ */
+code?: boolean, };
+
+/**
+ * A sidebar group's summary.
+ */
+export type ScopeSummary = { title: string, 
+/**
+ * The plugin's description.
+ */
+lead: string | null, facts: Array<ScopeFact>, };
 
 export type SessionPreview = { 
 /**
@@ -1182,7 +1227,11 @@ export type SidebarGroup = { key: string, label: string, icon: Icon, count: numb
 /**
  * What the row shows: the count, or the every-session cost while sorted by cost.
  */
-countLabel: string, tooltip: string | null, };
+countLabel: string, tooltip: string | null, 
+/**
+ * Nothing in it loads: a plugin that is turned off (its count slot says `off`).
+ */
+dimmed?: boolean, };
 
 /**
  * What the sidebar lists items by.

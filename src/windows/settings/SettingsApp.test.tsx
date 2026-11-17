@@ -42,11 +42,12 @@ afterEach(() => {
 });
 
 describe("SettingsApp", () => {
-  it("lists Claude Code, Appearance, Shortcuts, Status, Privacy & Data then About and opens on Claude Code", async () => {
+  it("lists Claude Code, Profiles, Appearance, Shortcuts, Status, Privacy & Data then About and opens on Claude Code", async () => {
     await renderSettings();
 
     expect(within(nav()).getAllByRole("button").map((b) => b.textContent?.trim())).toEqual([
       "Claude Code",
+      "Profiles",
       "Appearance",
       "Shortcuts",
       "Status",
@@ -61,7 +62,7 @@ describe("SettingsApp", () => {
     await renderSettings();
 
     const pagesOf = (group: string) => within(within(nav()).getByRole("group", { name: group })).getAllByRole("button").map((b) => b.textContent?.trim());
-    expect(pagesOf("App")).toEqual(["Claude Code", "Appearance", "Shortcuts"]);
+    expect(pagesOf("App")).toEqual(["Claude Code", "Profiles", "Appearance", "Shortcuts"]);
     expect(pagesOf("System")).toEqual(["Status", "Privacy & Data", "About"]);
   });
 

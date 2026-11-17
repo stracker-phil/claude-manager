@@ -17,6 +17,11 @@ pub fn state_reason(item: &EnvItem, winner: Option<&EnvItem>) -> Option<String> 
         }),
         ItemState::NeedsApproval => Some("Waiting for approval in Claude Code".into()),
         ItemState::InactiveStyle => Some("Not the chosen output style".into()),
+        ItemState::Unavailable | ItemState::Disabled | ItemState::PluginDisabled => Some(
+            item.state_reason
+                .clone()
+                .unwrap_or_else(|| "Not loaded".into()),
+        ),
     }
 }
 

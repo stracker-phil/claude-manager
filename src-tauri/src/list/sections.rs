@@ -4,11 +4,12 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use super::figures::active_cost;
 use super::files::Location;
 use super::filter::Filter;
 use super::labels::section_note;
 use super::lines::shared_note;
-use super::rows::{RowContext, active_cost, file_name, folder_row, path_cost, relative};
+use super::rows::{RowContext, file_name, folder_row, path_cost, relative};
 use super::{ListQuery, ListRow, ListSection};
 use crate::environment::EnvItem;
 use crate::environment::profiles::tildify;

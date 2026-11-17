@@ -1,4 +1,5 @@
-//! The app's settings: the appearance, Claude Code's core share and the terminal app in `settings.json` and
+//! The app's settings: the appearance, Claude Code's core share, the terminal app and the profile folders the
+//! owner added in `settings.json` and
 //! the owner's shortcut keys in `keybindings.json`, both through `JsonStore` and read as one `Settings` by
 //! every window.
 
@@ -6,7 +7,7 @@ pub mod commands;
 mod keybindings;
 
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Deserializer, Serialize};
 use ts_rs::TS;
@@ -14,7 +15,7 @@ use ts_rs::TS;
 use self::keybindings::Keybindings;
 use crate::error::{AppError, AppResult};
 use crate::store::json_store::JsonStore;
-use crate::store::lenient::lenient;
+use crate::store::lenient::{lenient, lenient_list};
 use crate::terminal::TerminalApp;
 
 const SETTINGS_FILE: &str = "settings.json";
@@ -76,6 +77,9 @@ struct SettingsFile {
     core_tokens: u32,
     #[serde(deserialize_with = "lenient")]
     terminal: TerminalApp,
+    /// Profile folders added in Settings → Profiles.
+    #[serde(deserialize_with = "lenient_list")]
+    extra_profile_dirs: Vec<PathBuf>,
 }
 
 impl Default for SettingsFile {
@@ -84,14 +88,23 @@ impl Default for SettingsFile {
             appearance: Appearance::default(),
             core_tokens: DEFAULT_CORE_TOKENS,
             terminal: TerminalApp::default(),
+            extra_profile_dirs: Vec::new(),
         }
     }
 }
 
 impl SettingsFile {
+    /// A core share above the maximum is the maximum; profile folders that aren't absolute and repeats are dropped.
     fn repaired(self) -> Self {
+        let mut extra_profile_dirs: Vec<PathBuf> = Vec::new();
+        for dir in self.extra_profile_dirs {
+            if dir.is_absolute() && !extra_profile_dirs.contains(&dir) {
+                extra_profile_dirs.push(dir);
+            }
+        }
         Self {
             core_tokens: self.core_tokens.min(MAX_CORE_TOKENS),
+            extra_profile_dirs,
             ..self
         }
     }
@@ -181,6 +194,37 @@ impl SettingsStore {
             let changed = s.terminal != terminal;
             s.terminal = terminal;
             changed
+        })
+    }
+
+    /// The profile folders added in Settings → Profiles, in the order they were added.
+    pub fn extra_profile_dirs(&self) -> Vec<PathBuf> {
+        self.settings.read(|s| s.extra_profile_dirs.clone())
+    }
+
+    /// Adds the profile folder `dir` (absolute) at the end; whether it was new.
+    pub fn add_profile_dir(&self, dir: &Path) -> AppResult<bool> {
+        if !dir.is_absolute() {
+            return Err(AppError::Invalid(format!(
+                "{} is not an absolute path",
+                dir.display()
+            )));
+        }
+        self.settings.update(|s| {
+            let new = !s.extra_profile_dirs.iter().any(|known| known == dir);
+            if new {
+                s.extra_profile_dirs.push(dir.to_path_buf());
+            }
+            new
+        })
+    }
+
+    /// Removes the added profile folder `dir`; whether it was there.
+    pub fn remove_profile_dir(&self, dir: &Path) -> AppResult<bool> {
+        self.settings.update(|s| {
+            let before = s.extra_profile_dirs.len();
+            s.extra_profile_dirs.retain(|known| known != dir);
+            s.extra_profile_dirs.len() != before
         })
     }
 
@@ -310,6 +354,52 @@ mod tests {
         assert_eq!(store.set_terminal(TerminalApp::Ghostty), Ok(false));
         assert_eq!(store.get().terminal, TerminalApp::Ghostty);
         assert_eq!(store.set_terminal(TerminalApp::Terminal), Ok(true));
+    }
+
+    #[test]
+    fn adding_a_profile_folder_reports_whether_it_was_new_and_keeps_the_order() {
+        let store = SettingsStore::default();
+        assert!(store.extra_profile_dirs().is_empty());
+
+        assert_eq!(store.add_profile_dir(Path::new("/w/profiles/a")), Ok(true));
+        assert_eq!(store.add_profile_dir(Path::new("/w/profiles/b")), Ok(true));
+        assert_eq!(store.add_profile_dir(Path::new("/w/profiles/a")), Ok(false));
+
+        assert_eq!(
+            store.extra_profile_dirs(),
+            [
+                PathBuf::from("/w/profiles/a"),
+                PathBuf::from("/w/profiles/b")
+            ]
+        );
+    }
+
+    #[test]
+    fn a_relative_profile_folder_is_refused() {
+        let store = SettingsStore::default();
+
+        let err = store.add_profile_dir(Path::new("profiles/a")).unwrap_err();
+
+        assert_eq!(err.kind(), crate::error::ErrorKind::Invalid);
+        assert!(store.extra_profile_dirs().is_empty());
+    }
+
+    #[test]
+    fn removing_a_profile_folder_reports_whether_it_was_there() {
+        let store = SettingsStore::default();
+        store.add_profile_dir(Path::new("/w/profiles/a")).unwrap();
+        store.add_profile_dir(Path::new("/w/profiles/b")).unwrap();
+
+        assert_eq!(
+            store.remove_profile_dir(Path::new("/w/profiles/a")),
+            Ok(true)
+        );
+        assert_eq!(
+            store.remove_profile_dir(Path::new("/w/profiles/a")),
+            Ok(false)
+        );
+
+        assert_eq!(store.extra_profile_dirs(), [PathBuf::from("/w/profiles/b")]);
     }
 
     #[test]
@@ -540,10 +630,71 @@ mod tests {
                 serde_json::json!({
                     "appearance": "light",
                     "coreTokens": 16000,
-                    "terminal": "terminal"
+                    "terminal": "terminal",
+                    "extraProfileDirs": []
                 })
             );
             assert_eq!(keybindings, serde_json::json!({ "app:quit": "Mod+Q" }));
+        }
+
+        #[test]
+        fn added_profile_folders_survive_a_reopen_in_the_order_they_were_added() {
+            let dir = temp_config_dir();
+            let store = SettingsStore::open(dir.path());
+            store.add_profile_dir(Path::new("/w/profiles/b")).unwrap();
+            store.add_profile_dir(Path::new("/w/profiles/a")).unwrap();
+
+            assert_eq!(
+                SettingsStore::open(dir.path()).extra_profile_dirs(),
+                [
+                    PathBuf::from("/w/profiles/b"),
+                    PathBuf::from("/w/profiles/a")
+                ]
+            );
+            let saved: serde_json::Value =
+                serde_json::from_slice(&fs::read(dir.path().join("settings.json")).unwrap())
+                    .unwrap();
+            assert_eq!(
+                saved["extraProfileDirs"],
+                serde_json::json!(["/w/profiles/b", "/w/profiles/a"])
+            );
+        }
+
+        #[test]
+        fn profile_folders_are_repaired_on_load() {
+            let dir = temp_config_dir();
+            fs::write(
+                dir.path().join("settings.json"),
+                r#"{"appearance":"dark","extraProfileDirs":["/w/p/a","relative/b",5,"/w/p/a",null,"/w/p/c"]}"#,
+            )
+            .unwrap();
+
+            let store = SettingsStore::open(dir.path());
+
+            assert_eq!(
+                store.extra_profile_dirs(),
+                [PathBuf::from("/w/p/a"), PathBuf::from("/w/p/c")]
+            );
+            assert_eq!(store.get().appearance, Appearance::Dark);
+            assert!(corrupt_files(dir.path()).is_empty());
+        }
+
+        #[test]
+        fn profile_folders_of_the_wrong_shape_load_as_none() {
+            for text in ["\"/w/p\"", "5", "null", "{}"] {
+                let dir = temp_config_dir();
+                fs::write(
+                    dir.path().join("settings.json"),
+                    format!(r#"{{"appearance":"dark","extraProfileDirs":{text}}}"#),
+                )
+                .unwrap();
+
+                let store = SettingsStore::open(dir.path());
+
+                assert!(store.extra_profile_dirs().is_empty(), "{text}");
+                assert_eq!(store.get().appearance, Appearance::Dark, "{text}");
+                assert!(corrupt_files(dir.path()).is_empty(), "{text}");
+            }
         }
 
         #[test]

@@ -15,7 +15,7 @@ unknown (`not_found`) and disabled (`invalid`) ids. The app is the host (`bus::a
 | Id | Does |
 |---|---|
 | `app:settings` | Opens Settings where it was |
-| `app:settings:<page>` | Opens Settings at a page or row id (hidden); Help → Keyboard Shortcuts… (⇧⌘K) runs `app:settings:shortcuts` |
+| `app:settings:<page>` | Opens Settings at a page or row id (hidden); Help → Keyboard Shortcuts… (⇧⌘K) runs `app:settings:shortcuts`, the profile pop-up's Manage Profiles… `app:settings:profiles` |
 | `page:<id>` | Shows the main window and emits `page_command` with `<id>` (hidden) |
 | `window:close` | Hides the window in front (hidden) |
 | `app:logs`, `app:data` | Open Log Folder, Show Data Folder |

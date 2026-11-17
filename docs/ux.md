@@ -31,16 +31,21 @@ Costs are estimates and show with ≈ where they appear as totals; no "~".
 - **Toolbar** (unified, ~52px, `shell/Toolbar.tsx`): Back and Forward right after the traffic lights (28px
   chevrons that turn off, never go away; over the sidebar's strip while it shows, in the same place while it
   hides), then the project as the window's title: a pop-up button with the name at 17px semibold (menu: Recent
-  Projects with the open one checked, No Project, Open Project…, Switch Project…) and the project's path in
+  Projects with the open one checked, then the projects the profile ran Claude Code in, No Project, Open
+  Project…, Switch Project…) and the project's path in
   tertiary 12px after it ("Only the profile's items load" without a project); the path truncates first, then the
   name. At the trailing end Launch Claude Code (a 28px icon button that turns off, the reason in its tooltip, while
   `claude` isn't found) and the profile as a smaller pop-up button with a muted "Profile" caption before the
-  semibold name (the profiles, the open one checked). Tooltips end with the command's current key.
+  semibold name (the profiles, the open one checked, then Manage Profiles…, which opens Settings → Profiles).
+  Tooltips end with the command's current key.
 - **Sidebar**: Environment (overview and insights) and Session Preview at the top; below, a segmented
   Sources / Types / Files switch, then All Items (All Locations in Files mode; selected by default; lists
   everything) and the groups of the chosen mode, each with one count in a rounded pill (`--segmented-bg`, 18px,
   tabular figures; items, or every-session cost when sorted by cost). Sources: Managed, Synced, Connectors,
-  User titled with its profile ("User (Default)"), Project, Project (Only You), Memory, then a Plugins caption.
+  User titled with its profile ("User (Default)"), Project, Project (Only You), Memory, then a Plugins caption;
+  a plugin that is turned off stays listed, its label and icon faint and "off" in its pill. Selecting a plugin
+  shows its facts in the detail while no row is (status and the settings file that decides, version,
+  marketplace and where it comes from, how it was installed, its folder; `detail/ScopeView.tsx`).
   Types: only the types the environment has; a type at 0 stays while the search or Every Session Only empties it,
   or while it is selected. Rows 28px with an 18px icon, a type's icon in its type color (Type colors below); the
   selected row on `--selection-bg`; the switch is three equal segments on `--segmented-bg`. The sidebar keeps its
@@ -133,6 +138,12 @@ Costs are estimates and show with ≈ where they appear as totals; no "~".
   yellow, skills and commands purple, agents green, output styles orange, MCP servers magenta. Hooks and settings
   files cost nothing in context and stay neutral, as do source, folder and file icons. They show in sidebar rows,
   list rows (a dimmed row dims its icon), the detail's kind line, the editor and the palette's `@` rows.
+- **States that don't load**: a row is dimmed with the reason first in its second line: shadowed, waiting for
+  approval, not the chosen style, and, with no figure (Claude Code doesn't start it at all), a connector that
+  isn't connected ("Not loaded until you sign in with /mcp in Claude Code", "Not loaded: Claude Code couldn't
+  connect", "Not loaded yet: still connecting…"), one turned off for the project in `/mcp` and an item of a
+  plugin that is off. A hook on a context event (SessionStart, UserPromptSubmit, PostToolUse, SubagentStart)
+  shows `varies` as its figure; its detail says "Adds its output to the context".
 
 - **Metrics** (`src/styles/shell.css`): body text 14px in the main window ([ADR 0037](adr/0037-the-main-window-follows-the-prototype.md); Settings, menus,
   sheets and the palette keep 13px); sidebar 248px on `--window-bg`, the traffic lights in its 52px top strip;
@@ -148,12 +159,15 @@ Costs are estimates and show with ≈ where they appear as totals; no "~".
   contrast tests.
 
 ### Settings window
-Pages: General, Claude Code, Appearance, Shortcuts, Status, About, Privacy & Data ([ADR 0034](adr/0034-settings-is-its-own-window.md)); General and
+Pages: General, Claude Code, Profiles, Appearance, Shortcuts, Status, About, Privacy & Data ([ADR 0034](adr/0034-settings-is-its-own-window.md)); General and
 Claude Code come with the settings they hold. 880×720 (min 760×560), page list 190px; the current page is
 filled with `--settings-fill-strong` (no accent choice). Appearance offers Default / Automatic / Light / Dark as
 miniature windows ([ADR 0039](adr/0039-default-appearance-dark-chrome-light-content.md)); Default, the setting of a new install, draws the main window's
 chrome (toolbar strip, sidebar with the cost summary) dark beside the light content panel and status bar. Claude Code offers the terminal app as a segmented control (apps that aren't installed are
-off) and the core share as a number field.
+off) and the core share as a number field. Profiles lists every profile with its folder and where it was
+found (Claude Code's own folder, next to ~/.claude, from `CLAUDE_CONFIG_DIR`, added here, opened before), Remove
+for the ones added here or opened before, and Add Folder… (the native folder panel; a folder already listed or
+missing is refused with a toast).
 
 ### Command palette
 ⌘K (View → Command Palette…, `page:palette.open`): the enabled menu items under their menus while empty, best

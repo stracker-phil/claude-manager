@@ -7,15 +7,18 @@ import { ItemEditor } from "../editing/ItemEditor";
 import { useEditor } from "../editing/state";
 import { useItemDetail } from "../queries/useItemDetail";
 import { ItemDetailView } from "./ItemDetailView";
+import { ScopeView } from "./ScopeView";
 import { useShownRow } from "./useShownRow";
 
-/** The shown row's detail, else the sidebar entry's page (overview, session preview) or a hint. */
+/** The shown row's detail, else the sidebar entry's page (overview, session preview), a group's summary (a plugin's
+ *  facts) or a hint. */
 export function DetailPane({ view }: { view: ListView | undefined }) {
   const row = useShownRow(view);
   const sidebar = useList((s) => s.sidebar);
   if (row) return <ShownDetail id={row.id} view={view} />;
   if (sidebar.kind === "environment") return <OverviewView view={view} />;
   if (sidebar.kind === "sessionPreview") return <SessionPreviewView view={view} />;
+  if (sidebar.kind === "group" && view?.scope) return <ScopeView scope={view.scope} />;
   return <p className="empty-state">Select an item to see what it loads and what it costs.</p>;
 }
 

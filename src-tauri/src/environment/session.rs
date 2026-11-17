@@ -373,6 +373,14 @@ mod tests {
 
     const ALPHA: &str = "alpha: npx alpha-mcp - ✓ Connected";
     const BETA: &str = "beta: npx beta-mcp - ✓ Connected";
+    /// The built-in Chrome server, which the file scan lists before `claude mcp list` answers.
+    const CHROME: &str = "claude-in-chrome";
+    const CLAUDE_AI: [&str; 4] = [
+        "claude.ai Example Calendar",
+        "claude.ai Example Drive",
+        "claude.ai Example Wiki",
+        "claude.ai Example Mail",
+    ];
 
     fn connectors(environment: &Environment) -> Vec<&str> {
         environment
@@ -592,7 +600,10 @@ mod tests {
         let demo = demo();
         let state = demo.state(None);
         let listing = Listing::new(&[ALPHA]);
-        assert_eq!(connectors(&read_with(&demo, &state, &listing)), ["alpha"]);
+        assert_eq!(
+            connectors(&read_with(&demo, &state, &listing)),
+            [CHROME, "alpha"]
+        );
         listing.set(&[ALPHA, BETA]);
 
         state.invalidate();
@@ -600,8 +611,8 @@ mod tests {
         state.reload();
         let after_reload = read_with(&demo, &state, &listing);
 
-        assert_eq!(connectors(&after_files_changed), ["alpha"]);
-        assert_eq!(connectors(&after_reload), ["alpha", "beta"]);
+        assert_eq!(connectors(&after_files_changed), [CHROME, "alpha"]);
+        assert_eq!(connectors(&after_reload), [CHROME, "alpha", "beta"]);
     }
 
     #[test]
@@ -699,8 +710,75 @@ mod tests {
         pending_read(demo, state).model
     }
 
+    fn connector_states(environment: &Environment) -> Vec<(&str, ItemState)> {
+        environment
+            .items
+            .iter()
+            .filter(|item| item.source == Source::Connectors)
+            .map(|item| (item.slug.as_str(), item.state))
+            .collect()
+    }
+
     #[test]
-    fn a_read_before_any_listing_shows_the_connectors_pending_and_leaves_them_out_of_the_totals() {
+    fn only_connected_connectors_load_and_acme_api_switches_the_drive_connector_off() {
+        let demo = demo();
+        let acme = demo.read(&demo.state(Some(demo.world.acme())));
+        let northwind = demo.read(&demo.state(Some(demo.world.northwind())));
+
+        assert_eq!(
+            connector_states(&acme),
+            [
+                (CHROME, ItemState::Active),
+                (CLAUDE_AI[0], ItemState::Unavailable),
+                (CLAUDE_AI[1], ItemState::Disabled),
+                (CLAUDE_AI[2], ItemState::Unavailable),
+                (CLAUDE_AI[3], ItemState::Unavailable),
+            ]
+        );
+        assert_eq!(
+            connector_states(&northwind),
+            [
+                (CHROME, ItemState::Active),
+                (CLAUDE_AI[0], ItemState::Unavailable),
+                (CLAUDE_AI[1], ItemState::Active),
+                (CLAUDE_AI[2], ItemState::Unavailable),
+                (CLAUDE_AI[3], ItemState::Unavailable),
+            ]
+        );
+    }
+
+    #[test]
+    fn the_items_of_the_turned_off_demo_plugin_are_listed_off_with_the_reason_and_do_not_count() {
+        let demo = demo();
+        let environment = demo.read(&demo.state(None));
+
+        let dev: Vec<&EnvItem> = environment
+            .items
+            .iter()
+            .filter(|item| {
+                matches!(&item.source, Source::Plugin { id } if id == crate::test_support::demo::DEV_PLUGIN_ID)
+            })
+            .collect();
+
+        assert_eq!(dev.len(), 2);
+        for item in dev {
+            assert_eq!(item.state, ItemState::PluginDisabled, "{}", item.id);
+            assert_eq!(
+                item.state_reason.as_deref(),
+                Some("Plugin turned off in User settings"),
+                "{}",
+                item.id
+            );
+        }
+        let review_kit_loads = environment.items.iter().any(|item| {
+            matches!(&item.source, Source::Plugin { id } if id == crate::test_support::demo::PLUGIN_ID)
+                && item.state == ItemState::Active
+        });
+        assert!(review_kit_loads);
+    }
+
+    #[test]
+    fn a_read_before_any_listing_shows_the_connectors_pending_with_only_the_built_in_chrome() {
         let demo = demo();
         let state = demo.state(None);
 
@@ -708,9 +786,18 @@ mod tests {
         let listed = demo.read(&state);
 
         assert!(pending.connectors_pending);
-        assert_eq!(connectors(&pending), Vec::<&str>::new());
+        assert_eq!(connectors(&pending), [CHROME]);
         assert!(!listed.connectors_pending);
-        assert_eq!(connectors(&listed), ["claude.ai Example Calendar"]);
+        assert_eq!(
+            connectors(&listed),
+            [
+                CHROME,
+                CLAUDE_AI[0],
+                CLAUDE_AI[1],
+                CLAUDE_AI[2],
+                CLAUDE_AI[3]
+            ]
+        );
         assert!(pending.totals.every_session < listed.totals.every_session);
     }
 
@@ -726,7 +813,16 @@ mod tests {
         assert!(gained);
         let environment = pending_read(&demo, &state);
         assert!(!environment.connectors_pending);
-        assert_eq!(connectors(&environment), ["claude.ai Example Calendar"]);
+        assert_eq!(
+            connectors(&environment),
+            [
+                CHROME,
+                CLAUDE_AI[0],
+                CLAUDE_AI[1],
+                CLAUDE_AI[2],
+                CLAUDE_AI[3]
+            ]
+        );
         assert!(environment.totals.every_session > pending.totals.every_session);
         assert_eq!(state.claim_listing(), None);
     }
@@ -745,7 +841,16 @@ mod tests {
 
         assert!(!gained);
         assert!(!reopened.connectors_pending);
-        assert_eq!(connectors(&reopened), ["claude.ai Example Calendar"]);
+        assert_eq!(
+            connectors(&reopened),
+            [
+                CHROME,
+                CLAUDE_AI[0],
+                CLAUDE_AI[1],
+                CLAUDE_AI[2],
+                CLAUDE_AI[3]
+            ]
+        );
     }
 
     #[test]
@@ -927,14 +1032,17 @@ mod tests {
         let demo = demo();
         let state = demo.state(Some(demo.world.northwind()));
         let listing = Listing::new(&[ALPHA]);
-        assert_eq!(connectors(&read_with(&demo, &state, &listing)), ["alpha"]);
+        assert_eq!(
+            connectors(&read_with(&demo, &state, &listing)),
+            [CHROME, "alpha"]
+        );
         listing.set(&[ALPHA, BETA]);
 
         state.select(demo.selection(Some(demo.world.acme())));
 
         assert_eq!(
             connectors(&read_with(&demo, &state, &listing)),
-            ["alpha", "beta"]
+            [CHROME, "alpha", "beta"]
         );
     }
 }

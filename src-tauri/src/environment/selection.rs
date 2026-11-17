@@ -3,11 +3,12 @@
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
+use serde_json::Value;
 use ts_rs::TS;
 
 use super::profiles::tildify;
 use crate::claude_paths::{ClaudePaths, Profile};
-use crate::scan::Target;
+use crate::scan::{Target, json_quietly};
 use crate::store::open_environment::OpenEnvironment;
 use crate::store::recents::Recents;
 
@@ -71,12 +72,50 @@ impl ProjectInfo {
     }
 }
 
-/// The recent projects whose folders still exist, most recent first.
-pub fn recent_projects(paths: &ClaudePaths, recents: &Recents) -> Vec<ProjectInfo> {
-    recents
-        .projects
+/// The projects the profile ran Claude Code in (`.claude.json` → `projects`), newest `lastStartTime` first; a
+/// project without one comes last. Folders that are gone are left out.
+pub fn profile_projects(profile: &Profile) -> Vec<PathBuf> {
+    let Some(projects) = json_quietly(&profile.global_config())
+        .and_then(|global| global.get("projects")?.as_object().cloned())
+    else {
+        return Vec::new();
+    };
+    let mut found: Vec<(i64, PathBuf)> = projects
         .iter()
-        .filter(|project| project.is_dir())
+        .map(|(path, state)| {
+            let started = state.get("lastStartTime").and_then(Value::as_i64);
+            (started.unwrap_or(i64::MIN), PathBuf::from(path))
+        })
+        .filter(|(_, path)| path.is_absolute() && path.is_dir())
+        .collect();
+    found.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+    found.into_iter().map(|(_, path)| path).collect()
+}
+
+/// The `recent` projects whose folders still exist, then the profile's (`profile_projects`); each once.
+pub fn known_projects(recent: &[PathBuf], profile_projects: &[PathBuf]) -> Vec<PathBuf> {
+    let mut known: Vec<PathBuf> = Vec::new();
+    for project in recent.iter().filter(|project| project.is_dir()) {
+        if !known.contains(project) {
+            known.push(project.clone());
+        }
+    }
+    for project in profile_projects {
+        if !known.contains(project) {
+            known.push(project.clone());
+        }
+    }
+    known
+}
+
+/// The recent projects that still exist, most recent first, then the ones `profile` ran Claude Code in.
+pub fn recent_projects(
+    paths: &ClaudePaths,
+    recents: &Recents,
+    profile: &Profile,
+) -> Vec<ProjectInfo> {
+    known_projects(&recents.projects, &profile_projects(profile))
+        .iter()
         .map(|project| ProjectInfo::new(paths, project))
         .collect()
 }
@@ -278,7 +317,11 @@ mod tests {
         let gone = world.missing("work/gone");
         let last = world.folder("work/last");
 
-        let listed = recent_projects(&world.paths, &recent(&[&first, &gone, &last]));
+        let listed = recent_projects(
+            &world.paths,
+            &recent(&[&first, &gone, &last]),
+            &world.paths.default_profile(),
+        );
 
         assert_eq!(
             listed,
@@ -294,6 +337,109 @@ mod tests {
                     display_path: "~/work/last".into(),
                 },
             ]
+        );
+    }
+
+    impl World {
+        fn write_global_config(&self, text: &str) {
+            fs::create_dir_all(self.paths.home()).unwrap();
+            fs::write(self.paths.default_profile().global_config(), text).unwrap();
+        }
+    }
+
+    #[test]
+    fn a_profiles_projects_come_newest_start_first_and_those_without_a_start_time_last() {
+        let world = World::new();
+        let old = world.folder("work/old");
+        let new = world.folder("work/new");
+        let unknown_b = world.folder("work/unknown-b");
+        let unknown_a = world.folder("work/unknown-a");
+        world.write_global_config(
+            &json!({ "projects": {
+                (unknown_b.to_string_lossy()): {},
+                (old.to_string_lossy()): { "lastStartTime": 1_000 },
+                (unknown_a.to_string_lossy()): { "lastStartTime": "yesterday" },
+                (new.to_string_lossy()): { "lastStartTime": 2_000 },
+            } })
+            .to_string(),
+        );
+
+        let listed = profile_projects(&world.paths.default_profile());
+
+        assert_eq!(listed, [new, old, unknown_a, unknown_b]);
+    }
+
+    #[test]
+    fn a_profiles_projects_leave_out_folders_that_are_gone_and_relative_keys() {
+        let world = World::new();
+        let kept = world.folder("work/kept");
+        let gone = world.missing("work/gone");
+        world.write_global_config(
+            &json!({ "projects": {
+                (gone.to_string_lossy()): { "lastStartTime": 9_000 },
+                "work/relative": { "lastStartTime": 8_000 },
+                (kept.to_string_lossy()): { "lastStartTime": 1_000 },
+            } })
+            .to_string(),
+        );
+
+        assert_eq!(profile_projects(&world.paths.default_profile()), [kept]);
+    }
+
+    #[test]
+    fn a_profile_without_a_readable_claude_json_has_no_projects() {
+        let world = World::new();
+        let profile = world.paths.default_profile();
+        assert_eq!(profile_projects(&profile), Vec::<PathBuf>::new());
+
+        for text in ["{ not json", "[]", "{}", r#"{"projects":["a"]}"#] {
+            world.write_global_config(text);
+
+            assert_eq!(profile_projects(&profile), Vec::<PathBuf>::new(), "{text}");
+        }
+    }
+
+    #[test]
+    fn known_projects_list_the_recents_first_then_the_profiles_each_once() {
+        let world = World::new();
+        let recent_a = world.folder("work/recent-a");
+        let gone = world.missing("work/gone");
+        let shared = world.folder("work/shared");
+        let profile_only = world.folder("work/profile-only");
+
+        let known = known_projects(
+            &[recent_a.clone(), gone, shared.clone(), recent_a.clone()],
+            &[profile_only.clone(), shared.clone()],
+        );
+
+        assert_eq!(known, [recent_a, shared, profile_only]);
+    }
+
+    #[test]
+    fn recent_projects_continue_with_the_projects_the_profile_ran_claude_code_in() {
+        let world = World::new();
+        let recent_project = world.folder("work/recent");
+        let harbor = world.folder("work/harbor");
+        world.write_global_config(
+            &json!({ "projects": {
+                (recent_project.to_string_lossy()): { "lastStartTime": 5_000 },
+                (harbor.to_string_lossy()): { "lastStartTime": 1_000 },
+            } })
+            .to_string(),
+        );
+
+        let listed = recent_projects(
+            &world.paths,
+            &recent(&[&recent_project]),
+            &world.paths.default_profile(),
+        );
+
+        assert_eq!(
+            listed
+                .iter()
+                .map(|project| (project.name.as_str(), project.display_path.as_str()))
+                .collect::<Vec<_>>(),
+            [("recent", "~/work/recent"), ("harbor", "~/work/harbor")]
         );
     }
 

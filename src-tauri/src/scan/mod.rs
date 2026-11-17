@@ -1,5 +1,5 @@
 //! The scan: every item Claude Code would find for a profile and an optional project, by source: Managed,
-//! Synced, User, Project, Project (Only You), Memory, each enabled plugin and Connectors. Pure reading of files in
+//! Synced, User, Project, Project (Only You), Memory, each installed plugin (on or off) and Connectors. Pure reading of files in
 //! place; the Connectors come from the text of `claude mcp list`, added once it answered (`Scan::add_connectors`).
 //! A broken file becomes a `Problem`, never a failed scan. Which item wins and what it costs is the environment's
 //! business.
@@ -26,11 +26,13 @@ use serde::Serialize;
 use crate::claude_paths::{ClaudePaths, Profile, ProjectPaths};
 use crate::error::AppResult;
 
-pub use files::walk_limited;
+pub use config::{CONTEXT_HOOK_EVENTS, hook_adds_context};
+pub use files::{json_quietly, walk_limited};
 pub use imports::MAX_IMPORT_HOPS;
 pub use item::{Field, Import, ImportState, Item, ItemType, Problem, ProblemKind, Source};
 pub use reparse::reparse;
 pub use sources::memory::MEMORY_INDEX_LINES;
+pub use sources::plugin_info::{PluginInfo, PluginSwitch};
 pub use sources::plugins::{InstalledPlugin, installed as installed_plugins};
 pub use sources::project::SKIPPED_FOLDERS;
 pub use types::{TYPES, TypeInfo, type_info, type_named};
@@ -50,6 +52,8 @@ pub struct Scan {
     pub problems: Vec<Problem>,
     /// `claude mcp list` hasn't answered yet: the Connectors are still missing.
     pub connectors_pending: bool,
+    /// The installed plugins that apply, switched on or not, with their facts.
+    pub plugins: Vec<PluginInfo>,
 }
 
 impl Scan {
@@ -67,6 +71,7 @@ impl Scan {
     fn extend(&mut self, other: Scan) {
         self.items.extend(other.items);
         self.problems.extend(other.problems);
+        self.plugins.extend(other.plugins);
     }
 
     /// The items by id.
@@ -89,6 +94,7 @@ const FILE_SOURCES: &[(&str, SourceScanner)] = &[
     ("project (only you)", sources::local::scan),
     ("memory", sources::memory::scan),
     ("plugins", sources::plugins::scan),
+    ("built-in connectors", sources::connectors::built_in),
 ];
 
 /// Scans the files of `target`, each source on its own thread. The Connectors stay pending: `claude mcp list`
@@ -124,7 +130,7 @@ mod tests {
 
     use super::*;
     use crate::connectors::McpList;
-    use crate::test_support::demo::{DemoWorld, PLUGIN_ID, seed};
+    use crate::test_support::demo::{DEV_PLUGIN_ID, DemoWorld, PLUGIN_ID, seed};
     use crate::test_support::fakes::StandInMcpList;
     use crate::test_support::large::{self, IMPORT_FAN_OUT, Size};
     use crate::test_support::temp_config_dir;
@@ -226,10 +232,17 @@ mod tests {
     #[test]
     fn sources_list_their_items_in_source_order() {
         let plugin = format!("plugin:{PLUGIN_ID}");
+        let dev_plugin = format!("plugin:{DEV_PLUGIN_ID}");
         let cases = [
             (
                 Project::None,
-                vec!["managed", "user", plugin.as_str(), "connectors"],
+                vec![
+                    "managed",
+                    "user",
+                    plugin.as_str(),
+                    dev_plugin.as_str(),
+                    "connectors",
+                ],
             ),
             (
                 Project::Northwind,
@@ -240,6 +253,7 @@ mod tests {
                     "project-local",
                     "memory",
                     plugin.as_str(),
+                    dev_plugin.as_str(),
                     "connectors",
                 ],
             ),
@@ -251,6 +265,7 @@ mod tests {
                     "project",
                     "project-local",
                     plugin.as_str(),
+                    dev_plugin.as_str(),
                     "connectors",
                 ],
             ),
@@ -559,27 +574,144 @@ mod tests {
     }
 
     #[test]
-    fn the_only_connector_is_the_claude_ai_calendar_that_needs_authentication() {
+    fn the_turned_off_plugin_is_scanned_with_its_skill_and_its_session_start_hook() {
+        for project in ALL_TARGETS {
+            let demo = demo(project);
+            let source = Source::Plugin {
+                id: DEV_PLUGIN_ID.into(),
+            };
+
+            let items = items_of(&demo.result, &source);
+
+            assert_eq!(
+                kinds(&demo.result, &source),
+                [
+                    (ItemType::Skill, "lint-helpers:fix-lint"),
+                    (ItemType::Hook, "SessionStart"),
+                ],
+                "{project:?}"
+            );
+            assert!(items.iter().all(|item| item.read_only), "{project:?}");
+        }
+    }
+
+    #[test]
+    fn both_demo_plugins_are_listed_with_their_facts_and_only_the_dev_plugin_is_off() {
+        for project in ALL_TARGETS {
+            let demo = demo(project);
+            let user_settings = demo.world.default_profile().settings();
+
+            let plugins = &demo.result.plugins;
+
+            assert_eq!(
+                plugins
+                    .iter()
+                    .map(|plugin| (plugin.id.as_str(), plugin.name.as_str(), plugin.enabled))
+                    .collect::<Vec<_>>(),
+                [
+                    (PLUGIN_ID, "review-kit", true),
+                    (DEV_PLUGIN_ID, "lint-helpers", false),
+                ],
+                "{project:?}"
+            );
+            let review = &plugins[0];
+            assert_eq!(review.version.as_deref(), Some("1.2.0"), "{project:?}");
+            assert_eq!(
+                review.description.as_deref(),
+                Some("Checklists and an auditor for pull requests"),
+                "{project:?}"
+            );
+            assert_eq!(review.marketplace, "example-tools", "{project:?}");
+            assert_eq!(
+                review.marketplace_source.as_deref(),
+                Some("github.com/example/claude-tools"),
+                "{project:?}"
+            );
+            assert_eq!(review.scope.as_deref(), Some("user"), "{project:?}");
+            assert_eq!(review.root, demo.world.plugin_dir(), "{project:?}");
+            let dev = &plugins[1];
+            assert_eq!(dev.version.as_deref(), Some("0.4.1"), "{project:?}");
+            assert_eq!(dev.root, demo.world.dev_plugin_dir(), "{project:?}");
+            assert_eq!(
+                dev.switches,
+                [PluginSwitch {
+                    file: user_settings,
+                    label: "User settings".into(),
+                    on: false,
+                }],
+                "{project:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_connectors_are_chrome_then_the_claude_ai_connectors_with_their_health() {
         for project in ALL_TARGETS {
             let demo = demo(project);
 
             let connectors = items_of(&demo.result, &Source::Connectors);
 
-            assert_eq!(connectors.len(), 1, "{project:?}");
-            let calendar = connectors[0];
-            assert_eq!(calendar.item_type, ItemType::McpServer);
-            assert_eq!(calendar.slug, "claude.ai Example Calendar");
-            assert_eq!(calendar.path, None);
-            assert!(calendar.read_only);
             assert_eq!(
-                calendar.config,
-                Some(json!({
-                    "transport": "http",
-                    "url": "https://calendar.example.com/mcp",
-                    "health": "needsAuth",
-                    "status": "Needs authentication",
-                    "issue": null
-                })),
+                connectors
+                    .iter()
+                    .map(|item| item.slug.as_str())
+                    .collect::<Vec<_>>(),
+                [
+                    "claude-in-chrome",
+                    "claude.ai Example Calendar",
+                    "claude.ai Example Drive",
+                    "claude.ai Example Wiki",
+                    "claude.ai Example Mail",
+                ],
+                "{project:?}"
+            );
+            for connector in &connectors {
+                assert_eq!(connector.item_type, ItemType::McpServer);
+                assert_eq!(connector.path, None);
+                assert!(connector.read_only);
+            }
+            let configs: Vec<_> = connectors
+                .iter()
+                .map(|item| item.config.clone().unwrap())
+                .collect();
+            assert_eq!(
+                configs,
+                [
+                    json!({
+                        "transport": "builtIn",
+                        "health": "connected",
+                        "status": "Enabled",
+                        "issue": null
+                    }),
+                    json!({
+                        "transport": "http",
+                        "url": "https://calendar.example.com/mcp",
+                        "health": "needsAuth",
+                        "status": "Needs authentication",
+                        "issue": null
+                    }),
+                    json!({
+                        "transport": "connector",
+                        "url": "https://drive.example.com/mcp",
+                        "health": "connected",
+                        "status": "Connected",
+                        "issue": null
+                    }),
+                    json!({
+                        "transport": "connector",
+                        "url": "https://wiki.example.com/mcp",
+                        "health": "failed",
+                        "status": "Failed to connect",
+                        "issue": "The server answered 503"
+                    }),
+                    json!({
+                        "transport": "connector",
+                        "url": "https://mail.example.com/mcp",
+                        "health": "pending",
+                        "status": "Pending",
+                        "issue": null
+                    }),
+                ],
                 "{project:?}"
             );
         }
@@ -599,7 +731,8 @@ mod tests {
     }
 
     #[test]
-    fn northwind_project_items_are_its_claude_md_rule_skill_settings_and_mcp_server() {
+    fn northwind_project_items_are_its_claude_md_rule_skill_settings_session_start_hook_and_mcp_server()
+     {
         let demo = demo(Project::Northwind);
 
         assert_eq!(
@@ -609,9 +742,17 @@ mod tests {
                 (ItemType::Rule, "markdown-notes.md"),
                 (ItemType::Skill, "publish"),
                 (ItemType::Settings, "settings.json"),
+                (ItemType::Hook, "SessionStart"),
                 (ItemType::McpServer, "notes-index"),
             ]
         );
+        let hook = item(
+            &demo.result,
+            &Source::Project,
+            ItemType::Hook,
+            "SessionStart",
+        );
+        assert_eq!(hook.description, "cat docs/status.md");
         let rule = item(
             &demo.result,
             &Source::Project,
@@ -891,7 +1032,7 @@ mod tests {
     }
 
     #[test]
-    fn the_file_scan_leaves_the_connectors_out_and_marks_them_pending() {
+    fn the_file_scan_leaves_the_listed_connectors_out_and_marks_them_pending() {
         for project in ALL_TARGETS {
             let dir = temp_config_dir();
             let world = seed(dir.path()).unwrap();
@@ -900,8 +1041,11 @@ mod tests {
 
             assert!(result.connectors_pending, "{project:?}");
             assert_eq!(
-                items_of(&result, &Source::Connectors),
-                Vec::<&Item>::new(),
+                items_of(&result, &Source::Connectors)
+                    .iter()
+                    .map(|item| item.slug.as_str())
+                    .collect::<Vec<_>>(),
+                ["claude-in-chrome"],
                 "{project:?}"
             );
             assert!(!result.items.is_empty(), "{project:?}");

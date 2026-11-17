@@ -8,8 +8,14 @@ pub enum Place {
     WorkProfile,
     Managed,
     Plugin,
+    /// A plugin installed outside the profile, turned off in the user settings.
+    DevPlugin,
+    /// A profile folder added in Settings → Profiles.
+    SandboxProfile,
     Northwind,
     Acme,
+    /// A project only the Default profile's `.claude.json` knows.
+    Harbor,
 }
 
 /// `(place, path inside it, content)`. Shell scripts (`.sh`) are seeded executable.
@@ -128,6 +134,41 @@ pub const FILES: &[(Place, &str, &str)] = &[
         Place::Plugin,
         "agents/security-auditor.md",
         include_str!("files/plugin-agent-security-auditor.md"),
+    ),
+    (
+        Place::DevPlugin,
+        ".claude-plugin/plugin.json",
+        include_str!("files/devplugin-manifest.json"),
+    ),
+    (
+        Place::DevPlugin,
+        "skills/fix-lint/SKILL.md",
+        include_str!("files/devplugin-skill-fix-lint.md"),
+    ),
+    (
+        Place::DevPlugin,
+        "hooks/hooks.json",
+        include_str!("files/devplugin-hooks.json"),
+    ),
+    (
+        Place::DevPlugin,
+        "notes/lint-rules.md",
+        include_str!("files/devplugin-lint-rules.md"),
+    ),
+    (
+        Place::SandboxProfile,
+        "CLAUDE.md",
+        include_str!("files/sandbox-claude.md"),
+    ),
+    (
+        Place::SandboxProfile,
+        "settings.json",
+        include_str!("files/sandbox-settings.json"),
+    ),
+    (
+        Place::Harbor,
+        "CLAUDE.md",
+        include_str!("files/harbor-claude.md"),
     ),
     (
         Place::Northwind,

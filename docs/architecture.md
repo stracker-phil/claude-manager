@@ -91,12 +91,14 @@ One line per module, added with the code.
   synced items, item folders); the demo world in debug builds.
 - `scan/`: the item model and type table, frontmatter with the bundled schema, imports, one scanner per source
   in `scan/sources/` ([scan.md](scan.md)).
-- `environment/`: resolving a scan (`rules.rs`: settings precedence, MCP approval, output style, shadowing),
+- `environment/`: resolving a scan (`rules.rs`: settings precedence, MCP approval, output style, shadowing;
+  `switched_off.rs`: plugins that are off, connectors off for the project or not connected),
   `EnvItem`, profile discovery, the selection, the open environment with its cached scan (`session.rs`), the
   file watcher, the lifecycle of the open environment (`lifecycle.rs`) and the commands
   ([environment.md](environment.md)).
 - `list/`: the main window's sidebar groups and list sections for a `ListQuery` (mode, sidebar group, search,
-  every-session filter, sort by cost): grouping, the context tree (imports below CLAUDE.md files, rules and memory
+  every-session filter, sort by cost): grouping, a plugin group's facts (`scope.rs`), the row figures
+  (`figures.rs`), the context tree (imports below CLAUDE.md files, rules and memory
   notes), Files mode's locations and folder trees (`files.rs`), counts that follow the filters, the status bar's
   summary of the selection (`summary.rs`, `selection_summary`), the header (`header.rs`), the rows' second lines
   (`lines.rs`) and file roles (`roles.rs`); `list_view`, `get_ui_state`, `save_ui_state`, `pane_layout`,
@@ -125,8 +127,8 @@ One line per module, added with the code.
 - `history/`: what each applied plan replaced (`snapshot.rs`, `entry.rs`), kept and pruned in the data folder
   (`store.rs`), a file's history and Show Changes (`view.rs`), Revert as a plan (`revert.rs`), the Tauri commands
   ([history.md](history.md)).
-- `connectors/`: `McpList` and `ClaudeCli` (`claude mcp list`, with a timeout), `listing.rs` parses its
-  output; `terminal/`: `TerminalLauncher`, `SystemTerminal` and its `.command` script, the terminal apps, `claude:launch`
+- `connectors/`: `McpList` and `ClaudeCli` (`claude mcp list`, with a timeout, as in a fresh terminal),
+  `listing.rs` parses its output, `locate.rs` finds `claude` through a login shell once; `terminal/`: `TerminalLauncher`, `SystemTerminal` and its `.command` script, the terminal apps, `claude:launch`
   ([launch.md](launch.md)).
 - `state.rs`: `AppState` and `Sources` (real or faked outside sources, picked in `lib.rs` `sources`).
 - `error.rs`, `events.rs`, `lock.rs`.
@@ -170,7 +172,7 @@ One line per module, added with the code.
   operations Rust offers on a row), `rows.ts` (the row menu's entries).
 - `detail/`: the detail pane ([reading.md](reading.md)): `DetailPane.tsx` (the shown row's detail or the empty
   state), `DetailStrip.tsx` (Edit, Outline, Show Source, Show History, Reveal in Finder), `ItemDetailView.tsx`, `DetailHeader.tsx`,
-  `PropertyTable.tsx`, `ImportList.tsx`, `MarkdownView.tsx` + `Inlines.tsx` (the block tree), `folding.ts`,
+  `PropertyTable.tsx`, `ScopeView.tsx` (a plugin group's facts), `ImportList.tsx`, `MarkdownView.tsx` + `Inlines.tsx` (the block tree), `folding.ts`,
   `state.ts` (`useDetail`: folds, Show Source), `actions.ts` (reading actions, a row's menu), `useShownRow.ts`.
 - `commands/`: the page key registry (`registry.ts`), each window's page commands, key routing
   (`useShortcuts`, `useShortcutOverrides`).
@@ -180,8 +182,8 @@ One line per module, added with the code.
   and Go To (`travel.ts`), recording moves and opened items (`useNavigationSync.ts`), glossary keys (`glossary.ts`)
   ([navigation.md](navigation.md)).
 - `registry/settingsPages.ts`: Settings pages by id and the search over their rows.
-- `settings/`: the Settings window (`SettingsWindow.tsx`), row controls, the generic pages (Appearance,
-  Shortcuts, Status, Privacy & Data, About; `pages.ts` registers them).
+- `settings/`: the Settings window (`SettingsWindow.tsx`), row controls, the pages (Claude Code, Profiles,
+  Appearance, Shortcuts, Status, Privacy & Data, About; `pages.ts` registers them).
 - `windows/settings/`: the Settings window's entry (`index.html`, `SettingsApp.tsx`).
 - `queries/`: TanStack Query reads (`useEnvironment`, `useProfiles`, `useRecentProjects`, `useGoToItems`,
   `useGlossary`, `useListView`, `useSelectionSummary`, `useStatusHints`,

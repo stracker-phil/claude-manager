@@ -29,7 +29,7 @@ describe("registerCoreSettingsPages", () => {
     registerCoreSettingsPages();
 
     expect(settingsGroups().map(({ group, pages }) => [group, pages.map((p) => p.title)])).toEqual([
-      ["App", ["Claude Code", "Appearance", "Shortcuts"]],
+      ["App", ["Claude Code", "Profiles", "Appearance", "Shortcuts"]],
       ["System", ["Status", "Privacy & Data", "About"]],
     ]);
   });
@@ -62,6 +62,16 @@ describe("registerCoreSettingsPages", () => {
     registerCoreSettingsPages();
 
     expect(searchSettings(query).filter((m) => m.page.id === "claude-code").map((m) => m.row?.id)).toContain(row);
+  });
+
+  it.each([
+    ["Profiles", "profiles-list"],
+    ["Add Folder", "add-profile"],
+    ["CLAUDE_CONFIG_DIR", "profiles-list"],
+  ])("finds the Profiles page's row for %s", (query, row) => {
+    registerCoreSettingsPages();
+
+    expect(searchSettings(query).filter((m) => m.page.id === "profiles").map((m) => m.row?.id)).toContain(row);
   });
 
   it("finds the Appearance page's Mode row by a keyword", () => {

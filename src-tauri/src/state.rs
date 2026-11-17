@@ -1,12 +1,13 @@
 //! `AppState`: what Tauri manages for the commands.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use crate::claude_paths::ClaudePaths;
+use crate::claude_paths::{ClaudePaths, Profile};
 use crate::connectors::McpList;
 use crate::edits::Editing;
 use crate::edits::writer::{FileWriter, WritePolicy};
-use crate::environment::selection::Selection;
+use crate::environment::profiles::ProfileSources;
+use crate::environment::selection::{self, Selection};
 use crate::environment::session::EnvironmentState;
 use crate::history::History;
 use crate::launch::LaunchQueue;
@@ -39,6 +40,18 @@ pub struct AppState {
     pub environment: EnvironmentState,
     pub mcp: Box<dyn McpList>,
     pub terminal: Box<dyn TerminalLauncher>,
+    /// `CLAUDE_CONFIG_DIR` of the environment the app was started in; never in a made-up world.
+    pub launch_profile: Option<PathBuf>,
+}
+
+/// The launching environment's `CLAUDE_CONFIG_DIR` when it names an absolute folder; ignored while the app reads a
+/// made-up world (the debug build's demo), which must never reach a real profile.
+fn launch_profile(paths: &ClaudePaths) -> Option<PathBuf> {
+    if paths.world_root().is_some() {
+        return None;
+    }
+    let dir = PathBuf::from(std::env::var_os("CLAUDE_CONFIG_DIR")?);
+    (dir.is_absolute() && dir.is_dir()).then_some(dir)
 }
 
 impl AppState {
@@ -53,7 +66,9 @@ impl AppState {
         if let Err(e) = history.prune(chrono::Utc::now()) {
             log::warn!("Pruning the history failed: {e}");
         }
+        let launch_profile = launch_profile(&sources.claude);
         Self {
+            launch_profile,
             launches: LaunchQueue::default(),
             settings: SettingsStore::open(config_dir),
             recents,
@@ -68,5 +83,28 @@ impl AppState {
             mcp: sources.mcp,
             terminal: sources.terminal,
         }
+    }
+
+    /// Where profiles come from: the launching environment, Settings → Profiles and the recents.
+    pub fn profile_sources(&self) -> ProfileSources {
+        ProfileSources {
+            environment: self.launch_profile.clone(),
+            added: self.settings.extra_profile_dirs(),
+            recent: self.recents.get().profiles,
+        }
+    }
+
+    /// Every profile, the Default one first.
+    pub fn profiles(&self) -> Vec<Profile> {
+        self.profile_sources().discover(&self.claude)
+    }
+
+    /// The recent projects that still exist, then the ones the open profile ran Claude Code in.
+    pub fn known_projects(&self) -> Vec<PathBuf> {
+        let profile = self.environment.selection().profile(&self.claude);
+        selection::known_projects(
+            &self.recents.get().projects,
+            &selection::profile_projects(&profile),
+        )
     }
 }

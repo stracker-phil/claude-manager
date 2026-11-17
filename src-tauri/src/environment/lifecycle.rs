@@ -6,9 +6,9 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 use ts_rs::TS;
 
-use super::profiles;
 use super::selection::Selection;
 use super::watcher::{EnvWatch, WatchPlan};
+use crate::connectors;
 use crate::edits::writer::WritePolicy;
 use crate::error::AppResult;
 use crate::events::ENVIRONMENT_CHANGED_EVENT;
@@ -77,9 +77,9 @@ fn spawn_named(
 }
 
 /// Every known profile's plugins stay read-only, wherever a later plan writes.
-fn follow_profiles(app: &AppHandle) {
+pub fn follow_profiles(app: &AppHandle) {
     let state = app.state::<AppState>();
-    let profiles = profiles::discover(&state.claude, &state.recents.get().profiles);
+    let profiles = state.profiles();
     state
         .writer
         .set_policy(WritePolicy::for_paths(&state.claude, &profiles));
@@ -155,9 +155,11 @@ pub fn applied(app: &AppHandle) {
     announce(app, EnvironmentChange::Applied);
 }
 
-/// Scans again, `claude mcp list` included.
+/// Scans again, `claude mcp list` included; looks for `claude` again where the login shell is asked.
 pub fn reload(app: &AppHandle) {
-    app.state::<AppState>().environment.reload();
+    let state = app.state::<AppState>();
+    connectors::reload_lookup(state.claude.home());
+    state.environment.reload();
     list_connectors(app);
     announce(app, EnvironmentChange::Reload);
 }

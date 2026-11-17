@@ -4,6 +4,7 @@ pub mod connectors;
 pub mod local;
 pub mod managed;
 pub mod memory;
+pub mod plugin_info;
 pub mod plugins;
 pub mod project;
 pub mod synced;

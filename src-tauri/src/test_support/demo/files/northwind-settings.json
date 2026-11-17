@@ -1,4 +1,9 @@
 {
   "permissions": { "allow": ["Bash(bun run docs)"] },
-  "enabledMcpjsonServers": ["notes-index"]
+  "enabledMcpjsonServers": ["notes-index"],
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [{ "type": "command", "command": "cat docs/status.md" }] }
+    ]
+  }
 }

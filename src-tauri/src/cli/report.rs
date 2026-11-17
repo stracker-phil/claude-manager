@@ -431,11 +431,13 @@ mod tests {
                 count: 0,
                 count_label: "0".into(),
                 tooltip: None,
+                dimmed: false,
                 tokens: 0,
             },
             sidebar: Vec::new(),
             sections,
             empty,
+            scope: None,
         }
     }
 

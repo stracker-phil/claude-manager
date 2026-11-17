@@ -21,7 +21,7 @@ the subagents for tests, suites and reviews. Every new name-, path- or platform-
 | Dev store | — | `window.claudeManager` (`VITE_DEV_HOOKS=1`) | `src/main.tsx`, `src/windows/settings/main.tsx` |
 | Data | the owner's | the demo seed | `src-tauri/src/test_support/` |
 | Claude Code roots | `~/.claude`, `~/.claude.json`, `/Library/Application Support/ClaudeCode/` | `<config dir>/demo-world/` | `src-tauri/src/claude_paths/` |
-| `claude` binary | `~/.local/bin`, `~/.claude/local`, `/opt/homebrew/bin`, `/usr/local/bin` | the stand-in | `src-tauri/src/connectors/` |
+| `claude` binary | `~/.local/bin`, `~/.claude/local`, `/opt/homebrew/bin`, `/usr/local/bin`, else a zsh login shell's `command -v claude` | the stand-in | `src-tauri/src/connectors/` |
 | Recorded launches | — | `launches.jsonl` in the config dir | `src-tauri/src/test_support/fakes/` |
 | Author, license | Philipp Stracker <info@philippstracker.com>, MIT | | `Cargo.toml`, `LICENSE` |
 
@@ -40,6 +40,12 @@ None: the app has no network code; unit tests check `Cargo.toml` and the depende
   the `objc2` crates).
 - Claude Code's locations: `~/.claude` (or `CLAUDE_CONFIG_DIR`), managed settings under
   `/Library/Application Support/ClaudeCode/`, `~/.claude.json`; one module (`claude_paths`).
+- Finding `claude` outside its fixed places: one login-shell lookup, `/bin/zsh -l -c 'command -v claude'`, on its
+  own thread at start, kept until Reload (`connectors/locate.rs`; only where the real `ClaudeCli` runs).
+  `claude mcp list` runs without `ANTHROPIC_*`, `CLAUDE_*`, `ENABLE_CLAUDEAI_*` and `CLAUDECODE` (the terminal
+  launcher's list, `terminal/script.rs` `is_inherited`), with a `PATH` of `claude`'s own folder, `~/.local/bin`,
+  `/opt/homebrew/bin`, `/usr/local/bin` and the system folders, and `HOME`/`USER`/`LOGNAME` from the home folder
+  when missing.
 - The file watcher relies on FSEvents (`notify`, `environment/watcher.rs`); Open Project… uses the native folder
   panel (`tauri-plugin-dialog`).
 - Launch Claude Code: a temporary `.command` script opened in the chosen terminal app (Terminal, iTerm,

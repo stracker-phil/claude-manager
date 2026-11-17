@@ -1,5 +1,6 @@
 //! The file watcher (FSEvents through `notify`): watches the profile, project and managed folders of the open
-//! environment and reports a change once they have been quiet for a moment. `WatchPlan` decides which paths
+//! environment, and the plugins installed outside the profile, and reports a change once they have been quiet for
+//! a moment. `WatchPlan` decides which paths
 //! matter; Claude Code's own busy files (session transcripts, `.claude.json`) don't.
 
 use std::ffi::OsStr;
@@ -10,7 +11,7 @@ use std::time::Duration;
 
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
 
-use crate::scan::{SKIPPED_FOLDERS, Target};
+use crate::scan::{SKIPPED_FOLDERS, Scan, Target, installed_plugins};
 
 /// Editors and Claude Code write a file in several steps; one report covers them all.
 pub const DEBOUNCE: Duration = Duration::from_millis(300);
@@ -39,6 +40,8 @@ pub struct WatchPlan {
     memory: Option<PathBuf>,
     project: Option<PathBuf>,
     managed: PathBuf,
+    /// Plugins installed outside the profile (a local marketplace, a folder in development).
+    plugins: Vec<PathBuf>,
 }
 
 impl WatchPlan {
@@ -47,8 +50,15 @@ impl WatchPlan {
             .project
             .as_ref()
             .map(|project| project.root().to_path_buf());
+        let profile = target.profile.dir();
+        let plugins = installed_plugins(&mut Scan::default(), target)
+            .into_iter()
+            .map(|plugin| plugin.root)
+            .filter(|root| !root.starts_with(profile))
+            .collect();
         Self {
-            profile: target.profile.dir().to_path_buf(),
+            plugins,
+            profile: profile.to_path_buf(),
             memory: project
                 .as_deref()
                 .map(|root| target.profile.memory_dir(root)),
@@ -66,6 +76,7 @@ impl WatchPlan {
         ]
         .into_iter()
         .flatten()
+        .chain(&self.plugins)
         .filter(|dir| dir.is_dir())
         .cloned()
         .collect()
@@ -75,6 +86,9 @@ impl WatchPlan {
     pub fn is_relevant(&self, path: &Path) -> bool {
         if path.starts_with(&self.managed) {
             return true;
+        }
+        if let Some(root) = self.plugins.iter().find(|root| path.starts_with(root)) {
+            return path.strip_prefix(root).is_ok_and(plugin_path_matters);
         }
         if self
             .memory
@@ -110,7 +124,23 @@ fn project_path_matters(inside: &Path) -> bool {
     let Some(name) = inside.file_name().and_then(OsStr::to_str) else {
         return false;
     };
-    let folders_ok = inside
+    outside_skipped_folders(inside) && PROJECT_FILES.contains(&name)
+}
+
+/// Anything in a plugin outside its version control and dependency or build folders (its manifest is in the
+/// hidden `.claude-plugin/`).
+fn plugin_path_matters(inside: &Path) -> bool {
+    inside.components().all(|c| match c {
+        Component::Normal(name) => name
+            .to_str()
+            .is_some_and(|name| name != ".git" && !SKIPPED_FOLDERS.contains(&name)),
+        _ => true,
+    })
+}
+
+/// No folder of `inside` is hidden or a dependency or build folder.
+fn outside_skipped_folders(inside: &Path) -> bool {
+    inside
         .parent()
         .into_iter()
         .flat_map(Path::components)
@@ -119,8 +149,7 @@ fn project_path_matters(inside: &Path) -> bool {
                 .to_str()
                 .is_some_and(|f| !f.starts_with('.') && !SKIPPED_FOLDERS.contains(&f)),
             _ => true,
-        });
-    folders_ok && PROJECT_FILES.contains(&name)
+        })
 }
 
 /// Stops watching when dropped.
@@ -339,6 +368,93 @@ mod tests {
                 paths.managed().dir().to_path_buf(),
             ]
         );
+    }
+
+    struct PluginWorld {
+        _dir: tempfile::TempDir,
+        paths: ClaudePaths,
+        outside: PathBuf,
+        inside: PathBuf,
+    }
+
+    impl PluginWorld {
+        fn new() -> Self {
+            let dir = temp_config_dir();
+            let paths = ClaudePaths::in_world(dir.path());
+            let profile = paths.default_profile();
+            let outside = dir.path().join("plugins-dev/lint-helpers");
+            let inside = profile.dir().join("plugins/cache/review-kit");
+            for folder in [&outside, &inside] {
+                fs::create_dir_all(folder).unwrap();
+            }
+            fs::write(
+                profile.installed_plugins(),
+                serde_json::json!({ "plugins": {
+                    "lint-helpers@example-tools": [{ "installPath": outside }],
+                    "review-kit@example-tools": [{ "installPath": inside }],
+                } })
+                .to_string(),
+            )
+            .unwrap();
+            Self {
+                _dir: dir,
+                paths,
+                outside,
+                inside,
+            }
+        }
+
+        fn plan(&self) -> WatchPlan {
+            WatchPlan::new(&target(&self.paths, None))
+        }
+    }
+
+    #[test]
+    fn a_plugin_installed_outside_the_profile_is_watched_and_one_inside_it_is_not_added() {
+        let world = PluginWorld::new();
+
+        let roots = world.plan().roots();
+
+        assert_eq!(
+            roots,
+            [
+                world.paths.default_profile().dir().to_path_buf(),
+                world.outside
+            ]
+        );
+    }
+
+    #[test]
+    fn changes_in_a_plugin_outside_the_profile_are_relevant_except_in_git_and_dependency_folders() {
+        let world = PluginWorld::new();
+        let plan = world.plan();
+
+        for (relative, relevant) in [
+            ("skills/fix-lint/SKILL.md", true),
+            ("hooks/hooks.json", true),
+            (".claude-plugin/plugin.json", true),
+            ("notes/lint-rules.md", true),
+            (".git/index", false),
+            (".git/refs/heads/main", false),
+            ("node_modules/dep/index.js", false),
+            ("skills/fix-lint/node_modules/x.js", false),
+            ("target/debug/out", false),
+        ] {
+            assert_eq!(
+                plan.is_relevant(&world.outside.join(relative)),
+                relevant,
+                "{relative}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_plugin_inside_the_profile_follows_the_profiles_own_rules() {
+        let world = PluginWorld::new();
+        let plan = world.plan();
+
+        assert!(plan.is_relevant(&world.inside.join("skills/pr-checklist/SKILL.md")));
+        assert!(!plan.is_relevant(&world.paths.default_profile().dir().join("todos/a.json")));
     }
 
     #[test]

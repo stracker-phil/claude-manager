@@ -2,17 +2,19 @@
 //! the locations, below an All Items (All Locations) row that counts them all. A group keeps its place at 0 while
 //! the search or the filter hides its rows; a type without items shows only while it is selected.
 
+use super::figures::active_cost;
 use super::files::Location;
 use super::filter::Filter;
 use super::labels::{source_icon, source_note, type_icon, type_note};
-use super::rows::{RowContext, active_cost, path_cost};
+use super::rows::{RowContext, path_cost};
 use super::{Icon, SidebarGroup, SidebarSection};
 use crate::cost;
-use crate::environment::{EnvItem, Environment};
+use crate::environment::{EnvItem, Environment, ItemState};
 use crate::scan::{Source, TYPES};
 use crate::store::ui::SidebarMode;
 
 const PLUGINS: &str = "Plugins";
+const OFF: &str = "off";
 /// The All row's key; no source, type or location has it.
 pub const ALL_KEY: &str = "all";
 
@@ -99,17 +101,32 @@ pub fn item_groups(
         sources
             .iter()
             .map(|source| {
-                group(
+                let shown = group(
                     source.key(),
                     source_label(source, environment),
                     source_icon(source),
                     Some(source_note(source, environment)).filter(|note| !note.is_empty()),
                     &|item| item.source == *source,
-                )
+                );
+                if plugin_is_off(environment, source) {
+                    switched_off(shown)
+                } else {
+                    shown
+                }
             })
             .collect()
     };
     sections(groups_of(others), groups_of(plugins))
+}
+
+/// Every item of `source` belongs to a plugin that is turned off.
+fn plugin_is_off(environment: &Environment, source: &Source) -> bool {
+    let mut items = environment
+        .items
+        .iter()
+        .filter(|item| item.source == *source)
+        .peekable();
+    items.peek().is_some() && items.all(|item| item.state == ItemState::PluginDisabled)
 }
 
 /// The sources the sidebar lists: those with items, User always, both project sources while a project is open
@@ -181,14 +198,22 @@ pub fn location_groups(
                 } else {
                     location.label.clone()
                 };
-                counted(
+                let shown = counted(
                     location.key.clone(),
                     label,
                     location.icon,
                     Some(location.display_root.clone()),
                     tally,
                     sort_by_cost,
-                )
+                );
+                let off = location.is_plugin()
+                    && context
+                        .environment
+                        .items
+                        .iter()
+                        .find(|item| item.source.key() == location.key)
+                        .is_some_and(|item| item.state == ItemState::PluginDisabled);
+                if off { switched_off(shown) } else { shown }
             })
             .collect()
     };
@@ -220,8 +245,20 @@ fn counted(
             tally.count.to_string()
         },
         tooltip,
+        dimmed: false,
         tokens: tally.cost,
     }
+}
+
+/// A plugin group none of whose items loads because the plugin is off: dimmed, `off` in its count slot.
+fn switched_off(mut group: SidebarGroup) -> SidebarGroup {
+    group.dimmed = true;
+    group.count_label = OFF.into();
+    group.tooltip = Some(match group.tooltip {
+        Some(note) => format!("{note} · turned off"),
+        None => "Turned off".into(),
+    });
+    group
 }
 
 fn sections(others: Vec<SidebarGroup>, plugins: Vec<SidebarGroup>) -> Vec<SidebarSection> {

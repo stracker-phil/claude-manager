@@ -1,5 +1,6 @@
 //! A stand-in for `claude mcp list`: the demo world's connectors in the real command's format, the user's
-//! servers and a claude.ai connector on every profile, plus the project's servers in a demo project.
+//! servers and the claude.ai connectors (connected, needing sign-in, failed, pending) on every profile, plus the
+//! project's servers in a demo project.
 
 use std::path::Path;
 use std::thread;
@@ -12,8 +13,12 @@ use crate::test_support::demo::{DemoServer, Transport, USER_SERVERS, project_ser
 
 const HEADER: &str = "Checking MCP server health...\n\n";
 
-const CLAUDE_AI_CONNECTOR: &str =
-    "claude.ai Example Calendar: https://calendar.example.com/mcp (HTTP) - ! Needs authentication";
+const CLAUDE_AI_CONNECTORS: &[&str] = &[
+    "claude.ai Example Calendar: https://calendar.example.com/mcp (HTTP) - ! Needs authentication",
+    "claude.ai Example Drive: https://drive.example.com/mcp - ✓ Connected",
+    "claude.ai Example Wiki: https://wiki.example.com/mcp - ✗ Failed to connect — The server answered 503",
+    "claude.ai Example Mail: https://mail.example.com/mcp - ⏸ Pending",
+];
 
 #[derive(Default)]
 pub struct StandInMcpList;
@@ -26,7 +31,7 @@ impl McpList for StandInMcpList {
         let user = USER_SERVERS.iter().map(line);
         let project = project_servers.iter().map(line);
         let lines: Vec<String> = user
-            .chain([CLAUDE_AI_CONNECTOR.to_string()])
+            .chain(CLAUDE_AI_CONNECTORS.iter().map(|line| line.to_string()))
             .chain(project)
             .collect();
         Ok(format!("{HEADER}{}\n", lines.join("\n")))
@@ -71,10 +76,13 @@ mod tests {
             .unwrap()
     }
 
-    const USER_LINES: [&str; 3] = [
+    const USER_LINES: [&str; 6] = [
         "docs-search: npx -y @example/docs-search-mcp - ✓ Connected",
         "issue-tracker: https://mcp.example.com/issues (HTTP) - ✓ Connected",
         "claude.ai Example Calendar: https://calendar.example.com/mcp (HTTP) - ! Needs authentication",
+        "claude.ai Example Drive: https://drive.example.com/mcp - ✓ Connected",
+        "claude.ai Example Wiki: https://wiki.example.com/mcp - ✗ Failed to connect — The server answered 503",
+        "claude.ai Example Mail: https://mail.example.com/mcp - ⏸ Pending",
     ];
 
     fn with_user_lines(project_lines: &[&str]) -> String {

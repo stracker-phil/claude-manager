@@ -64,12 +64,20 @@ function projectMenu(projects: ProjectInfo[], open: string | null, shortcuts: Me
   ];
 }
 
+/** The page Manage Profiles… opens (`app:settings:<page>`). */
+const PROFILES_SETTINGS = "app:settings:profiles";
+
 function profileMenu(profiles: ProfileInfo[], open: string | undefined): MenuEntry[] {
-  return profiles.map((profile) => ({
+  const choices: MenuEntry[] = profiles.map((profile) => ({
     text: profile.name,
     checked: profile.path === open,
     run: () => void leaveEditing().then((left) => left && attempt(api.selectProfile(profile.path), "Could not open the profile")),
   }));
+  return [
+    ...choices,
+    "separator",
+    { text: "Manage Profiles…", run: () => void attempt(api.runCommand(PROFILES_SETTINGS), "Could not open Settings") },
+  ];
 }
 
 const NO_PROJECT_NOTE = "Only the profile's items load";

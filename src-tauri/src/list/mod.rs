@@ -3,6 +3,7 @@
 //! and the locations' files (`files::locations` reads them); the page only renders the result (ADR 0001).
 
 pub mod commands;
+mod figures;
 mod files;
 mod filter;
 mod header;
@@ -10,6 +11,7 @@ mod labels;
 mod lines;
 mod roles;
 mod rows;
+mod scope;
 mod sections;
 mod sidebar;
 mod states;
@@ -28,10 +30,12 @@ use crate::environment::selection::Selection;
 use crate::scan::{Scan, Source};
 use crate::store::ui::SidebarMode;
 
+pub use figures::adds_output;
 pub use files::{Location, locations};
-pub use labels::{source_icon, type_icon};
+pub use labels::{ADDS_OUTPUT, source_icon, type_icon};
 pub use roles::{NOT_LOADED, file_role};
 pub use rows::{NestedImport, file_id, folder_id, import_row_id, item_places, nested_imports};
+pub use scope::{ScopeFact, ScopeSummary};
 pub use states::{SHADOWED_BY, import_problem, state_reason};
 
 /// What the list shows.
@@ -62,6 +66,10 @@ pub struct ListView {
     pub sections: Vec<ListSection>,
     /// Set when no row shows: why, and which narrowing to clear.
     pub empty: Option<EmptyList>,
+    /// What the detail pane shows for the selected sidebar group while no row is shown: a plugin's facts.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub scope: Option<ScopeSummary>,
 }
 
 /// A run of sidebar groups, optionally under a caption (Plugins).
@@ -85,6 +93,10 @@ pub struct SidebarGroup {
     /// What the row shows: the count, or the every-session cost while sorted by cost.
     pub count_label: String,
     pub tooltip: Option<String>,
+    /// Nothing in it loads: a plugin that is turned off (its count slot says `off`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[ts(as = "Option<bool>", optional)]
+    pub dimmed: bool,
     /// The every-session cost of its matching rows, for the status bar's summary.
     #[serde(skip)]
     #[ts(skip)]
@@ -239,7 +251,8 @@ pub struct EmptyList {
     pub clear_every_session: bool,
 }
 
-/// The sidebar and the list for `query`; Files mode reads the locations' folders first.
+/// The sidebar and the list for `query`, with the selected group's summary; Files mode reads the locations' folders
+/// first.
 pub fn view_for(
     paths: &ClaudePaths,
     selection: &Selection,
@@ -252,7 +265,10 @@ pub fn view_for(
     } else {
         Vec::new()
     };
-    build(environment, scan, &found, query)
+    ListView {
+        scope: scope::scope_summary(scan, query.group.as_deref(), paths.home()),
+        ..build(environment, scan, &found, query)
+    }
 }
 
 /// The sidebar and the list for `query`; `locations` matter only in Files mode.
@@ -300,6 +316,7 @@ pub fn build(
             .filter(|section| !section.rows.is_empty())
             .collect(),
         empty,
+        scope: None,
     }
 }
 
@@ -430,6 +447,7 @@ mod tests {
             items: specs.into_iter().map(|spec| spec.0).collect(),
             problems: Vec::new(),
             connectors_pending: false,
+            plugins: Vec::new(),
         };
         (environment, scan)
     }
@@ -1467,6 +1485,273 @@ mod tests {
         assert_eq!(view.sidebar[0].title, None);
     }
 
+    fn lint_helpers() -> Source {
+        Source::Plugin {
+            id: "lint-helpers@example-tools".into(),
+        }
+    }
+
+    const REVIEW_AGENT_FILE: &str = "/w/home/.claude/plugins/review-kit/agents/a.md";
+    const LINT_AGENT_FILE: &str = "/w/home/plugins-dev/lint-helpers/agents/b.md";
+
+    fn one_plugin_off_environment() -> (Environment, Scan) {
+        environment(
+            false,
+            vec![
+                spec(
+                    at(
+                        item(plugin(), ItemType::Agent, "review-kit:a", "A"),
+                        REVIEW_AGENT_FILE,
+                    ),
+                    25,
+                    600,
+                    ItemState::PluginDisabled,
+                ),
+                spec(
+                    at(
+                        item(lint_helpers(), ItemType::Agent, "lint-helpers:b", "B"),
+                        LINT_AGENT_FILE,
+                    ),
+                    25,
+                    600,
+                    ItemState::Active,
+                ),
+            ],
+        )
+    }
+
+    fn plugin_groups(view: &ListView) -> Vec<(&str, bool, &str, Option<&str>)> {
+        view.sidebar
+            .iter()
+            .filter(|section| section.title.as_deref() == Some("Plugins"))
+            .flat_map(|section| &section.groups)
+            .map(|group| {
+                (
+                    group.key.as_str(),
+                    group.dimmed,
+                    group.count_label.as_str(),
+                    group.tooltip.as_deref(),
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_plugin_group_with_all_items_off_is_dimmed_with_off_in_the_sources_sidebar() {
+        let (environment, scan) = one_plugin_off_environment();
+
+        let view = build(&environment, &scan, &[], &query(SidebarMode::Sources));
+
+        assert_eq!(
+            plugin_groups(&view),
+            [
+                (
+                    "plugin:review-kit@example-tools",
+                    true,
+                    "off",
+                    Some("Plugin · read-only · turned off")
+                ),
+                (
+                    "plugin:lint-helpers@example-tools",
+                    false,
+                    "1",
+                    Some("Plugin · read-only")
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_plugin_group_with_all_items_off_is_dimmed_with_off_in_the_files_sidebar() {
+        let (environment, scan) = one_plugin_off_environment();
+        let places = [
+            place_in(
+                "plugin:review-kit@example-tools",
+                "review-kit",
+                Icon::Plugin,
+                "/w/home/.claude/plugins/review-kit",
+                &[REVIEW_AGENT_FILE],
+            ),
+            place_in(
+                "plugin:lint-helpers@example-tools",
+                "lint-helpers",
+                Icon::Plugin,
+                "/w/home/plugins-dev/lint-helpers",
+                &[LINT_AGENT_FILE],
+            ),
+        ];
+
+        let view = build(&environment, &scan, &places, &query(SidebarMode::Files));
+
+        assert_eq!(
+            plugin_groups(&view),
+            [
+                (
+                    "plugin:review-kit@example-tools",
+                    true,
+                    "off",
+                    Some("~/.claude/plugins/review-kit · turned off")
+                ),
+                (
+                    "plugin:lint-helpers@example-tools",
+                    false,
+                    "1",
+                    Some("~/plugins-dev/lint-helpers")
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_plugin_group_with_one_item_that_still_loads_is_not_dimmed() {
+        let (environment, scan) = environment(
+            false,
+            vec![
+                spec(
+                    item(plugin(), ItemType::Agent, "review-kit:a", "A"),
+                    25,
+                    600,
+                    ItemState::PluginDisabled,
+                ),
+                spec(
+                    item(plugin(), ItemType::Agent, "review-kit:b", "B"),
+                    25,
+                    600,
+                    ItemState::Active,
+                ),
+            ],
+        );
+
+        let view = build(&environment, &scan, &[], &query(SidebarMode::Sources));
+
+        assert_eq!(
+            plugin_groups(&view),
+            [(
+                "plugin:review-kit@example-tools",
+                false,
+                "2",
+                Some("Plugin · read-only")
+            )]
+        );
+    }
+
+    #[test]
+    fn rows_of_items_that_are_off_show_no_figure_and_no_when_used() {
+        for state in [
+            ItemState::Unavailable,
+            ItemState::Disabled,
+            ItemState::PluginDisabled,
+        ] {
+            let (environment, scan) = environment(
+                false,
+                vec![spec(
+                    item(
+                        Source::User,
+                        ItemType::Skill,
+                        "release-notes",
+                        "Release notes",
+                    ),
+                    30,
+                    900,
+                    state,
+                )],
+            );
+
+            let view = build(&environment, &scan, &[], &query(SidebarMode::Sources));
+
+            let shown = row(&view, USER_SKILL);
+            assert_eq!(shown.figure, "", "{state:?}");
+            assert_eq!(shown.when_used, None, "{state:?}");
+            assert!(shown.dimmed, "{state:?}");
+        }
+    }
+
+    fn hook_row(event: &str, description: &str, cost: u32, state: ItemState) -> ListRow {
+        let (environment, scan) = environment(
+            false,
+            vec![spec(
+                described(
+                    item(Source::User, ItemType::Hook, event, event),
+                    description,
+                ),
+                cost,
+                0,
+                state,
+            )],
+        );
+        let view = build(&environment, &scan, &[], &query(SidebarMode::Sources));
+
+        row(&view, &format!("user/hook/{event}")).clone()
+    }
+
+    #[test]
+    fn an_active_hook_on_a_context_event_shows_varies_and_says_it_adds_its_output() {
+        for event in [
+            "SessionStart",
+            "UserPromptSubmit",
+            "PostToolUse",
+            "SubagentStart",
+        ] {
+            let shown = hook_row(event, "say hello", 0, ItemState::Active);
+
+            assert_eq!(shown.figure, "varies", "{event}");
+            assert_eq!(
+                shown.tooltip.as_deref(),
+                Some("say hello\nAdds its output to the context"),
+                "{event}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_hook_on_another_event_and_an_inactive_context_hook_show_nothing_special() {
+        let stop = hook_row("Stop", "say done", 0, ItemState::Active);
+        let off = hook_row("PostToolUse", "say hello", 0, ItemState::PluginDisabled);
+
+        assert_eq!(stop.figure, "");
+        assert_eq!(stop.tooltip.as_deref(), Some("say done"));
+        assert_eq!(off.figure, "");
+        assert_eq!(off.tooltip.as_deref(), Some("say hello\nNot loaded"));
+    }
+
+    #[test]
+    fn a_hook_without_a_description_says_on_which_event_it_runs_and_whether_it_adds_context() {
+        let adds = hook_row("SessionStart", "", 0, ItemState::Active);
+        let quiet = hook_row("Stop", "", 0, ItemState::Active);
+
+        assert_eq!(
+            adds.description,
+            "Runs on SessionStart; adds its output to the context"
+        );
+        assert_eq!(quiet.description, "Runs on Stop; not loaded into context");
+    }
+
+    #[test]
+    fn the_hook_type_note_says_some_hooks_add_their_output_to_the_context() {
+        let (environment, scan) = environment(
+            false,
+            vec![spec(
+                item(Source::User, ItemType::Hook, "Stop", "Stop"),
+                0,
+                0,
+                ItemState::Active,
+            )],
+        );
+
+        let view = build(&environment, &scan, &[], &query(SidebarMode::Types));
+
+        let hooks = view
+            .sidebar
+            .iter()
+            .flat_map(|section| &section.groups)
+            .find(|group| group.key == "hook")
+            .unwrap();
+        assert_eq!(
+            hooks.tooltip.as_deref(),
+            Some("Run on events; some add their output to the context")
+        );
+    }
+
     #[test]
     fn the_sidebar_always_lists_user_and_adds_both_project_sources_while_a_project_is_open() {
         let rule = || {
@@ -1836,6 +2121,7 @@ mod tests {
                 count: 8,
                 count_label: "8".into(),
                 tooltip: None,
+                dimmed: false,
                 tokens: 375,
             }
         );

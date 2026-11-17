@@ -17,7 +17,7 @@ a 0700 dir) and goes through `JsonStore` over `JsonFile`:
 
 | File | Module | Holds | Repair |
 |---|---|---|---|
-| `settings.json` | `store/settings/` (`SettingsStore`) | appearance, Claude Code's core share (`coreTokens`), the terminal app (`terminal`) | unknown appearance → System; a core share of the wrong shape → 16 000, above `MAX_CORE_TOKENS` → the maximum; unknown terminal → Terminal |
+| `settings.json` | `store/settings/` (`SettingsStore`) | appearance, Claude Code's core share (`coreTokens`), the terminal app (`terminal`), the profile folders added in Settings → Profiles (`extraProfileDirs`, not part of the `Settings` IPC type; `extra_profile_dirs`, `add_profile_dir`, `remove_profile_dir`) | unknown appearance → System; a core share of the wrong shape → 16 000, above `MAX_CORE_TOKENS` → the maximum; unknown terminal → Terminal; profile folders: entries that are no string, not absolute or repeated dropped |
 | `keybindings.json` | `store/settings/keybindings.rs` | shortcut overrides (`null` = no key) | entries that are no string or null, blank commands and blank keys dropped; trimmed |
 | `recents.json` | `store/recents.rs` (`RecentsStore`) | recent projects and profiles, most recent first | no absolute path, repeats and entries beyond `MAX_RECENTS` dropped |
 | `recent-items.json` | `store/recent_items.rs` (`RecentItemsStore`) | per environment (profile + project) the item ids opened last, most recent first, for Go To | environments without an absolute profile or without items, repeats, blank ids and entries beyond `MAX_ITEMS` / `MAX_ENVIRONMENTS` dropped |
@@ -39,7 +39,7 @@ the content before, written into a temp folder and renamed into place, at most 2
   `<config dir>/demo-world/`, or the real places read-only with `CLAUDE_MANAGER_REAL_CLAUDE=1`),
   `read_only_roots(profiles)`.
 - `Profile`: a config folder (`~/.claude` is the default): `CLAUDE.md`, `settings.json`, `rules/`, `skills/`,
-  `agents/`, `commands/`, `output-styles/`, `plugins/` (`installed_plugins.json`), `projects/<encoded>/memory`,
+  `agents/`, `commands/`, `output-styles/`, `plugins/` (`installed_plugins.json`, `known_marketplaces.json`), `projects/<encoded>/memory`,
   synced skills and plugins (`skills/synced/`, `plugins/synced/`), `remote-settings.json`,
   `policy-limits.json`, and `.claude.json` (in the home for the default profile, inside the folder otherwise);
   `config_dir_env()`.
@@ -80,8 +80,10 @@ profile's plugins and synced skills are read-only.
 ## Outside programs
 
 - `connectors::McpList`: the text of `claude mcp list` for a profile and project. `ClaudeCli` finds the
-  installed `claude` and runs it with the profile's `CLAUDE_CONFIG_DIR`, stopping it after 90 seconds; the stand-in
-  (`test_support::fakes::StandInMcpList`) prints the demo world's connectors in the same format.
+  installed `claude` (fixed places, else a login shell's answer, `connectors/locate.rs`) and runs it as in a fresh
+  terminal with the profile's `CLAUDE_CONFIG_DIR`, stopping it after 90 seconds ([adapting.md](adapting.md)); the
+  stand-in (`test_support::fakes::StandInMcpList`) prints the demo world's connectors in the same format, the
+  claude.ai ones connected, needing sign-in, failed and pending.
 - `terminal::TerminalLauncher`: starts a session for a `LaunchRequest` and says when none can start.
   `SystemTerminal` opens a self-deleting `.command` script in the chosen terminal app
   ([launch.md](launch.md)); `test_support::fakes::RecordingLauncher` records requests, in the debug build to
@@ -97,15 +99,22 @@ absolute paths (`.claude.json`, `installed_plugins.json`). `DemoWorld` tells whe
 
 - Default profile: CLAUDE.md with an `@import`, settings.json (model, permissions, env, hooks, enabled
   plugins), two rules (one with `paths`), three skills (one with extra files, one with unparsable
-  frontmatter), two agents, a legacy command, an output style, user MCP servers in `.claude.json`, memory
-  notes for Northwind Notes (one 90 days old), the review-kit plugin (a skill and an agent).
+  frontmatter), two agents, a legacy command, an output style, user MCP servers in `.claude.json` (which also
+  switches on the built-in Chrome server, records when each project last started, switches the claude.ai Example
+  Drive connector off for acme-api and names Harbor Site and a project whose folder is gone), memory notes for
+  Northwind Notes (one 90 days old), the review-kit plugin (a skill and an agent), the lint-helpers plugin
+  installed outside the profile in `plugins-dev/` and turned off in the user settings (a skill, a SessionStart
+  hook), and `known_marketplaces.json`.
+- Sandbox profile (`home/claude-profiles/sandbox`): CLAUDE.md and settings.json; the seed adds it to
+  `extraProfileDirs`, so Settings → Profiles shows an added folder.
 - Work profile (`home/.claude-work`): CLAUDE.md, settings.json, a skill, an agent, its own `.claude.json`.
 - Managed: `managed-settings.json`, CLAUDE.md.
 - Projects `projects/northwind-notes` (CLAUDE.md with one working and one broken import, CLAUDE.local.md,
-  settings, local settings, a rule with `paths`, a skill, `.mcp.json`) and `projects/acme-api` (CLAUDE.md,
-  CLAUDE.local.md, local settings with a hook, a rule, an agent, `.mcp.json`).
+  settings with a SessionStart hook, local settings, a rule with `paths`, a skill, `.mcp.json`),
+  `projects/acme-api` (CLAUDE.md, CLAUDE.local.md, local settings with a hook, a rule, an agent, `.mcp.json`) and
+  `projects/harbor-site` (CLAUDE.md; only the Default profile's `.claude.json` knows it, not the recents).
 
 The MCP servers in the seeded `.claude.json` and `.mcp.json` files and in the stand-in come from one table,
 `test_support::demo::servers`. `seed_first_run` (called from `run` unless `CLAUDE_MANAGER_REAL_CLAUDE=1`)
-writes the world and the recents when its folder is missing; `seed` replaces it
-(`claude-manager dev seed --yes`, which also resets the recents).
+writes the world, the recents and the added Sandbox profile when its folder is missing; `seed` replaces it
+(`claude-manager dev seed --yes`, which also resets the recents and adds the Sandbox profile again).

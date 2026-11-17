@@ -7,7 +7,7 @@ use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
 use super::lifecycle;
-use super::profiles::{self, ProfileInfo};
+use super::profiles::{self, ProfileEntry, ProfileInfo};
 use super::selection::{self, ProjectInfo, Selection};
 use super::{Environment, ResolveContext, resolve};
 use crate::bus::{Command, CommandBus};
@@ -15,6 +15,7 @@ use crate::claude_paths::ClaudePaths;
 use crate::error::{AppError, AppResult};
 use crate::scan::Scan;
 use crate::state::AppState;
+use crate::store::settings::commands as settings_commands;
 use crate::window;
 
 fn existing_folder(path: &Path) -> AppResult<PathBuf> {
@@ -101,16 +102,72 @@ pub fn select_environment(
 /// Every profile, the Default one first.
 #[tauri::command]
 pub fn list_profiles(state: State<'_, AppState>) -> Vec<ProfileInfo> {
-    profiles::discover(&state.claude, &state.recents.get().profiles)
+    state
+        .profiles()
         .iter()
         .map(|profile| ProfileInfo::new(&state.claude, profile))
         .collect()
 }
 
-/// The recent projects that still exist, most recent first.
+/// Every profile as Settings → Profiles lists it, the Default one first.
+#[tauri::command]
+pub fn profile_entries(state: State<'_, AppState>) -> Vec<ProfileEntry> {
+    state.profile_sources().entries(&state.claude)
+}
+
+/// The folder panel for Settings → Profiles → Add Folder…; the chosen folder is listed as a profile from then on.
+/// Debug builds start in the demo world's home.
+#[tauri::command]
+pub async fn choose_profile_dir(app: AppHandle) -> AppResult<()> {
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    let mut dialog = app.dialog().file().set_title("Add Profile Folder");
+    dialog = dialog.set_directory(app.state::<AppState>().claude.home());
+    dialog.pick_folder(move |path| {
+        let _ = tx.send(path);
+    });
+    let chosen = rx
+        .await
+        .map_err(|_| AppError::Io("The folder panel closed without an answer".into()))?;
+    let Some(path) = chosen else {
+        return Ok(());
+    };
+    let path = path
+        .into_path()
+        .map_err(|e| AppError::Io(format!("The chosen folder is not a file path: {e}")))?;
+    add_profile_dir(&app, &path)
+}
+
+fn add_profile_dir(app: &AppHandle, dir: &Path) -> AppResult<()> {
+    let state = app.state::<AppState>();
+    let dir = profiles::checked_new_profile(&state.claude, &state.profiles(), dir)?;
+    let changed = state.settings.add_profile_dir(&dir)?;
+    profiles_changed(app, changed);
+    Ok(())
+}
+
+/// Takes the added or recently opened profile at `path` off the list; an open profile stays open.
+#[tauri::command]
+pub fn remove_profile_dir(app: AppHandle, path: PathBuf) -> AppResult<()> {
+    let state = app.state::<AppState>();
+    let removed = state.settings.remove_profile_dir(&path)?;
+    let forgotten = state.recents.forget_profile(&path)?;
+    profiles_changed(&app, removed || forgotten);
+    Ok(())
+}
+
+/// The writer's read-only places follow the profiles, and every window hears `settings_changed`.
+fn profiles_changed(app: &AppHandle, changed: bool) {
+    if changed {
+        lifecycle::follow_profiles(app);
+    }
+    settings_commands::announce(app, changed);
+}
+
+/// The recent projects that still exist, most recent first, then the ones the open profile ran Claude Code in.
 #[tauri::command]
 pub fn recent_projects(state: State<'_, AppState>) -> Vec<ProjectInfo> {
-    selection::recent_projects(&state.claude, &state.recents.get())
+    let profile = state.environment.selection().profile(&state.claude);
+    selection::recent_projects(&state.claude, &state.recents.get(), &profile)
 }
 
 /// Scans again, `claude mcp list` included.

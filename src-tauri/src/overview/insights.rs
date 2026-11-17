@@ -11,7 +11,7 @@ use super::Link;
 use crate::cost::{self, WARNING_TOKENS};
 use crate::environment::profiles::tildify;
 use crate::environment::{EnvItem, Environment};
-use crate::list::{Places, file_id};
+use crate::list::{Places, adds_output, file_id};
 use crate::scan::{ItemType, Problem, Scan, TypeInfo, type_info};
 
 /// A file that loads into every session from this size on is worth a look.
@@ -54,6 +54,8 @@ pub enum InsightKind {
     Duplicate,
     HeavyImport,
     StaleMemory,
+    /// Active hooks on context events: what they print is added to the context.
+    ContextHooks,
 }
 
 #[derive(Serialize, TS, Debug, Clone, PartialEq)]
@@ -90,6 +92,7 @@ pub fn insights(environment: &Environment, context: &InsightContext) -> Vec<Insi
         &context.scan.by_id(),
     ));
     found.extend(stale_memory(environment, context.now));
+    found.extend(context_hooks(environment));
     found.sort_by_key(|insight| insight.tone);
     found
 }
@@ -333,6 +336,34 @@ fn stale_memory(environment: &Environment, now: i64) -> Option<Insight> {
     })
 }
 
+/// The active hooks whose output Claude Code adds to the context; their cost isn't in the totals.
+fn context_hooks(environment: &Environment) -> Option<Insight> {
+    let hooks: Vec<&EnvItem> = environment
+        .items
+        .iter()
+        .filter(|item| adds_output(item))
+        .collect();
+    if hooks.is_empty() {
+        return None;
+    }
+    Some(Insight {
+        key: "context-hooks".into(),
+        kind: InsightKind::ContextHooks,
+        tone: InsightTone::Info,
+        text: format!(
+            "{} {} output to every session. What {} isn’t in the estimate.",
+            count(hooks.len(), "hook", "hooks"),
+            agree(hooks.len(), "adds its", "add their"),
+            agree(hooks.len(), "it prints", "they print"),
+        ),
+        links: hooks
+            .iter()
+            .take(MAX_LINKS)
+            .map(|item| Link::for_item(item))
+            .collect(),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;
@@ -424,6 +455,7 @@ mod tests {
             items: specs.into_iter().map(|spec| spec.0).collect(),
             problems: Vec::new(),
             connectors_pending: false,
+            plugins: Vec::new(),
         };
         (environment, scan)
     }
@@ -1123,6 +1155,108 @@ mod tests {
                 (InsightKind::StaleMemory, InsightTone::Info),
                 (InsightKind::Descriptions, InsightTone::Fine),
             ]
+        );
+    }
+
+    fn hook(source: Source, event: &str) -> Item {
+        item(source, ItemType::Hook, event, event)
+    }
+
+    #[test]
+    fn one_active_context_hook_is_named_in_the_singular_with_a_link_to_its_row() {
+        let world = world(vec![active(hook(Source::User, "SessionStart"), 0)]);
+
+        let found = of_kind(&world, InsightKind::ContextHooks);
+
+        assert_eq!(
+            found,
+            vec![Insight {
+                key: "context-hooks".into(),
+                kind: InsightKind::ContextHooks,
+                tone: InsightTone::Info,
+                text:
+                    "1 hook adds its output to every session. What it prints isn’t in the estimate."
+                        .into(),
+                links: vec![Link::for_item(&world.0.items[0])],
+            }]
+        );
+    }
+
+    #[test]
+    fn several_context_hooks_are_counted_in_the_plural_and_link_to_up_to_five_rows() {
+        let events = [
+            "SessionStart",
+            "UserPromptSubmit",
+            "PostToolUse",
+            "SubagentStart",
+        ];
+        let mut specs: Vec<Spec> = events
+            .iter()
+            .map(|event| active(hook(Source::User, event), 0))
+            .collect();
+        specs.push(active(hook(Source::Project, "PostToolUse"), 0));
+        specs.push(active(hook(Source::ProjectLocal, "SessionStart"), 0));
+        let world = world(specs);
+
+        let found = of_kind(&world, InsightKind::ContextHooks);
+
+        assert_eq!(found.len(), 1);
+        assert_eq!(
+            found[0].text,
+            "6 hooks add their output to every session. What they print isn’t in the estimate."
+        );
+        assert_eq!(
+            targets(&found[0]),
+            [
+                "user/hook/SessionStart",
+                "user/hook/UserPromptSubmit",
+                "user/hook/PostToolUse",
+                "user/hook/SubagentStart",
+                "project/hook/PostToolUse",
+            ]
+        );
+    }
+
+    #[test]
+    fn only_active_hooks_on_context_events_count() {
+        let world = world(vec![
+            active(hook(Source::User, "Stop"), 0),
+            active(hook(Source::User, "PreToolUse"), 0),
+            not_loading(
+                hook(Source::Project, "PostToolUse"),
+                0,
+                ItemState::PluginDisabled,
+            ),
+            not_loading(
+                hook(Source::ProjectLocal, "SessionStart"),
+                0,
+                ItemState::Shadowed,
+            ),
+            active(hook(Source::Memory, "UserPromptSubmit"), 0),
+        ]);
+
+        let found = of_kind(&world, InsightKind::ContextHooks);
+
+        assert_eq!(found.len(), 1);
+        assert!(found[0].text.starts_with("1 hook adds its output"));
+        assert_eq!(targets(&found[0]), ["memory/hook/UserPromptSubmit"]);
+    }
+
+    #[test]
+    fn without_a_context_hook_there_is_no_context_hooks_insight() {
+        let world = world(vec![
+            active(hook(Source::User, "Stop"), 0),
+            not_loading(
+                hook(Source::User, "PostToolUse"),
+                0,
+                ItemState::PluginDisabled,
+            ),
+        ]);
+
+        assert_eq!(of_kind(&world, InsightKind::ContextHooks), Vec::new());
+        assert_eq!(
+            serde_json::to_value(InsightKind::ContextHooks).unwrap(),
+            "contextHooks"
         );
     }
 

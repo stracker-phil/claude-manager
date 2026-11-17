@@ -1,10 +1,11 @@
-import { Activity, Info, Keyboard, ShieldCheck, SquareTerminal, SunMoon } from "lucide-react";
+import { Activity, Info, Keyboard, ShieldCheck, SquareTerminal, SunMoon, UsersRound } from "lucide-react";
 import { api, toAppError, type MenuShortcut } from "../api";
 import { registerSettingsPage } from "../registry/settingsPages";
 import { ABOUT_ROWS, AboutPage } from "./AboutPage";
 import { APPEARANCE_ROWS, AppearancePage } from "./AppearancePage";
 import { CLAUDE_CODE_ROWS, ClaudeCodePage } from "./ClaudeCodePage";
 import { PRIVACY_ROWS, PrivacyPage } from "./privacy/PrivacyPage";
+import { PROFILES_ROWS, ProfilesPage } from "./ProfilesPage";
 import { rowAnchor, shortcutRows } from "./shortcuts/rows";
 import { ShortcutsPage } from "./shortcuts/ShortcutsPage";
 import { STATUS_ROWS, StatusPage } from "./StatusPage";
@@ -36,6 +37,17 @@ export function registerCoreSettingsPages() {
     keywords: ["terminal", "launch", "core"],
     rows: CLAUDE_CODE_ROWS,
     component: ClaudeCodePage,
+  });
+  registerSettingsPage({
+    id: "profiles",
+    title: "Profiles",
+    group: "App",
+    intro: "The Claude Code config folders the profile pop-up offers.",
+    icon: UsersRound,
+    order: 3,
+    keywords: ["profile", "CLAUDE_CONFIG_DIR", "config folder", "accounts"],
+    rows: PROFILES_ROWS,
+    component: ProfilesPage,
   });
   registerSettingsPage({
     id: "appearance",

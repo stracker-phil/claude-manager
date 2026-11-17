@@ -1,6 +1,7 @@
-//! An environment: a profile, optionally a project, with the enabled plugins and the managed settings, resolved
+//! An environment: a profile, optionally a project, with the installed plugins and the managed settings, resolved
 //! as Claude Code would. `resolve` is the pure core: it takes a scan and decides which items load (shadowing,
-//! MCP approval, the active output style), what each costs and what the environment costs. `session` holds the
+//! MCP approval, the active output style, plugins and connectors that are off), what each costs and what the
+//! environment costs. `session` holds the
 //! open environment, `listings` the answers of `claude mcp list`, `profiles` and `selection` find and remember profiles and projects, `watcher` notices
 //! changed files.
 
@@ -13,6 +14,7 @@ mod recent;
 mod rules;
 pub mod selection;
 pub mod session;
+mod switched_off;
 pub mod watcher;
 
 use std::path::PathBuf;
@@ -55,7 +57,7 @@ pub struct ResolveContext {
     pub project: Option<ProjectInfo>,
     /// Claude Code's own share of every session (Settings).
     pub core_tokens: u32,
-    /// What the profile's `.claude.json` keeps for the project (MCP approvals).
+    /// What the profile's `.claude.json` keeps for the project (MCP approvals, servers switched off in `/mcp`).
     pub project_state: Option<Map<String, Value>>,
 }
 
@@ -84,12 +86,16 @@ pub fn resolve(scan: &Scan, context: &ResolveContext) -> Environment {
         .iter()
         .zip(states)
         .map(|(item, (state, shadowed_by))| {
-            EnvItem::new(
-                item,
-                cost::item_cost(item, &cost_context),
-                state,
-                shadowed_by,
-            )
+            let off =
+                switched_off::switched_off(item, &scan.plugins, context.project_state.as_ref());
+            let cost = cost::item_cost(item, &cost_context);
+            match off {
+                Some((state, reason)) => EnvItem {
+                    state_reason: Some(reason),
+                    ..EnvItem::new(item, cost, state, None)
+                },
+                None => EnvItem::new(item, cost, state, shadowed_by),
+            }
         })
         .collect();
     let totals = cost::totals(
@@ -144,6 +150,7 @@ mod tests {
             items,
             problems: Vec::new(),
             connectors_pending: false,
+            plugins: Vec::new(),
         }
     }
 
@@ -276,6 +283,109 @@ mod tests {
             approved.totals.every_session,
             CORE + approved.items[0].cost.every_session
         );
+    }
+
+    fn connector_with_health(name: &str, health: &str) -> Item {
+        Item {
+            config: Some(json!({ "health": health })),
+            ..mcp_server(Source::Connectors, name)
+        }
+    }
+
+    #[test]
+    fn items_of_a_plugin_that_is_off_are_listed_with_the_reason_and_do_not_count() {
+        let plugin_id = "review-kit@example-tools";
+        let source = Source::Plugin {
+            id: plugin_id.into(),
+        };
+        let mut scan = scan_of(vec![with_body(
+            item(source, ItemType::Skill, "review-kit:checklist"),
+            "Walk through the checklist before every review.",
+        )]);
+        scan.plugins.push(crate::scan::PluginInfo {
+            id: plugin_id.into(),
+            name: "review-kit".into(),
+            root: "/w/home/.claude/plugins/review-kit".into(),
+            enabled: false,
+            version: None,
+            description: None,
+            marketplace: "example-tools".into(),
+            marketplace_source: None,
+            scope: None,
+            switches: vec![crate::scan::PluginSwitch {
+                file: "/w/home/.claude/settings.json".into(),
+                label: "User settings".into(),
+                on: false,
+            }],
+        });
+
+        let environment = resolve(&scan, &context(None, None));
+
+        let listed = &environment.items[0];
+        assert_eq!(listed.state, ItemState::PluginDisabled);
+        assert_eq!(
+            listed.state_reason.as_deref(),
+            Some("Plugin turned off in User settings")
+        );
+        assert!(listed.cost.when_used > 0);
+        assert_eq!(environment.totals.every_session, CORE);
+        assert_eq!(environment.totals.when_used, 0);
+    }
+
+    #[test]
+    fn a_connector_switched_off_for_the_project_is_disabled_and_does_not_count() {
+        let scan = scan_of(vec![connector_with_health("Calendar", "connected")]);
+        let state = approvals(json!({ "disabledMcpServers": ["Calendar"] }));
+
+        let in_project = resolve(&scan, &context(Some(PROJECT), state.clone()));
+        let without_project = resolve(&scan, &context(None, None));
+
+        assert_eq!(in_project.items[0].state, ItemState::Disabled);
+        assert_eq!(
+            in_project.items[0].state_reason.as_deref(),
+            Some("Turned off for this project in /mcp")
+        );
+        assert_eq!(in_project.totals.every_session, CORE);
+        assert_eq!(without_project.items[0].state, ItemState::Active);
+        assert_eq!(without_project.items[0].state_reason, None);
+    }
+
+    #[test]
+    fn a_connector_that_is_not_connected_is_unavailable_and_only_a_connected_one_counts() {
+        let scan = scan_of(vec![
+            connector_with_health("Calendar", "needsAuth"),
+            connector_with_health("Drive", "connected"),
+        ]);
+
+        let environment = resolve(&scan, &context(None, None));
+
+        assert_eq!(environment.items[0].state, ItemState::Unavailable);
+        assert_eq!(
+            environment.items[0].state_reason.as_deref(),
+            Some("Not loaded until you sign in with /mcp in Claude Code")
+        );
+        assert_eq!(environment.items[1].state, ItemState::Active);
+        assert_eq!(
+            environment.totals.every_session,
+            CORE + environment.items[1].cost.every_session
+        );
+    }
+
+    #[test]
+    fn an_item_serializes_its_reason_only_when_it_has_one() {
+        let scan = scan_of(vec![
+            connector_with_health("Calendar", "failed"),
+            connector_with_health("Drive", "connected"),
+        ]);
+
+        let json = serde_json::to_value(resolve(&scan, &context(None, None))).unwrap();
+
+        assert_eq!(json["items"][0]["state"], "unavailable");
+        assert_eq!(
+            json["items"][0]["stateReason"],
+            "Not loaded: Claude Code couldn't connect"
+        );
+        assert!(json["items"][1].get("stateReason").is_none());
     }
 
     #[test]

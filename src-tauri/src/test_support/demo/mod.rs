@@ -15,15 +15,18 @@ use std::time::{Duration, SystemTime};
 
 use crate::claude_paths::{ClaudePaths, Profile, demo_world_dir};
 use crate::store::recents::{Recents, RecentsStore};
+use crate::store::settings::SettingsStore;
 
 use self::files::{FILES, MEMORY_NOTES, Place};
 
-pub use generated::PLUGIN_ID;
+pub use generated::{DEV_PLUGIN_ID, PLUGIN_ID, SWITCHED_OFF_CONNECTOR};
 pub use servers::{DemoServer, Transport, USER_SERVERS, project_servers};
 
 /// The demo projects' folder names.
 pub const NORTHWIND_DIR: &str = "northwind-notes";
 pub const ACME_DIR: &str = "acme-api";
+/// A project only the Default profile's `.claude.json` knows, not the recents.
+pub const HARBOR_DIR: &str = "harbor-site";
 
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 
@@ -67,10 +70,26 @@ impl DemoWorld {
         self.root.join("projects").join(ACME_DIR)
     }
 
+    /// A project only the Default profile's `.claude.json` names.
+    pub fn harbor(&self) -> PathBuf {
+        self.root.join("projects").join(HARBOR_DIR)
+    }
+
+    /// A profile folder that is no sibling of `~/.claude`; the seed adds it in Settings → Profiles.
+    pub fn sandbox_profile(&self) -> Profile {
+        self.paths
+            .profile(&self.paths.home().join("claude-profiles/sandbox"))
+    }
+
     pub fn plugin_dir(&self) -> PathBuf {
         self.default_profile()
             .plugins_dir()
             .join(generated::plugin_subdir())
+    }
+
+    /// The lint-helpers plugin, installed from a folder outside the profile and turned off.
+    pub fn dev_plugin_dir(&self) -> PathBuf {
+        self.root.join("plugins-dev/lint-helpers")
     }
 
     pub fn recents(&self) -> Recents {
@@ -86,13 +105,17 @@ impl DemoWorld {
             Place::WorkProfile => self.work_profile().dir().to_path_buf(),
             Place::Managed => self.paths.managed().dir().to_path_buf(),
             Place::Plugin => self.plugin_dir(),
+            Place::DevPlugin => self.dev_plugin_dir(),
+            Place::SandboxProfile => self.sandbox_profile().dir().to_path_buf(),
             Place::Northwind => self.northwind(),
             Place::Acme => self.acme(),
+            Place::Harbor => self.harbor(),
         }
     }
 }
 
-/// Seeds the world into `config_dir` when it has none yet, with its recents; the debug build's first launch.
+/// Seeds the world into `config_dir` when it has none yet, with its recents and its added profile folder; the debug
+/// build's first launch.
 pub fn seed_first_run(config_dir: &Path) {
     let world = DemoWorld::at(config_dir);
     if world.root().exists() {
@@ -101,6 +124,9 @@ pub fn seed_first_run(config_dir: &Path) {
     let seeded = seed(config_dir).and_then(|world| {
         RecentsStore::open(config_dir)
             .replace(world.recents())
+            .and_then(|_| {
+                SettingsStore::open(config_dir).add_profile_dir(world.sandbox_profile().dir())
+            })
             .map_err(|e| io::Error::other(e.to_string()))
     });
     // Runs before the app starts its logger.
@@ -141,6 +167,10 @@ pub fn seed(config_dir: &Path) -> io::Result<DemoWorld> {
     write_json(
         &world.default_profile().installed_plugins(),
         &generated::installed_plugins(&world),
+    )?;
+    write_json(
+        &world.default_profile().known_marketplaces(),
+        &generated::known_marketplaces(&world),
     )?;
     write_memory(&world)?;
     Ok(world)
@@ -344,7 +374,8 @@ mod tests {
     }
 
     #[test]
-    fn the_default_profiles_claude_json_names_both_project_paths() {
+    fn the_default_profiles_claude_json_names_the_known_projects_including_one_whose_folder_is_gone()
+     {
         let (_dir, world) = seeded();
 
         let config = json_at(&world.default_profile().global_config());
@@ -353,13 +384,105 @@ mod tests {
         let mut keys: Vec<&str> = projects.keys().map(String::as_str).collect();
         keys.sort();
         let mut expected = [
-            world.northwind().to_string_lossy().into_owned(),
-            world.acme().to_string_lossy().into_owned(),
-        ];
+            world.northwind(),
+            world.acme(),
+            world.harbor(),
+            world.root().join("projects/retired-prototype"),
+        ]
+        .map(|path| path.to_string_lossy().into_owned());
         expected.sort();
         assert_eq!(keys, expected);
         let acme = world.acme().to_string_lossy().into_owned();
         assert!(projects[&acme]["mcpServers"]["scratch-db"].is_object());
+        assert!(world.harbor().is_dir());
+        assert!(!world.root().join("projects/retired-prototype").exists());
+    }
+
+    #[test]
+    fn the_default_profiles_claude_json_turns_chrome_on_and_records_when_each_project_started() {
+        let (_dir, world) = seeded();
+
+        let config = json_at(&world.default_profile().global_config());
+
+        assert_eq!(config["claudeInChromeDefaultEnabled"], true);
+        let started = |path: PathBuf| {
+            let key = path.to_string_lossy().into_owned();
+            config["projects"][&key]["lastStartTime"].as_i64()
+        };
+        assert_eq!(started(world.harbor()), Some(1_793_000_000_000));
+        assert_eq!(started(world.northwind()), Some(1_792_000_000_000));
+        assert_eq!(started(world.acme()), Some(1_791_000_000_000));
+    }
+
+    #[test]
+    fn acme_api_switches_one_connector_off_in_the_claude_json() {
+        let (_dir, world) = seeded();
+
+        let config = json_at(&world.default_profile().global_config());
+
+        let acme = world.acme().to_string_lossy().into_owned();
+        assert_eq!(
+            config["projects"][&acme]["disabledMcpServers"],
+            serde_json::json!([SWITCHED_OFF_CONNECTOR])
+        );
+    }
+
+    #[test]
+    fn both_demo_plugins_are_installed_one_inside_the_profile_and_one_outside() {
+        let (_dir, world) = seeded();
+
+        let installed = json_at(&world.default_profile().installed_plugins());
+
+        let plugins = installed["plugins"].as_object().unwrap();
+        let mut ids: Vec<&str> = plugins.keys().map(String::as_str).collect();
+        ids.sort();
+        assert_eq!(ids, [DEV_PLUGIN_ID, PLUGIN_ID]);
+        assert_eq!(
+            plugins[DEV_PLUGIN_ID][0]["installPath"],
+            world.dev_plugin_dir().to_string_lossy().into_owned()
+        );
+        assert!(
+            !world
+                .dev_plugin_dir()
+                .starts_with(world.default_profile().dir())
+        );
+        assert!(
+            world
+                .dev_plugin_dir()
+                .join(".claude-plugin/plugin.json")
+                .is_file()
+        );
+    }
+
+    #[test]
+    fn the_known_marketplaces_file_says_where_example_tools_comes_from() {
+        let (_dir, world) = seeded();
+
+        let known = json_at(&world.default_profile().known_marketplaces());
+
+        assert_eq!(
+            known["example-tools"]["source"],
+            serde_json::json!({ "source": "github", "repo": "example/claude-tools" })
+        );
+    }
+
+    #[test]
+    fn the_sandbox_profile_and_harbor_site_are_seeded_with_their_files() {
+        let (_dir, world) = seeded();
+
+        assert_eq!(
+            world.sandbox_profile().dir(),
+            world.root().join("home/claude-profiles/sandbox")
+        );
+        assert!(world.sandbox_profile().dir().join("CLAUDE.md").is_file());
+        assert!(
+            world
+                .sandbox_profile()
+                .dir()
+                .join("settings.json")
+                .is_file()
+        );
+        assert!(world.harbor().join("CLAUDE.md").is_file());
     }
 
     #[test]
@@ -431,6 +554,10 @@ mod tests {
         let world = DemoWorld::at(dir.path());
         assert!(world.northwind().join("CLAUDE.md").is_file());
         assert_eq!(RecentsStore::open(dir.path()).get(), world.recents());
+        assert_eq!(
+            SettingsStore::open(dir.path()).extra_profile_dirs(),
+            vec![world.sandbox_profile().dir().to_path_buf()]
+        );
         assert_eq!(
             world.recents(),
             Recents {

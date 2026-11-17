@@ -59,6 +59,20 @@ pub(super) fn policy_limits(scan: &mut Scan, source: &Source, path: &Path) {
     scan.items.push(item);
 }
 
+/// The hook events whose output Claude Code adds to the context (the session start's, a prompt's, a tool's, a
+/// subagent's start).
+pub const CONTEXT_HOOK_EVENTS: &[&str] = &[
+    "SessionStart",
+    "UserPromptSubmit",
+    "PostToolUse",
+    "SubagentStart",
+];
+
+/// Whether what a hook on `event` prints is added to the context, so its cost depends on the output.
+pub fn hook_adds_context(event: &str) -> bool {
+    CONTEXT_HOOK_EVENTS.contains(&event)
+}
+
 /// One hook item per matcher group of each event in `value` (a settings file's `hooks`).
 pub(super) fn hooks(scan: &mut Scan, source: &Source, file: &Path, value: &Value) {
     let Some(events) = value.as_object() else {

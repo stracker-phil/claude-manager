@@ -322,6 +322,53 @@ describe("Toolbar", () => {
       await waitFor(() => expect(mocked.selectProfile).toHaveBeenCalledWith(OTHER_PROFILE.path));
     });
 
+    it("ends the menu with Manage Profiles… after a separator", async () => {
+      renderToolbar();
+      await waitFor(() => expect(mocked.listProfiles).toHaveBeenCalled());
+
+      await userEvent.click(screen.getByRole("button", { name: "Profile" }));
+      const menu = await screen.findByRole("menu", { name: "Profile" });
+
+      const radios = within(menu).getAllByRole("menuitemradio");
+      const [separator] = within(menu).getAllByRole("separator");
+      const manage = within(menu).getByRole("menuitem", { name: "Manage Profiles…" });
+      expect(radios).toHaveLength(2);
+      expect(within(menu).getAllByRole("separator")).toHaveLength(1);
+      expect(radios[1].compareDocumentPosition(separator) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(separator.compareDocumentPosition(manage) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it("opens Settings at the Profiles page on Manage Profiles…", async () => {
+      renderToolbar();
+      await waitFor(() => expect(mocked.listProfiles).toHaveBeenCalled());
+      await userEvent.click(screen.getByRole("button", { name: "Profile" }));
+
+      await userEvent.click(within(await screen.findByRole("menu", { name: "Profile" })).getByRole("menuitem", { name: "Manage Profiles…" }));
+
+      expect(mocked.runCommand).toHaveBeenCalledWith("app:settings:profiles");
+    });
+
+    it("offers Manage Profiles… while no profile is known", async () => {
+      mocked.listProfiles.mockResolvedValue([]);
+      renderToolbar();
+      await waitFor(() => expect(mocked.listProfiles).toHaveBeenCalled());
+
+      await userEvent.click(screen.getByRole("button", { name: "Profile" }));
+
+      expect(within(await screen.findByRole("menu", { name: "Profile" })).getByRole("menuitem", { name: "Manage Profiles…" })).toBeInTheDocument();
+    });
+
+    it("shows an error toast when Settings cannot be opened", async () => {
+      mocked.runCommand.mockRejectedValue({ kind: "internal", message: "Bus closed", code: null });
+      renderToolbar();
+      await waitFor(() => expect(mocked.listProfiles).toHaveBeenCalled());
+      await userEvent.click(screen.getByRole("button", { name: "Profile" }));
+
+      await userEvent.click(within(await screen.findByRole("menu", { name: "Profile" })).getByRole("menuitem", { name: "Manage Profiles…" }));
+
+      await waitFor(() => expect(useStore.getState().toasts).toMatchObject([{ kind: "error", message: "Could not open Settings: Bus closed" }]));
+    });
+
     it("asks before leaving unsaved changes and opens the profile once they are discarded", async () => {
       startDirtyEdit();
       renderToolbar();

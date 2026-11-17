@@ -20,6 +20,24 @@ pub enum ItemState {
     NeedsApproval,
     /// An output style other than the one the settings choose.
     InactiveStyle,
+    /// A connector `claude mcp list` didn't report connected (needs sign-in, failed, pending); `state_reason` says
+    /// which.
+    Unavailable,
+    /// A connector switched off for the project in `/mcp`.
+    Disabled,
+    /// An item of a plugin that is turned off.
+    PluginDisabled,
+}
+
+impl ItemState {
+    /// Claude Code doesn't start it at all here, so it has no cost to show (unlike a shadowed item, which would
+    /// cost what it shows if it won).
+    pub fn is_off(self) -> bool {
+        matches!(
+            self,
+            Self::Unavailable | Self::Disabled | Self::PluginDisabled
+        )
+    }
 }
 
 #[derive(Serialize, TS, Debug, Clone, PartialEq)]
@@ -48,6 +66,11 @@ pub struct EnvItem {
     pub state: ItemState,
     /// The id of the item that wins over this one.
     pub shadowed_by: Option<String>,
+    /// Why it is off, for the states whose reason the item itself holds (`Unavailable`, `Disabled`,
+    /// `PluginDisabled`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub state_reason: Option<String>,
 }
 
 impl EnvItem {
@@ -69,6 +92,7 @@ impl EnvItem {
             cost,
             state,
             shadowed_by,
+            state_reason: None,
         }
     }
 

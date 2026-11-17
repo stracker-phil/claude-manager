@@ -36,6 +36,7 @@ import type {
   OperationCheck,
   Overview,
   PlanView,
+  ProfileEntry,
   ProfileInfo,
   ProjectInfo,
   ReviewLayout,
@@ -134,7 +135,9 @@ export type {
   PlaceRef,
   Places,
   PlanView,
+  ProfileEntry,
   ProfileInfo,
+  ProfileOrigin,
   ProjectInfo,
   Property,
   PropertyGroup,
@@ -145,6 +148,8 @@ export type {
   ReviewLayout,
   RowTarget,
   SessionPreview,
+  ScopeFact,
+  ScopeSummary,
   Settings,
   SidebarGroup,
   WindowBar,
@@ -225,8 +230,14 @@ export const api = {
   selectEnvironment: (profile: string, project: string | null) => invoke<void>("select_environment", { profile, project }),
   /** Every profile, Default first. */
   listProfiles: () => invoke<ProfileInfo[]>("list_profiles"),
-  /** The recent projects that still exist, most recent first. */
+  /** The recent projects that still exist, most recent first, then the ones the open profile ran Claude Code in. */
   recentProjects: () => invoke<ProjectInfo[]>("recent_projects"),
+  /** Every profile as Settings → Profiles lists it, with where it was found and whether Remove takes it off. */
+  profileEntries: () => invoke<ProfileEntry[]>("profile_entries"),
+  /** The folder panel; the chosen folder is listed as a profile from then on. */
+  chooseProfileDir: () => invoke<void>("choose_profile_dir"),
+  /** Takes an added or recently opened profile off the list. */
+  removeProfileDir: (path: string) => invoke<void>("remove_profile_dir", { path }),
   /** Scans again, `claude mcp list` included. */
   reloadEnvironment: () => invoke<void>("reload_environment"),
   /** The sidebar's groups and the list's rows for a mode, a sidebar group, a search and the filter. */

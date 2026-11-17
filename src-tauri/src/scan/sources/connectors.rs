@@ -1,6 +1,7 @@
 //! Connectors: MCP servers only Claude Code knows, read from `claude mcp list` (claude.ai connectors and
 //! servers built into Claude Code). Servers a file already configures, or a plugin brings, belong to those sources
-//! and are left out.
+//! and are left out. `claude mcp list` never prints the built-in Chrome server; `built_in` adds it when the
+//! profile's `.claude.json` switches it on.
 
 use std::collections::HashSet;
 
@@ -8,11 +9,43 @@ use serde_json::json;
 
 use crate::connectors::listing::{ListedServer, Transport, parse_mcp_list};
 use crate::error::AppResult;
-use crate::scan::Scan;
+use crate::scan::files::json_quietly;
 use crate::scan::item::{Item, ItemType, Problem, ProblemKind, Source};
+use crate::scan::{Scan, Target};
 
 /// How `claude mcp list` names the servers plugins bring.
 const PLUGIN_PREFIX: &str = "plugin:";
+/// The browser server built into Claude Code.
+pub const CHROME_SERVER: &str = "claude-in-chrome";
+/// The `.claude.json` switch that turns it on for the profile.
+const CHROME_SWITCH: &str = "claudeInChromeDefaultEnabled";
+
+/// The servers built into Claude Code that `claude mcp list` doesn't print: Chrome, when the profile's
+/// `.claude.json` switches it on. Read quietly: the User source reports a broken file.
+pub fn built_in(target: &Target) -> Scan {
+    let mut scan = Scan::default();
+    let on = json_quietly(&target.profile.global_config())
+        .and_then(|global| global.get(CHROME_SWITCH)?.as_bool())
+        .unwrap_or(false);
+    if on {
+        let mut item = Item::new(
+            Source::Connectors,
+            ItemType::McpServer,
+            CHROME_SERVER,
+            CHROME_SERVER.into(),
+            CHROME_SERVER.into(),
+        );
+        item.description = "Built into Claude Code".into();
+        item.config = Some(json!({
+            "transport": "builtIn",
+            "health": "connected",
+            "status": "Enabled",
+            "issue": null,
+        }));
+        scan.items.push(item);
+    }
+    scan
+}
 
 /// The connectors in `listing` (the output of `claude mcp list`, or why it failed) that none of `found` is.
 pub fn scan(listing: AppResult<String>, found: &[Item]) -> Scan {
@@ -72,7 +105,7 @@ fn connector(server: ListedServer) -> Item {
 mod tests {
     use super::*;
     use crate::error::AppError;
-    use crate::scan::sources::test_world::slugs;
+    use crate::scan::sources::test_world::{World, slugs};
 
     const CALENDAR: &str = "claude.ai Example Calendar: https://calendar.example.com/mcp (HTTP) - ! Needs authentication";
 
@@ -84,6 +117,58 @@ mod tests {
             slug.to_string(),
             slug.to_string(),
         )
+    }
+
+    fn chrome_items(flag: Option<serde_json::Value>) -> Vec<Item> {
+        let world = World::new();
+        if let Some(flag) = flag {
+            world.write_json("home/.claude.json", &json!({ (CHROME_SWITCH): flag }));
+        }
+        built_in(&world.target(None)).items
+    }
+
+    #[test]
+    fn chrome_is_a_built_in_connector_only_when_the_flag_is_true() {
+        for (flag, listed) in [
+            (Some(json!(true)), true),
+            (Some(json!(false)), false),
+            (Some(json!("true")), false),
+            (None, false),
+        ] {
+            let items = chrome_items(flag.clone());
+
+            assert_eq!(items.len(), usize::from(listed), "{flag:?}");
+        }
+    }
+
+    #[test]
+    fn the_built_in_chrome_connector_is_connected_and_marked_built_in() {
+        let items = chrome_items(Some(json!(true)));
+
+        let chrome = &items[0];
+        assert_eq!(chrome.id, "connectors/mcp-server/claude-in-chrome");
+        assert_eq!(chrome.source, Source::Connectors);
+        assert_eq!(chrome.description, "Built into Claude Code");
+        assert_eq!(
+            chrome.config,
+            Some(json!({
+                "transport": "builtIn",
+                "health": "connected",
+                "status": "Enabled",
+                "issue": null,
+            }))
+        );
+    }
+
+    #[test]
+    fn a_listing_that_also_prints_chrome_does_not_add_it_twice() {
+        let chrome = chrome_items(Some(json!(true)));
+        let output = "claude-in-chrome: built-in - ✓ Connected\n\
+                      helper: npx helper-mcp - ✓ Connected\n";
+
+        let found = scan(Ok(output.into()), &chrome);
+
+        assert_eq!(slugs(&found, ItemType::McpServer), vec!["helper"]);
     }
 
     #[test]

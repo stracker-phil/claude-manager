@@ -1,0 +1,6 @@
+{
+  "name": "lint-helpers",
+  "version": "0.4.1",
+  "description": "Lint fixes and a reminder of the project's lint rules at session start",
+  "author": { "name": "Example Tools", "email": "plugins@example.com" }
+}

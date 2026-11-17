@@ -40,6 +40,7 @@ below. Each insight has a stable `key`, its `kind`, `tone`, `text` and the `link
 | `duplicate` | info | per item that shadows others: how many places define it and which source wins; linked to the winner and the losers |
 | `heavyImport` | info | the `MAX_HEAVY_IMPORTS` (2) heaviest loaded imports of files that load every session, from `HEAVY_IMPORT_TOKENS` (500) on, counted with what they import; linked to the import's row |
 | `staleMemory` | info | memory notes unchanged for more than `STALE_AFTER_DAYS` (60), oldest first |
+| `contextHooks` | info | "N hooks add their output to every session": active hooks on context events (`list::adds_output`), whose output isn't in the estimate |
 
 ## The session preview (`preview/`)
 

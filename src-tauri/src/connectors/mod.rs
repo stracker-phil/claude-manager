@@ -3,6 +3,7 @@
 //! in `test_support::fakes` (ADR 0021, ADR 0022). Running a local program is no network code (ADR 0016).
 
 pub mod listing;
+pub mod locate;
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -12,10 +13,21 @@ use std::time::{Duration, Instant};
 
 use crate::claude_paths::Profile;
 use crate::error::{AppError, AppResult};
+use crate::terminal::script::is_inherited;
 
 /// Where `claude` is installed, in order, home-relative first; an app started from the Dock has no shell `PATH`.
 const CLAUDE_IN_HOME: &[&str] = &[".local/bin/claude", ".claude/local/claude"];
 const CLAUDE_ABSOLUTE: &[&str] = &["/opt/homebrew/bin/claude", "/usr/local/bin/claude"];
+/// Put before the app's own `PATH` for `claude`, which an app started from the Dock lacks; home-relative first.
+const PATH_IN_HOME: &[&str] = &[".local/bin"];
+const PATH_ABSOLUTE: &[&str] = &[
+    "/opt/homebrew/bin",
+    "/usr/local/bin",
+    "/usr/bin",
+    "/bin",
+    "/usr/sbin",
+    "/sbin",
+];
 /// `claude mcp list` health-checks every server, which can take a while; after this it is stopped.
 const LIST_TIMEOUT: Duration = Duration::from_secs(90);
 const POLL_INTERVAL: Duration = Duration::from_millis(50);
@@ -44,19 +56,59 @@ impl ClaudeCli {
         Self { timeout, ..self }
     }
 
+    /// The installed `claude`, waiting for the login shell's answer while it is still being asked.
     fn program(&self) -> AppResult<PathBuf> {
-        require_claude(&self.home)
+        find_in_fixed_places(&self.home)
+            .or_else(locate::found_waiting)
+            .ok_or_else(|| AppError::NotFound(CLAUDE_MISSING.into()))
+    }
+
+    /// Starts looking for `claude` through a login shell when it isn't in a fixed place (on its own thread).
+    pub fn look_up(&self) {
+        locate::arm(find_in_fixed_places(&self.home));
+    }
+
+    /// `PATH` for `claude`: its own folder (where npm or nvm put `node` too), the usual places, then the app's.
+    fn path_for(&self, program: &Path) -> std::ffi::OsString {
+        let own = program.parent().map(Path::to_path_buf);
+        let in_home = PATH_IN_HOME.iter().map(|dir| self.home.join(dir));
+        let absolute = PATH_ABSOLUTE.iter().map(PathBuf::from);
+        let inherited = std::env::var_os("PATH")
+            .map(|path| std::env::split_paths(&path).collect::<Vec<_>>())
+            .unwrap_or_default();
+        let mut dirs: Vec<PathBuf> = Vec::new();
+        for dir in own
+            .into_iter()
+            .chain(in_home)
+            .chain(absolute)
+            .chain(inherited)
+        {
+            if !dirs.contains(&dir) {
+                dirs.push(dir);
+            }
+        }
+        std::env::join_paths(dirs).unwrap_or_default()
     }
 }
 
 /// The message when `claude` isn't installed.
 pub const CLAUDE_MISSING: &str = "Claude Code's `claude` command isn't installed";
 
-/// The installed `claude` command: where its installers put it, home-relative first.
+/// The installed `claude` command: where its installers put it, home-relative first, else where a login shell
+/// found it (`locate`, once it answered).
 pub fn find_claude(home: &Path) -> Option<PathBuf> {
+    find_in_fixed_places(home).or_else(locate::found)
+}
+
+fn find_in_fixed_places(home: &Path) -> Option<PathBuf> {
     let in_home = CLAUDE_IN_HOME.iter().map(|location| home.join(location));
     let absolute = CLAUDE_ABSOLUTE.iter().map(PathBuf::from);
     in_home.chain(absolute).find(|path| path.is_file())
+}
+
+/// Reload: asks the login shell again when the lookup was armed.
+pub fn reload_lookup(home: &Path) {
+    locate::reload(find_in_fixed_places(home));
 }
 
 /// The installed `claude` command, or not found with `CLAUDE_MISSING`.
@@ -65,14 +117,39 @@ pub fn require_claude(home: &Path) -> AppResult<PathBuf> {
 }
 
 impl McpList for ClaudeCli {
+    /// Runs as in a fresh terminal: without what a parent Claude session passed down (`ENABLE_CLAUDEAI_MCP_SERVERS=0`
+    /// would hide the claude.ai connectors), with the profile's `CLAUDE_CONFIG_DIR`, a `PATH` that finds `claude`
+    /// and `node`, and the user and home Claude Code finds its login in the Keychain by.
     fn list(&self, profile: &Profile, project: Option<&Path>) -> AppResult<String> {
-        let mut command = Command::new(self.program()?);
+        let program = self.program()?;
+        let mut command = Command::new(&program);
         command
             .args(["mcp", "list"])
-            .current_dir(project.unwrap_or(&self.home))
-            .env_remove("CLAUDE_CONFIG_DIR");
+            .current_dir(project.unwrap_or(&self.home));
+        for (name, _) in std::env::vars_os() {
+            if name.to_str().is_some_and(is_inherited) {
+                command.env_remove(name);
+            }
+        }
         if let Some(dir) = profile.config_dir_env() {
             command.env("CLAUDE_CONFIG_DIR", dir);
+        }
+        command
+            .env("PATH", self.path_for(&program))
+            .env("NO_COLOR", "1");
+        if std::env::var_os("HOME").is_none() {
+            command.env("HOME", &self.home);
+        }
+        if std::env::var_os("USER").is_none()
+            && let Some(user) = self.home.file_name()
+        {
+            command.env("USER", user);
+        }
+        if std::env::var_os("LOGNAME").is_none() {
+            let user = std::env::var_os("USER").or_else(|| self.home.file_name().map(Into::into));
+            if let Some(user) = user {
+                command.env("LOGNAME", user);
+            }
         }
         let child = command
             .stdin(Stdio::null())
@@ -210,6 +287,49 @@ mod tests {
         let output = ClaudeCli::new(home.path()).list(&profile, None).unwrap();
 
         assert_eq!(output, format!("config: {}\n", work.display()));
+    }
+
+    fn environment_of_the_command(home: &tempfile::TempDir, profile: &Profile) -> Vec<String> {
+        let output = ClaudeCli::new(home.path()).list(profile, None).unwrap();
+        output.lines().map(str::to_string).collect()
+    }
+
+    #[test]
+    fn the_command_does_not_inherit_what_a_parent_claude_session_passes_down() {
+        let home = home_with_claude("env");
+        let work = home.path().join(".claude-work");
+        let profile = ClaudePaths::real(home.path()).profile(&work);
+
+        let lines = environment_of_the_command(&home, &profile);
+
+        let inherited: Vec<&String> = lines
+            .iter()
+            .filter(|line| {
+                let name = line.split('=').next().unwrap_or_default();
+                name != "CLAUDE_CONFIG_DIR" && is_inherited(name)
+            })
+            .collect();
+        assert_eq!(inherited, Vec::<&String>::new());
+        assert!(lines.contains(&format!("CLAUDE_CONFIG_DIR={}", work.display())));
+    }
+
+    #[test]
+    fn the_command_runs_without_color_and_finds_claude_and_node_on_its_path() {
+        let home = home_with_claude("env");
+        let profile = ClaudePaths::real(home.path()).default_profile();
+
+        let lines = environment_of_the_command(&home, &profile);
+
+        assert!(lines.contains(&"NO_COLOR=1".to_string()));
+        let path = lines
+            .iter()
+            .find_map(|line| line.strip_prefix("PATH="))
+            .unwrap();
+        let dirs: Vec<PathBuf> = std::env::split_paths(path).collect();
+        assert_eq!(dirs[0], home.path().join(".local/bin"));
+        for dir in ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"] {
+            assert!(dirs.contains(&PathBuf::from(dir)), "{dir}");
+        }
     }
 
     #[test]

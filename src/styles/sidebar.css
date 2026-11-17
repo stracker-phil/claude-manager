@@ -41,6 +41,10 @@
   text-align: center;
 }
 .sidebar-row--selected .sidebar-row__count { background: var(--fill-hover); color: inherit; }
+/* A group nothing in loads (a plugin that is off): faint label and icon; its pill says "off". */
+.sidebar-row--dimmed:not(.sidebar-row--selected) .sidebar-row__label,
+.sidebar-row--dimmed:not(.sidebar-row--selected) .sidebar-row__icon,
+.sidebar-row--dimmed:not(.sidebar-row--selected) .sidebar-row__count { color: var(--text-faint); }
 
 /* Sources / Types / Files: equal segments on a track; the current one a raised tile. */
 .mode-switch { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 2px; border-radius: 8px; background: var(--segmented-bg); }

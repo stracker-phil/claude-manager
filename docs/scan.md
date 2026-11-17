@@ -28,6 +28,7 @@ answers are kept is the environment's business
 | `TYPES` | the type table: id (`mcp-server`), label, plural, aliases (`mcp`, `server`); `type_named` |
 | `Import` | an `@path` reference, its resolved path, `ImportState` (Loaded, Missing, Unreadable, TooDeep), the imported text, nested imports |
 | `Problem` | `path`, `ProblemKind` (Unreadable, InvalidFrontmatter, InvalidJson, BrokenImport, ConnectorsUnavailable), `message`, `item` (the item id when the file still made one) |
+| `PluginInfo` (`Scan::plugins`, `sources/plugin_info.rs`) | each installed plugin that applies, on or off: id, manifest `name`, root, `enabled`, version (the manifest's, else the install's), description, marketplace and its source from `plugins/known_marketplaces.json` (`github.com/<repo>`, a URL or a folder), the install's `scope`, and `switches`: the settings files that name it in `enabledPlugins` (User / Project / Local settings), the last deciding |
 
 Human names come from `names::humanize` (`write-sql-query` → "Write SQL query"); frontmatter `name` wins for
 output styles and memory notes, the memory index is "Memory index".
@@ -42,11 +43,16 @@ output styles and memory notes, the memory index is "Memory index".
 | `project` | `CLAUDE.md` of each parent folder (up to, not including, `/` or a made-up world's root), `CLAUDE.md`, `.claude/CLAUDE.md`, nested `CLAUDE.md` in subfolders (hidden and build folders skipped, at most 60 000 entries looked at), `.claude/` items, `settings.json` with its hooks, `.mcp.json` |
 | `local` | `CLAUDE.local.md`, `settings.local.json` with its hooks, local MCP servers in `.claude.json` → `projects.<path>.mcpServers` |
 | `memory` | `projects/<encoded>/memory/`: `MEMORY.md` (only its first `MEMORY_INDEX_LINES` load) and the other notes |
-| `plugins` | each plugin in `installed_plugins.json` (the install for the project, else the one for no project) that is enabled: `enabledPlugins` of user → project → local settings, the last that names it wins, none means on. Its item folders, `hooks/hooks.json`, `.mcp.json`, and `hooks` / `mcpServers` in the manifest; items named `plugin:item` |
-| `connectors` | `claude mcp list` (parsed by `connectors::listing::parse_mcp_list`), minus servers a file configures and `plugin:` servers; failure or timeout is a `ConnectorsUnavailable` problem |
+| `plugins` | each plugin in `installed_plugins.json` (the install for the project, else the one for no project), on or off: `enabledPlugins` of user → project → local settings, the last that names it wins, none means on. Its item folders, `hooks/hooks.json`, `.mcp.json`, and `hooks` / `mcpServers` in the manifest; items named `plugin:item`; its `PluginInfo`. The environment keeps the items of a plugin that is off from loading |
+| `built-in connectors` | the built-in `claude-in-chrome` server (Source Connectors, health connected, status "Enabled") when the profile's `.claude.json` has `claudeInChromeDefaultEnabled: true`; `claude mcp list` never prints it |
+| `connectors` | `claude mcp list` (parsed by `connectors::listing::parse_mcp_list`), minus servers a file configures (the built-in Chrome server included) and `plugin:` servers; failure or timeout is a `ConnectorsUnavailable` problem. Every server is kept with its health; the environment decides which load |
 
-MCP servers switched off for the project in `.claude.json` (`disabledMcpServers`, `disabledMcpjsonServers`)
-are left out.
+MCP servers a file configures that are switched off for the project in `.claude.json` (`disabledMcpServers`,
+`disabledMcpjsonServers`) are left out; connectors switched off there stay, the environment marks them.
+
+Hooks on the events whose output Claude Code adds to the context (`CONTEXT_HOOK_EVENTS` in `config.rs`:
+SessionStart, UserPromptSubmit, PostToolUse, SubagentStart; `hook_adds_context`) cost nothing fixed; the list
+shows `varies`, the detail "Adds its output to the context", and the overview counts the active ones.
 
 ## Markdown items (`claude_dir.rs`, `derive.rs`, `context.rs`)
 

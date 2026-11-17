@@ -4,7 +4,7 @@
 use serde_json::Value;
 
 use crate::environment::EnvItem;
-use crate::scan::{Item, ItemType, Source};
+use crate::scan::{Item, ItemType, Source, hook_adds_context};
 
 /// What an item's row says below its name.
 #[derive(Debug, Clone, PartialEq)]
@@ -75,6 +75,9 @@ fn load_text(item: &EnvItem) -> String {
             "Its description loads every session, the rest when used".into()
         }
         ItemType::Agent => "Its description loads every session; it runs in its own context".into(),
+        ItemType::Hook if hook_adds_context(&item.slug) => {
+            format!("Runs on {}; adds its output to the context", item.slug)
+        }
         ItemType::Hook => format!("Runs on {}; not loaded into context", item.slug),
         ItemType::McpServer => "Its tools load every session".into(),
         ItemType::OutputStyle => "Loads every session while it is the chosen style".into(),
@@ -112,7 +115,11 @@ pub fn row_text(reason: Option<&str>, line: &Line, shared: Option<&str>) -> Stri
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
+    use crate::cost::Cost;
+    use crate::environment::ItemState;
 
     fn line(text: &str, own: bool) -> Line {
         Line {
@@ -120,6 +127,98 @@ mod tests {
             warning: false,
             own,
         }
+    }
+
+    fn hook_on(event: &str) -> EnvItem {
+        let item = Item::new(
+            Source::User,
+            ItemType::Hook,
+            event,
+            event.into(),
+            event.into(),
+        );
+        EnvItem::new(
+            &item,
+            Cost {
+                every_session: 0,
+                when_used: 0,
+            },
+            ItemState::Active,
+            None,
+        )
+    }
+
+    #[test]
+    fn a_hook_without_a_description_says_whether_its_output_reaches_the_context() {
+        for (event, expected) in [
+            (
+                "SessionStart",
+                "Runs on SessionStart; adds its output to the context",
+            ),
+            (
+                "UserPromptSubmit",
+                "Runs on UserPromptSubmit; adds its output to the context",
+            ),
+            (
+                "PostToolUse",
+                "Runs on PostToolUse; adds its output to the context",
+            ),
+            (
+                "SubagentStart",
+                "Runs on SubagentStart; adds its output to the context",
+            ),
+            ("Stop", "Runs on Stop; not loaded into context"),
+            ("PreToolUse", "Runs on PreToolUse; not loaded into context"),
+        ] {
+            let shown = item_line(&hook_on(event), None);
+
+            assert_eq!(
+                shown,
+                Line {
+                    text: expected.into(),
+                    warning: false,
+                    own: false
+                },
+                "{event}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_connector_line_names_its_kind_and_marks_a_built_in_server() {
+        let connector = |config: serde_json::Value| Item {
+            config: Some(config),
+            ..Item::new(
+                Source::Connectors,
+                ItemType::McpServer,
+                "claude-in-chrome",
+                "claude-in-chrome".into(),
+                "claude-in-chrome".into(),
+            )
+        };
+        let env_item = hook_on("Stop");
+
+        let built_in = item_line(
+            &env_item,
+            Some(&connector(json!({
+                "transport": "builtIn", "health": "connected", "status": "Enabled", "issue": null
+            }))),
+        );
+        let hosted = item_line(
+            &env_item,
+            Some(&connector(json!({
+                "transport": "connector", "health": "failed", "status": "Failed to connect",
+                "issue": "The server answered 503"
+            }))),
+        );
+
+        assert_eq!(built_in.text, "Built-in · Enabled");
+        assert!(!built_in.warning);
+        assert_eq!(
+            hosted.text,
+            "claude.ai connector · Failed to connect · The server answered 503"
+        );
+        assert!(hosted.warning);
     }
 
     #[test]
