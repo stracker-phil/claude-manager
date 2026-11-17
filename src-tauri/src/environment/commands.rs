@@ -11,7 +11,9 @@ use super::lifecycle;
 use super::profiles::{self, ProfileInfo};
 use super::selection::{self, ProjectInfo, Selection};
 use crate::bus::{Command, CommandBus};
+use crate::claude_paths::ClaudePaths;
 use crate::error::{AppError, AppResult};
+use crate::scan::Scan;
 use crate::state::AppState;
 
 fn existing_folder(path: &Path) -> AppResult<PathBuf> {
@@ -23,6 +25,25 @@ fn existing_folder(path: &Path) -> AppResult<PathBuf> {
             path.display()
         )))
     }
+}
+
+/// Runs `view` on a blocking thread with the open environment, the scan it was resolved from and the selection.
+pub async fn with_scan<R: Send + 'static>(
+    app: AppHandle,
+    view: impl FnOnce(&ClaudePaths, Environment, &Scan, &Selection) -> R + Send + 'static,
+) -> AppResult<R> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let core_tokens = state.settings.get().core_tokens;
+        state.environment.with_scan(
+            &state.claude,
+            state.mcp.as_ref(),
+            core_tokens,
+            |environment, scan, selection| view(&state.claude, environment, scan, selection),
+        )
+    })
+    .await
+    .map_err(|e| AppError::Internal(format!("Reading the environment failed: {e}")))
 }
 
 /// The open environment with every item, its cost and the totals; the first read after a change scans.

@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -69,7 +69,20 @@ describe("Shell", () => {
 
     await userEvent.click(await screen.findByRole("option", { name: "Release Notes" }));
 
-    expect(screen.getByRole("heading", { name: "Release Notes" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Release Notes" })).toBeInTheDocument();
+    expect(mocked.itemDetail).toHaveBeenCalledWith("skill:release-notes");
+  });
+
+  it("gives the detail pane its Outline, Show Source and Reveal in Finder buttons once an item is selected", async () => {
+    renderShell();
+    const detail = screen.getByRole("region", { name: "Detail" });
+    expect(within(detail).queryByRole("button", { name: "Outline" })).not.toBeInTheDocument();
+
+    await userEvent.click(await screen.findByRole("option", { name: "Release Notes" }));
+
+    expect(within(detail).getByRole("button", { name: "Outline" })).toBeDisabled();
+    expect(within(detail).getByRole("button", { name: "Show Source" })).toBeDisabled();
+    expect(within(detail).getByRole("button", { name: "Reveal in Finder" })).toBeEnabled();
   });
 
   it("asks Rust for the list matching what is typed in the search", async () => {

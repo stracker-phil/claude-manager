@@ -1,52 +1,346 @@
-import { render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
-import { resetList } from "../list/state";
-import { SKILL_ID, listView, row, section } from "../test/listView";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
+
+import { api, type ImportEntry, type ItemDetail } from "../api";
+import { resetList, useList } from "../list/state";
+import { createQueryClient } from "../queries/queryClient";
+import { heading, itemDetail, paragraph } from "../test/itemDetail";
+import { CLAUDE_MD_ID, FILE_ID, IMPORT_ID, SKILL_ID, filesView, listView, row, section } from "../test/listView";
 import { DetailPane } from "./DetailPane";
+import { resetDetail } from "./state";
+
+const mocked = vi.mocked(api, true);
 
 const SELECT_HINT = "Select an item to see what it loads and what it costs.";
 const skill = () => listView().sections[0].rows.find((r) => r.id === SKILL_ID)!;
+const claudeMd = () => listView().sections[0].rows.find((r) => r.id === CLAUDE_MD_ID)!;
 
-beforeEach(() => resetList());
+const importEntry = (patch: Partial<ImportEntry> = {}): ImportEntry => ({
+  rowId: IMPORT_ID,
+  fileRowId: "file:/Users/demo/.claude/CLAUDE.md",
+  reference: "@docs/style.md",
+  displayPath: "~/.claude/docs/style.md",
+  depth: 0,
+  problem: null,
+  figure: "≈ 40",
+  ...patch,
+});
+
+function renderPane(view = listView()) {
+  return render(
+    <QueryClientProvider client={createQueryClient()}>
+      <DetailPane view={view} />
+    </QueryClientProvider>,
+  );
+}
+
+function showDetail(detail: Partial<ItemDetail>, selected = skill()) {
+  resetList({ selected: selected.id, selectedRow: selected });
+  mocked.itemDetail.mockResolvedValue(itemDetail({ id: selected.id, ...detail }));
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocked.itemDetail.mockImplementation(async (id: string) => itemDetail({ id }));
+  resetList();
+  resetDetail();
+});
 
 describe("DetailPane", () => {
-  it("shows the selected row's name and detail while the list shows it", () => {
-    resetList({ selected: SKILL_ID, selectedRow: skill() });
+  describe("without an item", () => {
+    it("asks for a selection when the selected row is no longer in the list", () => {
+      resetList({ selected: SKILL_ID, selectedRow: skill() });
 
-    render(<DetailPane view={listView()} />);
+      renderPane(listView({ sections: [section({ rows: [row({ id: "other", name: "Other" })] })] }));
 
-    expect(screen.getByRole("heading", { name: "Release Notes" })).toBeInTheDocument();
-    expect(screen.getByText("release-notes")).toBeInTheDocument();
+      expect(screen.queryByRole("heading")).not.toBeInTheDocument();
+      expect(screen.getByText(SELECT_HINT)).toBeInTheDocument();
+    });
+
+    it("asks for a selection when nothing is selected", () => {
+      renderPane();
+
+      expect(screen.getByText(SELECT_HINT)).toBeInTheDocument();
+    });
+
+    it("asks for a selection before the list has arrived", () => {
+      resetList({ selected: SKILL_ID, selectedRow: skill() });
+
+      render(
+        <QueryClientProvider client={createQueryClient()}>
+          <DetailPane view={undefined} />
+        </QueryClientProvider>,
+      );
+
+      expect(screen.getByText(SELECT_HINT)).toBeInTheDocument();
+    });
+
+    it("describes the session preview while it is selected", () => {
+      resetList({ sidebar: { kind: "sessionPreview" } });
+
+      renderPane();
+
+      expect(screen.getByText("What a new session starts with, in order, shows here.")).toBeInTheDocument();
+    });
   });
 
-  it("asks for a selection when the selected row is no longer in the list", () => {
-    resetList({ selected: SKILL_ID, selectedRow: skill() });
+  describe("the head", () => {
+    it("shows the kind and source, title, slug, lead and cost of the selected item", async () => {
+      showDetail({});
 
-    render(<DetailPane view={listView({ sections: [section({ rows: [row({ id: "other", name: "Other" })] })] })} />);
+      renderPane();
 
-    expect(screen.queryByRole("heading")).not.toBeInTheDocument();
-    expect(screen.getByText(SELECT_HINT)).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { name: "Release Notes" })).toBeInTheDocument();
+      expect(screen.getByText("Skill · User")).toBeInTheDocument();
+      expect(screen.getByText("release-notes")).toBeInTheDocument();
+      expect(screen.getByText("Drafts release notes from merged pull requests.")).toBeInTheDocument();
+      expect(screen.getByText("Every session ≈ 90 · When used +1.2k")).toBeInTheDocument();
+    });
+
+    it("asks Rust for the detail of the selected row", async () => {
+      showDetail({});
+
+      renderPane();
+
+      await screen.findByRole("heading", { name: "Release Notes" });
+      expect(mocked.itemDetail).toHaveBeenCalledWith(SKILL_ID);
+    });
+
+    it("marks a read-only item next to its kind", async () => {
+      showDetail({ readOnly: true });
+
+      renderPane();
+
+      expect(await screen.findByText("Skill · User · Read-only")).toBeInTheDocument();
+    });
+
+    it("leaves out the slug, lead and cost an item doesn't have", async () => {
+      showDetail({ slug: null, lead: null, cost: null });
+
+      renderPane();
+
+      await screen.findByRole("heading", { name: "Release Notes" });
+      expect(screen.queryByText(/Every session|When used|Not loaded/)).not.toBeInTheDocument();
+      expect(screen.queryByText("release-notes")).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ["only every-session tokens", { everySession: "≈ 90", whenUsed: null, counted: true }, "Every session ≈ 90"],
+      ["only when-used tokens", { everySession: null, whenUsed: "+1.2k", counted: true }, "When used +1.2k"],
+      ["no tokens", { everySession: null, whenUsed: null, counted: false }, "Not loaded into context"],
+    ])("states a cost with %s", async (_, cost, expected) => {
+      showDetail({ cost });
+
+      renderPane();
+
+      expect(await screen.findByText(expected)).toBeInTheDocument();
+    });
+
+    it("shows the notice and the state note as notes", async () => {
+      showDetail({ notice: "Commands now merge into skills.", stateNote: "Shadowed by style (Project)" });
+
+      renderPane();
+
+      const notes = await screen.findAllByRole("note");
+      expect(notes.map((note) => note.textContent)).toEqual(["Commands now merge into skills.", "Shadowed by style (Project)"]);
+    });
+
+    it("shows the path with the home folder as ~", async () => {
+      showDetail({});
+
+      renderPane();
+
+      expect(await screen.findByText("~/.claude/skills/release-notes/SKILL.md")).toBeInTheDocument();
+    });
   });
 
-  it("asks for a selection when nothing is selected", () => {
-    render(<DetailPane view={listView()} />);
+  describe("the property table", () => {
+    it("shows text, code, list and pairs values under their labels", async () => {
+      showDetail({
+        properties: [
+          { key: "model", label: "Model", value: { kind: "text", text: "opus" } },
+          { key: "command", label: "Command", value: { kind: "code", text: "bun run build" } },
+          { key: "tools", label: "Tools", value: { kind: "list", items: ["Read", "Grep"], code: true } },
+          {
+            key: "env",
+            label: "Environment",
+            value: { kind: "pairs", pairs: [{ key: "REGION", value: "eu-west", masked: false }] },
+          },
+        ],
+      });
 
-    expect(screen.getByText(SELECT_HINT)).toBeInTheDocument();
+      renderPane();
+
+      const table = await screen.findByRole("table", { name: "Properties" });
+      expect(within(table).getByRole("row", { name: /^Model\s*opus$/ })).toBeInTheDocument();
+      expect(within(table).getByRole("row", { name: /^Command\s*bun run build$/ })).toBeInTheDocument();
+      expect(within(within(table).getByRole("row", { name: /^Tools/ })).getAllByRole("listitem").map((chip) => chip.textContent)).toEqual([
+        "Read",
+        "Grep",
+      ]);
+      expect(within(table).getByRole("row", { name: /^Environment/ })).toHaveTextContent("REGIONeu-west");
+    });
+
+    it("shows a masked value as hidden without its text", async () => {
+      showDetail({
+        properties: [
+          {
+            key: "env",
+            label: "Environment",
+            value: {
+              kind: "pairs",
+              pairs: [
+                { key: "API_TOKEN", value: "••••••", masked: true },
+                { key: "REGION", value: "eu-west", masked: false },
+              ],
+            },
+          },
+        ],
+      });
+
+      renderPane();
+
+      const hidden = await screen.findByLabelText("Hidden");
+      expect(hidden).toHaveTextContent("••••••");
+      expect(screen.getAllByLabelText("Hidden")).toHaveLength(1);
+    });
+
+    it("shows no table for an item without properties", async () => {
+      showDetail({});
+
+      renderPane();
+
+      await screen.findByRole("heading", { name: "Release Notes" });
+      expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    });
   });
 
-  it("asks for a selection before the list has arrived", () => {
-    resetList({ selected: SKILL_ID, selectedRow: skill() });
+  describe("groups and body", () => {
+    it("shows each group as a titled section with its rows, before the body", async () => {
+      showDetail({
+        groups: [
+          { title: "Permissions", rows: [{ key: "allow", label: "Allow", value: { kind: "list", items: ["Read"], code: true } }] },
+          { title: "Hooks", rows: [{ key: "pre", label: "PreToolUse", value: { kind: "code", text: "Edit → ./check.sh" } }] },
+        ],
+        body: [paragraph("Body text.")],
+      });
 
-    render(<DetailPane view={undefined} />);
+      renderPane();
 
-    expect(screen.getByText(SELECT_HINT)).toBeInTheDocument();
+      const permissions = await screen.findByRole("region", { name: "Permissions" });
+      expect(within(permissions).getByRole("heading", { name: "Permissions" })).toBeInTheDocument();
+      expect(within(permissions).getByRole("table", { name: "Permissions" })).toHaveTextContent("Allow");
+      expect(within(screen.getByRole("region", { name: "Hooks" })).getByText("Edit → ./check.sh")).toBeInTheDocument();
+      const body = screen.getByText("Body text.");
+      expect(permissions.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it("renders the body as Markdown", async () => {
+      showDetail({ body: [heading(1, "usage", "Usage"), paragraph("Run it weekly.")] });
+
+      renderPane();
+
+      expect(await screen.findByRole("heading", { name: /Usage$/ })).toBeInTheDocument();
+      expect(screen.getByText("Run it weekly.")).toBeInTheDocument();
+    });
+
+    it("shows the raw source instead of groups and body while Show Source is on", async () => {
+      showDetail({
+        body: [paragraph("Rendered text.")],
+        groups: [{ title: "General", rows: [{ key: "a", label: "Alpha", value: { kind: "text", text: "1" } }] }],
+        source: { text: "# Raw heading\nRaw text", language: "markdown" },
+      });
+      resetDetail({ showSource: true });
+
+      renderPane();
+
+      expect(await screen.findByLabelText("Source")).toHaveTextContent("# Raw heading Raw text");
+      expect(screen.queryByText("Rendered text.")).not.toBeInTheDocument();
+      expect(screen.queryByRole("region", { name: "General" })).not.toBeInTheDocument();
+    });
+
+    it("keeps showing the rendered body while Show Source is on but the item has no source", async () => {
+      showDetail({ body: [paragraph("Rendered text.")], source: null });
+      resetDetail({ showSource: true });
+
+      renderPane();
+
+      expect(await screen.findByText("Rendered text.")).toBeInTheDocument();
+      expect(screen.queryByLabelText("Source")).not.toBeInTheDocument();
+    });
   });
 
-  it("describes the session preview while it is selected", () => {
-    resetList({ sidebar: { kind: "sessionPreview" } });
+  describe("imports", () => {
+    it("lists each import with what is wrong with it, or its path", async () => {
+      showDetail(
+        {
+          imports: [
+            importEntry(),
+            importEntry({ rowId: "import:nested", reference: "@docs/missing.md", problem: "Missing", depth: 1, figure: "" }),
+          ],
+        },
+        claudeMd(),
+      );
 
-    render(<DetailPane view={listView()} />);
+      renderPane();
 
-    expect(screen.getByText("What a new session starts with, in order, shows here.")).toBeInTheDocument();
+      const imports = await screen.findByRole("region", { name: "Imports" });
+      expect(within(imports).getByRole("button", { name: /@docs\/style\.md/ })).toHaveTextContent("~/.claude/docs/style.md");
+      expect(within(imports).getByRole("button", { name: /@docs\/missing\.md/ })).toHaveTextContent("Missing");
+    });
+
+    it("selects the import's row in Sources mode when it is clicked", async () => {
+      showDetail({ imports: [importEntry()] }, claudeMd());
+      renderPane();
+
+      await userEvent.click(await screen.findByRole("button", { name: /@docs\/style\.md/ }));
+
+      expect(useList.getState().selected).toBe(IMPORT_ID);
+    });
+
+    it("selects the import's file row in Files mode when it is clicked", async () => {
+      const claudeMdFile = filesView().sections[0].rows[2];
+      showDetail({ imports: [importEntry({ fileRowId: FILE_ID })] }, claudeMdFile);
+      resetList({ mode: "files", selected: claudeMdFile.id, selectedRow: claudeMdFile });
+      renderPane(filesView());
+
+      await userEvent.click(await screen.findByRole("button", { name: /@docs\/style\.md/ }));
+
+      expect(useList.getState().selected).toBe(FILE_ID);
+    });
+
+    it("disables an import the list shows no row for", async () => {
+      showDetail({ imports: [importEntry({ rowId: "import:other", fileRowId: "file:/elsewhere" })] }, claudeMd());
+
+      renderPane();
+
+      expect(await screen.findByRole("button", { name: /@docs\/style\.md/ })).toBeDisabled();
+    });
+  });
+
+  describe("when Rust cannot show the row", () => {
+    it("says the item is no longer in the environment on a not_found error", async () => {
+      resetList({ selected: SKILL_ID, selectedRow: skill() });
+      mocked.itemDetail.mockRejectedValue({ kind: "not_found", message: "No such item", field: null });
+
+      renderPane();
+
+      expect(await screen.findByText("This is no longer in the environment.")).toBeInTheDocument();
+      expect(screen.queryByRole("heading")).not.toBeInTheDocument();
+    });
+
+    it("shows the error's own message for any other error", async () => {
+      resetList({ selected: SKILL_ID, selectedRow: skill() });
+      mocked.itemDetail.mockRejectedValue({ kind: "io", message: "Disk not readable" });
+
+      renderPane();
+
+      expect(await screen.findByText("Disk not readable")).toBeInTheDocument();
+      expect(screen.queryByText("This is no longer in the environment.")).not.toBeInTheDocument();
+    });
   });
 });

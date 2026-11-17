@@ -54,6 +54,11 @@ impl Location {
         self.icon == Icon::Plugin
     }
 
+    /// Plugin, managed and synced files are not the owner's to edit.
+    pub fn is_read_only(&self) -> bool {
+        self.is_plugin() || matches!(self.key.as_str(), "managed" | "synced")
+    }
+
     /// The path as the search sees it: relative to the root, or whole outside it.
     pub fn path_text(&self, path: &Path) -> String {
         path.strip_prefix(&self.root)

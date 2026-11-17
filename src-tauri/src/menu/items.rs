@@ -68,6 +68,19 @@ pub const TYPE_JUMPS: &[Item] = &[
     item("Settings Files", "page:go.type.settings", "CmdOrCtrl+Alt+9"),
     plain("Memory Notes", "page:go.type.memory"),
 ];
+/// The selected row's reading actions; the page enables them (an item or file with a path is selected).
+pub const ITEM_VIEW: &[Item] = &[
+    plain("Outline", "page:item.outline"),
+    item("Show Source", "page:item.showSource", "CmdOrCtrl+Alt+U"),
+];
+pub const ITEM_FILE: &[Item] = &[
+    item(
+        "Reveal in Finder",
+        "page:item.revealInFinder",
+        "CmdOrCtrl+Alt+R",
+    ),
+    item("Copy Path", "page:item.copyPath", "CmdOrCtrl+Alt+C"),
+];
 pub const OPEN_PROJECT: Item = item("Open Project…", "project:open", "CmdOrCtrl+O");
 pub const RELOAD: Item = item("Reload", "environment:reload", "CmdOrCtrl+R");
 pub const PALETTE: Item = item("Command Palette…", "page:palette.open", "CmdOrCtrl+K");
@@ -94,6 +107,8 @@ pub const GO_MENU: MenuDef = (
     ],
 );
 pub const LIST_MENU: MenuDef = ("List", &[&[FIND, EVERY_SESSION_ONLY, SORT_BY_COST]]);
+/// What the selected item or file offers while reading it.
+pub const ITEM_MENU: MenuDef = ("Item", &[ITEM_VIEW, ITEM_FILE]);
 /// macOS's standard window items only.
 pub const WINDOW_MENU: MenuDef = ("Window", &[]);
 pub const HELP_MENU: MenuDef = ("Help", &[HELP]);
@@ -105,6 +120,7 @@ pub const MENUS: &[MenuDef] = &[
     VIEW_MENU,
     GO_MENU,
     LIST_MENU,
+    ITEM_MENU,
     WINDOW_MENU,
     HELP_MENU,
 ];
@@ -264,6 +280,10 @@ mod tests {
                 "page:list.search",
                 "page:list.everySessionOnly",
                 "page:list.sortByCost",
+                "page:item.outline",
+                "page:item.showSource",
+                "page:item.revealInFinder",
+                "page:item.copyPath",
             ]
         );
     }
@@ -348,6 +368,43 @@ mod tests {
     }
 
     #[test]
+    fn the_item_menu_splits_reading_from_file_actions_with_their_keys() {
+        let (title, groups) = ITEM_MENU;
+
+        let shown: Vec<Vec<(&str, &str, Option<&str>)>> = groups
+            .iter()
+            .map(|group| {
+                group
+                    .iter()
+                    .map(|item| (item.label, item.command, item.accelerator))
+                    .collect()
+            })
+            .collect();
+        assert_eq!(title, "Item");
+        assert_eq!(
+            shown,
+            [
+                vec![
+                    ("Outline", "page:item.outline", None),
+                    (
+                        "Show Source",
+                        "page:item.showSource",
+                        Some("CmdOrCtrl+Alt+U")
+                    ),
+                ],
+                vec![
+                    (
+                        "Reveal in Finder",
+                        "page:item.revealInFinder",
+                        Some("CmdOrCtrl+Alt+R")
+                    ),
+                    ("Copy Path", "page:item.copyPath", Some("CmdOrCtrl+Alt+C")),
+                ],
+            ]
+        );
+    }
+
+    #[test]
     fn edit_and_window_have_no_items_of_their_own() {
         for title in ["Edit", "Window"] {
             assert!(menu_items().all(|(menu, _)| menu != title), "{title}");
@@ -371,6 +428,7 @@ mod tests {
                 "View",
                 "Go",
                 "List",
+                "Item",
                 "Window",
                 "Help"
             ]
@@ -410,6 +468,10 @@ mod tests {
                 ("List", "page:list.search"),
                 ("List", "page:list.everySessionOnly"),
                 ("List", "page:list.sortByCost"),
+                ("Item", "page:item.outline"),
+                ("Item", "page:item.showSource"),
+                ("Item", "page:item.revealInFinder"),
+                ("Item", "page:item.copyPath"),
                 ("Help", "app:logs"),
                 ("Help", "app:data"),
             ]

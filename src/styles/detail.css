@@ -1,4 +1,93 @@
-/* The detail pane: the selected item's head. */
-.detail-head { padding: 20px 24px; }
+/* The detail pane (docs/ux.md → Main window → Detail): the strip's actions, the head, the property table, the
+   readable configuration, the rendered Markdown, imports and the path. */
+.detail-pane__strip { justify-content: flex-end; padding: 0 12px; }
+.detail-strip { display: flex; gap: 4px; }
+.detail-strip__btn { width: 26px; height: 26px; }
+.detail-strip__btn:disabled { color: var(--text-faint); }
+.detail-strip__btn[aria-pressed="true"], .detail-strip__btn[aria-pressed="true"]:hover:not(:disabled) { background: var(--selection-bg); color: var(--selection-text); }
+
+.detail { display: flex; flex-direction: column; gap: 16px; padding: 4px 24px 32px; }
+
+.detail-head { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.detail-head__kind { display: flex; align-items: center; gap: 6px; color: var(--text-muted); font-size: 11px; white-space: nowrap; }
+.detail-head__kind > span { overflow: hidden; text-overflow: ellipsis; }
 .detail-head__title { margin: 0; overflow: hidden; font-size: 17px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.detail-head__detail { margin: 4px 0 0; color: var(--text-muted); }
+.detail-head__slug { margin: 0; overflow: hidden; color: var(--text-muted); font-family: var(--font-mono); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.detail-head__lead { margin: 4px 0 0; color: var(--text-secondary); font-size: 14px; line-height: 1.45; user-select: text; -webkit-user-select: text; }
+.detail-head__cost { margin: 4px 0 0; color: var(--text-tertiary); font-size: 12px; }
+.detail-head__cost--dimmed { color: var(--text-faint); }
+.detail-note { margin: 8px 0 0; padding: 8px 12px; border-radius: 8px; background: var(--fill-subtle); color: var(--text-secondary); font-size: 12px; }
+.detail-note--notice { background: var(--banner-info-bg); color: var(--banner-info-text); }
+
+.detail-section { display: flex; flex-direction: column; gap: 6px; }
+.detail-section__title { margin: 0; font-size: 13px; font-weight: 600; }
+
+/* Labels left, values right; values wrap, labels don't. */
+.properties { width: 100%; border-collapse: collapse; font-size: 12px; }
+.properties tr + tr > * { border-top: 1px solid var(--hairline); }
+.properties__label { width: 1%; padding: 6px 16px 6px 0; color: var(--text-muted); font-weight: 400; text-align: left; vertical-align: top; white-space: nowrap; }
+.properties__value { padding: 6px 0; color: var(--text); overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.properties__code { font-family: var(--font-mono); font-size: 11px; }
+.properties__list { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.properties__chip { padding: 1px 6px; border-radius: 6px; background: var(--fill-subtle); }
+.properties__chip--code { font-family: var(--font-mono); font-size: 11px; }
+.properties__pairs { display: flex; flex-direction: column; gap: 2px; margin: 0; }
+.properties__pair { display: flex; gap: 8px; min-width: 0; }
+.properties__pair dt { flex: none; color: var(--text-secondary); }
+.properties__pair dd { margin: 0; min-width: 0; }
+.properties__masked { color: var(--text-muted); letter-spacing: 0.1em; }
+
+/* Rendered Markdown: body text wraps and can be selected. */
+.md { display: flex; flex-direction: column; gap: 10px; font-size: 13px; line-height: 1.5; user-select: text; -webkit-user-select: text; }
+.md-paragraph { margin: 0; }
+.md-heading { position: relative; display: flex; align-items: center; margin: 8px 0 0; font-weight: 600; line-height: 1.3; }
+.md-heading--1 { font-size: 17px; }
+.md-heading--2 { font-size: 15px; }
+.md-heading--3, .md-heading--4, .md-heading--5, .md-heading--6 { font-size: 13px; }
+/* The fold chevron sits in the gutter, so the heading's text never moves; it shows on hover or while folded. */
+.md-heading__fold {
+  position: absolute; left: -20px; display: grid; place-items: center; width: 16px; height: 16px; padding: 0; border: 0; border-radius: 4px;
+  background: transparent; color: var(--text-muted); opacity: 0;
+  transition: opacity var(--motion-base) var(--ease-out), transform var(--motion-base) var(--ease-out);
+  transform: rotate(90deg);
+}
+.md-heading:hover .md-heading__fold, .md-heading__fold:focus-visible, .md-heading__fold--folded { opacity: 1; }
+.md-heading__fold--folded { transform: none; }
+.md-heading__fold:hover { background: var(--hover-bg); color: var(--text); }
+.md-list { margin: 0; padding-left: 20px; }
+.md-list > li + li { margin-top: 2px; }
+.md-task { display: flex; gap: 6px; margin-left: -18px; list-style: none; }
+.md-task__box { flex: none; margin-top: 3px; color: var(--text-tertiary); }
+.md-task__body { flex: 1; min-width: 0; }
+.md-quote { margin: 0; padding-left: 12px; border-left: 3px solid var(--border); color: var(--text-secondary); }
+.md-code {
+  margin: 0; padding: 10px 12px; overflow-x: auto; border-radius: 8px; background: var(--fill-subtle);
+  font-family: var(--font-mono); font-size: 11px; line-height: 1.5; white-space: pre; user-select: text; -webkit-user-select: text;
+}
+.md-inline-code { padding: 0 4px; border-radius: 4px; background: var(--fill-subtle); font-size: 0.9em; }
+.md-link { color: var(--link); text-decoration: none; }
+.md-link:hover { text-decoration: underline; }
+.md-link--local { color: inherit; text-decoration: underline dotted var(--text-muted); }
+.md-image { display: inline-flex; align-items: center; gap: 4px; color: var(--text-secondary); }
+.md-image__path { color: var(--text-muted); font-size: 11px; }
+.md-table-wrap { overflow-x: auto; }
+.md-table { border-collapse: collapse; font-size: 12px; }
+.md-table th, .md-table td { padding: 4px 10px; border: 1px solid var(--hairline); text-align: left; vertical-align: top; }
+.md-table th { background: var(--fill-subtle); font-weight: 600; }
+.md-rule { width: 100%; height: 1px; margin: 4px 0; border: 0; background: var(--hairline); }
+.detail-source { max-width: 100%; }
+
+.imports { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.imports__row {
+  display: flex; align-items: center; gap: 6px; width: 100%; height: 28px; padding: 0 8px 0 calc(8px + var(--depth-indent, 0px));
+  border: 0; border-radius: 6px; background: transparent; color: var(--text); font-size: 13px; text-align: left;
+  transition: background-color var(--motion-fast) var(--ease-out);
+}
+.imports__row:hover:not(:disabled) { background: var(--row-hover-bg); }
+.imports__row > svg { flex: none; color: var(--text-tertiary); }
+.imports__reference { flex: 0 1 auto; min-width: 24px; overflow: hidden; font-family: var(--font-mono); font-size: 12px; text-overflow: ellipsis; }
+.imports__detail { flex: 1 1 0; min-width: 0; overflow: hidden; color: var(--text-muted); font-size: 12px; text-overflow: ellipsis; }
+.imports__figure { flex: none; color: var(--text-secondary); font-size: 12px; }
+.imports__row--broken .imports__reference, .imports__row--broken > svg { color: var(--text-faint); }
+
+.detail-path { margin: 0; overflow: hidden; color: var(--text-muted); font-family: var(--font-mono); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }

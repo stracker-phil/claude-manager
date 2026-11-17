@@ -64,6 +64,7 @@ impl<'a> RowContext<'a> {
         let reason = self.reason(item);
         ListRow {
             id: item.id.clone(),
+            path: item.path.clone(),
             kind: RowKind::Item,
             icon: type_icon(item.item_type),
             name: item.name.clone(),
@@ -79,19 +80,10 @@ impl<'a> RowContext<'a> {
 
     /// Why the item doesn't load, with the winner named for a shadowed one.
     fn reason(&self, item: &EnvItem) -> Option<String> {
-        match item.state {
-            ItemState::Active => None,
-            ItemState::Shadowed => Some(
-                match item.shadowed_by.as_deref().and_then(|id| self.item(id)) {
-                    Some(winner) => {
-                        format!("Shadowed by {} ({})", winner.name, winner.source_label)
-                    }
-                    None => "Shadowed".into(),
-                },
-            ),
-            ItemState::NeedsApproval => Some("Waiting for approval in Claude Code".into()),
-            ItemState::InactiveStyle => Some("Not the chosen output style".into()),
-        }
+        state_reason(
+            item,
+            item.shadowed_by.as_deref().and_then(|id| self.item(id)),
+        )
     }
 
     /// A file of the tree: what its items cost, or the note that nothing loads it.
@@ -99,7 +91,7 @@ impl<'a> RowContext<'a> {
         let items = self.items_in(path);
         let id = file_id(path);
         let Some(first) = items.first() else {
-            return unlisted_file_row(id, name, depth, location);
+            return unlisted_file_row(path, name, depth, location);
         };
         let (every_session, when_used_sum) = path_cost(self, path);
         let reasons: Vec<String> = items.iter().filter_map(|item| self.reason(item)).collect();
@@ -112,6 +104,7 @@ impl<'a> RowContext<'a> {
         let descriptions: Vec<&str> = items.iter().map(|item| item.description.as_str()).collect();
         ListRow {
             id: id.clone(),
+            path: Some(path.to_path_buf()),
             kind: RowKind::File,
             icon: type_icon(first.item_type),
             name,
@@ -134,9 +127,11 @@ impl<'a> RowContext<'a> {
 }
 
 /// A file no item stands for: no cost, and the note that nothing loads it.
-fn unlisted_file_row(id: String, name: String, depth: u32, location: &str) -> ListRow {
+fn unlisted_file_row(path: &Path, name: String, depth: u32, location: &str) -> ListRow {
+    let id = file_id(path);
     ListRow {
         id: id.clone(),
+        path: Some(path.to_path_buf()),
         kind: RowKind::File,
         icon: Icon::File,
         name,
@@ -176,6 +171,7 @@ pub fn active_cost(item: &EnvItem) -> (u32, u32) {
 pub fn folder_row(path: &Path, name: String, depth: u32, files: u32) -> ListRow {
     ListRow {
         id: format!("folder:{}", path.display()),
+        path: Some(path.to_path_buf()),
         kind: RowKind::Folder,
         icon: Icon::Folder,
         name,
@@ -186,6 +182,31 @@ pub fn folder_row(path: &Path, name: String, depth: u32, files: u32) -> ListRow 
         dimmed: false,
         tooltip: None,
         places: Places::default(),
+    }
+}
+
+/// Why an item doesn't load, with `winner` named for a shadowed one.
+pub fn state_reason(item: &EnvItem, winner: Option<&EnvItem>) -> Option<String> {
+    match item.state {
+        ItemState::Active => None,
+        ItemState::Shadowed => Some(match winner {
+            Some(winner) => format!("Shadowed by {} ({})", winner.name, winner.source_label),
+            None => "Shadowed".into(),
+        }),
+        ItemState::NeedsApproval => Some("Waiting for approval in Claude Code".into()),
+        ItemState::InactiveStyle => Some("Not the chosen output style".into()),
+    }
+}
+
+/// Why an import doesn't load.
+pub fn import_problem(state: ImportState) -> Option<String> {
+    match state {
+        ImportState::Loaded => None,
+        ImportState::Missing => Some("Missing".into()),
+        ImportState::Unreadable => Some("Can't read it".into()),
+        ImportState::TooDeep => Some(format!(
+            "Not loaded: Claude Code follows imports only {MAX_IMPORT_HOPS} deep"
+        )),
     }
 }
 
@@ -202,17 +223,11 @@ fn import_rows(
 ) {
     for import in imports {
         let id = format!("import:{parent}:{}", import.path.display());
-        let problem = match import.state {
-            ImportState::Loaded => None,
-            ImportState::Missing => Some("Missing".to_string()),
-            ImportState::Unreadable => Some("Can't read it".to_string()),
-            ImportState::TooDeep => Some(format!(
-                "Not loaded: Claude Code follows imports only {MAX_IMPORT_HOPS} deep"
-            )),
-        };
+        let problem = import_problem(import.state);
         let tokens = cost::estimate(&import.text, ContentKind::Prose);
         rows.push(ListRow {
             id: id.clone(),
+            path: Some(import.path.clone()),
             kind: RowKind::Import,
             icon: Icon::Import,
             name: import.reference.clone(),

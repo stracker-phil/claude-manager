@@ -8,6 +8,7 @@ pub mod cli;
 mod commands;
 pub mod connectors;
 pub mod cost;
+pub mod detail;
 #[cfg(debug_assertions)]
 mod dev;
 pub mod edits;

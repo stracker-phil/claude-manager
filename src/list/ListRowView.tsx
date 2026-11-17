@@ -1,19 +1,18 @@
-import { useEffect, useRef, type CSSProperties } from "react";
+import { useEffect, useRef, type MouseEvent } from "react";
 import { ChevronRight } from "lucide-react";
 import type { ListRow } from "../api";
 import { GlyphIcon } from "../lib/icons";
-
-/** Each level of nesting moves a row in by this much. */
-const INDENT_PX = 16;
+import { indentStyle } from "../lib/indent";
 
 /** One row: icon, name, the muted detail and one number; "+x when used" only while selected. A folder row folds
- *  what is below it. */
-export function ListRowView({ row, selected, folded, onSelect, onToggleFold }: {
+ *  what is below it; a right-click opens the row's menu. */
+export function ListRowView({ row, selected, folded, onSelect, onToggleFold, onContextMenu }: {
   row: ListRow;
   selected: boolean;
   folded: boolean;
   onSelect: (row: ListRow) => void;
   onToggleFold: (id: string) => void;
+  onContextMenu: (row: ListRow, e: MouseEvent) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -31,9 +30,10 @@ export function ListRowView({ row, selected, folded, onSelect, onToggleFold }: {
       aria-description={row.detail || undefined}
       data-glide={row.id}
       className={classes.filter(Boolean).join(" ")}
-      style={{ "--depth-indent": `${row.depth * INDENT_PX}px` } as CSSProperties}
+      style={indentStyle(row.depth)}
       title={row.tooltip ?? undefined}
       onClick={() => (folder ? onToggleFold(row.id) : onSelect(row))}
+      onContextMenu={(e) => onContextMenu(row, e)}
     >
       <span className={`list-row__chevron${folder && !folded ? " list-row__chevron--open" : ""}`} aria-hidden>
         {folder && <ChevronRight size={12} />}

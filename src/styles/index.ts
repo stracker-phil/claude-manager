@@ -10,5 +10,6 @@ import "./sidebar.css";
 import "./list.css";
 import "./detail.css";
 import "./overlays.css";
+import "./menu.css";
 import "./palette.css";
 import "./settings.css";

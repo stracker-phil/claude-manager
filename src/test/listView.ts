@@ -7,6 +7,7 @@ export function row(patch: Partial<ListRow> = {}): ListRow {
   const id = patch.id ?? "item:demo";
   return {
     id,
+    path: null,
     kind: "item",
     icon: "claudeMd",
     name: "Demo",
@@ -32,6 +33,9 @@ export const SHADOWED_ID = "rule:style";
 export const IMPORT_ID = `import:${CLAUDE_MD_ID}:docs/style.md`;
 export const FOLDER_ID = "folder:/Users/demo/.claude/skills";
 export const FILE_ID = "file:/Users/demo/.claude/skills/notes.md";
+export const FOLDER_PATH = "/Users/demo/.claude/skills";
+export const CLAUDE_MD_PATH = "/Users/demo/.claude/CLAUDE.md";
+export const SKILL_PATH = "/Users/demo/.claude/skills/release-notes/SKILL.md";
 
 /** Sources mode: User (an item with an import, a skill with a when-used cost, a shadowed rule) and Project. */
 export function listView(patch: Partial<ListView> = {}): ListView {
@@ -58,6 +62,7 @@ export function listView(patch: Partial<ListView> = {}): ListView {
         rows: [
           row({
             id: CLAUDE_MD_ID,
+            path: CLAUDE_MD_PATH,
             name: "CLAUDE.md",
             detail: "",
             figure: "≈ 420",
@@ -65,6 +70,7 @@ export function listView(patch: Partial<ListView> = {}): ListView {
           }),
           row({
             id: IMPORT_ID,
+            path: "/Users/demo/.claude/docs/style.md",
             kind: "import",
             icon: "import",
             name: "docs/style.md",
@@ -75,6 +81,7 @@ export function listView(patch: Partial<ListView> = {}): ListView {
           }),
           row({
             id: SKILL_ID,
+            path: SKILL_PATH,
             icon: "skill",
             name: "Release Notes",
             detail: "release-notes",
@@ -84,6 +91,7 @@ export function listView(patch: Partial<ListView> = {}): ListView {
           }),
           row({
             id: SHADOWED_ID,
+            path: "/Users/demo/.claude/rules/style.md",
             icon: "rule",
             name: "style",
             detail: "Shadowed by style (Project)",
@@ -95,7 +103,7 @@ export function listView(patch: Partial<ListView> = {}): ListView {
       section({
         key: "project",
         title: "Project",
-        rows: [row({ id: "agent:reviewer", icon: "agent", name: "reviewer", figure: "≈ 60", places: { sources: "project", types: "agent", files: "project", item: "agent:reviewer", file: null } })],
+        rows: [row({ id: "agent:reviewer", path: "/Users/demo/work/northwind-notes/.claude/agents/reviewer.md", icon: "agent", name: "reviewer", figure: "≈ 60", places: { sources: "project", types: "agent", files: "project", item: "agent:reviewer", file: null } })],
       }),
     ],
     empty: null,
@@ -111,9 +119,9 @@ export function filesView(patch: Partial<ListView> = {}): ListView {
         key: "user",
         title: "User",
         rows: [
-          row({ id: FOLDER_ID, kind: "folder", icon: "folder", name: "skills", figure: "1", places: NO_PLACES }),
-          row({ id: FILE_ID, kind: "file", icon: "file", name: "notes.md", depth: 1, detail: "Not loaded", places: { ...NO_PLACES, file: FILE_ID } }),
-          row({ id: "file:/Users/demo/.claude/CLAUDE.md", kind: "file", icon: "file", name: "CLAUDE.md", figure: "≈ 420", places: { ...NO_PLACES, file: "file:/Users/demo/.claude/CLAUDE.md" } }),
+          row({ id: FOLDER_ID, path: FOLDER_PATH, kind: "folder", icon: "folder", name: "skills", figure: "1", places: NO_PLACES }),
+          row({ id: FILE_ID, path: "/Users/demo/.claude/skills/notes.md", kind: "file", icon: "file", name: "notes.md", depth: 1, detail: "Not loaded", places: { ...NO_PLACES, file: FILE_ID } }),
+          row({ id: "file:/Users/demo/.claude/CLAUDE.md", path: CLAUDE_MD_PATH, kind: "file", icon: "file", name: "CLAUDE.md", figure: "≈ 420", places: { ...NO_PLACES, file: "file:/Users/demo/.claude/CLAUDE.md" } }),
         ],
       }),
     ],

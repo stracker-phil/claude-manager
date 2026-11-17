@@ -2,6 +2,7 @@
 
 use tauri::ipc::Invoke;
 
+use crate::detail::commands as detail;
 use crate::environment::commands as environment;
 use crate::list::commands as list;
 use crate::store::settings::commands as settings;
@@ -32,5 +33,7 @@ pub fn handlers() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         list::list_view,
         list::get_ui_state,
         list::save_ui_state,
+        detail::item_detail,
+        detail::reveal_in_finder,
     ]
 }

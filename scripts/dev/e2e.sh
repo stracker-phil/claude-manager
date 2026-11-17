@@ -35,6 +35,8 @@ sleep 1
     search: rect('.search-field'),
     firstGroup: rect('.mode-switch + .sidebar-section .sidebar-row'),
     firstRow: rect('.list-row'),
+    detailButtons: rect('.detail-strip'),
+    detailHead: rect('.detail-head'),
     toolbarRow: vertical('.toolbar'),
     panelRow: vertical('.content-panel'),
     statusRow: vertical('.status-bar'),
@@ -43,19 +45,27 @@ sleep 1
   const compare = (step, before, after, names) => {
     for (const name of names) if (before[name] !== after[name]) drift.push(step + ': ' + name + ' ' + before[name] + ' -> ' + after[name]);
   };
-  const toggleTwice = async (name, toggle, stay) => {
+  // back: what must be where it was after the second run (default: everything).
+  const toggleTwice = async (name, toggle, stay, back) => {
     const before = parts();
     toggle();
     await wait(400);
     compare(name + ' on', before, parts(), stay);
     toggle();
     await wait(400);
-    compare(name + ' off', before, parts(), Object.keys(before));
+    compare(name + ' off', before, parts(), back ?? Object.keys(before));
   };
   try {
     if (!store || !list) throw new Error('window.claudeManager is missing (build with bun run build:app)');
     const click = (selector) => () => document.querySelector(selector).click();
     const frame = ['sidebar', 'toolbar', 'panel', 'listStrip', 'detailStrip', 'status', 'modeSwitch', 'search'];
+    // An item stays selected throughout, so the detail is measured too.
+    const readableRow = () => document.querySelector('.list-row[aria-label=\"Release notes\"]') ?? document.querySelector('.list-row:not(.list-row--folder)');
+    const readItem = async () => {
+      readableRow().click();
+      await wait(800);
+    };
+    await readItem();
     // Each control is clicked twice: the frame stays while it is on, and everything is back after the second click.
     const modeButton = (label) => '.mode-switch button:nth-child(' + label + ')';
     await toggleTwice('types mode', () => document.querySelector(modeButton(list.getState().mode === 'types' ? 1 : 2)).click(), frame);
@@ -65,8 +75,15 @@ sleep 1
     await toggleTwice('sidebar group', () => {
       const selected = list.getState().sidebar.kind === 'group';
       document.querySelector(selected ? '.sidebar-row' : '.mode-switch + .sidebar-section .sidebar-row').click();
-    }, [...frame, 'firstGroup']);
+    }, [...frame, 'firstGroup'], Object.keys(parts()).filter((part) => part !== 'detailButtons' && part !== 'detailHead'));
     await toggleTwice('sidebar', () => store.getState().toggleSidebar(), ['toolbarRow', 'panelRow', 'statusRow']);
+    // Reading an item: Show Source keeps the strip and the head in place; a row's menu lies over the window.
+    await readItem();
+    await toggleTwice('show source', click('.detail-strip [aria-label=\"Show Source\"]'), [...frame, 'detailButtons', 'detailHead']);
+    const rowMenu = () => document.querySelector('[role=menu]')
+      ? window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+      : readableRow().dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 120, clientY: 200 }));
+    await toggleTwice('row menu', rowMenu, Object.keys(parts()));
     // The palette lies over the window: nothing under it moves.
     const palette = () => store.getState().setPaletteOpen(!store.getState().paletteOpen);
     await toggleTwice('palette', palette, Object.keys(parts()));

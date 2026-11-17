@@ -1,13 +1,26 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
-import { CLAUDE_MD_ID, FILE_ID, SKILL_ID, filesView, listView, row, section } from "../test/listView";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
+
+import { api } from "../api";
+import { MenuHost } from "../components/menu";
+import { useMenu } from "../components/menu/state";
+import { resetDetail, useDetail } from "../detail/state";
+import { CLAUDE_MD_ID, FILE_ID, FOLDER_ID, SKILL_ID, filesView, listView, row, section } from "../test/listView";
 import { ItemList } from "./ItemList";
 import { resetList, useList } from "./state";
 
+const mocked = vi.mocked(api, true);
 const option = (name: string) => screen.getByRole("option", { name });
 
-beforeEach(() => resetList());
+beforeEach(() => {
+  vi.clearAllMocks();
+  resetList();
+  resetDetail();
+  useMenu.setState({ menu: null });
+});
 
 describe("ItemList", () => {
   it("shows each section under a header with its title, count and note", () => {
@@ -89,6 +102,106 @@ describe("ItemList", () => {
       await userEvent.click(option("skills"));
 
       expect(useList.getState().selected).toBeNull();
+    });
+  });
+
+  describe("right-click", () => {
+    const renderWithMenu = (view = listView()) =>
+      render(
+        <>
+          <ItemList view={view} />
+          <MenuHost />
+        </>,
+      );
+    const menuItems = () => within(screen.getByRole("menu")).getAllByRole("menuitem").map((item) => item.textContent);
+
+    it("selects the row and opens a menu named after it with the reading actions", () => {
+      renderWithMenu();
+
+      fireEvent.contextMenu(option("Release Notes"));
+
+      expect(option("Release Notes")).toHaveAttribute("aria-selected", "true");
+      expect(screen.getByRole("menu", { name: "Release Notes" })).toBeInTheDocument();
+      expect(screen.getByRole("menuitemcheckbox", { name: "Show Source" })).toBeInTheDocument();
+      expect(menuItems()).toEqual(["Reveal in Finder", "Copy Path"]);
+    });
+
+    it.each([false, true])("checks Show Source in the menu to match Show Source being %s", (showSource) => {
+      resetDetail({ showSource });
+      renderWithMenu();
+
+      fireEvent.contextMenu(option("Release Notes"));
+
+      expect(screen.getByRole("menuitemcheckbox", { name: "Show Source" })).toHaveAttribute("aria-checked", String(showSource));
+    });
+
+    it("switches Show Source when it is chosen", async () => {
+      renderWithMenu();
+      fireEvent.contextMenu(option("Release Notes"));
+
+      await userEvent.click(screen.getByRole("menuitemcheckbox", { name: "Show Source" }));
+
+      expect(useDetail.getState().showSource).toBe(true);
+      expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    });
+
+    it("asks Rust to reveal the row's file when Reveal in Finder is chosen", async () => {
+      renderWithMenu();
+      fireEvent.contextMenu(option("Release Notes"));
+
+      await userEvent.click(screen.getByRole("menuitem", { name: "Reveal in Finder" }));
+
+      expect(mocked.revealInFinder).toHaveBeenCalledWith(SKILL_ID);
+    });
+
+    it("writes the row's path to the clipboard when Copy Path is chosen", async () => {
+      renderWithMenu();
+      fireEvent.contextMenu(option("Release Notes"));
+
+      await userEvent.click(screen.getByRole("menuitem", { name: "Copy Path" }));
+
+      expect(navigator.clipboard.writeText).toHaveBeenCalledWith("/Users/demo/.claude/skills/release-notes/SKILL.md");
+    });
+
+    it("disables Reveal in Finder and Copy Path for a row without a path", () => {
+      const connector = row({ id: "mcp:docs", name: "docs", path: null });
+      renderWithMenu(listView({ sections: [section({ rows: [connector] })] }));
+
+      fireEvent.contextMenu(option("docs"));
+
+      expect(screen.getByRole("menuitem", { name: "Reveal in Finder" })).toHaveAttribute("aria-disabled", "true");
+      expect(screen.getByRole("menuitem", { name: "Copy Path" })).toHaveAttribute("aria-disabled", "true");
+      expect(screen.getByRole("menuitemcheckbox", { name: "Show Source" })).not.toHaveAttribute("aria-disabled");
+    });
+
+    it("offers a folder only Reveal in Finder and Copy Path and leaves it unselected", () => {
+      renderWithMenu(filesView());
+
+      fireEvent.contextMenu(option("skills"));
+
+      expect(screen.getByRole("menu", { name: "skills" })).toBeInTheDocument();
+      expect(menuItems()).toEqual(["Reveal in Finder", "Copy Path"]);
+      expect(screen.queryByRole("menuitemcheckbox")).not.toBeInTheDocument();
+      expect(useList.getState().selected).toBeNull();
+    });
+
+    it("reveals a folder by its row id", async () => {
+      renderWithMenu(filesView());
+      fireEvent.contextMenu(option("skills"));
+
+      await userEvent.click(screen.getByRole("menuitem", { name: "Reveal in Finder" }));
+
+      expect(mocked.revealInFinder).toHaveBeenCalledWith(FOLDER_ID);
+    });
+
+    it("closes on Escape and keeps the row selected", async () => {
+      renderWithMenu();
+      fireEvent.contextMenu(option("Release Notes"));
+
+      await userEvent.keyboard("{Escape}");
+
+      expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+      expect(option("Release Notes")).toHaveAttribute("aria-selected", "true");
     });
   });
 

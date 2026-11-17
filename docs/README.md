@@ -11,6 +11,7 @@ use it, see the [project README](../README.md).
 | [data.md](data.md) | JSON stores and their repair, `claude_paths`, the file writer, outside programs, the demo world |
 | [scan.md](scan.md) | The item model, type table, sources, frontmatter and schema, imports, `claude mcp list` parsing |
 | [environment.md](environment.md) | Precedence and shadowing, MCP approval, the cost estimate and totals, profiles and projects, the watcher |
+| [reading.md](reading.md) | The detail pane: Markdown as a block tree, the property table, readable settings, imports, the Item menu |
 | [testing.md](testing.md) | Unit and integration tests, the test agents, the demo seed, scripts that drive the app, signing |
 | [adapting.md](adapting.md) | Identity (names, ids, paths), network hosts, platform-specific code, conventions to keep |
 | [adr/](adr/README.md) | Architecture decision records: why the design is the way it is |

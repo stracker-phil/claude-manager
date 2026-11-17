@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useRef } from "react";
-import type { ListView } from "../api";
+import { useEffect, useMemo, useRef, type MouseEvent } from "react";
+import type { ListRow, ListView } from "../api";
+import { openContextMenu } from "../components/menu";
+import { rowMenu } from "../detail/actions";
 import { useListGlide } from "../lib/motion";
 import { ListRowView } from "./ListRowView";
-import { selectableRows, shownSections } from "./rows";
+import { findRow, selectableRows, shownSections } from "./rows";
 import { useList } from "./state";
 import { useListKeys } from "./useListKeys";
 
@@ -46,8 +48,14 @@ export function ItemList({ view }: { view: ListView | undefined }) {
   useListKeys(list, rows, selected, select);
   useListGlide(list);
 
+  // A right-click selects what it opens the menu for, as Finder does; a folder only folds, so it stays unselected.
+  const openRowMenu = (row: ListRow, e: MouseEvent) => {
+    if (row.kind !== "folder") select(row);
+    openContextMenu(e, rowMenu(row), row.name);
+  };
+
   useEffect(() => {
-    const row = view?.sections.flatMap((section) => section.rows).find((candidate) => candidate.id === selected);
+    const row = findRow(view, selected);
     if (row) showSelected(row);
   }, [view, selected, showSelected]);
 
@@ -71,6 +79,7 @@ export function ItemList({ view }: { view: ListView | undefined }) {
               folded={!!folded[row.id]}
               onSelect={select}
               onToggleFold={toggleFolded}
+              onContextMenu={openRowMenu}
             />
           ))}
         </div>

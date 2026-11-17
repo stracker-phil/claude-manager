@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { DetailPane } from "../detail/DetailPane";
+import { DetailStrip } from "../detail/DetailStrip";
 import { ItemList } from "../list/ItemList";
 import { ListStrip } from "../list/ListStrip";
 import { useCurrentListView } from "../list/useCurrentListView";
@@ -32,7 +33,9 @@ export function Shell({ status }: { status?: ReactNode }) {
             </div>
           </section>
           <section className="pane detail-pane" aria-label="Detail">
-            <div className="pane__strip" data-tauri-drag-region />
+            <div className="pane__strip detail-pane__strip" data-tauri-drag-region>
+              <DetailStrip view={view} />
+            </div>
             <div className="pane__body scroller">
               <DetailPane view={view} />
             </div>

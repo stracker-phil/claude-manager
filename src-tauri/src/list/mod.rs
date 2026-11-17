@@ -9,6 +9,8 @@ mod rows;
 mod sections;
 mod sidebar;
 
+use std::path::PathBuf;
+
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -18,8 +20,8 @@ use crate::environment::selection::Selection;
 use crate::scan::Scan;
 use crate::store::ui::SidebarMode;
 
-pub use files::Location;
-use files::locations;
+pub use files::{Location, locations};
+pub use rows::{NOT_LOADED, file_id, import_problem, state_reason, type_icon};
 
 /// What the list shows.
 #[derive(Deserialize, TS, Debug, Clone, PartialEq, Eq, Default)]
@@ -142,6 +144,8 @@ pub struct Places {
 pub struct ListRow {
     /// An item id, `file:<path>`, `folder:<path>` or `import:<parent row>:<path>`.
     pub id: String,
+    /// The file or folder it stands for; none for a connector.
+    pub path: Option<PathBuf>,
     pub kind: RowKind,
     pub icon: Icon,
     pub name: String,
@@ -962,6 +966,92 @@ mod tests {
     }
 
     #[test]
+    fn an_item_row_and_its_imports_carry_the_file_they_stand_for() {
+        let view = view(&query(SidebarMode::Sources));
+
+        let paths: Vec<(RowKind, Option<&Path>)> = [
+            CLAUDE_MD.to_string(),
+            format!("import:{CLAUDE_MD}:/w/home/.claude/docs/glossary.md"),
+            format!("import:{CLAUDE_MD}:/w/home/.claude/docs/locked.md"),
+        ]
+        .iter()
+        .map(|id| {
+            let found = row(&view, id);
+            (found.kind, found.path.as_deref())
+        })
+        .collect();
+        assert_eq!(
+            paths,
+            [
+                (RowKind::Item, Some(Path::new("/w/home/.claude/CLAUDE.md"))),
+                (
+                    RowKind::Import,
+                    Some(Path::new("/w/home/.claude/docs/glossary.md"))
+                ),
+                (
+                    RowKind::Import,
+                    Some(Path::new("/w/home/.claude/docs/locked.md"))
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn files_and_folders_carry_their_absolute_path() {
+        let view = files_view(&[user_place()], &query(SidebarMode::Files));
+
+        for (id, path) in [
+            ("folder:/w/home/.claude/rules", "/w/home/.claude/rules"),
+            (
+                "folder:/w/home/.claude/skills/release-notes",
+                "/w/home/.claude/skills/release-notes",
+            ),
+            (
+                "file:/w/home/.claude/notes.txt",
+                "/w/home/.claude/notes.txt",
+            ),
+            (
+                "file:/w/home/.claude/settings.json",
+                "/w/home/.claude/settings.json",
+            ),
+            ("file:/w/home/shared/CLAUDE.md", "/w/home/shared/CLAUDE.md"),
+        ] {
+            assert_eq!(
+                row(&view, id).path.as_deref(),
+                Some(Path::new(path)),
+                "{id}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_connector_row_has_no_path() {
+        let (environment, scan) = environment(
+            false,
+            vec![spec(
+                item(Source::Connectors, ItemType::McpServer, "notion", "notion"),
+                10,
+                0,
+                ItemState::Active,
+            )],
+        );
+
+        let view = build(&environment, &scan, &[], &query(SidebarMode::Sources));
+
+        assert_eq!(row(&view, "connectors/mcp-server/notion").path, None);
+    }
+
+    #[test]
+    fn a_row_serializes_its_path_as_a_string() {
+        let (environment, scan) = sample();
+        let view = build(&environment, &scan, &[], &query(SidebarMode::Sources));
+
+        let json = serde_json::to_value(row(&view, CLAUDE_MD)).unwrap();
+
+        assert_eq!(json["path"], "/w/home/.claude/CLAUDE.md");
+    }
+
+    #[test]
     fn a_search_needs_every_word_in_any_case_across_name_slug_description_and_source() {
         for (search, expected) in [
             ("release", vec![USER_SKILL, PROJECT_SKILL]),
@@ -1343,6 +1433,7 @@ mod tests {
             json["sections"][1]["rows"][0],
             json!({
                 "id": PROJECT_SKILL,
+                "path": null,
                 "kind": "item",
                 "icon": "skill",
                 "name": "Release notes",
@@ -1757,6 +1848,22 @@ mod tests {
         let keys: Vec<&str> = view.sections.iter().map(|s| s.key.as_str()).collect();
         assert_eq!(keys, ["project"]);
         assert_eq!(counts(&view), [("user", 9), ("project", 1)]);
+    }
+
+    #[test]
+    fn plugin_managed_and_synced_locations_are_read_only() {
+        for (key, icon, expected) in [
+            ("user", Icon::User, false),
+            ("project", Icon::Project, false),
+            ("memory", Icon::Memory, false),
+            ("managed", Icon::Managed, true),
+            ("synced", Icon::Synced, true),
+            ("plugin:review-kit@example-tools", Icon::Plugin, true),
+        ] {
+            let location = place_in(key, "Label", icon, "/w/home/.claude", &[]);
+
+            assert_eq!(location.is_read_only(), expected, "{key}");
+        }
     }
 
     #[test]

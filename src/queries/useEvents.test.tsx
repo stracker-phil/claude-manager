@@ -8,11 +8,13 @@ vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await impo
 import { api, type EventName, type EventPayloads, type MenuShortcut } from "../api";
 import { DEFAULT_SETTINGS, DEFAULT_STATUS, type createApiMock } from "../test/apiMock";
 import { DEMO_PROFILE, DEMO_PROJECT, environment } from "../test/environment";
-import { listView } from "../test/listView";
+import { itemDetail } from "../test/itemDetail";
+import { SKILL_ID, listView } from "../test/listView";
 import { createQueryClient } from "./queryClient";
 import { useAppStatus } from "./useAppStatus";
 import { useEnvironment, useProfiles, useRecentProjects } from "./useEnvironment";
 import { useEvents } from "./useEvents";
+import { useItemDetail } from "./useItemDetail";
 import { useListView } from "./useListView";
 import { useMenuCommands } from "./useMenuCommands";
 import { useMenuShortcuts } from "./useMenuShortcuts";
@@ -41,6 +43,7 @@ function renderReads() {
         profiles: useProfiles().data,
         recent: useRecentProjects().data,
         list: useListView({ mode: "sources", group: null, search: "", everySessionOnly: false, sortByCost: false }, true).data,
+        detail: useItemDetail(SKILL_ID).data,
       };
     },
     { wrapper },
@@ -55,6 +58,7 @@ beforeEach(() => {
   mocked.listProfiles.mockResolvedValue([]);
   mocked.recentProjects.mockResolvedValue([]);
   mocked.listView.mockResolvedValue(listView());
+  mocked.itemDetail.mockResolvedValue(itemDetail());
   mocked.menuCommands.mockResolvedValue([{ menu: "File", label: "Quit", command: "app:quit", key: "Mod+Q" }]);
 });
 
@@ -128,6 +132,19 @@ describe("useEvents", () => {
     await emit(event, payload);
 
     await waitFor(() => expect(result.current.list?.sidebar[0].groups[0].count).toBe(7));
+  });
+
+  it.each<[EventName, EventPayloads[EventName]]>([
+    ["settings_changed", null],
+    ["environment_changed", "files"],
+  ])("reads the open item's detail again on %s", async (event, payload) => {
+    const { result } = renderReads();
+    await waitFor(() => expect(result.current.detail?.title).toBe("Release Notes"));
+    mocked.itemDetail.mockResolvedValue(itemDetail({ title: "Release Notes (edited)" }));
+
+    await emit(event, payload);
+
+    await waitFor(() => expect(result.current.detail?.title).toBe("Release Notes (edited)"));
   });
 
   it("leaves the settings alone on environment_changed", async () => {

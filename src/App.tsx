@@ -3,6 +3,7 @@ import { useCallback } from "react";
 import { type LaunchEvent } from "./api";
 import { useMainCommands } from "./commands";
 import { ConfirmHost } from "./components/ConfirmSheet";
+import { MenuHost } from "./components/menu";
 import { Toasts } from "./components/Toasts";
 import { TooltipHost } from "./components/TooltipHost";
 import { useAppearance } from "./lib/theme";
@@ -36,6 +37,7 @@ function MainRoot() {
     <>
       <Shell status={<EnvironmentTotal />} />
       <CommandPalette />
+      <MenuHost />
       <Toasts />
       <ConfirmHost />
       <TooltipHost />

@@ -27,12 +27,17 @@ The list's actions are page commands with menu items: Go → Environment, Sessio
 Types (⌘2), Files (⌘3), then each type (⌥⌘1–9, `page:go.type.<type id>`); List → Find… (⌘F, the list's search),
 Every Session Only (⌥⌘A), Sort by Cost. They live in `src/commands/listCommands.ts`.
 
+The selected row's reading actions are page commands too, in the Item menu (`src/commands/itemCommands.ts`):
+Outline, Show Source (⌥⌘U), Reveal in Finder (⌥⌘R), Copy Path (⌥⌘C). Their `when` checks the selected row (a
+path for the last two), so they neither run nor show in the palette without one; a row's right-click menu offers
+them in the page ([reading.md](reading.md)).
+
 The page runs a bus command with `api.runCommand(id)` (`run_command`); menu clicks spawn it (`menu::clicked`).
 
 ## The menu bar
 
 `src-tauri/src/menu/items.rs` holds `MENUS`: each menu's title and its groups of `Item { label, command,
-accelerator }`, in menu bar order (App, File, Edit, View, Go, List, Window, Help); `build.rs` builds the bar from
+accelerator }`, in menu bar order (App, File, Edit, View, Go, List, Item, Window, Help); `build.rs` builds the bar from
 it, with macOS's standard items (About, Services, Hide, the editing items, Minimize, Enter Full Screen) around them.
 Edit and Window hold standard items only; View holds window appearance only. Only items of known commands show; the bus decides enabled states. Every key needs ⌘ or ⌃.
 

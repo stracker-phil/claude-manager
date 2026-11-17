@@ -42,6 +42,8 @@ None: the app has no network code; unit tests check `Cargo.toml` and the depende
 - Launch Claude Code: a temporary `.command` script opened in the chosen terminal app (Terminal, iTerm,
   Ghostty, Warp) with `open -a`.
 - `NSDateFormatter` for dates (`locale` module).
+- Reveal in Finder (`detail/commands.rs`, `tauri-plugin-opener`'s `reveal_item_in_dir`) and the Item menu's
+  Finder wording.
 
 ## Common changes
 

@@ -1,11 +1,29 @@
 import { describe, expect, it } from "vitest";
 import type { SidebarMode, SidebarSelection } from "../api";
-import { row, section } from "../test/listView";
-import { listQuery, modeSwitch, rowStartingWith, selectableRows, shownSections, unfoldedRows } from "./rows";
+import { listView, row, section } from "../test/listView";
+import { findRow, listQuery, modeSwitch, rowStartingWith, selectableRows, shownSections, unfoldedRows } from "./rows";
 
 const folder = (id: string, depth: number) => row({ id, kind: "folder", name: id, depth });
 const file = (id: string, depth: number) => row({ id, kind: "file", name: id, depth });
 const ids = (rows: { id: string }[]) => rows.map((r) => r.id);
+
+describe("findRow", () => {
+  const view = listView({
+    sections: [section({ rows: [row({ id: "a", name: "Alpha" })] }), section({ key: "other", rows: [row({ id: "b", name: "Beta" })] })],
+  });
+
+  it("finds a row in any section", () => {
+    expect(findRow(view, "b")?.name).toBe("Beta");
+  });
+
+  it.each([["missing"], [null]])("finds nothing for %s", (id) => {
+    expect(findRow(view, id)).toBeUndefined();
+  });
+
+  it("finds nothing before the list has arrived", () => {
+    expect(findRow(undefined, "a")).toBeUndefined();
+  });
+});
 
 describe("unfoldedRows", () => {
   const rows = [folder("A", 0), file("a1", 1), folder("B", 1), file("b1", 2), file("a2", 1), folder("C", 0), file("c1", 1)];

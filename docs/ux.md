@@ -44,8 +44,11 @@ Costs are estimates and show with ≈ where they appear as totals; no "~".
   empty list says why and offers Clear Search / Show All.
 - **Detail**: the item's title (editable in place while editing), its description as a lead paragraph, a
   property table that renders the same in reading and editing, then the body as rendered Markdown with
-  foldable headings; Show Source switches to the raw file. The toolbar slot order is Edit (or Cancel · Save),
-  Outline, Reveal in Finder; the slot keeps its width in both states.
+  foldable headings (the chevron in the left gutter on hover, so the text never moves); settings files, MCP
+  servers and hooks as readable rows with secret values masked; imports below. Show Source switches to the raw
+  file. The detail strip's slot order is Edit (or Cancel · Save), Outline (a menu of the headings), Show Source (a
+  toggle, state by color), Reveal in Finder; each keeps its slot and only turns off; the slot keeps its width in
+  both states. A row's right-click menu offers the same reading actions.
 - **Editing**: Save opens the plan review (whole file as a diff, inline or side by side, the cost change in the
   footer, Back to Editor · Apply). New Item, Duplicate, Move, Rename and Convert to Skill are sheets that end in
   the same review.
@@ -174,8 +177,8 @@ Folder, Open Log Folder), Privacy & Data.
 
 ## Keys
 App actions are Rust commands; page keys live in the page registry, reached from menus as `page:<id>`. Menus
-in Mac order (App, File, Edit, View, Go, List, Window, Help); View holds window appearance only, Go moves
-between modes and types, List holds the list toolbar's actions; Help holds Open Log Folder and Show Data Folder. Bare keys
+in Mac order (App, File, Edit, View, Go, List, Item, Window, Help); View holds window appearance only, Go moves
+between modes and types, List holds the list toolbar's actions, Item the selected row's reading actions; Help holds Open Log Folder and Show Data Folder. Bare keys
 never fire in text fields (only ⌘/⌃ combinations and Esc); plain letters stay off menu items; one binding per
 command.
 

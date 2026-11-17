@@ -32,6 +32,7 @@ ts-rs = { version = "12", features = ["serde-compat", "serde-json-impl", "no-ser
 libc = "0.2"
 serde_yaml_ng = "0.10"
 notify = "8"
+pulldown-cmark = { version = "0.13.6", default-features = false }
 tempfile = { version = "3", optional = true }
 
 [features]

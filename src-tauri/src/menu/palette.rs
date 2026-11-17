@@ -88,6 +88,10 @@ mod tests {
         "page:go.type.output-style",
         "page:go.type.settings",
         "page:go.type.memory",
+        "page:item.outline",
+        "page:item.showSource",
+        "page:item.revealInFinder",
+        "page:item.copyPath",
         "app:logs",
         "app:data",
     ];
@@ -160,6 +164,10 @@ mod tests {
                 "page:list.search",
                 "page:list.everySessionOnly",
                 "page:list.sortByCost",
+                "page:item.outline",
+                "page:item.showSource",
+                "page:item.revealInFinder",
+                "page:item.copyPath",
                 "app:logs",
                 "app:data",
             ]
@@ -176,6 +184,31 @@ mod tests {
             &Shortcuts::new(),
         );
         assert_eq!(commands(&listed), ["app:settings", "app:logs"]);
+    }
+
+    #[test]
+    fn item_commands_stay_out_while_the_page_has_them_disabled() {
+        let disabled = &[
+            "page:item.outline",
+            "page:item.showSource",
+            "page:item.revealInFinder",
+            "page:item.copyPath",
+        ];
+
+        let listed = listed(
+            &Status {
+                known: ALL,
+                disabled,
+            },
+            &Shortcuts::new(),
+        );
+
+        let item_commands: Vec<&str> = commands(&listed)
+            .into_iter()
+            .filter(|command| command.starts_with("page:item."))
+            .collect();
+        assert_eq!(item_commands, Vec::<&str>::new());
+        assert!(commands(&listed).contains(&"page:list.search"));
     }
 
     #[test]
@@ -204,6 +237,10 @@ mod tests {
             ("page:go.type.claude-md", Some("Mod+Alt+1")),
             ("page:go.type.settings", Some("Mod+Alt+9")),
             ("page:go.type.memory", None),
+            ("page:item.outline", None),
+            ("page:item.showSource", Some("Mod+Alt+U")),
+            ("page:item.revealInFinder", Some("Mod+Alt+R")),
+            ("page:item.copyPath", Some("Mod+Alt+C")),
             ("app:logs", None),
             ("app:data", None),
         ] {

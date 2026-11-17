@@ -1,4 +1,14 @@
-import type { ListQuery, ListRow, ListSection, SidebarMode, SidebarSelection } from "../api";
+import type { ListQuery, ListRow, ListSection, ListView, SidebarMode, SidebarSelection } from "../api";
+
+/** The row `id` in any section of `view`. */
+export function findRow(view: ListView | undefined, id: string | null): ListRow | undefined {
+  if (id === null) return undefined;
+  for (const section of view?.sections ?? []) {
+    const row = section.rows.find((candidate) => candidate.id === id);
+    if (row) return row;
+  }
+  return undefined;
+}
 
 /** A section with the rows its folded folders leave showing. */
 export interface ShownSection {

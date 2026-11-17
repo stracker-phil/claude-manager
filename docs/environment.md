@@ -112,7 +112,7 @@ debug builds) and `environment:reload` (Reload, ⌘R in View).
 
 `list::build(&Environment, &Scan, &[Location], &ListQuery) -> ListView` is pure; `list::view_for` reads the
 locations' folders in Files mode and runs it; `list_view` calls that on a blocking thread through
-`EnvironmentState::with_scan` (the open environment, its scan and the selection). `ListQuery`:
+`environment::commands::with_scan` (the open environment, its scan and the selection). `ListQuery`:
 `mode` (Sources / Types / Files), `group` (a source key, a type id or a location key; none lists everything),
 `search` (every word in the name, slug, description or source; in Files mode the path too) and the
 `everySessionOnly` and `sortByCost` switches.
@@ -124,7 +124,7 @@ locations' folders in Files mode and runs it; `list_view` calls that on a blocki
 - **Sections** (`sections.rs`): a group's items by the other dimension (Sources → by type, Types → by source),
   everything by the mode's own; each with a shared note (how the type loads, what the source is). Sorted by cost,
   one flat section, most expensive first, ties by name ignoring case. CLAUDE.md files, rules and memory notes nest their imports below them.
-- **Rows** (`rows.rs`): name, the slug muted (left out when it repeats the name), one figure (every session; none
+- **Rows** (`rows.rs`): the file or folder it stands for (`path`), name, the slug muted (left out when it repeats the name), one figure (every session; none
   for what never reaches the context), `whenUsed` for the selected row, and grayed rows with the reason (the
   winner named for a shadowed item). `places` says which group and row stand for the row in each mode, so the
   selection follows a mode switch.
