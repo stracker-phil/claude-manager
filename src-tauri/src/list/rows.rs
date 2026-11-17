@@ -391,6 +391,9 @@ pub fn type_note(item_type: ItemType) -> &'static str {
     }
 }
 
+/// The Connectors' note while `claude mcp list` hasn't answered.
+pub const CONNECTORS_PENDING: &str = "Checking MCP servers…";
+
 /// What a source is, shared by its rows under the group header.
 pub fn source_note(source: &Source, environment: &Environment) -> String {
     match source {
@@ -405,6 +408,7 @@ pub fn source_note(source: &Source, environment: &Environment) -> String {
         Source::ProjectLocal => "Only you · not shared".into(),
         Source::Memory => "Notes Claude keeps for this project".into(),
         Source::Plugin { .. } => "Plugin · read-only".into(),
+        Source::Connectors if environment.connectors_pending => CONNECTORS_PENDING.into(),
         Source::Connectors => "From claude mcp list".into(),
     }
 }

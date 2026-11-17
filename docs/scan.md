@@ -1,16 +1,22 @@
 # Scan
 
 `src-tauri/src/scan/` reads every item Claude Code would find for a profile and an optional project. It only
-reads: files in place (paths from [`claude_paths`](data.md#claude-codes-files-claude_paths)) and the text of
-`claude mcp list` (`connectors::McpList`). Which item wins over another and what it costs is the environment's
+reads: files in place (paths from [`claude_paths`](data.md#claude-codes-files-claude_paths)) and, for the
+Connectors, the text of `claude mcp list` (`connectors::McpList`), handed in once it is known. Which item wins over another and what it costs is the environment's
 business, not the scan's ([environment.md](environment.md)).
 
 ## Entry point
 
-`scan::scan(&Target, &dyn McpList) -> Scan`. `Target` is the `ClaudePaths`, the `Profile` and an optional
-`ProjectPaths`. Each source runs on its own scoped thread, `claude mcp list` alongside; the result lists the
-items in source order (`FILE_SOURCES` in `scan/mod.rs`, then Connectors) and every `Problem` met. A broken
-file is a problem, never a failed scan; a panicking source is logged and left out.
+`scan::scan(&Target) -> Scan`. `Target` is the `ClaudePaths`, the `Profile` and an optional `ProjectPaths`.
+Each file source runs on its own scoped thread; the result lists the items in source order (`FILE_SOURCES` in
+`scan/mod.rs`) and every `Problem` met. A broken file is a problem, never a failed scan; a panicking source is
+logged and left out.
+
+The scan never waits for `claude mcp list`: it health-checks every server and takes seconds. A fresh scan has
+`connectors_pending` set; `Scan::add_connectors(listing)` appends the Connectors from the command's text (or a
+`ConnectorsUnavailable` problem for its error) after the file sources and clears it. Who asks, when, and how
+answers are kept is the environment's business
+([environment.md](environment.md#the-open-environment-sessionrs)).
 
 ## The model (`item.rs`, `types.rs`)
 

@@ -189,11 +189,10 @@ mod tests {
     use super::*;
     use crate::cost::Cost;
     use crate::environment::selection::Selection;
-    use crate::environment::session::EnvironmentState;
     use crate::list::view_for;
     use crate::scan::{ItemType, Scan, Source};
     use crate::test_support::demo::{DemoWorld, seed};
-    use crate::test_support::fakes::StandInMcpList;
+    use crate::test_support::listed_environment;
     use crate::test_support::temp_config_dir;
 
     struct Demo {
@@ -213,9 +212,8 @@ mod tests {
                 profile: self.world.default_profile().dir().to_path_buf(),
                 project: Some(self.world.northwind()),
             };
-            EnvironmentState::new(selection).with_scan(
+            listed_environment(self.world.paths(), selection).with_scan(
                 self.world.paths(),
-                &StandInMcpList,
                 16_000,
                 |environment, scan, selection| view(&environment, scan, selection),
             )

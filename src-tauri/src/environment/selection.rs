@@ -11,7 +11,7 @@ use crate::scan::Target;
 use crate::store::open_environment::OpenEnvironment;
 use crate::store::recents::Recents;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Selection {
     pub profile: PathBuf,
     pub project: Option<PathBuf>,

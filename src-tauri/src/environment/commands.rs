@@ -47,26 +47,23 @@ pub async fn with_resolve_context<R: Send + 'static>(
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
         let core_tokens = state.settings.get().core_tokens;
-        state.environment.with_context(
-            &state.claude,
-            state.mcp.as_ref(),
-            core_tokens,
-            |scan, context, selection| view(&state.claude, scan, context, selection),
-        )
+        state
+            .environment
+            .with_context(&state.claude, core_tokens, |scan, context, selection| {
+                view(&state.claude, scan, context, selection)
+            })
     })
     .await
     .map_err(|e| AppError::Internal(format!("Reading the environment failed: {e}")))
 }
 
-/// The open environment with every item, its cost and the totals; the first read after a change scans.
+/// The open environment with every item, its cost and the totals; the first read after a change scans the files.
 #[tauri::command]
 pub async fn get_environment(app: AppHandle) -> AppResult<Environment> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
         let core_tokens = state.settings.get().core_tokens;
-        state
-            .environment
-            .environment(&state.claude, state.mcp.as_ref(), core_tokens)
+        state.environment.environment(&state.claude, core_tokens)
     })
     .await
     .map_err(|e| AppError::Internal(format!("Scanning the environment failed: {e}")))

@@ -60,6 +60,9 @@ request (`RecordingLauncher`, one JSON line per launch in `launches.jsonl` in th
 The world is described in [data.md](data.md#the-demo-world).
 `CLAUDE_MANAGER_REAL_CLAUDE=1` reads the real roots read-only (the writer refuses every write) and runs the
 real `claude mcp list`; `CLAUDE_MANAGER_REAL_LAUNCH=1` opens a real terminal.
+`CLAUDE_MANAGER_STAND_IN_MCP_DELAY_MS=<ms>` makes the stand-in answer only after that pause
+(`SlowStandInMcpList`), the way the real command takes seconds while it health-checks every server, so the
+pending Connectors and their late arrival can be checked in the debug app.
 
 ## Driving the app
 

@@ -418,10 +418,12 @@ mod tests {
             totals,
             model: None,
             output_style: None,
+            connectors_pending: false,
         };
         let scan = Scan {
             items: specs.into_iter().map(|spec| spec.0).collect(),
             problems: Vec::new(),
+            connectors_pending: false,
         };
         (environment, scan)
     }

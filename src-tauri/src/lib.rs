@@ -108,6 +108,8 @@ fn sources(config_dir: &Path, home: &Path) -> Sources {
     let real_claude = dev::real_claude();
     let mcp: Box<dyn connectors::McpList> = if real_claude {
         Box::new(connectors::ClaudeCli::new(home))
+    } else if let Some(delay) = dev::stand_in_mcp_delay() {
+        Box::new(fakes::SlowStandInMcpList { delay })
     } else {
         Box::new(fakes::StandInMcpList)
     };

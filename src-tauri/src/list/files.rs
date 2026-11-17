@@ -236,7 +236,6 @@ mod tests {
 
     use super::*;
     use crate::test_support::demo::{DemoWorld, PLUGIN_ID, seed};
-    use crate::test_support::fakes::StandInMcpList;
     use crate::test_support::temp_config_dir;
 
     struct Demo {
@@ -256,7 +255,7 @@ mod tests {
                 profile: self.world.default_profile().dir().to_path_buf(),
                 project,
             };
-            let found = scan::scan(&selection.target(self.world.paths()), &StandInMcpList);
+            let found = scan::scan(&selection.target(self.world.paths()));
             locations(self.world.paths(), &selection, &found)
         }
     }

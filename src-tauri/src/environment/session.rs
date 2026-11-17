@@ -1,23 +1,33 @@
-//! The open environment: the selection, its last scan (one per environment, dropped when files change) and the
-//! text of `claude mcp list` (kept across file changes, since it takes seconds; Reload asks again).
+//! The open environment: the selection and the scans of the last few selections (dropped when files change). One
+//! scan runs per selection at a time; readers that need it meanwhile wait for it. Switching back to a selection
+//! shows its kept scan at once and checks it in the background (`revalidate`), since the watcher only watches the
+//! open environment's folders.
 
+use std::collections::HashSet;
 use std::fs;
+use std::panic::{self, AssertUnwindSafe};
 use std::path::Path;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 
 use serde_json::{Map, Value};
 
+use super::listings::{ListingClaim, Listings};
 use super::profiles::ProfileInfo;
+use super::recent::Recent;
 use super::selection::{ProjectInfo, Selection};
 use super::watcher::EnvWatch;
 use super::{Environment, ResolveContext, resolve};
 use crate::claude_paths::{ClaudePaths, Profile};
 use crate::connectors::McpList;
-use crate::error::AppResult;
+use crate::error::AppError;
 use crate::lock::MutexExt;
 use crate::scan::{self, Scan};
 
+/// How many selections keep their scan; switching back to one of them needs no scan.
+pub const KEPT_SNAPSHOTS: usize = 8;
+
 /// One scan and what resolving needs from outside it.
+#[derive(Clone, PartialEq)]
 struct Snapshot {
     scan: Scan,
     project_state: Option<Map<String, Value>>,
@@ -25,15 +35,36 @@ struct Snapshot {
 
 struct Current {
     selection: Selection,
-    snapshot: Option<Arc<Snapshot>>,
+    snapshots: Recent<Selection, Arc<Snapshot>>,
+    /// The selections being scanned; readers of them wait for that scan.
+    scanning: HashSet<Selection>,
     /// Counts invalidations, so a scan that started before one isn't kept.
     generation: u64,
 }
 
 pub struct EnvironmentState {
     current: Mutex<Current>,
-    listing: Mutex<Option<(Selection, AppResult<String>)>>,
+    /// Signalled whenever a scan ends.
+    scanned: Condvar,
+    listings: Listings,
     watch: Mutex<Option<EnvWatch>>,
+}
+
+/// A running scan of one selection; its end, however it ends, wakes the readers waiting for it.
+struct ScanSlot<'a> {
+    state: &'a EnvironmentState,
+    selection: Selection,
+}
+
+impl Drop for ScanSlot<'_> {
+    fn drop(&mut self) {
+        self.state
+            .current
+            .lock_unpoisoned()
+            .scanning
+            .remove(&self.selection);
+        self.state.scanned.notify_all();
+    }
 }
 
 impl EnvironmentState {
@@ -41,10 +72,12 @@ impl EnvironmentState {
         Self {
             current: Mutex::new(Current {
                 selection,
-                snapshot: None,
+                snapshots: Recent::new(KEPT_SNAPSHOTS),
+                scanning: HashSet::new(),
                 generation: 0,
             }),
-            listing: Mutex::default(),
+            scanned: Condvar::new(),
+            listings: Listings::default(),
             watch: Mutex::default(),
         }
     }
@@ -53,28 +86,32 @@ impl EnvironmentState {
         self.current.lock_unpoisoned().selection.clone()
     }
 
-    /// Opens `selection`; whether it differs from the open one.
+    /// Opens `selection`; whether it differs from the open one. Its kept scan, if any, is shown at once.
     pub fn select(&self, selection: Selection) -> bool {
         let mut current = self.current.lock_unpoisoned();
         if current.selection == selection {
             return false;
         }
         current.selection = selection;
-        current.snapshot = None;
-        current.generation += 1;
         true
     }
 
-    /// Files changed: the next read scans again.
+    /// Whether the open selection has a kept scan (which `revalidate` checks).
+    pub fn is_scanned(&self) -> bool {
+        let current = self.current.lock_unpoisoned();
+        current.snapshots.contains(&current.selection)
+    }
+
+    /// Files changed: every kept scan is dropped and the next read scans again.
     pub fn invalidate(&self) {
         let mut current = self.current.lock_unpoisoned();
-        current.snapshot = None;
+        current.snapshots.clear();
         current.generation += 1;
     }
 
-    /// Reload: scans again and asks `claude mcp list` again.
+    /// Reload: scans again and forgets every `claude mcp list` answer.
     pub fn reload(&self) {
-        *self.listing.lock_unpoisoned() = None;
+        self.listings.clear();
         self.invalidate();
     }
 
@@ -83,56 +120,98 @@ impl EnvironmentState {
         *self.watch.lock_unpoisoned() = watch;
     }
 
-    /// The open environment, resolved; scans (blocking) when the last scan is gone.
-    pub fn environment(
+    /// Scans the open selection again (blocking) and replaces its kept scan when the files changed meanwhile;
+    /// whether it did. Files of a selection that wasn't open aren't watched.
+    pub fn revalidate(&self, paths: &ClaudePaths) -> bool {
+        let (selection, kept, generation) = {
+            let mut current = self.current.lock_unpoisoned();
+            let selection = current.selection.clone();
+            let Some(kept) = current.snapshots.get(&selection) else {
+                return false;
+            };
+            (selection, kept, current.generation)
+        };
+        let fresh = self.scan(paths, &selection);
+        if fresh == *kept {
+            return false;
+        }
+        let mut current = self.current.lock_unpoisoned();
+        let unchanged = current
+            .snapshots
+            .get(&selection)
+            .is_some_and(|snapshot| Arc::ptr_eq(&snapshot, &kept));
+        if current.generation != generation || !unchanged {
+            return false;
+        }
+        current.snapshots.keep(selection.clone(), Arc::new(fresh));
+        current.selection == selection
+    }
+
+    /// A claim to ask `claude mcp list` for the open selection; `None` when its answer is kept or on its way.
+    pub fn claim_listing(&self) -> Option<ListingClaim> {
+        self.listings.claim(&self.selection())
+    }
+
+    /// Asks `mcp` for the servers of `claim`'s selection (blocking; it can take seconds) and keeps the answer;
+    /// whether the open environment gained its Connectors. Not after a Reload since the claim.
+    pub fn list_connectors(
         &self,
         paths: &ClaudePaths,
         mcp: &dyn McpList,
-        core_tokens: u32,
-    ) -> Environment {
-        self.with_scan(paths, mcp, core_tokens, |environment, _, _| environment)
+        claim: ListingClaim,
+    ) -> bool {
+        let selection = claim.selection.clone();
+        let profile = selection.profile(paths);
+        let listing = panic::catch_unwind(AssertUnwindSafe(|| {
+            mcp.list(&profile, selection.project.as_deref())
+        }))
+        .unwrap_or_else(|_| Err(AppError::Internal("`claude mcp list` failed".into())));
+        if !self.listings.finish(claim, listing.clone()) {
+            return false;
+        }
+        let mut current = self.current.lock_unpoisoned();
+        if current.scanning.contains(&selection) {
+            // That scan may have missed the answer; the next read scans again.
+            current.generation += 1;
+        }
+        if let Some(kept) = current.snapshots.get(&selection) {
+            let mut snapshot = Snapshot::clone(&kept);
+            snapshot.scan.add_connectors(listing);
+            current
+                .snapshots
+                .keep(selection.clone(), Arc::new(snapshot));
+        }
+        current.selection == selection
     }
 
-    /// Runs `view` on the open environment, the scan it was resolved from and the selection; scans (blocking)
-    /// when the last scan is gone.
+    /// The open environment, resolved; scans the files (blocking) when no scan of it is kept.
+    pub fn environment(&self, paths: &ClaudePaths, core_tokens: u32) -> Environment {
+        self.with_scan(paths, core_tokens, |environment, _, _| environment)
+    }
+
+    /// Runs `view` on the open environment, the scan it was resolved from and the selection; scans the files
+    /// (blocking) when no scan of it is kept.
     pub fn with_scan<R>(
         &self,
         paths: &ClaudePaths,
-        mcp: &dyn McpList,
         core_tokens: u32,
         view: impl FnOnce(Environment, &Scan, &Selection) -> R,
     ) -> R {
-        self.with_context(paths, mcp, core_tokens, |scan, context, selection| {
+        self.with_context(paths, core_tokens, |scan, context, selection| {
             view(resolve(scan, context), scan, selection)
         })
     }
 
     /// Runs `view` on the open environment's scan, what resolving it needs and the selection, for views that
-    /// resolve it differently (the session preview with sources switched off); scans (blocking) when the last
-    /// scan is gone.
+    /// resolve it differently (the session preview with sources switched off); scans the files (blocking) when
+    /// no scan of it is kept.
     pub fn with_context<R>(
         &self,
         paths: &ClaudePaths,
-        mcp: &dyn McpList,
         core_tokens: u32,
         view: impl FnOnce(&Scan, &ResolveContext, &Selection) -> R,
     ) -> R {
-        let (selection, snapshot, generation) = {
-            let current = self.current.lock_unpoisoned();
-            (
-                current.selection.clone(),
-                current.snapshot.clone(),
-                current.generation,
-            )
-        };
-        let snapshot = snapshot.unwrap_or_else(|| {
-            let fresh = Arc::new(self.scan(paths, mcp, &selection));
-            let mut current = self.current.lock_unpoisoned();
-            if current.generation == generation {
-                current.snapshot = Some(fresh.clone());
-            }
-            fresh
-        });
+        let (selection, snapshot) = self.open_snapshot(paths);
         let profile = selection.profile(paths);
         let context = ResolveContext {
             profile: ProfileInfo::new(paths, &profile),
@@ -146,40 +225,57 @@ impl EnvironmentState {
         view(&snapshot.scan, &context, &selection)
     }
 
-    fn scan(&self, paths: &ClaudePaths, mcp: &dyn McpList, selection: &Selection) -> Snapshot {
+    /// The open selection and its scan: the kept one, the one another reader is running, or a new one.
+    fn open_snapshot(&self, paths: &ClaudePaths) -> (Selection, Arc<Snapshot>) {
+        let mut current = self.current.lock_unpoisoned();
+        loop {
+            let selection = current.selection.clone();
+            if let Some(snapshot) = current.snapshots.get(&selection) {
+                return (selection, snapshot);
+            }
+            if current.scanning.contains(&selection) {
+                current = self.wait_for_scan(current);
+                continue;
+            }
+            current.scanning.insert(selection.clone());
+            let generation = current.generation;
+            drop(current);
+            let slot = ScanSlot {
+                state: self,
+                selection: selection.clone(),
+            };
+            let fresh = Arc::new(self.scan(paths, &selection));
+            {
+                let mut current = self.current.lock_unpoisoned();
+                if current.generation == generation {
+                    current.snapshots.keep(selection.clone(), fresh.clone());
+                }
+            }
+            drop(slot);
+            return (selection, fresh);
+        }
+    }
+
+    fn wait_for_scan<'a>(&self, current: MutexGuard<'a, Current>) -> MutexGuard<'a, Current> {
+        self.scanned
+            .wait(current)
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The files of `selection`, with the Connectors when `claude mcp list` already answered for it.
+    fn scan(&self, paths: &ClaudePaths, selection: &Selection) -> Snapshot {
         let target = selection.target(paths);
-        let listing = CachedListing {
-            inner: mcp,
-            selection,
-            cache: &self.listing,
-        };
+        let mut scan = scan::scan(&target);
+        if let Some(listing) = self.listings.get(selection) {
+            scan.add_connectors(listing);
+        }
         Snapshot {
-            scan: scan::scan(&target, &listing),
+            scan,
             project_state: selection
                 .project
                 .as_deref()
                 .and_then(|root| project_state(&target.profile, root)),
         }
-    }
-}
-
-/// `claude mcp list` once per selection, until Reload.
-struct CachedListing<'a> {
-    inner: &'a dyn McpList,
-    selection: &'a Selection,
-    cache: &'a Mutex<Option<(Selection, AppResult<String>)>>,
-}
-
-impl McpList for CachedListing<'_> {
-    fn list(&self, profile: &Profile, project: Option<&Path>) -> AppResult<String> {
-        if let Some((selection, listing)) = self.cache.lock_unpoisoned().as_ref()
-            && selection == self.selection
-        {
-            return listing.clone();
-        }
-        let listing = self.inner.list(profile, project);
-        *self.cache.lock_unpoisoned() = Some((self.selection.clone(), listing.clone()));
-        listing
     }
 }
 
@@ -200,11 +296,13 @@ fn project_state(profile: &Profile, project: &Path) -> Option<Map<String, Value>
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;
+    use std::thread;
 
     use serde_json::json;
 
     use super::*;
     use crate::environment::{EnvItem, ItemState};
+    use crate::error::AppResult;
     use crate::scan::{ItemType, Source};
     use crate::test_support::demo::{DemoWorld, seed};
     use crate::test_support::fakes::StandInMcpList;
@@ -236,7 +334,7 @@ mod tests {
         }
 
         fn read(&self, state: &EnvironmentState) -> Environment {
-            state.environment(self.world.paths(), &StandInMcpList, CORE)
+            read_with(self, state, &StandInMcpList)
         }
     }
 
@@ -285,8 +383,12 @@ mod tests {
             .collect()
     }
 
-    fn read_with(demo: &Demo, state: &EnvironmentState, listing: &Listing) -> Environment {
-        state.environment(demo.world.paths(), listing, CORE)
+    /// The open environment once `listing` answered for it.
+    fn read_with(demo: &Demo, state: &EnvironmentState, listing: &dyn McpList) -> Environment {
+        if let Some(claim) = state.claim_listing() {
+            state.list_connectors(demo.world.paths(), listing, claim);
+        }
+        state.environment(demo.world.paths(), CORE)
     }
 
     #[test]
@@ -361,7 +463,7 @@ mod tests {
         let demo = demo();
         let state = demo.state(None);
 
-        let environment = state.environment(demo.world.paths(), &StandInMcpList, 2_000);
+        let environment = state.environment(demo.world.paths(), 2_000);
 
         assert_eq!(environment.totals.core, 2_000);
         assert!(environment.totals.every_session > 2_000);
@@ -508,11 +610,8 @@ mod tests {
         let state = demo.state(Some(demo.world.northwind()));
         let expected = demo.read(&state);
 
-        let (environment, scanned_ids, selection) = state.with_scan(
-            demo.world.paths(),
-            &StandInMcpList,
-            CORE,
-            |environment, scan, selection| {
+        let (environment, scanned_ids, selection) =
+            state.with_scan(demo.world.paths(), CORE, |environment, scan, selection| {
                 (
                     environment,
                     scan.items
@@ -521,8 +620,7 @@ mod tests {
                         .collect::<Vec<_>>(),
                     selection.clone(),
                 )
-            },
-        );
+            });
 
         assert_eq!(environment, expected);
         assert_eq!(
@@ -542,12 +640,10 @@ mod tests {
         let state = demo.state(Some(demo.world.northwind()));
         let expected = demo.read(&state);
 
-        let (environment, context, selection) = state.with_context(
-            demo.world.paths(),
-            &StandInMcpList,
-            CORE,
-            |scan, context, selection| (resolve(scan, context), context.clone(), selection.clone()),
-        );
+        let (environment, context, selection) =
+            state.with_context(demo.world.paths(), CORE, |scan, context, selection| {
+                (resolve(scan, context), context.clone(), selection.clone())
+            });
 
         assert_eq!(environment, expected);
         assert_eq!(context.core_tokens, CORE);
@@ -567,12 +663,9 @@ mod tests {
         let demo = demo();
         let state = demo.state(Some(demo.world.acme()));
         let scanned = |state: &EnvironmentState| {
-            state.with_context(
-                demo.world.paths(),
-                &StandInMcpList,
-                CORE,
-                |scan, context, _| resolve(scan, context),
-            )
+            state.with_context(demo.world.paths(), CORE, |scan, context, _| {
+                resolve(scan, context)
+            })
         };
         scanned(&state);
         fs::write(
@@ -587,6 +680,246 @@ mod tests {
 
         assert_eq!(server_state(&before, "acme-db"), ItemState::NeedsApproval);
         assert_eq!(server_state(&after, "acme-db"), ItemState::Active);
+    }
+
+    fn pending_read(demo: &Demo, state: &EnvironmentState) -> Environment {
+        state.environment(demo.world.paths(), CORE)
+    }
+
+    fn set_user_model(demo: &Demo, model: &str) {
+        fs::write(
+            demo.world.default_profile().settings(),
+            json!({ "model": model }).to_string(),
+        )
+        .unwrap();
+    }
+
+    fn model_of(demo: &Demo, state: &EnvironmentState, project: Option<PathBuf>) -> Option<String> {
+        state.select(demo.selection(project));
+        pending_read(demo, state).model
+    }
+
+    #[test]
+    fn a_read_before_any_listing_shows_the_connectors_pending_and_leaves_them_out_of_the_totals() {
+        let demo = demo();
+        let state = demo.state(None);
+
+        let pending = pending_read(&demo, &state);
+        let listed = demo.read(&state);
+
+        assert!(pending.connectors_pending);
+        assert_eq!(connectors(&pending), Vec::<&str>::new());
+        assert!(!listed.connectors_pending);
+        assert_eq!(connectors(&listed), ["claude.ai Example Calendar"]);
+        assert!(pending.totals.every_session < listed.totals.every_session);
+    }
+
+    #[test]
+    fn listing_the_open_selections_connectors_reports_it_and_the_next_read_has_them_with_cost() {
+        let demo = demo();
+        let state = demo.state(Some(demo.world.northwind()));
+        let pending = pending_read(&demo, &state);
+        let claim = state.claim_listing().unwrap();
+
+        let gained = state.list_connectors(demo.world.paths(), &StandInMcpList, claim);
+
+        assert!(gained);
+        let environment = pending_read(&demo, &state);
+        assert!(!environment.connectors_pending);
+        assert_eq!(connectors(&environment), ["claude.ai Example Calendar"]);
+        assert!(environment.totals.every_session > pending.totals.every_session);
+        assert_eq!(state.claim_listing(), None);
+    }
+
+    #[test]
+    fn listing_a_selection_that_is_not_open_reports_false_and_it_has_them_when_reopened() {
+        let demo = demo();
+        let state = demo.state(Some(demo.world.northwind()));
+        pending_read(&demo, &state);
+        let claim = state.claim_listing().unwrap();
+        state.select(demo.selection(Some(demo.world.acme())));
+
+        let gained = state.list_connectors(demo.world.paths(), &StandInMcpList, claim);
+        state.select(demo.selection(Some(demo.world.northwind())));
+        let reopened = pending_read(&demo, &state);
+
+        assert!(!gained);
+        assert!(!reopened.connectors_pending);
+        assert_eq!(connectors(&reopened), ["claude.ai Example Calendar"]);
+    }
+
+    #[test]
+    fn a_claim_taken_before_a_reload_is_not_kept() {
+        let demo = demo();
+        let state = demo.state(None);
+        let stale = state.claim_listing().unwrap();
+        state.reload();
+
+        let gained = state.list_connectors(demo.world.paths(), &StandInMcpList, stale);
+
+        assert!(!gained);
+        assert!(pending_read(&demo, &state).connectors_pending);
+        assert!(state.claim_listing().is_some());
+    }
+
+    #[test]
+    fn a_selection_whose_listing_is_kept_or_on_its_way_cannot_be_claimed_again() {
+        let demo = demo();
+        let state = demo.state(None);
+
+        let claim = state.claim_listing();
+        let second = state.claim_listing();
+
+        assert!(claim.is_some());
+        assert_eq!(second, None);
+    }
+
+    #[test]
+    fn switching_back_to_a_selection_reuses_its_kept_scan_until_it_is_invalidated() {
+        let demo = demo();
+        let state = demo.state(Some(demo.world.acme()));
+        assert_eq!(
+            model_of(&demo, &state, Some(demo.world.acme())).as_deref(),
+            Some("opus")
+        );
+        assert_eq!(
+            model_of(&demo, &state, Some(demo.world.northwind())).as_deref(),
+            Some("opus")
+        );
+        set_user_model(&demo, "haiku");
+
+        let acme_again = model_of(&demo, &state, Some(demo.world.acme()));
+        state.invalidate();
+        let acme_after = model_of(&demo, &state, Some(demo.world.acme()));
+
+        assert_eq!(acme_again.as_deref(), Some("opus"));
+        assert_eq!(acme_after.as_deref(), Some("haiku"));
+    }
+
+    #[test]
+    fn a_selection_whose_kept_scan_is_read_stays_kept_while_other_selections_are_scanned() {
+        let demo = demo();
+        let state = demo.state(Some(demo.world.acme()));
+        pending_read(&demo, &state);
+
+        for n in 0..KEPT_SNAPSHOTS {
+            let other = demo.world.northwind().join(format!("copy-{n}"));
+            fs::create_dir_all(&other).unwrap();
+            state.select(demo.selection(Some(other)));
+            pending_read(&demo, &state);
+            state.select(demo.selection(Some(demo.world.acme())));
+            pending_read(&demo, &state);
+        }
+
+        assert!(state.is_scanned());
+    }
+
+    #[test]
+    fn a_selection_that_is_not_read_again_is_forgotten_after_enough_other_scans() {
+        let demo = demo();
+        let state = demo.state(Some(demo.world.acme()));
+        pending_read(&demo, &state);
+
+        for n in 0..KEPT_SNAPSHOTS {
+            let other = demo.world.northwind().join(format!("copy-{n}"));
+            fs::create_dir_all(&other).unwrap();
+            state.select(demo.selection(Some(other)));
+            pending_read(&demo, &state);
+        }
+        state.select(demo.selection(Some(demo.world.acme())));
+
+        assert!(!state.is_scanned());
+    }
+
+    #[test]
+    fn invalidating_drops_the_kept_scans_of_every_selection() {
+        let demo = demo();
+        let state = demo.state(Some(demo.world.acme()));
+        model_of(&demo, &state, Some(demo.world.acme()));
+        model_of(&demo, &state, Some(demo.world.northwind()));
+        set_user_model(&demo, "haiku");
+
+        state.invalidate();
+
+        assert_eq!(
+            model_of(&demo, &state, Some(demo.world.northwind())).as_deref(),
+            Some("haiku")
+        );
+        assert_eq!(
+            model_of(&demo, &state, Some(demo.world.acme())).as_deref(),
+            Some("haiku")
+        );
+    }
+
+    #[test]
+    fn a_selection_is_scanned_once_its_environment_was_read() {
+        let demo = demo();
+        let state = demo.state(None);
+
+        let before = state.is_scanned();
+        pending_read(&demo, &state);
+        let after = state.is_scanned();
+        state.invalidate();
+
+        assert!(!before);
+        assert!(after);
+        assert!(!state.is_scanned());
+    }
+
+    #[test]
+    fn revalidating_reports_and_shows_a_change_made_to_the_files() {
+        let demo = demo();
+        let state = demo.state(Some(demo.world.acme()));
+        pending_read(&demo, &state);
+        set_user_model(&demo, "haiku");
+
+        let changed = state.revalidate(demo.world.paths());
+
+        assert!(changed);
+        assert_eq!(pending_read(&demo, &state).model.as_deref(), Some("haiku"));
+    }
+
+    #[test]
+    fn revalidating_unchanged_files_reports_nothing() {
+        let demo = demo();
+        let state = demo.state(Some(demo.world.acme()));
+        let before = pending_read(&demo, &state);
+
+        let changed = state.revalidate(demo.world.paths());
+
+        assert!(!changed);
+        assert_eq!(pending_read(&demo, &state), before);
+    }
+
+    #[test]
+    fn revalidating_after_an_invalidation_has_nothing_to_check() {
+        let demo = demo();
+        let state = demo.state(Some(demo.world.acme()));
+        pending_read(&demo, &state);
+        set_user_model(&demo, "haiku");
+        state.invalidate();
+
+        assert!(!state.revalidate(demo.world.paths()));
+    }
+
+    #[test]
+    fn many_concurrent_readers_get_identical_environments() {
+        let demo = demo();
+        let state = demo.state(Some(demo.world.northwind()));
+
+        let environments: Vec<Environment> = thread::scope(|scope| {
+            let readers: Vec<_> = (0..8)
+                .map(|_| scope.spawn(|| state.environment(demo.world.paths(), CORE)))
+                .collect();
+            readers
+                .into_iter()
+                .map(|reader| reader.join().unwrap())
+                .collect()
+        });
+
+        assert_eq!(environments.len(), 8);
+        assert!(environments.iter().all(|e| *e == environments[0]));
+        assert_eq!(environments[0], pending_read(&demo, &state));
     }
 
     #[test]

@@ -76,12 +76,15 @@ pub fn item_groups(
     sections(groups_of(others), groups_of(plugins))
 }
 
-/// The sources the sidebar lists: those with items, User always, and both project sources while a project is
-/// open; in source order.
+/// The sources the sidebar lists: those with items, User always, both project sources while a project is open
+/// and Connectors while `claude mcp list` hasn't answered; in source order.
 fn shown_sources(environment: &Environment) -> Vec<Source> {
     let mut sources: Vec<Source> = vec![Source::User];
     if environment.project.is_some() {
         sources.extend([Source::Project, Source::ProjectLocal]);
+    }
+    if environment.connectors_pending {
+        sources.push(Source::Connectors);
     }
     for item in &environment.items {
         if !sources.contains(&item.source) {

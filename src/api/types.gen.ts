@@ -227,12 +227,16 @@ model: string | null,
 /**
  * The `outputStyle` setting that wins; `None` is Claude Code's default style.
  */
-outputStyle: string | null, };
+outputStyle: string | null, 
+/**
+ * `claude mcp list` hasn't answered yet: the Connectors (and their cost) are still missing.
+ */
+connectorsPending: boolean, };
 
 /**
  * The payload of `environment_changed`.
  */
-export type EnvironmentChange = "selection" | "files" | "reload" | "applied";
+export type EnvironmentChange = "selection" | "files" | "reload" | "applied" | "connectors";
 
 export type ErrorKind = "io" | "invalid" | "not_found" | "conflict" | "read_only" | "internal";
 
@@ -924,11 +928,6 @@ id: string, places: Places,
  * It loads into every session, so "Every Session Only" keeps it.
  */
 everySession: boolean, };
-
-/**
- * Every item found, in source order, and the problems met.
- */
-export type Scan = { items: Array<Item>, problems: Array<Problem>, };
 
 export type SessionPreview = { 
 /**

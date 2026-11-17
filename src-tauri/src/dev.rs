@@ -17,6 +17,13 @@ pub fn real_claude() -> bool {
     std::env::var("CLAUDE_MANAGER_REAL_CLAUDE").is_ok_and(|v| v == "1")
 }
 
+/// `CLAUDE_MANAGER_STAND_IN_MCP_DELAY_MS=<ms>` makes the stand-in `claude mcp list` answer only after that pause,
+/// as the real command does while it health-checks every server.
+pub fn stand_in_mcp_delay() -> Option<std::time::Duration> {
+    let ms = std::env::var("CLAUDE_MANAGER_STAND_IN_MCP_DELAY_MS").ok()?;
+    ms.trim().parse().ok().map(std::time::Duration::from_millis)
+}
+
 /// `CLAUDE_MANAGER_REAL_LAUNCH=1` opens a real terminal instead of recording the launch.
 pub fn real_launch() -> bool {
     std::env::var("CLAUDE_MANAGER_REAL_LAUNCH").is_ok_and(|v| v == "1")

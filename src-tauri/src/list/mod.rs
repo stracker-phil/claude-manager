@@ -19,7 +19,7 @@ use crate::cost::Category;
 use crate::edits::ops::Operation;
 use crate::environment::Environment;
 use crate::environment::selection::Selection;
-use crate::scan::Scan;
+use crate::scan::{Scan, Source};
 use crate::store::ui::SidebarMode;
 
 pub use files::{Location, locations};
@@ -225,7 +225,7 @@ pub fn build(
     let empty = sections
         .iter()
         .all(|section| section.rows.is_empty())
-        .then(|| empty_list(query));
+        .then(|| empty_list(environment, query));
     ListView {
         sidebar,
         sections: sections
@@ -236,15 +236,20 @@ pub fn build(
     }
 }
 
-fn empty_list(query: &ListQuery) -> EmptyList {
+fn empty_list(environment: &Environment, query: &ListQuery) -> EmptyList {
     let things = if query.mode == SidebarMode::Files {
         "files"
     } else {
         "items"
     };
     let search = query.search.trim();
+    let awaits_connectors = environment.connectors_pending
+        && query.mode == SidebarMode::Sources
+        && query.group.as_deref() == Some(Source::Connectors.key().as_str());
     let text = if !search.is_empty() {
         format!("No {things} match “{search}”.")
+    } else if awaits_connectors {
+        rows::CONNECTORS_PENDING.into()
     } else if query.every_session_only {
         "Nothing here loads into every session.".into()
     } else {
@@ -352,10 +357,12 @@ mod tests {
             totals: cost::totals(std::iter::empty::<(ItemType, Cost)>(), 0),
             model: None,
             output_style: None,
+            connectors_pending: false,
         };
         let scan = Scan {
             items: specs.into_iter().map(|spec| spec.0).collect(),
             problems: Vec::new(),
+            connectors_pending: false,
         };
         (environment, scan)
     }
@@ -1284,6 +1291,99 @@ mod tests {
         assert_eq!(
             counts(&build(&empty, &empty_scan, &[], &sources)),
             [("user", 0)]
+        );
+    }
+
+    fn connectors_group_tooltip(view: &ListView) -> Option<(u32, Option<String>)> {
+        view.sidebar
+            .iter()
+            .flat_map(|section| &section.groups)
+            .find(|group| group.key == "connectors")
+            .map(|group| (group.count, group.tooltip.clone()))
+    }
+
+    #[test]
+    fn while_the_connectors_are_pending_the_sources_sidebar_lists_them_empty_with_a_checking_note()
+    {
+        let (mut environment, scan) = sample();
+        environment.connectors_pending = true;
+
+        let view = build(&environment, &scan, &[], &query(SidebarMode::Sources));
+
+        assert_eq!(
+            connectors_group_tooltip(&view),
+            Some((0, Some("Checking MCP servers…".into())))
+        );
+    }
+
+    #[test]
+    fn the_connectors_group_is_left_out_of_the_sidebar_before_it_has_items_and_is_not_pending() {
+        let view = view(&query(SidebarMode::Sources));
+
+        assert_eq!(connectors_group_tooltip(&view), None);
+    }
+
+    #[test]
+    fn once_listed_the_connectors_note_names_the_command() {
+        let (mut environment, scan) = sample();
+        environment.items.push(EnvItem::new(
+            &item(
+                Source::Connectors,
+                ItemType::McpServer,
+                "calendar",
+                "calendar",
+            ),
+            Cost::default(),
+            ItemState::Active,
+            None,
+        ));
+
+        let view = build(&environment, &scan, &[], &query(SidebarMode::Sources));
+
+        assert_eq!(
+            connectors_group_tooltip(&view),
+            Some((1, Some("From claude mcp list".into())))
+        );
+    }
+
+    #[test]
+    fn the_pending_connectors_group_explains_its_empty_list() {
+        let (mut environment, scan) = sample();
+        environment.connectors_pending = true;
+
+        let view = build(
+            &environment,
+            &scan,
+            &[],
+            &grouped(SidebarMode::Sources, "connectors"),
+        );
+
+        assert!(view.sections.is_empty());
+        assert_eq!(
+            view.empty,
+            Some(EmptyList {
+                text: "Checking MCP servers…".into(),
+                clear_search: false,
+                clear_every_session: false,
+            })
+        );
+    }
+
+    #[test]
+    fn a_pending_connectors_group_does_not_change_the_empty_text_of_other_groups() {
+        let (mut environment, scan) = sample();
+        environment.connectors_pending = true;
+
+        let view = build(
+            &environment,
+            &scan,
+            &[],
+            &searching(SidebarMode::Sources, "zzz"),
+        );
+
+        assert_eq!(
+            view.empty.map(|empty| empty.text),
+            Some("No items match “zzz”.".to_string())
         );
     }
 

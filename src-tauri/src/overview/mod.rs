@@ -215,11 +215,10 @@ mod tests {
     use crate::claude_paths::ClaudePaths;
     use crate::cost::Cost;
     use crate::environment::selection::Selection;
-    use crate::environment::session::EnvironmentState;
     use crate::environment::{ItemState, ProfileInfo};
     use crate::scan::{Item, ItemType, Source};
     use crate::test_support::demo::seed;
-    use crate::test_support::fakes::StandInMcpList;
+    use crate::test_support::listed_environment;
     use crate::test_support::temp_config_dir;
 
     const HOME: &str = "/w/home";
@@ -256,10 +255,12 @@ mod tests {
             totals,
             model: None,
             output_style: None,
+            connectors_pending: false,
         };
         let scan = Scan {
             items: specs.into_iter().map(|spec| spec.0).collect(),
             problems: Vec::new(),
+            connectors_pending: false,
         };
         (environment, scan)
     }
@@ -606,21 +607,21 @@ mod tests {
     fn the_demo_world_shows_its_problems_its_stale_note_and_its_fine_descriptions() {
         let dir = temp_config_dir();
         let demo = seed(dir.path()).unwrap();
-        let state = EnvironmentState::new(Selection {
-            profile: demo.default_profile().dir().to_path_buf(),
-            project: Some(demo.northwind()),
-        });
+        let state = listed_environment(
+            demo.paths(),
+            Selection {
+                profile: demo.default_profile().dir().to_path_buf(),
+                project: Some(demo.northwind()),
+            },
+        );
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_millis() as i64;
 
-        let overview = state.with_scan(
-            demo.paths(),
-            &StandInMcpList,
-            16_000,
-            |environment, scan, _| build(&environment, scan, demo.paths().home(), now),
-        );
+        let overview = state.with_scan(demo.paths(), 16_000, |environment, scan, _| {
+            build(&environment, scan, demo.paths().home(), now)
+        });
 
         assert_eq!(
             overview

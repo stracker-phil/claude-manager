@@ -1,5 +1,6 @@
-//! The open environment's lifecycle: every change of it is remembered in `recents.json`, re-arms the watcher,
-//! moves the writer's read-only places along and is announced as `environment_changed`.
+//! The open environment's lifecycle (start, open, reload, applied changes) and its `environment_changed` announcements.
+
+use std::thread;
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
@@ -26,6 +27,8 @@ pub enum EnvironmentChange {
     Reload,
     /// A change the owner reviewed was applied.
     Applied,
+    /// `claude mcp list` answered for the open environment: its Connectors are in.
+    Connectors,
 }
 
 fn announce(app: &AppHandle, change: EnvironmentChange) {
@@ -34,10 +37,43 @@ fn announce(app: &AppHandle, change: EnvironmentChange) {
     }
 }
 
-/// At startup: the writer's read-only places and the watcher follow the restored environment.
+/// At startup: the writer's read-only places and the watcher follow the restored environment, whose
+/// Connectors are asked for.
 pub fn start(app: &AppHandle) {
     follow_profiles(app);
     watch(app);
+    list_connectors(app);
+}
+
+/// Asks `claude mcp list` for the open environment on its own thread, unless its answer is kept or on its way;
+/// announces `connectors` once the open environment has them.
+fn list_connectors(app: &AppHandle) {
+    let Some(claim) = app.state::<AppState>().environment.claim_listing() else {
+        return;
+    };
+    spawn_named(app, "claude mcp list", move |state| {
+        state
+            .environment
+            .list_connectors(&state.claude, state.mcp.as_ref(), claim)
+            .then_some(EnvironmentChange::Connectors)
+    });
+}
+
+/// Runs `work` on a thread called `name` and announces the change it returns.
+fn spawn_named(
+    app: &AppHandle,
+    name: &str,
+    work: impl FnOnce(&AppState) -> Option<EnvironmentChange> + Send + 'static,
+) {
+    let handle = app.clone();
+    let spawned = thread::Builder::new().name(name.into()).spawn(move || {
+        if let Some(change) = work(&handle.state::<AppState>()) {
+            announce(&handle, change);
+        }
+    });
+    if let Err(e) = spawned {
+        log::warn!("Couldn't start the {name} thread: {e}");
+    }
 }
 
 /// Every known profile's plugins stay read-only, wherever a later plan writes.
@@ -67,6 +103,20 @@ fn watch(app: &AppHandle) {
     }
 }
 
+/// A selection opened again shows its kept scan; its files weren't watched meanwhile, so it is scanned again on
+/// its own thread and `files` announced when they changed.
+fn revalidate(app: &AppHandle) {
+    if !app.state::<AppState>().environment.is_scanned() {
+        return;
+    }
+    spawn_named(app, "revalidate scan", |state| {
+        state
+            .environment
+            .revalidate(&state.claude)
+            .then_some(EnvironmentChange::Files)
+    });
+}
+
 /// Opens `selection` when it differs from the open environment.
 pub fn open(app: &AppHandle, selection: Selection) -> AppResult<()> {
     let state = app.state::<AppState>();
@@ -78,6 +128,8 @@ pub fn open(app: &AppHandle, selection: Selection) -> AppResult<()> {
     }
     follow_profiles(app);
     watch(app);
+    list_connectors(app);
+    revalidate(app);
     announce(app, EnvironmentChange::Selection);
     Ok(())
 }
@@ -106,5 +158,6 @@ pub fn applied(app: &AppHandle) {
 /// Scans again, `claude mcp list` included.
 pub fn reload(app: &AppHandle) {
     app.state::<AppState>().environment.reload();
+    list_connectors(app);
     announce(app, EnvironmentChange::Reload);
 }

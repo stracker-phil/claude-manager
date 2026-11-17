@@ -711,6 +711,7 @@ mod tests {
             totals: cost::totals(std::iter::empty::<(ItemType, Cost)>(), 0),
             model: None,
             output_style: None,
+            connectors_pending: false,
         }
     }
 

@@ -3,5 +3,5 @@
 mod mcp_list;
 mod terminal;
 
-pub use mcp_list::StandInMcpList;
+pub use mcp_list::{SlowStandInMcpList, StandInMcpList};
 pub use terminal::{LAUNCHES_FILE, RecordingLauncher};

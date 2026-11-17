@@ -1,13 +1,15 @@
 //! An environment: a profile, optionally a project, with the enabled plugins and the managed settings, resolved
 //! as Claude Code would. `resolve` is the pure core: it takes a scan and decides which items load (shadowing,
 //! MCP approval, the active output style), what each costs and what the environment costs. `session` holds the
-//! open environment, `profiles` and `selection` find and remember profiles and projects, `watcher` notices
+//! open environment, `listings` the answers of `claude mcp list`, `profiles` and `selection` find and remember profiles and projects, `watcher` notices
 //! changed files.
 
 pub mod commands;
 mod item;
 pub mod lifecycle;
+pub mod listings;
 pub mod profiles;
+mod recent;
 mod rules;
 pub mod selection;
 pub mod session;
@@ -42,6 +44,8 @@ pub struct Environment {
     pub model: Option<String>,
     /// The `outputStyle` setting that wins; `None` is Claude Code's default style.
     pub output_style: Option<String>,
+    /// `claude mcp list` hasn't answered yet: the Connectors (and their cost) are still missing.
+    pub connectors_pending: bool,
 }
 
 /// What resolving needs besides the scan.
@@ -103,6 +107,7 @@ pub fn resolve(scan: &Scan, context: &ResolveContext) -> Environment {
         totals,
         model,
         output_style,
+        connectors_pending: scan.connectors_pending,
     }
 }
 
@@ -137,6 +142,7 @@ mod tests {
         Scan {
             items,
             problems: Vec::new(),
+            connectors_pending: false,
         }
     }
 

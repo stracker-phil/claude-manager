@@ -1,7 +1,8 @@
 //! The scan: every item Claude Code would find for a profile and an optional project, by source: Managed,
 //! Synced, User, Project, Project (Only You), Memory, each enabled plugin and Connectors. Pure reading of files in
-//! place (and the text of `claude mcp list`); a broken file becomes a `Problem`, never a failed scan. Which item
-//! wins and what it costs is the environment's business.
+//! place; the Connectors come from the text of `claude mcp list`, added once it answered (`Scan::add_connectors`).
+//! A broken file becomes a `Problem`, never a failed scan. Which item wins and what it costs is the environment's
+//! business.
 
 mod claude_dir;
 mod config;
@@ -21,10 +22,9 @@ use std::collections::HashMap;
 use std::thread;
 
 use serde::Serialize;
-use ts_rs::TS;
 
 use crate::claude_paths::{ClaudePaths, Profile, ProjectPaths};
-use crate::connectors::McpList;
+use crate::error::AppResult;
 
 pub use files::walk_limited;
 pub use imports::MAX_IMPORT_HOPS;
@@ -44,14 +44,26 @@ pub struct Target {
 }
 
 /// Every item found, in source order, and the problems met.
-#[derive(Serialize, TS, Debug, Clone, Default, PartialEq)]
-#[ts(export, export_to = "src/api/types.gen.ts")]
+#[derive(Serialize, Debug, Clone, Default, PartialEq)]
 pub struct Scan {
     pub items: Vec<Item>,
     pub problems: Vec<Problem>,
+    /// `claude mcp list` hasn't answered yet: the Connectors are still missing.
+    pub connectors_pending: bool,
 }
 
 impl Scan {
+    /// The Connectors from `listing` (what `claude mcp list` printed, or why it failed), after the file sources;
+    /// only while they are pending.
+    pub fn add_connectors(&mut self, listing: AppResult<String>) {
+        if !self.connectors_pending {
+            return;
+        }
+        let connectors = sources::connectors::scan(listing, &self.items);
+        self.extend(connectors);
+        self.connectors_pending = false;
+    }
+
     fn extend(&mut self, other: Scan) {
         self.items.extend(other.items);
         self.problems.extend(other.problems);
@@ -79,33 +91,24 @@ const FILE_SOURCES: &[(&str, SourceScanner)] = &[
     ("plugins", sources::plugins::scan),
 ];
 
-/// Scans `target`, each source on its own thread; `claude mcp list` runs alongside (it can take seconds).
-pub fn scan(target: &Target, mcp: &dyn McpList) -> Scan {
+/// Scans the files of `target`, each source on its own thread. The Connectors stay pending: `claude mcp list`
+/// health-checks every server and can take seconds, so its answer is added later (`add_connectors`).
+pub fn scan(target: &Target) -> Scan {
     thread::scope(|scope| {
-        let listing = scope.spawn(|| {
-            mcp.list(
-                &target.profile,
-                target.project.as_ref().map(ProjectPaths::root),
-            )
-        });
         let scans: Vec<_> = FILE_SOURCES
             .iter()
             .map(|(name, scanner)| (*name, scope.spawn(move || scanner(target))))
             .collect();
-        let mut result = Scan::default();
+        let mut result = Scan {
+            connectors_pending: true,
+            ..Scan::default()
+        };
         for (name, handle) in scans {
             match handle.join() {
                 Ok(scan) => result.extend(scan),
                 Err(_) => log::error!("Scanning the {name} source failed"),
             }
         }
-        let listing = listing.join().unwrap_or_else(|_| {
-            Err(crate::error::AppError::Internal(
-                "`claude mcp list` failed".into(),
-            ))
-        });
-        let connectors = sources::connectors::scan(listing, &result.items);
-        result.extend(connectors);
         result
     })
 }
@@ -120,6 +123,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
+    use crate::connectors::McpList;
     use crate::test_support::demo::{DemoWorld, PLUGIN_ID, seed};
     use crate::test_support::fakes::StandInMcpList;
     use crate::test_support::large::{self, IMPORT_FAN_OUT, Size};
@@ -155,10 +159,23 @@ mod tests {
         }
     }
 
+    fn stand_in_listing(target: &Target) -> AppResult<String> {
+        StandInMcpList.list(
+            &target.profile,
+            target.project.as_ref().map(ProjectPaths::root),
+        )
+    }
+
+    fn scanned(target: &Target) -> Scan {
+        let mut result = scan(target);
+        result.add_connectors(stand_in_listing(target));
+        result
+    }
+
     fn demo(project: Project) -> Demo {
         let dir = temp_config_dir();
         let world = seed(dir.path()).unwrap();
-        let result = scan(&target(&world, project), &StandInMcpList);
+        let result = scanned(&target(&world, project));
         Demo {
             _dir: dir,
             world,
@@ -831,7 +848,7 @@ mod tests {
         for project in ALL_TARGETS {
             let first = demo(project);
 
-            let again = scan(&target(&first.world, project), &StandInMcpList);
+            let again = scanned(&target(&first.world, project));
 
             assert_eq!(first.result, again, "{project:?}");
             let mut seen = HashSet::new();
@@ -870,6 +887,78 @@ mod tests {
                 format!("plugin:{PLUGIN_ID}/skill/{}", plugin_skill.display()),
                 "connectors/mcp-server/claude.ai Example Calendar".to_string(),
             ]
+        );
+    }
+
+    #[test]
+    fn the_file_scan_leaves_the_connectors_out_and_marks_them_pending() {
+        for project in ALL_TARGETS {
+            let dir = temp_config_dir();
+            let world = seed(dir.path()).unwrap();
+
+            let result = scan(&target(&world, project));
+
+            assert!(result.connectors_pending, "{project:?}");
+            assert_eq!(
+                items_of(&result, &Source::Connectors),
+                Vec::<&Item>::new(),
+                "{project:?}"
+            );
+            assert!(!result.items.is_empty(), "{project:?}");
+        }
+    }
+
+    #[test]
+    fn adding_the_connectors_appends_them_after_the_file_sources_and_ends_the_wait() {
+        let dir = temp_config_dir();
+        let world = seed(dir.path()).unwrap();
+        let target = target(&world, Project::Northwind);
+        let mut result = scan(&target);
+        let file_items = result.items.clone();
+
+        result.add_connectors(stand_in_listing(&target));
+
+        assert!(!result.connectors_pending);
+        assert_eq!(result.items[..file_items.len()], file_items[..]);
+        let added = &result.items[file_items.len()..];
+        assert!(!added.is_empty());
+        assert!(added.iter().all(|item| item.source == Source::Connectors));
+    }
+
+    #[test]
+    fn adding_the_connectors_again_changes_nothing() {
+        let dir = temp_config_dir();
+        let world = seed(dir.path()).unwrap();
+        let target = target(&world, Project::None);
+        let mut result = scanned(&target);
+        let before = result.clone();
+
+        result.add_connectors(Ok(String::new()));
+        result.add_connectors(Err(crate::error::AppError::Io("boom".into())));
+
+        assert_eq!(result, before);
+    }
+
+    #[test]
+    fn a_failed_listing_adds_a_connectors_unavailable_problem_and_ends_the_wait() {
+        let dir = temp_config_dir();
+        let world = seed(dir.path()).unwrap();
+        let mut result = scan(&target(&world, Project::None));
+        let items = result.items.clone();
+        let problems = result.problems.len();
+
+        result.add_connectors(Err(crate::error::AppError::Io("boom".into())));
+
+        assert!(!result.connectors_pending);
+        assert_eq!(result.items, items);
+        assert_eq!(
+            result.problems[problems..],
+            [Problem {
+                path: None,
+                kind: ProblemKind::ConnectorsUnavailable,
+                message: "File error: boom".into(),
+                item: None,
+            }]
         );
     }
 
@@ -914,7 +1003,7 @@ mod tests {
         let size = Size::LARGE;
         let (_dir, world) = generated(size);
 
-        let result = scan(&world.target(), &StandInMcpList);
+        let result = scanned(&world.target());
 
         assert_eq!(result.problems, Vec::<Problem>::new());
         let plugin = Source::Plugin {
@@ -955,7 +1044,7 @@ mod tests {
         let size = Size::LARGE;
         let (_dir, world) = generated(size);
 
-        let result = scan(&world.target(), &StandInMcpList);
+        let result = scanned(&world.target());
 
         let claude_md = item(&result, &Source::Project, ItemType::ClaudeMd, "CLAUDE.md");
         assert_eq!(import_depth(&claude_md.imports), imports::MAX_IMPORT_HOPS);
@@ -973,9 +1062,10 @@ mod tests {
         let target = world.target();
 
         let started = Instant::now();
-        let result = scan(&target, &StandInMcpList);
+        let result = scan(&target);
         let elapsed = started.elapsed();
 
+        assert!(result.connectors_pending);
         assert!(!result.items.is_empty());
         assert!(
             elapsed < Duration::from_secs(2),

@@ -72,16 +72,34 @@ is `coreTokens` in `settings.json` (default `DEFAULT_CORE_TOKENS`, 16 000; at mo
 - Opening another environment (`select_project`, `select_profile`, Open Project… ⌘O; `lifecycle::open`) saves
   `environment.json`,
   puts the project (and a non-default profile) first in `recents.json`, re-arms the watcher, sets the writer's
-  `WritePolicy` for every known profile and emits `environment_changed` (`selection`).
+  `WritePolicy` for every known profile, asks `claude mcp list` in the background unless its answer is kept and
+  emits `environment_changed` (`selection`).
 
 ## The open environment (`session.rs`)
 
-`EnvironmentState` (in `AppState`) holds the selection, the last scan of it and the text of `claude mcp list`.
-`get_environment` runs on a blocking thread: it scans when no scan is kept (a scan that started before an
-invalidation isn't kept), then resolves with the current core share (`with_context` hands out the scan and the
-`ResolveContext` instead, for the session preview). File changes drop the scan but keep the
-`claude mcp list` text (it can take seconds); Reload (⌘R, `environment:reload`, `reload_environment`) drops
-both and emits `environment_changed` (`reload`).
+`EnvironmentState` (in `AppState`) holds the selection, the scans of the last `KEPT_SNAPSHOTS` (8) selections
+and the `claude mcp list` answers (`listings.rs`). `get_environment` runs on a blocking thread: it scans the files
+when no scan of the open selection is kept, then resolves with the current core share (`with_context` hands out
+the scan and the `ResolveContext` instead, for the session preview). One scan runs per selection at a time: the
+page's reads after an `environment_changed` wait for the scan the first one started instead of each scanning
+(`ScanSlot`, a `Condvar`). A scan that started before an invalidation isn't kept. Any file change drops every kept
+scan. Opening a selection again shows its kept scan at once; since only the open environment's folders are
+watched, `lifecycle::open` also scans it again on its own thread (`revalidate`) and emits `environment_changed`
+(`files`) when the files changed meanwhile.
+
+The read never waits for `claude mcp list`. `Listings` keeps the answers of the last `KEPT_LISTINGS` (8)
+selections, most recently used first, and which selections are being asked for. A scan of a selection with a
+kept answer adds its Connectors at once; without one they are pending (`Environment::connectors_pending`): the
+sidebar lists Connectors with the note "Checking MCP servers…" (`list::rows::CONNECTORS_PENDING`), selecting it
+shows that note instead of "No items here.", and the totals leave the Connectors out. `lifecycle::list_connectors`
+(on start for the restored selection, on every `open` and on Reload) takes a claim (`claim_listing`: none while an
+answer is kept or one is on its way, so at most one ask per selection) and runs
+`EnvironmentState::list_connectors` on its own thread. Its answer is kept; while that selection is still open,
+the kept scan gets the Connectors added (a scan in progress is dropped) and `environment_changed` (`connectors`)
+makes the page read again, totals included. Switching back to a selection within the last eight shows its
+Connectors at once. File changes drop the scan but keep the answers; Reload (⌘R, `environment:reload`,
+`reload_environment`) drops both (an answer still on its way from before isn't kept), asks again and emits
+`environment_changed` (`reload`).
 
 ## The watcher (`watcher.rs`)
 

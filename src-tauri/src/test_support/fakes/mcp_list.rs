@@ -2,6 +2,8 @@
 //! servers and a claude.ai connector on every profile, plus the project's servers in a demo project.
 
 use std::path::Path;
+use std::thread;
+use std::time::Duration;
 
 use crate::claude_paths::Profile;
 use crate::connectors::McpList;
@@ -28,6 +30,18 @@ impl McpList for StandInMcpList {
             .chain(project)
             .collect();
         Ok(format!("{HEADER}{}\n", lines.join("\n")))
+    }
+}
+
+/// The stand-in, answering only after `delay`, the way the real command health-checks every server.
+pub struct SlowStandInMcpList {
+    pub delay: Duration,
+}
+
+impl McpList for SlowStandInMcpList {
+    fn list(&self, profile: &Profile, project: Option<&Path>) -> AppResult<String> {
+        thread::sleep(self.delay);
+        StandInMcpList.list(profile, project)
     }
 }
 
@@ -104,6 +118,27 @@ mod tests {
             "/",
         ] {
             assert_eq!(list(Some(project)), with_user_lines(&[]), "{project}");
+        }
+    }
+
+    #[test]
+    fn the_slow_stand_in_answers_the_same_text_as_the_stand_in() {
+        let profile = ClaudePaths::in_world(Path::new("/w")).default_profile();
+        let slow = SlowStandInMcpList {
+            delay: Duration::ZERO,
+        };
+
+        for project in [
+            None,
+            Some("/w/projects/northwind-notes"),
+            Some("/w/projects/acme-api"),
+        ] {
+            let project = project.map(Path::new);
+            assert_eq!(
+                slow.list(&profile, project).unwrap(),
+                StandInMcpList.list(&profile, project).unwrap(),
+                "{project:?}"
+            );
         }
     }
 

@@ -134,6 +134,7 @@ fn without(scan: &Scan, off: &[String]) -> Scan {
             .cloned()
             .collect(),
         problems: scan.problems.clone(),
+        connectors_pending: scan.connectors_pending,
     }
 }
 
@@ -198,6 +199,7 @@ mod tests {
         Scan {
             items,
             problems: Vec::new(),
+            connectors_pending: false,
         }
     }
 

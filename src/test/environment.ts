@@ -30,6 +30,7 @@ export function environment(patch: Partial<Environment> = {}): Environment {
     totals: DEMO_TOTALS,
     model: "opus",
     outputStyle: null,
+    connectorsPending: false,
     ...patch,
   };
 }

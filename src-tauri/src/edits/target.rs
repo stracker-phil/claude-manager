@@ -175,7 +175,7 @@ mod tests {
     use crate::list::file_id;
     use crate::scan::Scan;
     use crate::test_support::demo::{DemoWorld, seed};
-    use crate::test_support::fakes::StandInMcpList;
+    use crate::test_support::listed_environment;
     use crate::test_support::temp_config_dir;
 
     const CORE: u32 = 16_000;
@@ -204,10 +204,13 @@ mod tests {
             Project::Northwind => Some(world.northwind()),
             Project::Acme => Some(world.acme()),
         };
-        let state = EnvironmentState::new(Selection {
-            profile: world.default_profile().dir().to_path_buf(),
-            project,
-        });
+        let state = listed_environment(
+            world.paths(),
+            Selection {
+                profile: world.default_profile().dir().to_path_buf(),
+                project,
+            },
+        );
         Demo {
             _dir: dir,
             world,
@@ -220,19 +223,15 @@ mod tests {
 
     impl Demo {
         fn with<R>(&self, paths: &ClaudePaths, view: impl FnOnce(&DetailContext) -> R) -> R {
-            self.state.with_scan(
-                self.world.paths(),
-                &StandInMcpList,
-                CORE,
-                |environment, scan, selection| {
+            self.state
+                .with_scan(self.world.paths(), CORE, |environment, scan, selection| {
                     view(&DetailContext {
                         paths,
                         selection,
                         environment: &environment,
                         scan,
                     })
-                },
-            )
+                })
         }
 
         fn find(&self, pick: impl Fn(&EnvItem) -> bool) -> String {
@@ -289,6 +288,7 @@ mod tests {
             totals: cost::totals(std::iter::empty::<(ItemType, Cost)>(), 0),
             model: None,
             output_style: None,
+            connectors_pending: false,
         };
         let selection = Selection {
             profile: paths.default_profile().dir().to_path_buf(),
@@ -301,6 +301,7 @@ mod tests {
         let scan = Scan {
             items: vec![item],
             problems: Vec::new(),
+            connectors_pending: false,
         };
         let context = DetailContext {
             paths: &paths,

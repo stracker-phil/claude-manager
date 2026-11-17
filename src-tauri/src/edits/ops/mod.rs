@@ -203,12 +203,11 @@ mod tests {
     use crate::edits::writer::{FileChange, WritePolicy};
     use crate::environment::profiles;
     use crate::environment::selection::Selection;
-    use crate::environment::session::EnvironmentState;
     use crate::error::ErrorKind;
     use crate::list::file_id;
     use crate::scan::Source;
     use crate::test_support::demo::{DemoWorld, seed};
-    use crate::test_support::fakes::StandInMcpList;
+    use crate::test_support::listed_environment;
     use crate::test_support::temp_config_dir;
 
     const CORE: u32 = 16_000;
@@ -416,30 +415,25 @@ mod tests {
             writer: &FileWriter,
             run: impl FnOnce(&OpsContext) -> R,
         ) -> R {
-            let state = EnvironmentState::new(self.selection.clone());
+            let state = listed_environment(self.world.paths(), self.selection.clone());
             let recents = self.world.recents();
-            state.with_scan(
-                self.world.paths(),
-                &StandInMcpList,
-                CORE,
-                |environment, scan, selection| {
-                    let places = Places::new(
-                        profiles::discover(paths, &recents.profiles),
-                        &recents.projects,
+            state.with_scan(self.world.paths(), CORE, |environment, scan, selection| {
+                let places = Places::new(
+                    profiles::discover(paths, &recents.profiles),
+                    &recents.projects,
+                    selection,
+                );
+                run(&OpsContext {
+                    detail: &DetailContext {
+                        paths,
                         selection,
-                    );
-                    run(&OpsContext {
-                        detail: &DetailContext {
-                            paths,
-                            selection,
-                            environment: &environment,
-                            scan,
-                        },
-                        writer,
-                        places: &places,
-                    })
-                },
-            )
+                        environment: &environment,
+                        scan,
+                    },
+                    writer,
+                    places: &places,
+                })
+            })
         }
 
         fn with<R>(&self, run: impl FnOnce(&OpsContext) -> R) -> R {
