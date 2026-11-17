@@ -1,0 +1,181 @@
+//! The sidebar's groups for a mode: sources (plugins under their own caption), every type, or the locations. A
+//! group keeps its place at 0 while the search or the filter hides its rows.
+
+use super::files::Location;
+use super::filter::Filter;
+use super::rows::{
+    RowContext, active_cost, path_cost, source_icon, source_note, type_icon, type_note,
+};
+use super::{Icon, SidebarGroup, SidebarSection};
+use crate::cost;
+use crate::environment::{EnvItem, Environment};
+use crate::scan::{Source, TYPES};
+use crate::store::ui::SidebarMode;
+
+const PLUGINS: &str = "Plugins";
+
+/// Sources or types with the items that match.
+pub fn item_groups(
+    environment: &Environment,
+    mode: SidebarMode,
+    filter: &Filter,
+    sort_by_cost: bool,
+) -> Vec<SidebarSection> {
+    let shown: Vec<&EnvItem> = environment
+        .items
+        .iter()
+        .filter(|item| filter.item(item))
+        .collect();
+    let group = |key: String,
+                 label: String,
+                 icon,
+                 tooltip: Option<String>,
+                 of: &dyn Fn(&EnvItem) -> bool| {
+        let items: Vec<&&EnvItem> = shown.iter().filter(|item| of(item)).collect();
+        let tally = Tally {
+            count: items.len() as u32,
+            cost: items.iter().map(|item| active_cost(item).0).sum(),
+        };
+        counted(key, label, icon, tooltip, tally, sort_by_cost)
+    };
+    if mode == SidebarMode::Types {
+        let groups = TYPES
+            .iter()
+            .map(|info| {
+                group(
+                    info.id.into(),
+                    info.plural.into(),
+                    type_icon(info.item_type),
+                    Some(type_note(info.item_type).into()),
+                    &|item| item.item_type == info.item_type,
+                )
+            })
+            .collect();
+        return vec![SidebarSection {
+            title: None,
+            groups,
+        }];
+    }
+    let (plugins, others): (Vec<Source>, Vec<Source>) = shown_sources(environment)
+        .into_iter()
+        .partition(|source| matches!(source, Source::Plugin { .. }));
+    let groups_of = |sources: Vec<Source>| -> Vec<SidebarGroup> {
+        sources
+            .iter()
+            .map(|source| {
+                group(
+                    source.key(),
+                    source.label(),
+                    source_icon(source),
+                    Some(source_note(source, environment)).filter(|note| !note.is_empty()),
+                    &|item| item.source == *source,
+                )
+            })
+            .collect()
+    };
+    sections(groups_of(others), groups_of(plugins))
+}
+
+/// The sources the sidebar lists: those with items, User always, and both project sources while a project is
+/// open; in source order.
+fn shown_sources(environment: &Environment) -> Vec<Source> {
+    let mut sources: Vec<Source> = vec![Source::User];
+    if environment.project.is_some() {
+        sources.extend([Source::Project, Source::ProjectLocal]);
+    }
+    for item in &environment.items {
+        if !sources.contains(&item.source) {
+            sources.push(item.source.clone());
+        }
+    }
+    sources.sort_by_key(source_rank);
+    sources
+}
+
+/// Source order as the scan lists them; plugins keep the order they came in.
+fn source_rank(source: &Source) -> u8 {
+    match source {
+        Source::Managed => 0,
+        Source::Synced => 1,
+        Source::User => 2,
+        Source::Project => 3,
+        Source::ProjectLocal => 4,
+        Source::Memory => 5,
+        Source::Plugin { .. } => 6,
+        Source::Connectors => 7,
+    }
+}
+
+/// The locations with the files that match.
+pub fn location_groups(
+    context: &RowContext,
+    locations: &[Location],
+    filter: &Filter,
+    sort_by_cost: bool,
+) -> Vec<SidebarSection> {
+    let (plugins, others): (Vec<&Location>, Vec<&Location>) =
+        locations.iter().partition(|location| location.is_plugin());
+    let groups_of = |locations: Vec<&Location>| -> Vec<SidebarGroup> {
+        locations
+            .into_iter()
+            .map(|location| {
+                let files = location.shown_files(context, filter);
+                let tally = Tally {
+                    count: files.len() as u32,
+                    cost: files.iter().map(|path| path_cost(context, path).0).sum(),
+                };
+                counted(
+                    location.key.clone(),
+                    location.label.clone(),
+                    location.icon,
+                    Some(location.display_root.clone()),
+                    tally,
+                    sort_by_cost,
+                )
+            })
+            .collect()
+    };
+    sections(groups_of(others), groups_of(plugins))
+}
+
+/// A group's matching rows and their every-session cost.
+struct Tally {
+    count: u32,
+    cost: u32,
+}
+
+fn counted(
+    key: String,
+    label: String,
+    icon: Icon,
+    tooltip: Option<String>,
+    tally: Tally,
+    sort_by_cost: bool,
+) -> SidebarGroup {
+    SidebarGroup {
+        key,
+        label,
+        icon,
+        count: tally.count,
+        count_label: if sort_by_cost {
+            cost::compact(tally.cost)
+        } else {
+            tally.count.to_string()
+        },
+        tooltip,
+    }
+}
+
+fn sections(others: Vec<SidebarGroup>, plugins: Vec<SidebarGroup>) -> Vec<SidebarSection> {
+    let mut sections = vec![SidebarSection {
+        title: None,
+        groups: others,
+    }];
+    if !plugins.is_empty() {
+        sections.push(SidebarSection {
+            title: Some(PLUGINS.into()),
+            groups: plugins,
+        });
+    }
+    sections
+}

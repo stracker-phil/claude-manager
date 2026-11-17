@@ -1,0 +1,80 @@
+import { useEffect, useMemo, useRef } from "react";
+import type { ListView } from "../api";
+import { useListGlide } from "../lib/motion";
+import { ListRowView } from "./ListRowView";
+import { selectableRows, shownSections } from "./rows";
+import { useList } from "./state";
+import { useListKeys } from "./useListKeys";
+
+function EmptyList({ view }: { view: ListView }) {
+  const setSearch = useList((s) => s.setSearch);
+  const toggleEverySessionOnly = useList((s) => s.toggleEverySessionOnly);
+  const empty = view.empty;
+  if (!empty) return null;
+  return (
+    <div className="empty-state list-empty">
+      <p>{empty.text}</p>
+      {(empty.clearSearch || empty.clearEverySession) && (
+        <div className="list-empty__actions">
+          {empty.clearSearch && (
+            <button type="button" className="btn" onClick={() => setSearch("")}>
+              Clear Search
+            </button>
+          )}
+          {empty.clearEverySession && (
+            <button type="button" className="btn" onClick={toggleEverySessionOnly}>
+              Show All
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Everything in the sidebar selection under sticky group headers, or one flat list sorted by cost (docs/ux.md
+ *  → Main window). Keeps the selected row's data in the store for the detail and for mode switches. */
+export function ItemList({ view }: { view: ListView | undefined }) {
+  const folded = useList((s) => s.folded);
+  const selected = useList((s) => s.selected);
+  const select = useList((s) => s.select);
+  const showSelected = useList((s) => s.showSelected);
+  const toggleFolded = useList((s) => s.toggleFolded);
+  const list = useRef<HTMLDivElement>(null);
+  const shown = useMemo(() => shownSections(view?.sections ?? [], folded), [view, folded]);
+  const rows = useMemo(() => selectableRows(shown), [shown]);
+  useListKeys(list, rows, selected, select);
+  useListGlide(list);
+
+  useEffect(() => {
+    const row = view?.sections.flatMap((section) => section.rows).find((candidate) => candidate.id === selected);
+    if (row) showSelected(row);
+  }, [view, selected, showSelected]);
+
+  return (
+    <div ref={list} className="item-list" role="listbox" aria-label="Items" tabIndex={0}>
+      {view && <EmptyList view={view} />}
+      {shown.map(({ section, rows: sectionRows }) => (
+        <div key={section.key} className="list-section" role="group" aria-label={section.title ?? "Sorted by cost"}>
+          {section.title && (
+            <div className="list-section__header">
+              <span className="list-section__title">{section.title}</span>
+              <span className="list-section__count">{section.count}</span>
+              {section.note && <span className="list-section__note" title={section.note}>{section.note}</span>}
+            </div>
+          )}
+          {sectionRows.map((row) => (
+            <ListRowView
+              key={row.id}
+              row={row}
+              selected={row.id === selected}
+              folded={!!folded[row.id]}
+              onSelect={select}
+              onToggleFold={toggleFolded}
+            />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}

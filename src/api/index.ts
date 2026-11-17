@@ -8,11 +8,14 @@ import type {
   EnvironmentChange,
   ErrorKind,
   LaunchEvent,
+  ListQuery,
+  ListView,
   MenuCommand,
   MenuShortcut,
   ProfileInfo,
   ProjectInfo,
   Settings,
+  UiState,
 } from "./types.gen";
 
 export type {
@@ -28,14 +31,24 @@ export type {
   Environment,
   EnvironmentChange,
   ErrorKind,
+  Icon,
   ItemState,
   LaunchEvent,
+  ListQuery,
+  ListRow,
+  ListSection,
+  ListView,
   MenuCommand,
   MenuShortcut,
+  Places,
   ProfileInfo,
   ProjectInfo,
   Settings,
+  SidebarGroup,
+  SidebarMode,
+  SidebarSelection,
   Totals,
+  UiState,
   WindowShare,
 } from "./types.gen";
 
@@ -90,6 +103,11 @@ export const api = {
   recentProjects: () => invoke<ProjectInfo[]>("recent_projects"),
   /** Scans again, `claude mcp list` included. */
   reloadEnvironment: () => invoke<void>("reload_environment"),
+  /** The sidebar's groups and the list's rows for a mode, a sidebar group, a search and the filter. */
+  listView: (query: ListQuery) => invoke<ListView>("list_view", { query }),
+  /** How the main window was left: sidebar, mode, selection, filter and sort. */
+  getUiState: () => invoke<UiState>("get_ui_state"),
+  saveUiState: (ui: UiState) => invoke<void>("save_ui_state", { ui }),
   on: <E extends EventName>(event: E, handler: (payload: EventPayloads[E]) => void): Promise<UnlistenFn> =>
     listen<EventPayloads[E]>(event, (e) => handler(e.payload)),
 };

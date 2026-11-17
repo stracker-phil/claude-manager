@@ -5,9 +5,10 @@ vi.mock("./api", async (orig) => ({ ...(await orig<object>()), api: (await impor
 
 import { api } from "./api";
 import App from "./App";
+import { resetList } from "./list/state";
 import { createQueryClient } from "./queries/queryClient";
 import { resetStore } from "./state/store";
-import type { createApiMock } from "./test/apiMock";
+import { DEFAULT_UI, type createApiMock } from "./test/apiMock";
 
 const mocked = vi.mocked(api, true) as ReturnType<typeof createApiMock> & ReturnType<typeof vi.mocked<typeof api>>;
 
@@ -16,7 +17,9 @@ const renderApp = () => render(<App client={createQueryClient()} />);
 beforeEach(() => {
   vi.clearAllMocks();
   mocked.takeLaunchEvents.mockResolvedValue([]);
+  mocked.getUiState.mockResolvedValue(DEFAULT_UI);
   resetStore();
+  resetList();
 });
 
 describe("App", () => {
@@ -71,7 +74,57 @@ describe("App", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  describe("the list", () => {
+    it("shows the items Rust lists once the saved state is restored", async () => {
+      renderApp();
+
+      expect(await screen.findByRole("option", { name: "CLAUDE.md" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Sources" })).toHaveAttribute("aria-pressed", "true");
+    });
+
+    it("comes back in the mode and sidebar group it was left in", async () => {
+      mocked.getUiState.mockResolvedValue({ ...DEFAULT_UI, sidebarMode: "files", sidebarSelection: { kind: "group", key: "user" } });
+
+      renderApp();
+
+      expect(await screen.findByRole("button", { name: "Files" })).toHaveAttribute("aria-pressed", "true");
+      expect(await screen.findByRole("button", { name: /^User/ })).toHaveAttribute("aria-current", "true");
+      await vi.waitFor(() =>
+        expect(mocked.listView).toHaveBeenCalledWith({ mode: "files", group: "user", search: "", everySessionOnly: false, sortByCost: false }),
+      );
+    });
+
+    it("hides the sidebar when it was left hidden", async () => {
+      mocked.getUiState.mockResolvedValue({ ...DEFAULT_UI, sidebarHidden: true });
+
+      renderApp();
+
+      await screen.findByRole("region", { name: "Items" });
+      await vi.waitFor(() => expect(screen.queryByRole("complementary", { name: "Sidebar" })).not.toBeInTheDocument());
+    });
+  });
+
   describe("page commands from the menus", () => {
+    it("switches the list's mode on the View menu's Files", async () => {
+      renderApp();
+      await screen.findByRole("option", { name: "CLAUDE.md" });
+      await vi.waitFor(() => expect(mocked.on).toHaveBeenCalledWith("page_command", expect.any(Function)));
+
+      await act(async () => mocked.emit("page_command", "view.files"));
+
+      expect(screen.getByRole("button", { name: "Files" })).toHaveAttribute("aria-pressed", "true");
+    });
+
+    it("toggles Every Session Only on the View menu's item", async () => {
+      renderApp();
+      await screen.findByRole("option", { name: "CLAUDE.md" });
+      await vi.waitFor(() => expect(mocked.on).toHaveBeenCalledWith("page_command", expect.any(Function)));
+
+      await act(async () => mocked.emit("page_command", "list.everySessionOnly"));
+
+      expect(screen.getByRole("button", { name: "Every Session Only" })).toHaveAttribute("aria-pressed", "true");
+    });
+
     it("hides and shows the sidebar on the View menu's Toggle Sidebar", async () => {
       renderApp();
       await screen.findByRole("complementary", { name: "Sidebar" });

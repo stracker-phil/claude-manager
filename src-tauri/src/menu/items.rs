@@ -34,6 +34,40 @@ pub const TOGGLE_SIDEBAR: Item = item(
     "page:view.toggleSidebar",
     "CmdOrCtrl+Ctrl+S",
 );
+pub const ENVIRONMENT: Item = plain("Environment", "page:view.environment");
+pub const SESSION_PREVIEW: Item =
+    item("Session Preview", "page:view.sessionPreview", "CmdOrCtrl+0");
+pub const SOURCES: Item = item("Sources", "page:view.sources", "CmdOrCtrl+1");
+pub const TYPES: Item = item("Types", "page:view.types", "CmdOrCtrl+2");
+pub const FILES: Item = item("Files", "page:view.files", "CmdOrCtrl+3");
+pub const EVERY_SESSION_ONLY: Item = item(
+    "Every Session Only",
+    "page:list.everySessionOnly",
+    "CmdOrCtrl+Alt+A",
+);
+pub const SORT_BY_COST: Item = plain("Sort by Cost", "page:list.sortByCost");
+pub const FIND: Item = item("Find…", "page:list.search", "CmdOrCtrl+F");
+/// Go → a type in Types mode, in the type table's order; the first nine have a key.
+pub const TYPE_JUMPS: &[Item] = &[
+    item(
+        "CLAUDE.md Files",
+        "page:go.type.claude-md",
+        "CmdOrCtrl+Alt+1",
+    ),
+    item("Rules", "page:go.type.rule", "CmdOrCtrl+Alt+2"),
+    item("Skills", "page:go.type.skill", "CmdOrCtrl+Alt+3"),
+    item("Agents", "page:go.type.agent", "CmdOrCtrl+Alt+4"),
+    item("Commands", "page:go.type.command", "CmdOrCtrl+Alt+5"),
+    item("Hooks", "page:go.type.hook", "CmdOrCtrl+Alt+6"),
+    item("MCP Servers", "page:go.type.mcp-server", "CmdOrCtrl+Alt+7"),
+    item(
+        "Output Styles",
+        "page:go.type.output-style",
+        "CmdOrCtrl+Alt+8",
+    ),
+    item("Settings Files", "page:go.type.settings", "CmdOrCtrl+Alt+9"),
+    plain("Memory Notes", "page:go.type.memory"),
+];
 pub const OPEN_PROJECT: Item = item("Open Project…", "project:open", "CmdOrCtrl+O");
 pub const RELOAD: Item = item("Reload", "environment:reload", "CmdOrCtrl+R");
 pub const PALETTE: Item = item("Command Palette…", "page:palette.open", "CmdOrCtrl+K");
@@ -48,13 +82,32 @@ pub type MenuDef = (&'static str, &'static [&'static [Item]]);
 /// macOS's standard items (About, Services, Hide, …) go around these: Settings above Services, Quit below Hide.
 pub const APP_MENU: MenuDef = (crate::APP_NAME, &[&[SETTINGS], &[QUIT]]);
 pub const FILE_MENU: MenuDef = ("File", &[&[OPEN_PROJECT], &[CLOSE]]);
-/// Above macOS's Enter Full Screen.
+/// macOS's standard editing items only.
+pub const EDIT_MENU: MenuDef = ("Edit", &[]);
+/// The window's appearance only, above macOS's Enter Full Screen; what the list shows lives in Go and List.
 pub const VIEW_MENU: MenuDef = ("View", &[&[TOGGLE_SIDEBAR], &[RELOAD], &[PALETTE]]);
+pub const GO_MENU: MenuDef = (
+    "Go",
+    &[
+        &[ENVIRONMENT, SESSION_PREVIEW, SOURCES, TYPES, FILES],
+        TYPE_JUMPS,
+    ],
+);
+pub const LIST_MENU: MenuDef = ("List", &[&[FIND, EVERY_SESSION_ONLY, SORT_BY_COST]]);
+/// macOS's standard window items only.
+pub const WINDOW_MENU: MenuDef = ("Window", &[]);
 pub const HELP_MENU: MenuDef = ("Help", &[HELP]);
-pub const EDIT_TITLE: &str = "Edit";
-pub const WINDOW_TITLE: &str = "Window";
-/// Every menu with items of its own, in menu bar order (Edit and Window hold only standard items).
-pub const MENUS: &[MenuDef] = &[APP_MENU, FILE_MENU, VIEW_MENU, HELP_MENU];
+/// Every menu in menu bar order; the bar is built from this list.
+pub const MENUS: &[MenuDef] = &[
+    APP_MENU,
+    FILE_MENU,
+    EDIT_MENU,
+    VIEW_MENU,
+    GO_MENU,
+    LIST_MENU,
+    WINDOW_MENU,
+    HELP_MENU,
+];
 
 /// Every item with its menu's title, in menu bar order.
 pub fn menu_items() -> impl Iterator<Item = (&'static str, &'static Item)> {
@@ -182,17 +235,123 @@ mod tests {
     }
 
     #[test]
-    fn page_items_are_only_the_sidebar_toggle_and_the_palette() {
-        let mut page_commands: Vec<&str> = all_items()
+    fn page_items_are_the_windows_own_commands() {
+        let page_commands: Vec<&str> = all_items()
             .into_iter()
             .map(|item| item.command)
             .filter(|command| command.starts_with("page:"))
             .collect();
-        page_commands.sort_unstable();
         assert_eq!(
             page_commands,
-            ["page:palette.open", "page:view.toggleSidebar"]
+            [
+                "page:view.toggleSidebar",
+                "page:palette.open",
+                "page:view.environment",
+                "page:view.sessionPreview",
+                "page:view.sources",
+                "page:view.types",
+                "page:view.files",
+                "page:go.type.claude-md",
+                "page:go.type.rule",
+                "page:go.type.skill",
+                "page:go.type.agent",
+                "page:go.type.command",
+                "page:go.type.hook",
+                "page:go.type.mcp-server",
+                "page:go.type.output-style",
+                "page:go.type.settings",
+                "page:go.type.memory",
+                "page:list.search",
+                "page:list.everySessionOnly",
+                "page:list.sortByCost",
+            ]
         );
+    }
+
+    #[test]
+    fn the_view_menu_holds_the_sidebar_toggle_reload_and_the_palette() {
+        let view: Vec<(&str, Option<&str>)> = menu_items()
+            .filter(|(menu, _)| *menu == "View")
+            .map(|(_, item)| (item.label, item.accelerator))
+            .collect();
+        assert_eq!(
+            view,
+            [
+                ("Toggle Sidebar", Some("CmdOrCtrl+Ctrl+S")),
+                ("Reload", Some("CmdOrCtrl+R")),
+                ("Command Palette…", Some("CmdOrCtrl+K")),
+            ]
+        );
+    }
+
+    #[test]
+    fn the_go_menu_starts_with_the_overview_pages_and_modes() {
+        let go: Vec<(&str, Option<&str>)> = menu_items()
+            .filter(|(menu, _)| *menu == "Go")
+            .map(|(_, item)| (item.label, item.accelerator))
+            .take(5)
+            .collect();
+        assert_eq!(
+            go,
+            [
+                ("Environment", None),
+                ("Session Preview", Some("CmdOrCtrl+0")),
+                ("Sources", Some("CmdOrCtrl+1")),
+                ("Types", Some("CmdOrCtrl+2")),
+                ("Files", Some("CmdOrCtrl+3")),
+            ]
+        );
+    }
+
+    #[test]
+    fn the_go_menu_jumps_to_each_type_with_a_key_for_the_first_nine() {
+        let go: Vec<(&str, Option<&str>)> = menu_items()
+            .filter(|(menu, _)| *menu == "Go")
+            .skip(5)
+            .map(|(_, item)| (item.command, item.accelerator))
+            .collect();
+        let expected: Vec<(String, Option<String>)> = crate::scan::TYPES
+            .iter()
+            .enumerate()
+            .map(|(index, info)| {
+                (
+                    format!("page:go.type.{}", info.id),
+                    (index < 9).then(|| format!("CmdOrCtrl+Alt+{}", index + 1)),
+                )
+            })
+            .collect();
+        let expected: Vec<(&str, Option<&str>)> = expected
+            .iter()
+            .map(|(command, key)| (command.as_str(), key.as_deref()))
+            .collect();
+        assert_eq!(go, expected);
+    }
+
+    #[test]
+    fn the_list_menu_holds_find_and_the_two_list_switches() {
+        let list: Vec<(&str, &str, Option<&str>)> = menu_items()
+            .filter(|(menu, _)| *menu == "List")
+            .map(|(_, item)| (item.label, item.command, item.accelerator))
+            .collect();
+        assert_eq!(
+            list,
+            [
+                ("Find…", "page:list.search", Some("CmdOrCtrl+F")),
+                (
+                    "Every Session Only",
+                    "page:list.everySessionOnly",
+                    Some("CmdOrCtrl+Alt+A")
+                ),
+                ("Sort by Cost", "page:list.sortByCost", None),
+            ]
+        );
+    }
+
+    #[test]
+    fn edit_and_window_have_no_items_of_their_own() {
+        for title in ["Edit", "Window"] {
+            assert!(menu_items().all(|(menu, _)| menu != title), "{title}");
+        }
     }
 
     #[test]
@@ -203,7 +362,19 @@ mod tests {
     #[test]
     fn the_menus_follow_the_menu_bar_order() {
         let titles: Vec<&str> = MENUS.iter().map(|(title, _)| *title).collect();
-        assert_eq!(titles, [crate::APP_NAME, "File", "View", "Help"]);
+        assert_eq!(
+            titles,
+            [
+                crate::APP_NAME,
+                "File",
+                "Edit",
+                "View",
+                "Go",
+                "List",
+                "Window",
+                "Help"
+            ]
+        );
     }
 
     #[test]
@@ -221,6 +392,24 @@ mod tests {
                 ("View", "page:view.toggleSidebar"),
                 ("View", "environment:reload"),
                 ("View", "page:palette.open"),
+                ("Go", "page:view.environment"),
+                ("Go", "page:view.sessionPreview"),
+                ("Go", "page:view.sources"),
+                ("Go", "page:view.types"),
+                ("Go", "page:view.files"),
+                ("Go", "page:go.type.claude-md"),
+                ("Go", "page:go.type.rule"),
+                ("Go", "page:go.type.skill"),
+                ("Go", "page:go.type.agent"),
+                ("Go", "page:go.type.command"),
+                ("Go", "page:go.type.hook"),
+                ("Go", "page:go.type.mcp-server"),
+                ("Go", "page:go.type.output-style"),
+                ("Go", "page:go.type.settings"),
+                ("Go", "page:go.type.memory"),
+                ("List", "page:list.search"),
+                ("List", "page:list.everySessionOnly"),
+                ("List", "page:list.sortByCost"),
                 ("Help", "app:logs"),
                 ("Help", "app:data"),
             ]

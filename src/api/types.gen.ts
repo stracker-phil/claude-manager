@@ -63,6 +63,11 @@ everySession: number,
  */
 whenUsed: number, };
 
+/**
+ * Why the list is empty, and which narrowing a button clears.
+ */
+export type EmptyList = { text: string, clearSearch: boolean, clearEverySession: boolean, };
+
 export type EnvItem = { id: string, type: ItemType, source: Source, 
 /**
  * `User`, `Project (Only You)`, a plugin's name.
@@ -125,6 +130,11 @@ allowCustom: boolean, maxLength: number | null,
  * What Claude Code assumes when the field is missing.
  */
 default: unknown, };
+
+/**
+ * Which icon a sidebar group or a row shows.
+ */
+export type Icon = "managed" | "synced" | "user" | "project" | "projectLocal" | "memory" | "plugin" | "connectors" | "claudeMd" | "rule" | "skill" | "agent" | "command" | "hook" | "mcpServer" | "outputStyle" | "settings" | "memoryNote" | "folder" | "file" | "import";
 
 /**
  * An `@path` line of a CLAUDE.md, rule or memory note, resolved; its own imports nested.
@@ -209,6 +219,59 @@ export type ItemType = "claudeMd" | "rule" | "skill" | "agent" | "command" | "ho
  */
 export type LaunchEvent = { "type": "error", message: string, } | { "type": "activate" };
 
+/**
+ * What the list shows.
+ */
+export type ListQuery = { mode: SidebarMode, 
+/**
+ * The sidebar group's key (a source key, a type id or a location key); `None` lists everything.
+ */
+group: string | null, search: string, everySessionOnly: boolean, sortByCost: boolean, };
+
+export type ListRow = { 
+/**
+ * An item id, `file:<path>`, `folder:<path>` or `import:<parent row>:<path>`.
+ */
+id: string, kind: RowKind, icon: Icon, name: string, 
+/**
+ * The muted text after the name: the slug, why the row is grayed, or what a file is.
+ */
+detail: string, 
+/**
+ * Nesting below the section (imports, folders).
+ */
+depth: number, 
+/**
+ * The one number: the every-session cost (a folder: its file count); empty for none.
+ */
+figure: string, 
+/**
+ * `+1.2k when used`, shown on the selected row only.
+ */
+whenUsed: string | null, 
+/**
+ * Shadowed, waiting for approval, not the chosen style, a broken import.
+ */
+dimmed: boolean, tooltip: string | null, places: Places, };
+
+/**
+ * One sticky group header and its rows; sorted by cost the list is one section without a title.
+ */
+export type ListSection = { key: string, title: string | null, 
+/**
+ * The line shared by the rows ("Load every session", a folder's path).
+ */
+note: string | null, count: number, rows: Array<ListRow>, };
+
+/**
+ * The sidebar's groups and the list's sections for a query.
+ */
+export type ListView = { sidebar: Array<SidebarSection>, sections: Array<ListSection>, 
+/**
+ * Set when no row shows: why, and which narrowing to clear.
+ */
+empty: EmptyList | null, };
+
 export type MenuCommand = { 
 /**
  * The menu's title, the palette's section.
@@ -227,6 +290,20 @@ export type MenuShortcut = { menu: string, label: string, command: string, defau
  * Effective key, including the owner's override.
  */
 key: string | null, };
+
+/**
+ * Where a row lives in each mode: the sidebar group that holds it and the row that stands for it, so the
+ * selection follows a mode switch.
+ */
+export type Places = { sources: string | null, types: string | null, files: string | null, 
+/**
+ * The item's row id in Sources and Types mode.
+ */
+item: string | null, 
+/**
+ * The file's row id in Files mode.
+ */
+file: string | null, };
 
 /**
  * Something wrong with one file; the scan goes on without it.
@@ -270,6 +347,8 @@ name: string,
  */
 displayPath: string, };
 
+export type RowKind = "item" | "import" | "folder" | "file";
+
 /**
  * Every item found, in source order, and the problems met.
  */
@@ -284,6 +363,31 @@ shortcuts: { [key in string]: string | null },
  * Claude Code's system prompt and built-in tools, in tokens (an estimate the owner can change).
  */
 coreTokens: number, };
+
+/**
+ * A source, type or location in the sidebar; its count follows the search and the filter, 0 included.
+ */
+export type SidebarGroup = { key: string, label: string, icon: Icon, count: number, 
+/**
+ * What the row shows: the count, or the every-session cost while sorted by cost.
+ */
+countLabel: string, tooltip: string | null, };
+
+/**
+ * What the sidebar lists items by.
+ */
+export type SidebarMode = "sources" | "types" | "files";
+
+/**
+ * A run of sidebar groups, optionally under a caption (Plugins).
+ */
+export type SidebarSection = { title: string | null, groups: Array<SidebarGroup>, };
+
+/**
+ * The sidebar's selected row: the environment overview, the session preview, or a group of the mode (a source,
+ * a type or a location, by its key).
+ */
+export type SidebarSelection = { "kind": "environment" } | { "kind": "sessionPreview" } | { "kind": "group", key: string, };
 
 /**
  * Where an item comes from.
@@ -316,6 +420,20 @@ id: string, label: string, plural: string,
  * Other names the command line accepts.
  */
 aliases: Array<string>, };
+
+export type UiState = { sidebarHidden: boolean, sidebarMode: SidebarMode, sidebarSelection: SidebarSelection, 
+/**
+ * The selected list row's id (an item id, or `file:<path>` in Files mode).
+ */
+selected: string | null, 
+/**
+ * The list shows only what loads into every session.
+ */
+everySessionOnly: boolean, 
+/**
+ * The list is one flat list, most expensive first.
+ */
+sortByCost: boolean, };
 
 /**
  * The every-session total as a share of one context window.

@@ -29,13 +29,19 @@ Costs are estimates and show with ≈ where they appear as totals; no "~".
   Project…, No Project) and the profile as a smaller pop-up button; Launch Claude Code at the trailing end.
 - **Sidebar**: Environment (overview and insights) and Session Preview at the top; below, a segmented
   Sources / Types / Files switch and the groups of the chosen mode, each with one count (items, or every-session
-  cost when sorted by cost). A cost summary (donut by category) sits at the bottom. The sidebar keeps its width
-  in every mode.
+  cost when sorted by cost; a group at 0 stays). Rows 28px with an 18px icon; the selected row on
+  `--selection-bg`; the switch is three equal segments on `--segmented-bg`. A cost summary (donut by category)
+  sits at the bottom. The sidebar keeps its width in every mode.
 - **List**: every item in the sidebar selection, grouped by the other dimension under sticky group headers
-  (Sources → by type, Types → by source); flat when sorted by cost; a tree for CLAUDE.md files and rules with
-  their imports. Rows show the item's name, its slug muted, and one number: its every-session cost. Shadowed
-  items are grayed with the winning item in the tooltip. A search field on top; a filter for every-session
-  items only.
+  (Sources → by type, Types → by source; Environment and Session Preview list everything by the mode's own) with
+  the shared note under the title; flat when sorted by cost; a tree for CLAUDE.md files, rules and memory notes
+  with their imports. Rows (28px) show the item's name, its slug muted, and one number: its every-session cost;
+  "+x when used" fades in on the selected row only. Grayed rows say why in the slug's place (the winner named for
+  a shadowed item). Files mode shows each location as a folder tree; a folder row folds what is below it. The
+  strip holds the search (⌘F, Esc clears it) and two toggles that show their state by color only: Every Session
+  Only (⌥⌘A) and Sort by Cost. ↑↓ move the selection; letters typed while the list has the focus select the next
+  row starting with them. The selection survives a mode switch (the sidebar selects the group that holds it). An
+  empty list says why and offers Clear Search / Show All.
 - **Detail**: the item's title (editable in place while editing), its description as a lead paragraph, a
   property table that renders the same in reading and editing, then the body as rendered Markdown with
   foldable headings; Show Source switches to the raw file. The toolbar slot order is Edit (or Cancel · Save),
@@ -168,7 +174,8 @@ Folder, Open Log Folder), Privacy & Data.
 
 ## Keys
 App actions are Rust commands; page keys live in the page registry, reached from menus as `page:<id>`. Menus
-in Mac order; View holds window appearance only; Help holds Open Log Folder and Show Data Folder. Bare keys
+in Mac order (App, File, Edit, View, Go, List, Window, Help); View holds window appearance only, Go moves
+between modes and types, List holds the list toolbar's actions; Help holds Open Log Folder and Show Data Folder. Bare keys
 never fire in text fields (only ⌘/⌃ combinations and Esc); plain letters stay off menu items; one binding per
 command.
 

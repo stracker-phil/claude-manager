@@ -19,6 +19,7 @@ mod handlers;
 mod instance;
 pub mod ipc;
 pub mod launch;
+pub mod list;
 pub mod lock;
 pub mod menu;
 mod remote;

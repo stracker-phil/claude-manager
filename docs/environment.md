@@ -102,12 +102,44 @@ emits `environment_changed` (`EnvironmentChange`).
 | `list_profiles` | Every profile |
 | `recent_projects` | Recent projects that still exist |
 | `reload_environment` | Scans again |
+| `list_view(query)` | The sidebar's groups and the list's sections |
+| `get_ui_state` / `save_ui_state(ui)` | How the main window was left |
 
 Bus commands: `project:open` (Open Project…, ⌘O in File; the folder panel starts in the demo world's projects in
 debug builds) and `environment:reload` (Reload, ⌘R in View).
 
+## The list (`src-tauri/src/list/`)
+
+`list::build(&Environment, &Scan, &[Location], &ListQuery) -> ListView` is pure; `list::view_for` reads the
+locations' folders in Files mode and runs it; `list_view` calls that on a blocking thread through
+`EnvironmentState::with_scan` (the open environment, its scan and the selection). `ListQuery`:
+`mode` (Sources / Types / Files), `group` (a source key, a type id or a location key; none lists everything),
+`search` (every word in the name, slug, description or source; in Files mode the path too) and the
+`everySessionOnly` and `sortByCost` switches.
+
+- **Sidebar** (`sidebar.rs`): Sources lists the sources with items, User always and both project sources while a
+  project is open, plugins under "Plugins"; Types lists every type of `TYPES` (so ⌥⌘1–9 keep their place); Files
+  lists the locations. Counts follow the search and the filter and stay at 0; sorted by cost they show the
+  every-session cost instead.
+- **Sections** (`sections.rs`): a group's items by the other dimension (Sources → by type, Types → by source),
+  everything by the mode's own; each with a shared note (how the type loads, what the source is). Sorted by cost,
+  one flat section, most expensive first, ties by name ignoring case. CLAUDE.md files, rules and memory notes nest their imports below them.
+- **Rows** (`rows.rs`): name, the slug muted (left out when it repeats the name), one figure (every session; none
+  for what never reaches the context), `whenUsed` for the selected row, and grayed rows with the reason (the
+  winner named for a shadowed item). `places` says which group and row stand for the row in each mode, so the
+  selection follows a mode switch.
+- **Files** (`files.rs`, reads folders): each source's folder with every file in it that matters: Managed, Synced
+  (`skills/synced`, `plugins/synced`), User (the profile's top files, item folders and `hooks/`), Project (`CLAUDE.md`,
+  `.mcp.json`, `.claude/` but the local settings), Project (Only You), Memory, each enabled plugin, plus every
+  item's own and extra files. Hidden and dependency folders and `.jsonl` logs are left out. Folders come first;
+  a file no item stands for says "Not loaded automatically; Claude reads it only when pointed to it".
+
+`ui.json` keeps the mode, the sidebar selection, the selected row, the filter and the sort (`get_ui_state`,
+`save_ui_state`).
+
 ## The page
 
-`src/queries/useEnvironment.ts`: `useEnvironment`, `useProfiles`, `useRecentProjects`. `useEvents.ts` makes all
-three stale on `environment_changed` and the environment on `settings_changed`. The status bar shows the
+`src/queries/useEnvironment.ts`: `useEnvironment`, `useProfiles`, `useRecentProjects`; `useListView.ts` keeps
+the last list while the next loads. `useEvents.ts` makes all four stale on `environment_changed` and the
+environment and the list on `settings_changed`. The status bar shows the
 every-session total (`shell/EnvironmentTotal.tsx`, the window shares and the model in its tooltip).

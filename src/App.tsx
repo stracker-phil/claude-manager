@@ -7,6 +7,7 @@ import { Toasts } from "./components/Toasts";
 import { TooltipHost } from "./components/TooltipHost";
 import { useAppearance } from "./lib/theme";
 import { useLaunchEvents } from "./lib/useLaunchEvents";
+import { useUiStateSync } from "./list/useUiStateSync";
 import { CommandPalette } from "./palette/CommandPalette";
 import { createQueryClient } from "./queries/queryClient";
 import { useEvents } from "./queries/useEvents";
@@ -22,6 +23,7 @@ function MainRoot() {
   useAppearance(settings?.appearance);
   useEvents();
   useMainCommands();
+  useUiStateSync();
   const toast = useStore((s) => s.toast);
   const onLaunch = useCallback(
     (event: LaunchEvent) => {

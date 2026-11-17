@@ -14,6 +14,7 @@ sleep 1
   const report = (text) => window.__TAURI_INTERNALS__.invoke('log_frontend_error', { message: '$MARK ' + text });
   const wait = (ms) => new Promise((done) => setTimeout(done, ms));
   const store = window.claudeManager;
+  const list = window.claudeManagerList;
   const box = (selector) => document.querySelector(selector)?.getBoundingClientRect() ?? null;
   const rect = (selector) => {
     const r = box(selector);
@@ -30,6 +31,10 @@ sleep 1
     listStrip: rect('.list-pane .pane__strip'),
     detailStrip: rect('.detail-pane .pane__strip'),
     status: rect('.status-bar'),
+    modeSwitch: rect('.mode-switch'),
+    search: rect('.search-field'),
+    firstGroup: rect('.mode-switch + .sidebar-section .sidebar-row'),
+    firstRow: rect('.list-row'),
     toolbarRow: vertical('.toolbar'),
     panelRow: vertical('.content-panel'),
     statusRow: vertical('.status-bar'),
@@ -48,7 +53,19 @@ sleep 1
     compare(name + ' off', before, parts(), Object.keys(before));
   };
   try {
-    if (!store) throw new Error('window.claudeManager is missing (build with bun run build:app)');
+    if (!store || !list) throw new Error('window.claudeManager is missing (build with bun run build:app)');
+    const click = (selector) => () => document.querySelector(selector).click();
+    const frame = ['sidebar', 'toolbar', 'panel', 'listStrip', 'detailStrip', 'status', 'modeSwitch', 'search'];
+    // Each control is clicked twice: the frame stays while it is on, and everything is back after the second click.
+    const modeButton = (label) => '.mode-switch button:nth-child(' + label + ')';
+    await toggleTwice('types mode', () => document.querySelector(modeButton(list.getState().mode === 'types' ? 1 : 2)).click(), frame);
+    await toggleTwice('files mode', () => document.querySelector(modeButton(list.getState().mode === 'files' ? 1 : 3)).click(), frame);
+    await toggleTwice('every session only', click('.list-toggle:nth-of-type(1)'), frame);
+    await toggleTwice('sort by cost', click('.list-toggle:nth-of-type(2)'), frame);
+    await toggleTwice('sidebar group', () => {
+      const selected = list.getState().sidebar.kind === 'group';
+      document.querySelector(selected ? '.sidebar-row' : '.mode-switch + .sidebar-section .sidebar-row').click();
+    }, [...frame, 'firstGroup']);
     await toggleTwice('sidebar', () => store.getState().toggleSidebar(), ['toolbarRow', 'panelRow', 'statusRow']);
     // The palette lies over the window: nothing under it moves.
     const palette = () => store.getState().setPaletteOpen(!store.getState().paletteOpen);
@@ -59,8 +76,10 @@ sleep 1
   }
 })()"
 
-for _ in {1..30}; do
+# WebKit suspends timers in a window behind others; each call wakes the page.
+for _ in {1..90}; do
   sleep 0.5
+  "$ROOT/scripts/dev/js.sh" "0" >/dev/null 2>&1 || true
   line=$(grep -a -o "$MARK [^\"]*" "$LOG" | head -1) && [[ -n "$line" ]] && break
 done
 result=${line#"$MARK "}

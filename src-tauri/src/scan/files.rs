@@ -65,7 +65,7 @@ pub(super) fn walk(dir: &Path, max_depth: usize, wanted: &dyn Fn(&str) -> bool) 
 
 /// Like `walk`, but also leaves out the folders `skip_dir` names and stops after looking at `budget` entries,
 /// for folders that may be huge.
-pub(super) fn walk_limited(
+pub fn walk_limited(
     dir: &Path,
     max_depth: usize,
     budget: usize,
@@ -110,9 +110,15 @@ pub(super) fn subfolders(dir: &Path) -> Vec<(String, PathBuf)> {
         .collect()
 }
 
-/// Every file below `dir` except hidden ones, in name order: a skill's other files.
+/// Every file below `dir` outside hidden and dependency folders, in name order: a skill's other files.
 pub(super) fn all_files(dir: &Path, max_depth: usize) -> Vec<PathBuf> {
-    walk(dir, max_depth, &|name| !name.starts_with('.'))
+    walk_limited(
+        dir,
+        max_depth,
+        usize::MAX,
+        &|name| !name.starts_with('.'),
+        &|name| super::SKIPPED_FOLDERS.contains(&name),
+    )
 }
 
 /// `(name, path, is folder)` of each entry, following symlinks, in name order.

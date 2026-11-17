@@ -1,11 +1,22 @@
 import { vi } from "vitest";
-import type { Api, AppStatus, EventName, EventPayloads, Settings } from "../api";
+import type { Api, AppStatus, EventName, EventPayloads, Settings, UiState } from "../api";
 import { environment } from "./environment";
+import { listView } from "./listView";
 
 type Handler = (payload: unknown) => void;
 
 /** The settings a fresh install starts with. */
 export const DEFAULT_SETTINGS: Settings = { appearance: "system", shortcuts: {}, coreTokens: 16000 };
+
+/** How the main window starts when nothing was saved. */
+export const DEFAULT_UI: UiState = {
+  sidebarHidden: false,
+  sidebarMode: "sources",
+  sidebarSelection: { kind: "environment" },
+  selected: null,
+  everySessionOnly: false,
+  sortByCost: false,
+};
 
 /** The status of an installed release build. */
 export const DEFAULT_STATUS: AppStatus = {
@@ -42,6 +53,9 @@ export function createApiMock(): Api & { emit: <E extends EventName>(event: E, p
     listProfiles: vi.fn().mockResolvedValue([]),
     recentProjects: vi.fn().mockResolvedValue([]),
     reloadEnvironment: vi.fn().mockResolvedValue(undefined),
+    listView: vi.fn().mockResolvedValue(listView()),
+    getUiState: vi.fn().mockResolvedValue(DEFAULT_UI),
+    saveUiState: vi.fn().mockResolvedValue(undefined),
     on: vi.fn(async (event: string, handler: Handler) => {
       const handlers = byEvent.get(event) ?? new Set<Handler>();
       handlers.add(handler);

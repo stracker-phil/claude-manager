@@ -1,0 +1,195 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it } from "vitest";
+import { CLAUDE_MD_ID, FILE_ID, SKILL_ID, filesView, listView, row, section } from "../test/listView";
+import { ItemList } from "./ItemList";
+import { resetList, useList } from "./state";
+
+const option = (name: string) => screen.getByRole("option", { name });
+
+beforeEach(() => resetList());
+
+describe("ItemList", () => {
+  it("shows each section under a header with its title, count and note", () => {
+    render(<ItemList view={listView()} />);
+
+    const user = screen.getByRole("group", { name: "User" });
+    expect(user).toHaveTextContent("User");
+    expect(user).toHaveTextContent("3");
+    expect(user).toHaveTextContent("~/.claude");
+    expect(within(user).getByRole("option", { name: "CLAUDE.md" })).toBeInTheDocument();
+    expect(within(screen.getByRole("group", { name: "Project" })).getByRole("option", { name: "reviewer" })).toBeInTheDocument();
+  });
+
+  it("shows a row's name, muted detail and figure", () => {
+    render(<ItemList view={listView()} />);
+
+    expect(option("Release Notes")).toHaveTextContent("release-notes");
+    expect(option("Release Notes")).toHaveTextContent("≈ 90");
+    expect(option("style")).toHaveTextContent("Shadowed by style (Project)");
+  });
+
+  it("shows a cost-sorted list as one flat group without a header", () => {
+    const rows = [row({ id: "a", name: "Alpha", figure: "≈ 9" }), row({ id: "b", name: "Beta", figure: "≈ 3" })];
+
+    render(<ItemList view={listView({ sections: [section({ key: "cost", title: null, rows })] })} />);
+
+    const flat = screen.getByRole("group", { name: "Sorted by cost" });
+    expect(within(flat).getAllByRole("option").map((o) => o.getAttribute("aria-label"))).toEqual(["Alpha", "Beta"]);
+  });
+
+  describe("selecting", () => {
+    it("selects a row on click", async () => {
+      render(<ItemList view={listView()} />);
+
+      await userEvent.click(option("Release Notes"));
+
+      expect(option("Release Notes")).toHaveAttribute("aria-selected", "true");
+      expect(option("CLAUDE.md")).toHaveAttribute("aria-selected", "false");
+      expect(useList.getState().selected).toBe(SKILL_ID);
+    });
+
+    it("shows what a row costs when used only on the selected row", async () => {
+      render(<ItemList view={listView()} />);
+      expect(screen.queryByText("+1.2k when used")).not.toBeInTheDocument();
+
+      await userEvent.click(option("Release Notes"));
+      expect(screen.getByText("+1.2k when used")).toBeInTheDocument();
+
+      await userEvent.click(option("CLAUDE.md"));
+      expect(screen.queryByText("+1.2k when used")).not.toBeInTheDocument();
+    });
+
+    it("shows the selected row restored from the saved state as selected", () => {
+      resetList({ selected: CLAUDE_MD_ID });
+
+      render(<ItemList view={listView()} />);
+
+      expect(option("CLAUDE.md")).toHaveAttribute("aria-selected", "true");
+    });
+  });
+
+  describe("folders", () => {
+    it("folds the files below a folder when it is clicked and unfolds them on the next click", async () => {
+      render(<ItemList view={filesView()} />);
+      expect(option("skills")).toHaveAttribute("aria-expanded", "true");
+
+      await userEvent.click(option("skills"));
+      expect(option("skills")).toHaveAttribute("aria-expanded", "false");
+      expect(screen.queryByRole("option", { name: "notes.md" })).not.toBeInTheDocument();
+      expect(option("CLAUDE.md")).toBeInTheDocument();
+
+      await userEvent.click(option("skills"));
+      expect(option("notes.md")).toBeInTheDocument();
+    });
+
+    it("does not select a folder", async () => {
+      render(<ItemList view={filesView()} />);
+
+      await userEvent.click(option("skills"));
+
+      expect(useList.getState().selected).toBeNull();
+    });
+  });
+
+  describe("keys", () => {
+    it("selects the first row on ArrowDown and the next on the following ArrowDown", async () => {
+      render(<ItemList view={listView()} />);
+
+      await userEvent.keyboard("{ArrowDown}");
+      expect(option("CLAUDE.md")).toHaveAttribute("aria-selected", "true");
+
+      await userEvent.keyboard("{ArrowDown}");
+      expect(option("docs/style.md")).toHaveAttribute("aria-selected", "true");
+    });
+
+    it("moves back up on ArrowUp and stops at the first row", async () => {
+      resetList({ selected: SKILL_ID });
+      render(<ItemList view={listView()} />);
+
+      await userEvent.keyboard("{ArrowUp}{ArrowUp}{ArrowUp}{ArrowUp}");
+
+      expect(option("CLAUDE.md")).toHaveAttribute("aria-selected", "true");
+    });
+
+    it("moves past folders without stopping on them", async () => {
+      resetList({ selected: FILE_ID });
+      render(<ItemList view={filesView()} />);
+
+      await userEvent.keyboard("{ArrowDown}");
+
+      expect(option("CLAUDE.md")).toHaveAttribute("aria-selected", "true");
+    });
+
+    it("leaves the arrow keys to a text field", async () => {
+      render(
+        <>
+          <input aria-label="Other" />
+          <ItemList view={listView()} />
+        </>,
+      );
+
+      await userEvent.click(screen.getByRole("textbox", { name: "Other" }));
+      await userEvent.keyboard("{ArrowDown}");
+
+      expect(useList.getState().selected).toBeNull();
+    });
+
+    it("selects the row starting with the typed letters while the list has the focus", async () => {
+      render(<ItemList view={listView()} />);
+      await userEvent.tab();
+
+      await userEvent.keyboard("rev");
+
+      expect(option("reviewer")).toHaveAttribute("aria-selected", "true");
+    });
+
+    it("selects nothing for typed letters while the list does not have the focus", async () => {
+      render(<ItemList view={listView()} />);
+
+      await userEvent.keyboard("rev");
+
+      expect(useList.getState().selected).toBeNull();
+    });
+  });
+
+  describe("when no row shows", () => {
+    it("says why and offers to clear the search", async () => {
+      resetList({ search: "zzz" });
+      const empty = { text: "No items match “zzz”.", clearSearch: true, clearEverySession: false };
+      render(<ItemList view={listView({ sections: [], empty })} />);
+      expect(screen.getByText("No items match “zzz”.")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Show All" })).not.toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole("button", { name: "Clear Search" }));
+
+      expect(useList.getState().search).toBe("");
+    });
+
+    it("offers to show everything again when Every Session Only hides all", async () => {
+      resetList({ everySessionOnly: true });
+      const empty = { text: "Nothing loads every session here.", clearSearch: false, clearEverySession: true };
+      render(<ItemList view={listView({ sections: [], empty })} />);
+      expect(screen.queryByRole("button", { name: "Clear Search" })).not.toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole("button", { name: "Show All" }));
+
+      expect(useList.getState().everySessionOnly).toBe(false);
+    });
+
+    it("offers no action when nothing narrows the list", () => {
+      const empty = { text: "No items here.", clearSearch: false, clearEverySession: false };
+
+      render(<ItemList view={listView({ sections: [], empty })} />);
+
+      expect(screen.getByText("No items here.")).toBeInTheDocument();
+      expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    });
+  });
+
+  it("shows an empty list before the first answer arrives", () => {
+    render(<ItemList view={undefined} />);
+
+    expect(screen.getByRole("listbox", { name: "Items" })).toBeEmptyDOMElement();
+  });
+});

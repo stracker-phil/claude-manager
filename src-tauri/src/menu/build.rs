@@ -1,12 +1,10 @@
 //! Building the menu bar from the items: only known commands, enabled as the bus says, keys with the owner's
 //! overrides, and macOS's standard items around them.
 
-use tauri::menu::{AboutMetadata, Menu, MenuItemBuilder, Submenu, SubmenuBuilder};
+use tauri::menu::{AboutMetadata, IsMenuItem, Menu, MenuItemBuilder, Submenu, SubmenuBuilder};
 use tauri::{AppHandle, Manager, Wry};
 
-use super::items::{
-    APP_MENU, EDIT_TITLE, FILE_MENU, HELP_MENU, Item, MenuDef, VIEW_MENU, WINDOW_TITLE,
-};
+use super::items::{APP_MENU, EDIT_MENU, Item, MENUS, MenuDef, VIEW_MENU, WINDOW_MENU};
 use super::keys::effective_accelerator;
 use super::{MenuKeys, shown_groups};
 use crate::bus::{self, CommandStatus};
@@ -54,9 +52,12 @@ fn with_items<'a>(
     Ok(builder)
 }
 
-/// The menu's shown groups with a separator between each two.
-fn submenu<'a>(ctx: &Ctx<'a>, (title, groups): MenuDef) -> tauri::Result<Builder<'a>> {
-    let mut builder = SubmenuBuilder::new(ctx.app, title);
+/// The shown groups with a separator between each two.
+fn with_groups<'a>(
+    ctx: &Ctx<'a>,
+    mut builder: Builder<'a>,
+    groups: &'static [&'static [Item]],
+) -> tauri::Result<Builder<'a>> {
     for (i, items) in shown_groups(groups, ctx.commands).iter().enumerate() {
         if i > 0 {
             builder = builder.separator();
@@ -67,23 +68,50 @@ fn submenu<'a>(ctx: &Ctx<'a>, (title, groups): MenuDef) -> tauri::Result<Builder
 }
 
 fn app_submenu(ctx: &Ctx) -> tauri::Result<Submenu<Wry>> {
-    let mut builder = SubmenuBuilder::new(ctx.app, APP_MENU.0)
+    let builder = SubmenuBuilder::new(ctx.app, APP_MENU.0)
         .about(Some(AboutMetadata::default()))
         .separator();
     // Settings above Services, Quit below Hide.
     let (above, below) = APP_MENU.1.split_at(1);
-    for items in shown_groups(above, ctx.commands) {
-        builder = with_items(ctx, builder, &items)?.separator();
-    }
-    builder = builder
+    let builder = with_groups(ctx, builder, above)?
+        .separator()
         .services()
         .separator()
         .hide()
         .hide_others()
         .show_all()
         .separator();
-    for items in shown_groups(below, ctx.commands) {
-        builder = with_items(ctx, builder, &items)?;
+    with_groups(ctx, builder, below)?.build()
+}
+
+/// A menu with its own items and macOS's standard items around them; Edit and Window hold standard items only.
+fn submenu(ctx: &Ctx, (title, groups): MenuDef) -> tauri::Result<Submenu<Wry>> {
+    if title == APP_MENU.0 {
+        return app_submenu(ctx);
+    }
+    let builder = SubmenuBuilder::new(ctx.app, title);
+    if title == EDIT_MENU.0 {
+        return builder
+            .undo()
+            .redo()
+            .separator()
+            .cut()
+            .copy()
+            .paste()
+            .select_all()
+            .build();
+    }
+    if title == WINDOW_MENU.0 {
+        return builder
+            .minimize()
+            .maximize()
+            .separator()
+            .bring_all_to_front()
+            .build();
+    }
+    let builder = with_groups(ctx, builder, groups)?;
+    if title == VIEW_MENU.0 {
+        return builder.separator().fullscreen().build();
     }
     builder.build()
 }
@@ -97,24 +125,10 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         commands: &commands,
         shortcuts: (!app.state::<MenuKeys>().paused()).then_some(&shortcuts),
     };
-    let app_menu = app_submenu(&ctx)?;
-    let file = submenu(&ctx, FILE_MENU)?.build()?;
-    let edit = SubmenuBuilder::new(app, EDIT_TITLE)
-        .undo()
-        .redo()
-        .separator()
-        .cut()
-        .copy()
-        .paste()
-        .select_all()
-        .build()?;
-    let view = submenu(&ctx, VIEW_MENU)?.separator().fullscreen().build()?;
-    let window = SubmenuBuilder::new(app, WINDOW_TITLE)
-        .minimize()
-        .maximize()
-        .separator()
-        .bring_all_to_front()
-        .build()?;
-    let help = submenu(&ctx, HELP_MENU)?.build()?;
-    Menu::with_items(app, &[&app_menu, &file, &edit, &view, &window, &help])
+    let menus = MENUS
+        .iter()
+        .map(|menu| submenu(&ctx, *menu))
+        .collect::<tauri::Result<Vec<_>>>()?;
+    let items: Vec<&dyn IsMenuItem<Wry>> = menus.iter().map(|menu| menu as _).collect();
+    Menu::with_items(app, &items)
 }

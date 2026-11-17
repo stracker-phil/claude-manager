@@ -8,10 +8,12 @@ vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await impo
 import { api, type EventName, type EventPayloads, type MenuShortcut } from "../api";
 import { DEFAULT_SETTINGS, DEFAULT_STATUS, type createApiMock } from "../test/apiMock";
 import { DEMO_PROFILE, DEMO_PROJECT, environment } from "../test/environment";
+import { listView } from "../test/listView";
 import { createQueryClient } from "./queryClient";
 import { useAppStatus } from "./useAppStatus";
 import { useEnvironment, useProfiles, useRecentProjects } from "./useEnvironment";
 import { useEvents } from "./useEvents";
+import { useListView } from "./useListView";
 import { useMenuCommands } from "./useMenuCommands";
 import { useMenuShortcuts } from "./useMenuShortcuts";
 import { useSettings } from "./useSettings";
@@ -38,6 +40,7 @@ function renderReads() {
         environment: useEnvironment().data,
         profiles: useProfiles().data,
         recent: useRecentProjects().data,
+        list: useListView({ mode: "sources", group: null, search: "", everySessionOnly: false, sortByCost: false }, true).data,
       };
     },
     { wrapper },
@@ -51,6 +54,7 @@ beforeEach(() => {
   mocked.getEnvironment.mockResolvedValue(environment());
   mocked.listProfiles.mockResolvedValue([]);
   mocked.recentProjects.mockResolvedValue([]);
+  mocked.listView.mockResolvedValue(listView());
   mocked.menuCommands.mockResolvedValue([{ menu: "File", label: "Quit", command: "app:quit", key: "Mod+Q" }]);
 });
 
@@ -109,6 +113,21 @@ describe("useEvents", () => {
     await waitFor(() => expect(result.current.environment?.project).toBeNull());
     await waitFor(() => expect(result.current.profiles).toEqual([DEMO_PROFILE]));
     await waitFor(() => expect(result.current.recent).toEqual([DEMO_PROJECT]));
+  });
+
+  it.each<[EventName, EventPayloads[EventName]]>([
+    ["settings_changed", null],
+    ["environment_changed", "files"],
+  ])("reads the list again on %s", async (event, payload) => {
+    const { result } = renderReads();
+    await waitFor(() => expect(result.current.list?.sidebar[0].groups[0].count).toBe(4));
+    mocked.listView.mockResolvedValue(
+      listView({ sidebar: [{ title: null, groups: [{ ...listView().sidebar[0].groups[0], count: 7, countLabel: "7" }] }] }),
+    );
+
+    await emit(event, payload);
+
+    await waitFor(() => expect(result.current.list?.sidebar[0].groups[0].count).toBe(7));
   });
 
   it("leaves the settings alone on environment_changed", async () => {

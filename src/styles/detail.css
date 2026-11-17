@@ -1,0 +1,4 @@
+/* The detail pane: the selected item's head. */
+.detail-head { padding: 20px 24px; }
+.detail-head__title { margin: 0; overflow: hidden; font-size: 17px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.detail-head__detail { margin: 4px 0 0; color: var(--text-muted); }

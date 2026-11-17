@@ -90,6 +90,18 @@ impl EnvironmentState {
         mcp: &dyn McpList,
         core_tokens: u32,
     ) -> Environment {
+        self.with_scan(paths, mcp, core_tokens, |environment, _, _| environment)
+    }
+
+    /// Runs `view` on the open environment, the scan it was resolved from and the selection; scans (blocking)
+    /// when the last scan is gone.
+    pub fn with_scan<R>(
+        &self,
+        paths: &ClaudePaths,
+        mcp: &dyn McpList,
+        core_tokens: u32,
+        view: impl FnOnce(Environment, &Scan, &Selection) -> R,
+    ) -> R {
         let (selection, snapshot, generation) = {
             let current = self.current.lock_unpoisoned();
             (
@@ -116,7 +128,11 @@ impl EnvironmentState {
             core_tokens,
             project_state: snapshot.project_state.clone(),
         };
-        resolve(&snapshot.scan, &context)
+        view(
+            resolve(&snapshot.scan, &context),
+            &snapshot.scan,
+            &selection,
+        )
     }
 
     fn scan(&self, paths: &ClaudePaths, mcp: &dyn McpList, selection: &Selection) -> Snapshot {
@@ -473,6 +489,40 @@ mod tests {
 
         assert_eq!(connectors(&after_files_changed), ["alpha"]);
         assert_eq!(connectors(&after_reload), ["alpha", "beta"]);
+    }
+
+    #[test]
+    fn with_scan_hands_over_the_same_environment_with_its_scan_and_selection() {
+        let demo = demo();
+        let state = demo.state(Some(demo.world.northwind()));
+        let expected = demo.read(&state);
+
+        let (environment, scanned_ids, selection) = state.with_scan(
+            demo.world.paths(),
+            &StandInMcpList,
+            CORE,
+            |environment, scan, selection| {
+                (
+                    environment,
+                    scan.items
+                        .iter()
+                        .map(|item| item.id.clone())
+                        .collect::<Vec<_>>(),
+                    selection.clone(),
+                )
+            },
+        );
+
+        assert_eq!(environment, expected);
+        assert_eq!(
+            scanned_ids,
+            expected
+                .items
+                .iter()
+                .map(|item| item.id.clone())
+                .collect::<Vec<_>>()
+        );
+        assert_eq!(selection, demo.selection(Some(demo.world.northwind())));
     }
 
     #[test]

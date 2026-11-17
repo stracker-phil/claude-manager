@@ -7,4 +7,5 @@ interface ImportMetaEnv {
 
 interface Window {
   claudeManager?: typeof import("./state/store").useStore;
+  claudeManagerList?: typeof import("./list/state").useList;
 }

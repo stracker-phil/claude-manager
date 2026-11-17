@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import App from "./App";
 import { applyInitialLook } from "./lib/theme";
 import { registerCoreSettingsPages } from "./settings/pages";
+import { useList } from "./list/state";
 import { useStore } from "./state/store";
 import "./styles";
 
@@ -11,7 +12,10 @@ registerCoreSettingsPages();
 applyInitialLook();
 
 // Lets scripts/dev/js.sh drive the debug build; release builds don't hand the whole store to the page.
-if (import.meta.env.VITE_DEV_HOOKS === "1") window.claudeManager = useStore;
+if (import.meta.env.VITE_DEV_HOOKS === "1") {
+  window.claudeManager = useStore;
+  window.claudeManagerList = useList;
+}
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>

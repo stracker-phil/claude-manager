@@ -127,7 +127,14 @@ mod tests {
     fn page_command_ids_resolve_to_the_hidden_window_action_family() {
         let bus = registered();
 
-        for id in ["page:view.toggleSidebar", "page:palette.open"] {
+        for id in [
+            "page:view.toggleSidebar",
+            "page:palette.open",
+            "page:view.sources",
+            "page:list.everySessionOnly",
+            "page:list.search",
+            "page:go.type.skill",
+        ] {
             assert!(bus.knows(id), "{id}");
             let info = bus.info(id).unwrap();
             assert_eq!(info.title, "Window Action", "{id}");

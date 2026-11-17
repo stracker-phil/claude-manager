@@ -23,8 +23,11 @@ use ts_rs::TS;
 use crate::claude_paths::{ClaudePaths, Profile, ProjectPaths};
 use crate::connectors::McpList;
 
+pub use files::walk_limited;
+pub use imports::MAX_IMPORT_HOPS;
 pub use item::{Field, Import, ImportState, Item, ItemType, Problem, ProblemKind, Source};
 pub use sources::memory::MEMORY_INDEX_LINES;
+pub use sources::plugins::{InstalledPlugin, installed as installed_plugins};
 pub use sources::project::SKIPPED_FOLDERS;
 pub use types::{TYPES, TypeInfo, type_info, type_named};
 

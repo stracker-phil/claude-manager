@@ -1,0 +1,45 @@
+/* The main window's sidebar (docs/ux.md → Main window): overview rows, the mode switch, the mode's groups. */
+.sidebar-content { display: flex; flex-direction: column; gap: 12px; padding-bottom: 16px; }
+.sidebar-section { display: flex; flex-direction: column; gap: 1px; }
+.sidebar-section__title { padding: 4px 10px; color: var(--text-muted); font-size: 11px; font-weight: 600; }
+
+.sidebar-row {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 10px 0 8px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  text-align: left;
+  white-space: nowrap;
+  transition: background-color var(--motion-fast) var(--ease-out);
+}
+.sidebar-row:hover:not(.sidebar-row--selected) { background: var(--fill-hover); }
+.sidebar-row--selected { background: var(--selection-bg); color: var(--selection-text); }
+.sidebar-row:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.sidebar-row__icon { display: grid; flex: none; place-items: center; width: 18px; color: var(--text-tertiary); }
+.sidebar-row--selected .sidebar-row__icon { color: inherit; }
+.sidebar-row__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sidebar-row__count { color: var(--text-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.sidebar-row--selected .sidebar-row__count { color: inherit; }
+
+/* Sources / Types / Files: equal segments on a track; the current one a raised tile. */
+.mode-switch { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 2px; border-radius: 8px; background: var(--segmented-bg); }
+.mode-switch button {
+  height: 22px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  white-space: nowrap;
+  transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
+}
+.mode-switch button[aria-pressed="true"] { background: var(--control-bg); box-shadow: var(--control-shadow); color: var(--text); }
+.mode-switch button:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus-ring); }

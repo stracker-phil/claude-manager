@@ -88,6 +88,10 @@ One line per module, added with the code.
   `EnvItem`, profile discovery, the selection, the open environment with its cached scan (`session.rs`), the
   file watcher, the lifecycle of the open environment (`lifecycle.rs`) and the commands
   ([environment.md](environment.md)).
+- `list/`: the main window's sidebar groups and list sections for a `ListQuery` (mode, sidebar group, search,
+  every-session filter, sort by cost): grouping, the context tree (imports below CLAUDE.md files, rules and memory
+  notes), Files mode's locations and folder trees (`files.rs`), counts that follow the filters; `list_view`,
+  `get_ui_state`, `save_ui_state` ([environment.md](environment.md#the-list)).
 - `cost/`: the token estimate per content kind, each item's every-session / when-used cost, the totals by
   category with the core share and the context-window shares.
 - `edits/writer/`: `FileWriter`, the one write path into Claude Code's files, with `Fingerprint` conflicts and
@@ -104,6 +108,12 @@ One line per module, added with the code.
 - `api/index.ts`: the `api` object, `toAppError`, event payloads; `api/types.gen.ts` is generated.
 - `App.tsx` (the main window's frame, palette and overlays), `main.tsx`; `shell/Shell.tsx` (the frame),
   `shell/EnvironmentTotal.tsx` (the status bar's every-session total).
+- `sidebar/Sidebar.tsx`: Environment, Session Preview, the Sources / Types / Files switch and the mode's groups.
+- `list/`: the list pane: `state.ts` (the `useList` store: mode, sidebar selection, selected row, filter, sort,
+  search, folded folders), `useUiStateSync.ts` (restores and saves `ui.json`), `rows.ts` (pure: folding, the
+  rows ↑↓ move through, the selection after a mode switch, the query), `ItemList.tsx`, `ListRowView.tsx`,
+  `ListStrip.tsx` (search and toggles), `useListKeys.ts` (↑↓, type-to-select), `useCurrentListView.ts`.
+- `detail/DetailPane.tsx`: the selected row's name, or the empty state (reading an item comes later).
 - `commands/`: the page key registry (`registry.ts`), each window's page commands, key routing
   (`useShortcuts`, `useShortcutOverrides`).
 - `palette/`: the ⌘K palette (`CommandPalette.tsx`), its rows from the menus and Settings pages (`commands.ts`),
@@ -112,14 +122,15 @@ One line per module, added with the code.
 - `settings/`: the Settings window (`SettingsWindow.tsx`), row controls, the generic pages (Appearance,
   Shortcuts, Status, Privacy & Data, About; `pages.ts` registers them).
 - `windows/settings/`: the Settings window's entry (`index.html`, `SettingsApp.tsx`).
-- `queries/`: TanStack Query reads (`useEnvironment`, `useProfiles`, `useRecentProjects`, settings, menus) and
+- `queries/`: TanStack Query reads (`useEnvironment`, `useProfiles`, `useRecentProjects`, `useListView`, settings,
+  menus) and
   `useEvents` (which event makes which read stale).
 - `components/`: `TooltipHost`, `Toasts`, `Modal`, `ConfirmSheet`.
-- `lib/`: `theme.ts` (scheme from the appearance), `motion.ts` (glides and presence), `focus.ts`, `rank.ts`
+- `lib/`: `icons.tsx` (the lucide icon for each `Icon` Rust names), `theme.ts` (scheme from the appearance), `motion.ts` (glides and presence), `focus.ts`, `rank.ts`
   (palette and Settings search ranking), `windowFocus.ts`, `useLaunchEvents.ts`.
 - `state/store.ts` (UI-only zustand state: sidebar, palette, toasts, the open question), `state/attempt.ts`.
 - `styles/`: `palettes/` (every color), `accent.css`, `motion.css`, `base.css`, `controls.css`, `shell.css`,
-  `overlays.css`, `palette.css`, `settings.css`; `index.ts` is the cascade.
+  `sidebar.css`, `list.css`, `detail.css`, `overlays.css`, `palette.css`, `settings.css`; `index.ts` is the cascade.
 - `test/`: `apiMock.ts` and the boundary test.
 
 ## Webview hardening

@@ -23,13 +23,18 @@ unknown (`not_found`) and disabled (`invalid`) ids. The app is the host (`bus::a
 | `project:open` | Open Project…: the folder panel, then opens the chosen project ([environment.md](environment.md)) |
 | `environment:reload` | Reload: scans the open environment again |
 
+The list's actions are page commands with menu items: Go → Environment, Session Preview (⌘0), Sources (⌘1),
+Types (⌘2), Files (⌘3), then each type (⌥⌘1–9, `page:go.type.<type id>`); List → Find… (⌘F, the list's search),
+Every Session Only (⌥⌘A), Sort by Cost. They live in `src/commands/listCommands.ts`.
+
 The page runs a bus command with `api.runCommand(id)` (`run_command`); menu clicks spawn it (`menu::clicked`).
 
 ## The menu bar
 
 `src-tauri/src/menu/items.rs` holds `MENUS`: each menu's title and its groups of `Item { label, command,
-accelerator }`; macOS's standard items (About, Services, Hide, Edit, Minimize, Enter Full Screen) go around them
-in `build.rs`. Only items of known commands show; the bus decides enabled states. Every key needs ⌘ or ⌃.
+accelerator }`, in menu bar order (App, File, Edit, View, Go, List, Window, Help); `build.rs` builds the bar from
+it, with macOS's standard items (About, Services, Hide, the editing items, Minimize, Enter Full Screen) around them.
+Edit and Window hold standard items only; View holds window appearance only. Only items of known commands show; the bus decides enabled states. Every key needs ⌘ or ⌃.
 
 `menu::install` builds the bar once. `menu::refresh` compares the keys and pause state the bar was built with:
 the same → each item's enabled state is set in place; different → the bar is built again. Settings changes and
