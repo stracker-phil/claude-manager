@@ -39,7 +39,7 @@ describe("PrivacyPage", () => {
     renderPage();
 
     const storage = screen.getByRole("region", { name: "On this Mac" });
-    expect(storage).toHaveTextContent("Your appearance and shortcuts");
+    expect(storage).toHaveTextContent("Your appearance, shortcuts, terminal and Claude Code’s core share");
     expect(storage).toHaveTextContent("Read where Claude Code keeps them");
   });
 

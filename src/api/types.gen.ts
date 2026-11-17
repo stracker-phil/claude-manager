@@ -562,6 +562,11 @@ export type LandingRow = { "kind": "item", item: GoToItem, } | { "kind": "file",
  */
 export type LaunchEvent = { "type": "error", message: string, } | { "type": "activate" };
 
+/**
+ * How a launch went, for the page's toast.
+ */
+export type LaunchOutcome = { ok: boolean, message: string, };
+
 export type LineKind = "same" | "removed" | "added";
 
 /**
@@ -958,7 +963,11 @@ shortcuts: { [key in string]: string | null },
 /**
  * Claude Code's system prompt and built-in tools, in tokens (an estimate the owner can change).
  */
-coreTokens: number, };
+coreTokens: number, 
+/**
+ * The terminal app Launch Claude Code opens.
+ */
+terminal: TerminalApp, };
 
 /**
  * A source, type or location in the sidebar; its count follows the search and the filter, 0 included.
@@ -995,6 +1004,20 @@ export type SourceText = { text: string,
  * `markdown`, `json`, `shell`; `None` for plain text.
  */
 language: string | null, };
+
+/**
+ * The terminal app Launch Claude Code opens (Settings → Claude Code).
+ */
+export type TerminalApp = "terminal" | "iterm" | "ghostty" | "warp";
+
+/**
+ * A terminal app as Settings offers it.
+ */
+export type TerminalInfo = { app: TerminalApp, name: string, 
+/**
+ * Its bundle is in one of the applications folders.
+ */
+installed: boolean, };
 
 /**
  * Always estimates: the page marks them with ≈.

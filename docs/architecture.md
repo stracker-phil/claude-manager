@@ -119,7 +119,8 @@ One line per module, added with the code.
   (`store.rs`), a file's history and Show Changes (`view.rs`), Revert as a plan (`revert.rs`), the Tauri commands
   ([history.md](history.md)).
 - `connectors/`: `McpList` and `ClaudeCli` (`claude mcp list`, with a timeout), `listing.rs` parses its
-  output; `terminal/`: `TerminalLauncher`.
+  output; `terminal/`: `TerminalLauncher`, `SystemTerminal` and its `.command` script, the terminal apps, `claude:launch`
+  ([launch.md](launch.md)).
 - `state.rs`: `AppState` and `Sources` (real or faked outside sources, picked in `lib.rs` `sources`).
 - `error.rs`, `events.rs`, `lock.rs`.
 - `dev.rs` (debug only): window frame, background launch, `eval`, the `CLAUDE_MANAGER_REAL_*` switches, `dev seed`.
@@ -129,7 +130,8 @@ One line per module, added with the code.
 **`src/`**
 - `api/index.ts`: the `api` object, `toAppError`, event payloads; `api/types.gen.ts` is generated.
 - `App.tsx` (the main window's frame, palette and overlays), `main.tsx`; `shell/Shell.tsx` (the frame),
-  `shell/Toolbar.tsx` (Back, Forward, the project and profile pop-ups),
+  `shell/Toolbar.tsx` (Back, Forward, the project and profile pop-ups, Launch Claude Code),
+  `shell/useClaudeLaunched.ts` (the launch's toast),
   `shell/EnvironmentTotal.tsx` (the status bar's every-session total, or the session preview's change).
 - `sidebar/Sidebar.tsx`: Environment, Session Preview, the Sources / Types / Files switch and the mode's groups;
   `sidebar/CostSummary.tsx`: the donut by category with its legend and the category highlight.

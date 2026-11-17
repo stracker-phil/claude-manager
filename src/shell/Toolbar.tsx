@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, SquareTerminal } from "lucide-react";
 import type { MouseEvent } from "react";
 import { api, type MenuShortcut, type ProfileInfo, type ProjectInfo } from "../api";
 import { bindingLabel } from "../commands/registry";
@@ -9,6 +9,7 @@ import { useHistory } from "../navigation/history";
 import { canGoBack, canGoForward, goBack, goForward } from "../navigation/travel";
 import { OPEN_PROJECT_COMMAND, PROJECTS_SECTION, projectChoices, type ProjectChoice } from "../palette/goTo";
 import { useEnvironment, useProfiles, useRecentProjects } from "../queries/useEnvironment";
+import { useLaunchUnavailable } from "../queries/useLaunch";
 import { useMenuShortcuts } from "../queries/useMenuShortcuts";
 import { attempt } from "../state/attempt";
 import { openPalette } from "../state/store";
@@ -41,6 +42,27 @@ function HistoryButtons({ shortcuts }: { shortcuts: MenuShortcut[] | undefined }
   );
 }
 
+const LAUNCH_COMMAND = "claude:launch";
+
+/** Launch Claude Code at the trailing end; off with the reason in its tooltip while it can't run. The outcome shows
+ *  as a toast (`useClaudeLaunched`). */
+function LaunchButton({ shortcuts }: { shortcuts: MenuShortcut[] | undefined }) {
+  const { data: unavailable } = useLaunchUnavailable();
+  const label = "Launch Claude Code";
+  return (
+    <button
+      type="button"
+      className="icon-btn toolbar__btn toolbar__launch"
+      aria-label={label}
+      title={unavailable ? `${label}: ${unavailable}` : withKey(shortcuts, label, LAUNCH_COMMAND)}
+      disabled={!!unavailable}
+      onClick={() => void attempt(api.runCommand(LAUNCH_COMMAND), "Could not launch Claude Code")}
+    >
+      <SquareTerminal size={17} aria-hidden />
+    </button>
+  );
+}
+
 /** The project pop-up's menu, in the palette's `:` order. */
 function projectMenu(projects: ProjectInfo[], open: string | null, shortcuts: MenuShortcut[] | undefined): MenuEntry[] {
   const { recent, noProject, openProject } = projectChoices(projects, open);
@@ -63,7 +85,7 @@ function profileMenu(profiles: ProfileInfo[], open: string | undefined): MenuEnt
 }
 
 /** The main window's toolbar (docs/ux.md → Main window): Back and Forward, the project and the profile as pop-up
- *  buttons. */
+ *  buttons, Launch Claude Code at the trailing end. */
 export function Toolbar() {
   const { data: shortcuts } = useMenuShortcuts();
   const { data: environment } = useEnvironment();
@@ -101,6 +123,8 @@ export function Toolbar() {
         <span className="toolbar__popup-label">{profile?.name ?? "Profile"}</span>
         <ChevronDown size={12} aria-hidden />
       </button>
+      <div className="toolbar__spacer" data-tauri-drag-region />
+      <LaunchButton shortcuts={shortcuts} />
     </>
   );
 }

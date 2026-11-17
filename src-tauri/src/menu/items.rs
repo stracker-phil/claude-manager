@@ -115,6 +115,11 @@ pub const SWITCH_PROJECT: Item = item(
     "page:palette.projects",
     "CmdOrCtrl+Ctrl+P",
 );
+pub const LAUNCH_CLAUDE: Item = item(
+    "Launch Claude Code",
+    crate::terminal::commands::LAUNCH_COMMAND,
+    "CmdOrCtrl+Shift+L",
+);
 pub const RELOAD: Item = item("Reload", "environment:reload", "CmdOrCtrl+R");
 pub const PALETTE: Item = item("Command Palette…", "page:palette.open", "CmdOrCtrl+K");
 pub const HELP: &[Item] = &[
@@ -127,7 +132,15 @@ pub type MenuDef = (&'static str, &'static [&'static [Item]]);
 
 /// macOS's standard items (About, Services, Hide, …) go around these: Settings above Services, Quit below Hide.
 pub const APP_MENU: MenuDef = (crate::APP_NAME, &[&[SETTINGS], &[QUIT]]);
-pub const FILE_MENU: MenuDef = ("File", &[NEW, &[OPEN_PROJECT, SWITCH_PROJECT], &[CLOSE]]);
+pub const FILE_MENU: MenuDef = (
+    "File",
+    &[
+        NEW,
+        &[OPEN_PROJECT, SWITCH_PROJECT],
+        &[LAUNCH_CLAUDE],
+        &[CLOSE],
+    ],
+);
 /// macOS's standard editing items only.
 pub const EDIT_MENU: MenuDef = ("Edit", &[]);
 /// The window's appearance only, above macOS's Enter Full Screen; what the list shows lives in Go and List.
@@ -400,7 +413,7 @@ mod tests {
     }
 
     #[test]
-    fn the_file_menu_makes_new_things_then_opens_and_switches_projects_above_close() {
+    fn the_file_menu_makes_new_things_opens_projects_and_launches_claude_above_close() {
         let (title, groups) = FILE_MENU;
 
         let shown: Vec<Vec<(&str, &str, Option<&str>)>> = groups
@@ -428,6 +441,11 @@ mod tests {
                         Some("CmdOrCtrl+Ctrl+P")
                     ),
                 ],
+                vec![(
+                    "Launch Claude Code",
+                    "claude:launch",
+                    Some("CmdOrCtrl+Shift+L")
+                )],
                 vec![("Close Window", "window:close", Some("CmdOrCtrl+W"))],
             ]
         );
@@ -551,6 +569,7 @@ mod tests {
                 ("File", "page:file.new"),
                 ("File", "project:open"),
                 ("File", "page:palette.projects"),
+                ("File", "claude:launch"),
                 ("File", "window:close"),
                 ("View", "page:view.toggleSidebar"),
                 ("View", "environment:reload"),

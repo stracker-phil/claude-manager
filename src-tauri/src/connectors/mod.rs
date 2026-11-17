@@ -45,17 +45,23 @@ impl ClaudeCli {
     }
 
     fn program(&self) -> AppResult<PathBuf> {
-        let in_home = CLAUDE_IN_HOME
-            .iter()
-            .map(|location| self.home.join(location));
-        let absolute = CLAUDE_ABSOLUTE.iter().map(PathBuf::from);
-        in_home
-            .chain(absolute)
-            .find(|path| path.is_file())
-            .ok_or_else(|| {
-                AppError::NotFound("Claude Code's `claude` command isn't installed".into())
-            })
+        require_claude(&self.home)
     }
+}
+
+/// The message when `claude` isn't installed.
+pub const CLAUDE_MISSING: &str = "Claude Code's `claude` command isn't installed";
+
+/// The installed `claude` command: where its installers put it, home-relative first.
+pub fn find_claude(home: &Path) -> Option<PathBuf> {
+    let in_home = CLAUDE_IN_HOME.iter().map(|location| home.join(location));
+    let absolute = CLAUDE_ABSOLUTE.iter().map(PathBuf::from);
+    in_home.chain(absolute).find(|path| path.is_file())
+}
+
+/// The installed `claude` command, or not found with `CLAUDE_MISSING`.
+pub fn require_claude(home: &Path) -> AppResult<PathBuf> {
+    find_claude(home).ok_or_else(|| AppError::NotFound(CLAUDE_MISSING.into()))
 }
 
 impl McpList for ClaudeCli {
@@ -135,6 +141,53 @@ mod tests {
         fs::write(&script, format!("#!/bin/sh\n{body}\n")).unwrap();
         fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
         home
+    }
+
+    #[test]
+    fn claude_is_found_where_the_installer_puts_it_in_the_home_folder() {
+        let home = home_with_claude("");
+
+        assert_eq!(
+            find_claude(home.path()),
+            Some(home.path().join(".local/bin/claude"))
+        );
+    }
+
+    #[test]
+    fn the_local_bin_claude_wins_over_the_claude_local_one() {
+        let home = home_with_claude("");
+        let local = home.path().join(".claude/local");
+        fs::create_dir_all(&local).unwrap();
+        fs::write(local.join("claude"), "").unwrap();
+
+        assert_eq!(
+            find_claude(home.path()),
+            Some(home.path().join(".local/bin/claude"))
+        );
+    }
+
+    #[test]
+    fn the_claude_local_install_is_found_without_a_local_bin_one() {
+        let home = tempfile::tempdir().unwrap();
+        let local = home.path().join(".claude/local");
+        fs::create_dir_all(&local).unwrap();
+        fs::write(local.join("claude"), "").unwrap();
+
+        assert_eq!(
+            find_claude(home.path()),
+            Some(home.path().join(".claude/local/claude"))
+        );
+    }
+
+    #[test]
+    fn a_folder_named_claude_is_not_the_command() {
+        let home = tempfile::tempdir().unwrap();
+        fs::create_dir_all(home.path().join(".local/bin/claude")).unwrap();
+
+        assert_ne!(
+            find_claude(home.path()),
+            Some(home.path().join(".local/bin/claude"))
+        );
     }
 
     #[test]

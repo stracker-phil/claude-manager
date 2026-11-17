@@ -1,5 +1,6 @@
-//! The app's settings: the appearance and Claude Code's core share in `settings.json` and the owner's shortcut
-//! keys in `keybindings.json`, both through `JsonStore` and read as one `Settings` by every window.
+//! The app's settings: the appearance, Claude Code's core share and the terminal app in `settings.json` and
+//! the owner's shortcut keys in `keybindings.json`, both through `JsonStore` and read as one `Settings` by
+//! every window.
 
 pub mod commands;
 mod keybindings;
@@ -14,6 +15,7 @@ use self::keybindings::Keybindings;
 use crate::error::{AppError, AppResult};
 use crate::store::json_store::JsonStore;
 use crate::store::lenient::lenient;
+use crate::terminal::TerminalApp;
 
 const SETTINGS_FILE: &str = "settings.json";
 const KEYBINDINGS_FILE: &str = "keybindings.json";
@@ -45,6 +47,8 @@ pub struct Settings {
     pub shortcuts: Shortcuts,
     /// Claude Code's system prompt and built-in tools, in tokens (an estimate the owner can change).
     pub core_tokens: u32,
+    /// The terminal app Launch Claude Code opens.
+    pub terminal: TerminalApp,
 }
 
 impl Default for Settings {
@@ -53,6 +57,7 @@ impl Default for Settings {
             appearance: Appearance::default(),
             shortcuts: Shortcuts::default(),
             core_tokens: DEFAULT_CORE_TOKENS,
+            terminal: TerminalApp::default(),
         }
     }
 }
@@ -67,6 +72,8 @@ struct SettingsFile {
     /// Claude Code's own share of every session; counted in the environment's every-session total.
     #[serde(deserialize_with = "lenient_core_tokens")]
     core_tokens: u32,
+    #[serde(deserialize_with = "lenient")]
+    terminal: TerminalApp,
 }
 
 impl Default for SettingsFile {
@@ -74,6 +81,7 @@ impl Default for SettingsFile {
         Self {
             appearance: Appearance::default(),
             core_tokens: DEFAULT_CORE_TOKENS,
+            terminal: TerminalApp::default(),
         }
     }
 }
@@ -120,11 +128,12 @@ impl SettingsStore {
     }
 
     pub fn get(&self) -> Settings {
-        let (appearance, core_tokens) = self.settings.read(|s| (s.appearance, s.core_tokens));
+        let file = self.settings.read(SettingsFile::clone);
         Settings {
-            appearance,
+            appearance: file.appearance,
             shortcuts: self.keybindings.read(|k| k.0.clone()),
-            core_tokens,
+            core_tokens: file.core_tokens,
+            terminal: file.terminal,
         }
     }
 
@@ -160,6 +169,15 @@ impl SettingsStore {
         self.settings.update(|s| {
             let changed = s.core_tokens != tokens;
             s.core_tokens = tokens;
+            changed
+        })
+    }
+
+    /// Whether it changed.
+    pub fn set_terminal(&self, terminal: TerminalApp) -> AppResult<bool> {
+        self.settings.update(|s| {
+            let changed = s.terminal != terminal;
+            s.terminal = terminal;
             changed
         })
     }
@@ -260,8 +278,20 @@ mod tests {
                 "appearance": "light",
                 "shortcuts": { "app:logs": null, "app:quit": "Mod+Q" },
                 "coreTokens": 16000,
+                "terminal": "terminal",
             })
         );
+    }
+
+    #[test]
+    fn setting_the_terminal_reports_whether_it_changed() {
+        let store = SettingsStore::default();
+        assert_eq!(store.get().terminal, TerminalApp::Terminal);
+
+        assert_eq!(store.set_terminal(TerminalApp::Ghostty), Ok(true));
+        assert_eq!(store.set_terminal(TerminalApp::Ghostty), Ok(false));
+        assert_eq!(store.get().terminal, TerminalApp::Ghostty);
+        assert_eq!(store.set_terminal(TerminalApp::Terminal), Ok(true));
     }
 
     #[test]
@@ -489,9 +519,63 @@ mod tests {
                     .unwrap();
             assert_eq!(
                 settings,
-                serde_json::json!({ "appearance": "light", "coreTokens": 16000 })
+                serde_json::json!({
+                    "appearance": "light",
+                    "coreTokens": 16000,
+                    "terminal": "terminal"
+                })
             );
             assert_eq!(keybindings, serde_json::json!({ "app:quit": "Mod+Q" }));
+        }
+
+        #[test]
+        fn the_terminal_survives_a_reopen_as_its_lowercase_name() {
+            let dir = temp_config_dir();
+            SettingsStore::open(dir.path())
+                .set_terminal(TerminalApp::Iterm)
+                .unwrap();
+
+            assert_eq!(
+                SettingsStore::open(dir.path()).get().terminal,
+                TerminalApp::Iterm
+            );
+            let saved: serde_json::Value =
+                serde_json::from_slice(&fs::read(dir.path().join("settings.json")).unwrap())
+                    .unwrap();
+            assert_eq!(saved["terminal"], "iterm");
+        }
+
+        #[test]
+        fn an_unknown_or_misshapen_terminal_loads_as_terminal() {
+            for text in ["\"kitty\"", "5", "null", "[\"warp\"]", "{}"] {
+                let dir = temp_config_dir();
+                fs::write(
+                    dir.path().join("settings.json"),
+                    format!(r#"{{"appearance":"dark","terminal":{text}}}"#),
+                )
+                .unwrap();
+
+                let settings = SettingsStore::open(dir.path()).get();
+
+                assert_eq!(settings.terminal, TerminalApp::Terminal, "{text}");
+                assert_eq!(settings.appearance, Appearance::Dark, "{text}");
+                assert!(corrupt_files(dir.path()).is_empty(), "{text}");
+            }
+        }
+
+        #[test]
+        fn a_settings_file_without_a_terminal_loads_terminal() {
+            let dir = temp_config_dir();
+            fs::write(
+                dir.path().join("settings.json"),
+                r#"{"appearance":"light"}"#,
+            )
+            .unwrap();
+
+            assert_eq!(
+                SettingsStore::open(dir.path()).get().terminal,
+                TerminalApp::Terminal
+            );
         }
 
         #[test]

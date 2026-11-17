@@ -209,6 +209,10 @@
 .shortcut-field.unbound { color: var(--settings-text-tertiary); font-style: italic; }
 
 /* Settings → Status: a value that copies itself on a click; a clipboard shows on hover. */
+.settings-number { display: grid; grid-template-columns: 96px auto; align-items: center; gap: 0 6px; }
+.settings-number input { height: 24px; text-align: right; }
+.settings-number-unit { color: var(--text-secondary); font-size: 12px; }
+.settings-number .edit-error { grid-column: 1 / -1; }
 .settings-copy {
   display: inline-flex;
   align-items: center;

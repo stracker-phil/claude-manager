@@ -17,6 +17,7 @@ use it, see the [project README](../README.md).
 | [history.md](history.md) | What each applied change keeps, pruning, a file's history, Show Changes and Revert as a reviewed plan |
 | [file-operations.md](file-operations.md) | New Item, New File, Duplicate, Move, Rename and Convert to Skill: places, templates, folder moves, landing |
 | [reading.md](reading.md) | The detail pane: Markdown as a block tree, the property table, readable settings, imports, the Item menu |
+| [launch.md](launch.md) | Launch Claude Code: the command, the `.command` script, the terminal setting |
 | [testing.md](testing.md) | Unit and integration tests, the test agents, the demo seed, scripts that drive the app, signing |
 | [adapting.md](adapting.md) | Identity (names, ids, paths), network hosts, platform-specific code, conventions to keep |
 | [adr/](adr/README.md) | Architecture decision records: why the design is the way it is |

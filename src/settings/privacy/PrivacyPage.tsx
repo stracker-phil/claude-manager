@@ -20,7 +20,7 @@ export function PrivacyPage() {
   return (
     <>
       <Group title="On this Mac" anchor="storage">
-        <Row label="Settings" anchor="kept-settings" description="Your appearance and shortcuts, in Claude Manager’s data folder." />
+        <Row label="Settings" anchor="kept-settings" description="Your appearance, shortcuts, terminal and Claude Code’s core share, in Claude Manager’s data folder." />
         <Row label="Claude Code's files" anchor="kept-claude" description="Read where Claude Code keeps them; changed only through a change you review." />
         <Row
           label="History"

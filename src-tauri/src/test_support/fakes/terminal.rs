@@ -34,7 +34,7 @@ impl RecordingLauncher {
 }
 
 impl TerminalLauncher for RecordingLauncher {
-    fn launch(&self, request: &LaunchRequest) -> AppResult<()> {
+    fn launch(&self, request: &LaunchRequest) -> AppResult<String> {
         if let Some(file) = &self.file {
             let mut line = serde_json::to_string(request)?;
             line.push('\n');
@@ -46,7 +46,10 @@ impl TerminalLauncher for RecordingLauncher {
         }
         log::info!("Recorded a launch instead of opening a terminal");
         self.requests.lock_unpoisoned().push(request.clone());
-        Ok(())
+        Ok(format!(
+            "Recorded the launch in {}; the debug build opens no terminal",
+            request.terminal.name()
+        ))
     }
 }
 
@@ -55,12 +58,14 @@ mod tests {
     use std::fs;
 
     use super::*;
+    use crate::terminal::TerminalApp;
     use crate::test_support::temp_config_dir;
 
     fn request(project: Option<&str>, config_dir: Option<&str>) -> LaunchRequest {
         LaunchRequest {
             project: project.map(PathBuf::from),
             config_dir: config_dir.map(PathBuf::from),
+            terminal: TerminalApp::Terminal,
         }
     }
 
@@ -103,11 +108,20 @@ mod tests {
         assert_eq!(
             lines,
             vec![
-                serde_json::json!({ "project": "/w/projects/northwind-notes", "configDir": null }),
-                serde_json::json!({ "project": null, "configDir": "/w/home/.claude-work" }),
+                serde_json::json!({
+                    "project": "/w/projects/northwind-notes",
+                    "configDir": null,
+                    "terminal": "terminal"
+                }),
+                serde_json::json!({
+                    "project": null,
+                    "configDir": "/w/home/.claude-work",
+                    "terminal": "terminal"
+                }),
                 serde_json::json!({
                     "project": "/w/projects/acme-api",
-                    "configDir": "/w/home/.claude-work"
+                    "configDir": "/w/home/.claude-work",
+                    "terminal": "terminal"
                 }),
             ]
         );

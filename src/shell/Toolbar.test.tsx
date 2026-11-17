@@ -61,7 +61,11 @@ beforeEach(() => {
   mocked.getEnvironment.mockResolvedValue(environment());
   mocked.recentProjects.mockResolvedValue([DEMO_PROJECT, OTHER_PROJECT]);
   mocked.listProfiles.mockResolvedValue([DEMO_PROFILE, OTHER_PROFILE]);
+  mocked.launchUnavailable.mockResolvedValue(null);
+  mocked.runCommand.mockResolvedValue(undefined);
 });
+
+const launchButton = () => screen.getByRole("button", { name: "Launch Claude Code" });
 
 describe("Toolbar", () => {
   describe("Back and Forward", () => {
@@ -225,6 +229,52 @@ describe("Toolbar", () => {
       await userEvent.click(within(menu).getByRole("menuitemradio", { name: "orchard-api" }));
 
       await waitFor(() => expect(useStore.getState().toasts).toMatchObject([{ kind: "error", message: "Could not open the project: No such folder" }]));
+    });
+  });
+
+  describe("the launch button", () => {
+    it("is enabled with its key in the tooltip while Claude Code can run", async () => {
+      mocked.menuShortcuts.mockResolvedValue([shortcut("claude:launch", "Launch Claude Code", "Mod+Shift+L")]);
+
+      renderToolbar();
+
+      await waitFor(() => expect(launchButton()).toHaveAttribute("title", "Launch Claude Code (⇧⌘L)"));
+      expect(launchButton()).toBeEnabled();
+    });
+
+    it("shows just its name in the tooltip while no key is known", async () => {
+      renderToolbar();
+      await waitFor(() => expect(mocked.launchUnavailable).toHaveBeenCalled());
+
+      expect(launchButton()).toHaveAttribute("title", "Launch Claude Code");
+    });
+
+    it("is off with the reason in its tooltip while Claude Code can't run", async () => {
+      mocked.launchUnavailable.mockResolvedValue("Claude Code isn't installed");
+
+      renderToolbar();
+
+      await waitFor(() => expect(launchButton()).toBeDisabled());
+      expect(launchButton()).toHaveAttribute("title", "Launch Claude Code: Claude Code isn't installed");
+    });
+
+    it("runs Launch Claude Code on the Rust bus when clicked", async () => {
+      renderToolbar();
+      await waitFor(() => expect(mocked.launchUnavailable).toHaveBeenCalled());
+
+      await userEvent.click(launchButton());
+
+      expect(mocked.runCommand).toHaveBeenCalledWith("claude:launch");
+    });
+
+    it("shows an error toast when the command fails", async () => {
+      mocked.runCommand.mockRejectedValue({ kind: "internal", message: "Bus closed", code: null });
+      renderToolbar();
+      await waitFor(() => expect(mocked.launchUnavailable).toHaveBeenCalled());
+
+      await userEvent.click(launchButton());
+
+      await waitFor(() => expect(useStore.getState().toasts).toMatchObject([{ kind: "error", message: "Could not launch Claude Code: Bus closed" }]));
     });
   });
 

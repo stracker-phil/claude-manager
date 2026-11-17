@@ -12,6 +12,7 @@ use crate::navigation::commands as navigation;
 use crate::overview::commands as overview;
 use crate::preview::commands as preview;
 use crate::store::settings::commands as settings;
+use crate::terminal::commands as terminal;
 use crate::{bus, commands, menu, status};
 
 pub fn handlers() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
@@ -30,6 +31,9 @@ pub fn handlers() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         settings::reassign_shortcut,
         settings::reset_shortcut,
         settings::set_core_tokens,
+        settings::set_terminal,
+        terminal::list_terminals,
+        terminal::launch_unavailable,
         environment::get_environment,
         environment::select_project,
         environment::select_profile,

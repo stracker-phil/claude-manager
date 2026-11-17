@@ -20,6 +20,7 @@ import { useEvents } from "./queries/useEvents";
 import { useSettings } from "./queries/useSettings";
 import { EnvironmentTotal } from "./shell/EnvironmentTotal";
 import { Shell } from "./shell/Shell";
+import { useClaudeLaunched } from "./shell/useClaudeLaunched";
 import { useStore } from "./state/store";
 
 const windowClient = createQueryClient();
@@ -32,6 +33,7 @@ function MainRoot() {
   useUiStateSync();
   useNavigationSync();
   useEditorSync();
+  useClaudeLaunched();
   const toast = useStore((s) => s.toast);
   const onLaunch = useCallback(
     (event: LaunchEvent) => {

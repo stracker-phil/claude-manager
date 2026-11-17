@@ -1,8 +1,9 @@
-import { Activity, Info, Keyboard, ShieldCheck, SunMoon } from "lucide-react";
+import { Activity, Info, Keyboard, ShieldCheck, SquareTerminal, SunMoon } from "lucide-react";
 import { api, toAppError, type MenuShortcut } from "../api";
 import { registerSettingsPage } from "../registry/settingsPages";
 import { ABOUT_ROWS, AboutPage } from "./AboutPage";
 import { APPEARANCE_ROWS, AppearancePage } from "./AppearancePage";
+import { CLAUDE_CODE_ROWS, ClaudeCodePage } from "./ClaudeCodePage";
 import { PRIVACY_ROWS, PrivacyPage } from "./privacy/PrivacyPage";
 import { rowAnchor, shortcutRows } from "./shortcuts/rows";
 import { ShortcutsPage } from "./shortcuts/ShortcutsPage";
@@ -25,6 +26,17 @@ function registerShortcutsPage(menu: MenuShortcut[]) {
 
 /** The generic pages (ADR 0034); ids are what `app:settings:<page>` names. */
 export function registerCoreSettingsPages() {
+  registerSettingsPage({
+    id: "claude-code",
+    title: "Claude Code",
+    group: "App",
+    intro: "How Claude Manager starts Claude Code and estimates its share.",
+    icon: SquareTerminal,
+    order: 2,
+    keywords: ["terminal", "launch", "core"],
+    rows: CLAUDE_CODE_ROWS,
+    component: ClaudeCodePage,
+  });
   registerSettingsPage({
     id: "appearance",
     title: "Appearance",

@@ -17,3 +17,5 @@ pub const ENVIRONMENT_CHANGED_EVENT: &str = "environment_changed";
 pub const HISTORY_CHANGED_EVENT: &str = "history_changed";
 /// What went wrong: a change was applied but couldn't be recorded in the history.
 pub const HISTORY_FAILED_EVENT: &str = "history_failed";
+/// How a launch of Claude Code went (`terminal::commands::LaunchOutcome`), for the main window's toast.
+pub const CLAUDE_LAUNCHED_EVENT: &str = "claude_launched";

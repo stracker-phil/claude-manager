@@ -64,6 +64,7 @@
 
 /* Toolbar controls (docs/ux.md → Main window): Back and Forward, then the project and the profile as pop-up buttons. */
 .toolbar__history { display: flex; gap: 2px; }
+.toolbar__spacer { flex: 1; align-self: stretch; }
 .toolbar__btn { width: 28px; height: 28px; border-radius: 8px; }
 .toolbar__btn:disabled { color: var(--text-faint); }
 .toolbar__popup {

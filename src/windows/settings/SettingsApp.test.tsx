@@ -8,7 +8,7 @@ import { api } from "../../api";
 import { createQueryClient } from "../../queries/queryClient";
 import { registerCoreSettingsPages } from "../../settings/pages";
 import { resetStore, useStore } from "../../state/store";
-import { DEFAULT_SETTINGS, type createApiMock } from "../../test/apiMock";
+import { DEFAULT_SETTINGS, DEFAULT_TERMINALS, type createApiMock } from "../../test/apiMock";
 import { SettingsApp } from "./SettingsApp";
 
 const mocked = vi.mocked(api, true);
@@ -34,6 +34,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   resetStore();
   mocked.getSettings.mockResolvedValue(DEFAULT_SETTINGS);
+  mocked.listTerminals.mockResolvedValue(DEFAULT_TERMINALS);
 });
 
 afterEach(() => {
@@ -41,30 +42,34 @@ afterEach(() => {
 });
 
 describe("SettingsApp", () => {
-  it("lists Appearance, Shortcuts, Status, Privacy & Data then About and opens on Appearance", async () => {
+  it("lists Claude Code, Appearance, Shortcuts, Status, Privacy & Data then About and opens on Claude Code", async () => {
     await renderSettings();
 
     expect(within(nav()).getAllByRole("button").map((b) => b.textContent?.trim())).toEqual([
+      "Claude Code",
       "Appearance",
       "Shortcuts",
       "Status",
       "Privacy & Data",
       "About",
     ]);
-    expect(heading("Appearance")).toBeInTheDocument();
-    expect(within(nav()).getByRole("button", { name: "Appearance" })).toHaveAttribute("aria-current", "page");
+    expect(heading("Claude Code")).toBeInTheDocument();
+    expect(within(nav()).getByRole("button", { name: "Claude Code" })).toHaveAttribute("aria-current", "page");
   });
 
   it("groups the pages under the headings App and System", async () => {
     await renderSettings();
 
     const pagesOf = (group: string) => within(within(nav()).getByRole("group", { name: group })).getAllByRole("button").map((b) => b.textContent?.trim());
-    expect(pagesOf("App")).toEqual(["Appearance", "Shortcuts"]);
+    expect(pagesOf("App")).toEqual(["Claude Code", "Appearance", "Shortcuts"]);
     expect(pagesOf("System")).toEqual(["Status", "Privacy & Data", "About"]);
   });
 
   it("shows the page's intro under its title", async () => {
     await renderSettings();
+    expect(screen.getByText("How Claude Manager starts Claude Code and estimates its share.")).toBeInTheDocument();
+
+    await userEvent.click(within(nav()).getByRole("button", { name: "Appearance" }));
     expect(screen.getByText("How every Claude Manager window looks.")).toBeInTheDocument();
 
     await userEvent.click(within(nav()).getByRole("button", { name: "Status" }));
@@ -144,7 +149,7 @@ describe("SettingsApp", () => {
 
       await renderSettings();
 
-      expect(heading("Appearance")).toBeInTheDocument();
+      expect(heading("Claude Code")).toBeInTheDocument();
     });
 
     it("switches pages on the open_settings event", async () => {
@@ -339,7 +344,7 @@ describe("SettingsApp", () => {
 
         await userEvent.type(search(), "zzz{Enter}");
 
-        expect(heading("Appearance")).toBeInTheDocument();
+        expect(heading("Claude Code")).toBeInTheDocument();
       });
     });
 

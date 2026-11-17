@@ -12,7 +12,7 @@ import { registerCoreSettingsPages } from "./pages";
 
 const mocked = vi.mocked(api, true);
 
-const PAGE_IDS = ["appearance", "shortcuts", "status", "privacy", "about"];
+const PAGE_IDS = ["claude-code", "appearance", "shortcuts", "status", "privacy", "about"];
 
 const anchored = () => [...document.querySelectorAll<HTMLElement>("[data-anchor]")];
 

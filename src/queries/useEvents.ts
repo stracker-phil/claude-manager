@@ -3,6 +3,7 @@ import { useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { api, type EventName } from "../api";
 import { ENVIRONMENT_KEY, PROFILES_KEY, RECENT_PROJECTS_KEY } from "./useEnvironment";
 import { ITEM_DETAIL_KEY } from "./useItemDetail";
+import { LAUNCH_UNAVAILABLE_KEY } from "./useLaunch";
 import { LIST_VIEW_KEY } from "./useListView";
 import { MENU_COMMANDS_KEY } from "./useMenuCommands";
 import { MENU_SHORTCUTS_KEY } from "./useMenuShortcuts";
@@ -14,7 +15,7 @@ import { SETTINGS_KEY } from "./useSettings";
 /** Which reads each Rust event makes stale (ADR 0014). */
 const INVALIDATES: [EventName, readonly QueryKey[]][] = [
   ["settings_changed", [SETTINGS_KEY, MENU_SHORTCUTS_KEY, MENU_COMMANDS_KEY, ENVIRONMENT_KEY, LIST_VIEW_KEY, ITEM_DETAIL_KEY, OVERVIEW_KEY, SESSION_PREVIEW_KEY]],
-  ["environment_changed", [ENVIRONMENT_KEY, PROFILES_KEY, RECENT_PROJECTS_KEY, LIST_VIEW_KEY, ITEM_DETAIL_KEY, OVERVIEW_KEY, SESSION_PREVIEW_KEY, GO_TO_ITEMS_KEY]],
+  ["environment_changed", [ENVIRONMENT_KEY, PROFILES_KEY, RECENT_PROJECTS_KEY, LIST_VIEW_KEY, ITEM_DETAIL_KEY, OVERVIEW_KEY, SESSION_PREVIEW_KEY, GO_TO_ITEMS_KEY, LAUNCH_UNAVAILABLE_KEY]],
   ["history_changed", [FILE_HISTORY_KEY, HISTORY_INFO_KEY]],
 ];
 

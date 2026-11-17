@@ -80,6 +80,7 @@ mod tests {
         "page:palette.open",
         "page:palette.projects",
         "page:palette.goTo",
+        "claude:launch",
         "page:history.back",
         "page:history.forward",
         "page:go.type.claude-md",
@@ -160,6 +161,7 @@ mod tests {
                 "page:file.new",
                 "project:open",
                 "page:palette.projects",
+                "claude:launch",
                 "window:close",
                 "page:view.toggleSidebar",
                 "environment:reload",
@@ -261,6 +263,7 @@ mod tests {
             ("app:quit", Some("Mod+Q")),
             ("project:open", Some("Mod+O")),
             ("page:palette.projects", Some("Mod+Ctrl+P")),
+            ("claude:launch", Some("Mod+Shift+L")),
             ("page:history.back", Some("Mod+[")),
             ("page:history.forward", Some("Mod+]")),
             ("page:palette.goTo", Some("Mod+P")),
@@ -334,10 +337,10 @@ mod tests {
 
     #[test]
     fn an_override_gives_a_key_to_an_item_without_one() {
-        let listed = listed(&enabled(ALL), &overrides("app:logs", Some("Mod+Shift+L")));
+        let listed = listed(&enabled(ALL), &overrides("app:logs", Some("Mod+Shift+G")));
         assert_eq!(
             find(&listed, "app:logs").key.as_deref(),
-            Some("Mod+Shift+L")
+            Some("Mod+Shift+G")
         );
     }
 

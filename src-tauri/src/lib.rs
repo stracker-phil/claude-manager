@@ -84,13 +84,19 @@ pub(crate) fn config_dir() -> PathBuf {
         .join(IDENTIFIER)
 }
 
+/// The real terminal launcher; its scripts wait in a private folder in the temporary directory.
+fn system_terminal(home: &Path) -> terminal::SystemTerminal {
+    let scripts = std::env::temp_dir().join(IDENTIFIER).join("launch");
+    terminal::SystemTerminal::new(home, &scripts)
+}
+
 /// The real Claude Code files, `claude` and terminal (ADR 0022).
 #[cfg(not(debug_assertions))]
 fn sources(config_dir: &Path, home: &Path) -> Sources {
     Sources {
         claude: ClaudePaths::for_build(config_dir, home, false),
         mcp: Box::new(connectors::ClaudeCli::new(home)),
-        terminal: Box::new(terminal::SystemTerminal),
+        terminal: Box::new(system_terminal(home)),
     }
 }
 
@@ -106,7 +112,7 @@ fn sources(config_dir: &Path, home: &Path) -> Sources {
         Box::new(fakes::StandInMcpList)
     };
     let terminal: Box<dyn terminal::TerminalLauncher> = if dev::real_launch() {
-        Box::new(terminal::SystemTerminal)
+        Box::new(system_terminal(home))
     } else {
         Box::new(fakes::RecordingLauncher::to_file(
             &config_dir.join(fakes::LAUNCHES_FILE),

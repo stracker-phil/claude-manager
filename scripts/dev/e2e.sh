@@ -30,6 +30,7 @@ sleep 1
     history: rect('.toolbar__history'),
     project: rect('.toolbar__project'),
     profile: rect('.toolbar__profile'),
+    launch: rect('.toolbar__launch'),
     panel: rect('.content-panel'),
     listStrip: rect('.list-pane .pane__strip'),
     detailStrip: rect('.detail-pane .pane__strip'),
@@ -159,6 +160,8 @@ sleep 1
     await toggleTwice('projects', palette(':'), Object.keys(parts()));
     // The toolbar: the project pop-up's menu lies over the window; Back and Forward keep the frame and the toolbar.
     await toggleTwice('project menu', click('.toolbar__project'), Object.keys(parts()));
+    // Launch Claude Code: the debug build records the launch (launches.jsonl) and shows a toast over the window.
+    await toggleTwice('launch claude code', click('.toolbar [aria-label=\"Launch Claude Code\"]'), Object.keys(parts()));
     const rows = [...document.querySelectorAll('.list-row:not(.list-row--folder)')];
     rows[rows.length > 1 ? 1 : 0].click();
     // Longer than a quick run of selections, so the two rows are two steps.

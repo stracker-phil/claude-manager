@@ -17,7 +17,7 @@ a 0700 dir) and goes through `JsonStore` over `JsonFile`:
 
 | File | Module | Holds | Repair |
 |---|---|---|---|
-| `settings.json` | `store/settings/` (`SettingsStore`) | appearance, Claude Code's core share (`coreTokens`) | unknown appearance → System; a core share of the wrong shape → 16 000, above `MAX_CORE_TOKENS` → the maximum |
+| `settings.json` | `store/settings/` (`SettingsStore`) | appearance, Claude Code's core share (`coreTokens`), the terminal app (`terminal`) | unknown appearance → System; a core share of the wrong shape → 16 000, above `MAX_CORE_TOKENS` → the maximum; unknown terminal → Terminal |
 | `keybindings.json` | `store/settings/keybindings.rs` | shortcut overrides (`null` = no key) | entries that are no string or null, blank commands and blank keys dropped; trimmed |
 | `recents.json` | `store/recents.rs` (`RecentsStore`) | recent projects and profiles, most recent first | no absolute path, repeats and entries beyond `MAX_RECENTS` dropped |
 | `recent-items.json` | `store/recent_items.rs` (`RecentItemsStore`) | per environment (profile + project) the item ids opened last, most recent first, for Go To | environments without an absolute profile or without items, repeats, blank ids and entries beyond `MAX_ITEMS` / `MAX_ENVIRONMENTS` dropped |
@@ -82,9 +82,10 @@ profile's plugins and synced skills are read-only.
 - `connectors::McpList`: the text of `claude mcp list` for a profile and project. `ClaudeCli` finds the
   installed `claude` and runs it with the profile's `CLAUDE_CONFIG_DIR`, stopping it after 90 seconds; the stand-in
   (`test_support::fakes::StandInMcpList`) prints the demo world's connectors in the same format.
-- `terminal::TerminalLauncher`: starts a session for a `LaunchRequest`. `SystemTerminal` is the real one
-  (it refuses every launch); `test_support::fakes::RecordingLauncher` records
-  requests, in the debug build to `launches.jsonl` in the data folder.
+- `terminal::TerminalLauncher`: starts a session for a `LaunchRequest` and says when none can start.
+  `SystemTerminal` opens a self-deleting `.command` script in the chosen terminal app
+  ([launch.md](launch.md)); `test_support::fakes::RecordingLauncher` records requests, in the debug build to
+  `launches.jsonl` in the data folder.
 
 `lib.rs` `sources` picks them per build (`state::Sources`); see [testing.md](testing.md#demo-data).
 

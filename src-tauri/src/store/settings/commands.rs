@@ -8,6 +8,7 @@ use crate::error::AppResult;
 use crate::events::SETTINGS_CHANGED_EVENT;
 use crate::menu;
 use crate::state::AppState;
+use crate::terminal::TerminalApp;
 
 /// Refreshes the menu bar and tells every window, when something changed.
 fn announce(app: &AppHandle, changed: bool) {
@@ -78,5 +79,16 @@ pub fn reset_shortcut(
 #[tauri::command]
 pub fn set_core_tokens(app: AppHandle, state: State<'_, AppState>, tokens: u32) -> AppResult<()> {
     announce(&app, state.settings.set_core_tokens(tokens)?);
+    Ok(())
+}
+
+/// The terminal app Launch Claude Code opens.
+#[tauri::command]
+pub fn set_terminal(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    terminal: TerminalApp,
+) -> AppResult<()> {
+    announce(&app, state.settings.set_terminal(terminal)?);
     Ok(())
 }

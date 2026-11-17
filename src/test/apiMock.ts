@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import type { Api, AppStatus, EventName, EventPayloads, Operation, Settings, UiState } from "../api";
+import type { Api, AppStatus, EventName, EventPayloads, Operation, Settings, TerminalInfo, UiState } from "../api";
 import { editForm, fileDiff, noErrors, planView } from "./editing";
 import { environment } from "./environment";
 import { itemDetail } from "./itemDetail";
@@ -10,7 +10,15 @@ import { overview, sessionPreview } from "./overview";
 type Handler = (payload: unknown) => void;
 
 /** The settings a fresh install starts with. */
-export const DEFAULT_SETTINGS: Settings = { appearance: "system", shortcuts: {}, coreTokens: 16000 };
+export const DEFAULT_SETTINGS: Settings = { appearance: "system", shortcuts: {}, coreTokens: 16000, terminal: "terminal" };
+
+/** The terminal apps of a Mac that has only Terminal. */
+export const DEFAULT_TERMINALS: TerminalInfo[] = [
+  { app: "terminal", name: "Terminal", installed: true },
+  { app: "iterm", name: "iTerm", installed: false },
+  { app: "ghostty", name: "Ghostty", installed: false },
+  { app: "warp", name: "Warp", installed: false },
+];
 
 /** How the main window starts when nothing was saved. */
 export const DEFAULT_UI: UiState = {
@@ -51,6 +59,9 @@ export function createApiMock(): Api & { emit: <E extends EventName>(event: E, p
     reassignShortcut: vi.fn().mockResolvedValue(undefined),
     resetShortcut: vi.fn().mockResolvedValue(undefined),
     setCoreTokens: vi.fn().mockResolvedValue(undefined),
+    setTerminal: vi.fn().mockResolvedValue(undefined),
+    listTerminals: vi.fn().mockResolvedValue(DEFAULT_TERMINALS),
+    launchUnavailable: vi.fn().mockResolvedValue(null),
     getEnvironment: vi.fn().mockResolvedValue(environment()),
     selectProject: vi.fn().mockResolvedValue(undefined),
     selectProfile: vi.fn().mockResolvedValue(undefined),

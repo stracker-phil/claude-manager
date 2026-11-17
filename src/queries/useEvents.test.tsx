@@ -18,6 +18,7 @@ import { useEnvironment, useProfiles, useRecentProjects } from "./useEnvironment
 import { useEvents } from "./useEvents";
 import { useFileHistory, useHistoryInfo } from "./useHistory";
 import { useItemDetail } from "./useItemDetail";
+import { useLaunchUnavailable } from "./useLaunch";
 import { useListView } from "./useListView";
 import { useMenuCommands } from "./useMenuCommands";
 import { useMenuShortcuts } from "./useMenuShortcuts";
@@ -52,6 +53,7 @@ function renderReads() {
         preview: useSessionPreview([]).data,
         fileHistory: useFileHistory(SKILL_PATH).data,
         historyInfo: useHistoryInfo().data,
+        launchUnavailable: useLaunchUnavailable().data,
       };
     },
     { wrapper },
@@ -72,6 +74,7 @@ beforeEach(() => {
   mocked.menuCommands.mockResolvedValue([{ menu: "File", label: "Quit", command: "app:quit", key: "Mod+Q" }]);
   mocked.fileHistory.mockResolvedValue([]);
   mocked.historyInfo.mockResolvedValue(historyInfo({ entries: 0, text: "No changes kept" }));
+  mocked.launchUnavailable.mockResolvedValue(null);
 });
 
 describe("useEvents", () => {
@@ -173,6 +176,28 @@ describe("useEvents", () => {
 
     await waitFor(() => expect(result.current.overview?.everySession).toBe("≈ 20.0k"));
     await waitFor(() => expect(result.current.preview?.total).toBe("≈ 20.0k"));
+  });
+
+  it("asks again why Launch Claude Code is off on environment_changed", async () => {
+    const { result } = renderReads();
+    await waitFor(() => expect(result.current.launchUnavailable).toBeNull());
+    mocked.launchUnavailable.mockResolvedValue("Claude Code isn't installed");
+
+    await emit("environment_changed", "files");
+
+    await waitFor(() => expect(result.current.launchUnavailable).toBe("Claude Code isn't installed"));
+  });
+
+  it("leaves the reason Launch Claude Code is off alone on history_changed", async () => {
+    const { result } = renderReads();
+    await waitFor(() => expect(result.current.launchUnavailable).toBeNull());
+    await waitFor(() => expect(result.current.historyInfo).toBeDefined());
+    mocked.launchUnavailable.mockResolvedValue("Claude Code isn't installed");
+
+    await emit("history_changed");
+    await waitFor(() => expect(result.current.historyInfo).toBeDefined());
+
+    expect(result.current.launchUnavailable).toBeNull();
   });
 
   it("reads a file's history and the history's info again on history_changed", async () => {

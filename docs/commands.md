@@ -22,6 +22,7 @@ unknown (`not_found`) and disabled (`invalid`) ids. The app is the host (`bus::a
 | `app:quit` | Quits |
 | `project:open` | Open Project…: the folder panel, then opens the chosen project ([environment.md](environment.md)) |
 | `environment:reload` | Reload: scans the open environment again |
+| `claude:launch` | Launch Claude Code (⇧⌘L, File menu): opens the chosen terminal in the project, on the open profile; off while `claude` isn't found ([launch.md](launch.md)) |
 
 Navigation is page commands too (`src/commands/navigationCommands.ts`, [navigation.md](navigation.md)): Go → Back
 (⌘[) and Forward (⌘]), enabled while the history has a place that way, and Go to Item… (⌘P, the palette with `@`);

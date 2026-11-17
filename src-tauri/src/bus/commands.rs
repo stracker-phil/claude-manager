@@ -3,7 +3,7 @@
 use tauri::AppHandle;
 
 use super::{Command, CommandBus};
-use crate::{environment, folders, window};
+use crate::{environment, folders, terminal, window};
 
 type Bus = CommandBus<AppHandle>;
 
@@ -50,6 +50,7 @@ pub fn register(bus: &mut Bus) {
     );
     bus.add(Command::new("app:quit", "Quit Claude Manager").run_now(|app: &AppHandle| app.exit(0)));
     environment::commands::register(bus);
+    terminal::commands::register(bus);
 }
 
 #[cfg(test)]
@@ -93,6 +94,19 @@ mod tests {
         ] {
             assert_eq!(bus.info(id).unwrap().help, help, "{id}");
         }
+    }
+
+    #[test]
+    fn launch_claude_code_is_registered_with_its_title_and_help() {
+        let bus = registered();
+        let info = bus.info("claude:launch").unwrap();
+
+        assert_eq!(info.title, "Launch Claude Code");
+        assert_eq!(
+            info.help,
+            "Open a terminal with Claude Code in the project, on the open profile"
+        );
+        assert!(!info.hidden);
     }
 
     #[test]

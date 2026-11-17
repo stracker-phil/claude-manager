@@ -28,7 +28,8 @@ Costs are estimates and show with ≈ where they appear as totals; no "~".
 - **Toolbar** (unified, ~52px, `shell/Toolbar.tsx`): Back and Forward (28px chevrons that turn off, never go
   away), the project as a pop-up button (semibold name; menu: Recent Projects with the open one checked, No Project,
   Open Project…, Switch Project…) and the profile as a smaller pop-up button (the profiles, the open one checked);
-  Launch Claude Code at the trailing end (step 15). Tooltips end with the command's current key.
+  Launch Claude Code at the trailing end (a 28px icon button that turns off, the reason in its tooltip, while
+  `claude` isn't found). Tooltips end with the command's current key.
 - **Sidebar**: Environment (overview and insights) and Session Preview at the top; below, a segmented
   Sources / Types / Files switch and the groups of the chosen mode, each with one count (items, or every-session
   cost when sorted by cost; a group at 0 stays). Rows 28px with an 18px icon; the selected row on
@@ -85,7 +86,8 @@ Costs are estimates and show with ≈ where they appear as totals; no "~".
 Pages: General, Claude Code, Appearance, Shortcuts, Status, About, Privacy & Data ([ADR 0034](adr/0034-settings-is-its-own-window.md)); General and
 Claude Code come with the settings they hold. 880×720 (min 760×560), page list 190px; the current page is
 filled with `--settings-fill-strong` (no accent choice). Appearance offers Automatic / Light / Dark as
-miniature windows.
+miniature windows. Claude Code offers the terminal app as a segmented control (apps that aren't installed are
+off) and the core share as a number field.
 
 ### Command palette
 ⌘K (View → Command Palette…, `page:palette.open`): the enabled menu items under their menus while empty, best

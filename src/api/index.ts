@@ -19,6 +19,7 @@ import type {
   Landing,
   LandingRow,
   LaunchEvent,
+  LaunchOutcome,
   ListQuery,
   ListView,
   MenuCommand,
@@ -37,6 +38,8 @@ import type {
   ReviewLayout,
   SessionPreview,
   Settings,
+  TerminalApp,
+  TerminalInfo,
   TransferForm,
   TransferRequest,
   UiState,
@@ -90,6 +93,7 @@ export type {
   Landing,
   LandingRow,
   LaunchEvent,
+  LaunchOutcome,
   LineKind,
   Link,
   ListQuery,
@@ -128,6 +132,8 @@ export type {
   SidebarMode,
   SidebarSelection,
   SourceText,
+  TerminalApp,
+  TerminalInfo,
   Totals,
   TransferForm,
   TransferRequest,
@@ -151,6 +157,8 @@ export type EventPayloads = {
   history_changed: null;
   /** A change was applied but couldn't be kept in the history; what went wrong. */
   history_failed: string;
+  /** How Launch Claude Code went, for a toast. */
+  claude_launched: LaunchOutcome;
 };
 export type EventName = keyof EventPayloads;
 
@@ -179,6 +187,12 @@ export const api = {
   resetShortcut: (command: string, from?: string) => invoke<void>("reset_shortcut", { command, from: from ?? null }),
   /** Claude Code's own share of every session, in tokens. */
   setCoreTokens: (tokens: number) => invoke<void>("set_core_tokens", { tokens }),
+  /** The terminal app Launch Claude Code opens. */
+  setTerminal: (terminal: TerminalApp) => invoke<void>("set_terminal", { terminal }),
+  /** Every terminal app Launch Claude Code can open, with whether it is installed. */
+  listTerminals: () => invoke<TerminalInfo[]>("list_terminals"),
+  /** Why Launch Claude Code is off (e.g. `claude` isn't installed); `null` while it can run. */
+  launchUnavailable: () => invoke<string | null>("launch_unavailable"),
   /** The open environment: every item with its cost and state, the problems and the totals. */
   getEnvironment: () => invoke<Environment>("get_environment"),
   /** Opens the project folder at `path` in the open profile; `null` closes the project. */
