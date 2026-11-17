@@ -1,7 +1,7 @@
 {
   "name": "claude-manager",
   "private": true,
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "See and shape what Claude Code loads into a session, and what it costs",
   "license": "MIT",
   "type": "module",
