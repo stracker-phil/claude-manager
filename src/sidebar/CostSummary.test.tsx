@@ -15,7 +15,7 @@ import { CostSummary } from "./CostSummary";
 const mocked = vi.mocked(api, true);
 const legendRow = async (name: RegExp) => within(await screen.findByRole("list")).getByRole("button", { name });
 const legend = (name: RegExp) => within(screen.getByRole("list")).getByRole("button", { name });
-const center = () => screen.getByTitle("Show everything a session starts with");
+const center = () => screen.getByRole("button", { name: "Show everything a session starts with" });
 const fadedArcs =(container: HTMLElement) => container.querySelectorAll(".donut__arc--faded").length;
 
 function renderSummary() {
@@ -171,6 +171,17 @@ describe("CostSummary", () => {
       await userEvent.unhover(row);
       expect(center()).toHaveTextContent("9.2%");
       expect(center()).toHaveTextContent("before you type");
+    });
+
+    it("keeps the center button's name while a category is hovered and reads the value from its description", async () => {
+      renderSummary();
+      const row = await legendRow(/Context files/);
+      expect(center()).toHaveAccessibleDescription("9.2% before you type");
+
+      await userEvent.hover(row);
+
+      expect(center()).toHaveAccessibleName("Show everything a session starts with");
+      expect(center()).toHaveAccessibleDescription("2.4k Context files");
     });
 
     it("keeps naming the highlighted category in the center", async () => {

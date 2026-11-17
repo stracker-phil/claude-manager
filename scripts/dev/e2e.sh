@@ -103,8 +103,8 @@ sleep 1
     // Editing: Edit and Cancel (no changes, so no question) keep the strip; Save opens the review over the window and
     // Back to Editor closes it.
     const editOrCancel = () => {
-      const cancel = [...document.querySelectorAll('.detail-strip__edit button')].find((b) => b.textContent === 'Cancel');
-      (cancel ?? document.querySelector('.detail-strip [aria-label=\"Edit\"]')).click();
+      const buttons = [...document.querySelectorAll('.detail-strip__edit button')];
+      (buttons.find((b) => b.textContent === 'Cancel') ?? buttons.find((b) => b.textContent === 'Edit')).click();
     };
     list.getState().jumpToType('skill');
     await wait(800);

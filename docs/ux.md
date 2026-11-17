@@ -66,8 +66,8 @@ Costs are estimates and show with ≈ where they appear as totals; no "~".
   sorted by cost; a tree for CLAUDE.md files, rules and memory notes with their imports. Item and file rows take
   two lines (50px): the type icon, the name at 14px with the slug muted, and below it the second line in tertiary
   12px (why it is grayed first, then its description, an MCP connector's status, a settings file's keys, or how it
-  loads; a failed connector in `--warning-text`); on the right the every-session figure with "+x when used" fading
-  in below it on the selected row. Imports and folders take one line (32px). ↑↓ move the selection; letters typed
+  loads; a failed connector in `--warning-text`); on the right the every-session figure with "+x when used" (an agent's "+x in its own
+  context") fading in below it on the selected row. Imports and folders take one line (32px). ↑↓ move the selection; letters typed
   while the list has the focus select the next row starting with them. The selection survives a mode switch (the
   sidebar selects the group that holds it); another mode or group starts at the top. An empty list says why and
   offers Clear Search / Show All.
@@ -76,13 +76,26 @@ Costs are estimates and show with ≈ where they appear as totals; no "~".
   file's role on the second line ("Skill · Every session", "Run by the Stop hook", "Part of skill Release notes ·
   read when the skill needs it", "Not loaded automatically; …"), and on the right its tokens (an item's file) or
   its size ("2.4 KB"). A footer under the list explains the dots.
-- **Detail**: the item's title (editable in place while editing), its description as a lead paragraph, a
-  property table that renders the same in reading and editing, then the body as rendered Markdown with
-  foldable headings (the chevron in the left gutter on hover, so the text never moves); settings files, MCP
-  servers and hooks as readable rows with secret values masked; imports below. Show Source switches to the raw
-  file. The detail strip's slot order is Edit (or Cancel · Save), Outline (a menu of the headings), Show Source (a
-  toggle, state by color), Reveal in Finder; each keeps its slot and only turns off; the slot keeps its width in
-  both states. A row's right-click menu offers the same reading actions.
+- **Detail**: a kind line above the title (the type icon, "Agent · Project", then the path with its middle folded,
+  `~/…/agents/reviewer.md`, in mono; the path truncates first and shows in full in its tooltip), the item's title
+  (editable in place while editing), the slug, its description as a lead paragraph, then the fact row ("29 every
+  session · 53 in its own context · ✓ No issues": an agent's when-used cost says "in its own context", a CLAUDE.md
+  file's every-session cost "(+42 imported)", the issue count toned by the worst issue, `--danger-text` or
+  `--warning-text`, its messages in the tooltip) and the load reason in muted 12px ("Loads when Claude works with
+  src/**", "Only loads when you run /standup", "The first 200 lines load at session start", "Imported by CLAUDE.md").
+  A shadowed item's note names the winner as a link that selects it. The property table renders the same in
+  reading and editing: frontmatter keys as written in SF Mono (the label in the tooltip), booleans as switches
+  (off while reading, live while editing, the same size, state by color), an agent's `color` as a swatch
+  (`--swatch-<color>`), what Claude Code assumes for unset fields muted ("Inherits", "All tools", Invocation "Claude
+  or you" / "Only you, with /name"). Above the body a caption, "INSTRUCTIONS" for skills, agents and commands, else
+  "CONTENT", with the body's tokens on the right; then the body as rendered Markdown with foldable headings (the
+  chevron in the left gutter on hover, so the text never moves); settings files, MCP servers and hooks as readable
+  rows with secret values masked; a skill's files (each selects its row in Files mode; New File in this skill… opens
+  the New File sheet on its folder and turns off for a read-only skill); imports below. Show Source switches to the
+  raw file. The detail strip's slot order is Outline (a menu of the headings), Show Source (a toggle, state by
+  color), Show History, Reveal in Finder, then a text Edit button in the trailing 132px slot that turns into Cancel ·
+  Save in the same slot; each keeps its slot and only turns off. A row's right-click menu offers the same reading
+  actions, and Go to Winning Item on a shadowed row.
 - **Editing**: Edit (⌘E) turns the detail into the editor: the title is a field in place, the description the
   lead, the property table keeps its rows with a control in each value (lists as tokens, fields the schema
   doesn't know as they read), the body a monospaced text area on `--field-bg` that grows with its text; Rust's

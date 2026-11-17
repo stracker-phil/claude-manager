@@ -1,4 +1,4 @@
-import { CodeXml, FolderSearch, History, ListTree, Pencil } from "lucide-react";
+import { CodeXml, FolderSearch, History, ListTree } from "lucide-react";
 import { useEffect, useRef } from "react";
 import type { ItemDetail, ListRow, ListView } from "../api";
 import { cancelEditing, reviewDraft, startEditing } from "../editing/actions";
@@ -20,7 +20,7 @@ function useOutlineRequests(button: React.RefObject<HTMLButtonElement | null>, d
   }, [request, button, detail]);
 }
 
-/** Edit while reading, Cancel · Save while editing; the slot keeps its width either way. A row that can't be edited
+/** Edit while reading, Cancel · Save while editing, in the strip's trailing slot; the slot keeps its width either way. A row that can't be edited
  *  turns Edit off and says why in its tooltip. */
 function EditSlot({ row, detail, editing }: { row: ListRow; detail: ItemDetail | undefined; editing: boolean }) {
   const busy = useEditor((s) => s.busy);
@@ -40,8 +40,8 @@ function EditSlot({ row, detail, editing }: { row: ListRow; detail: ItemDetail |
   return (
     <div className="detail-strip__edit">
       <span className="detail-strip__tip" title={blocked ? `Edit: ${blocked}` : "Edit"}>
-        <button type="button" className="icon-btn detail-strip__btn" aria-label="Edit" disabled={!detail || !!blocked} onClick={() => void startEditing(row.id)}>
-          <Pencil size={15} aria-hidden />
+        <button type="button" className="btn detail-strip__text-btn" disabled={!detail || !!blocked} onClick={() => void startEditing(row.id)}>
+          Edit
         </button>
       </span>
     </div>
@@ -64,7 +64,6 @@ export function DetailStrip({ view }: { view: ListView | undefined }) {
 
   return (
     <div className="detail-strip">
-      <EditSlot row={row} detail={current} editing={editing} />
       <button
         type="button"
         ref={outlineButton}
@@ -107,6 +106,7 @@ export function DetailStrip({ view }: { view: ListView | undefined }) {
       >
         <FolderSearch size={15} aria-hidden />
       </button>
+      <EditSlot row={row} detail={current} editing={editing} />
     </div>
   );
 }

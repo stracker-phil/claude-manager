@@ -136,6 +136,7 @@ pub const ITEM_FILE_OPS: &[Item] = &[
 pub const ITEM_VIEW: &[Item] = &[
     plain("Outline", "page:item.outline"),
     item("Show Source", "page:item.showSource", "CmdOrCtrl+Alt+U"),
+    item("Go to Winning Item", "page:item.showWinner", "CmdOrCtrl+J"),
 ];
 pub const ITEM_FILE: &[Item] = &[
     item(
@@ -387,6 +388,7 @@ mod tests {
                 "page:item.convertToSkill",
                 "page:item.outline",
                 "page:item.showSource",
+                "page:item.showWinner",
                 "page:item.revealInFinder",
                 "page:item.copyPath",
             ]
@@ -566,6 +568,11 @@ mod tests {
                         "page:item.showSource",
                         Some("CmdOrCtrl+Alt+U")
                     ),
+                    (
+                        "Go to Winning Item",
+                        "page:item.showWinner",
+                        Some("CmdOrCtrl+J")
+                    ),
                 ],
                 vec![
                     (
@@ -660,6 +667,7 @@ mod tests {
                 ("Item", "page:item.convertToSkill"),
                 ("Item", "page:item.outline"),
                 ("Item", "page:item.showSource"),
+                ("Item", "page:item.showWinner"),
                 ("Item", "page:item.revealInFinder"),
                 ("Item", "page:item.copyPath"),
                 ("Help", "app:settings:shortcuts"),

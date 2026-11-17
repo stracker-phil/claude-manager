@@ -12,6 +12,7 @@ mod roles;
 mod rows;
 mod sections;
 mod sidebar;
+mod states;
 pub mod summary;
 
 use std::path::PathBuf;
@@ -30,9 +31,8 @@ use crate::store::ui::SidebarMode;
 pub use files::{Location, locations};
 pub use labels::{source_icon, type_icon};
 pub use roles::{NOT_LOADED, file_role};
-pub use rows::{
-    NestedImport, file_id, import_problem, import_row_id, item_places, nested_imports, state_reason,
-};
+pub use rows::{NestedImport, file_id, folder_id, import_row_id, item_places, nested_imports};
+pub use states::{SHADOWED_BY, import_problem, state_reason};
 
 /// What the list shows.
 #[derive(Deserialize, TS, Debug, Clone, PartialEq, Eq, Default)]
@@ -200,6 +200,10 @@ pub struct ListRow {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     #[ts(as = "Option<bool>", optional)]
     pub new_file: bool,
+    /// The item that wins over a shadowed one (Go to Winning Item).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub winner: Option<crate::navigation::RowTarget>,
     /// Nesting below the section (imports, folders).
     pub depth: u32,
     /// The one number: the every-session cost (a folder: its file count); empty for none.
@@ -945,7 +949,7 @@ mod tests {
                 "Its description loads every session; it runs in its own context",
                 false,
                 "25",
-                Some("+600 when used"),
+                Some("+600 in its own context"),
             ),
         ];
         assert_eq!(rows, expected);
@@ -974,6 +978,133 @@ mod tests {
             "Shadowed · Its description loads every session, the rest when used"
         );
         assert!(row.dimmed);
+    }
+
+    #[test]
+    fn a_shadowed_item_row_links_to_its_winner_and_other_rows_do_not() {
+        let view = view(&query(SidebarMode::Sources));
+
+        assert_eq!(
+            row(&view, USER_SKILL).winner,
+            Some(crate::navigation::RowTarget {
+                id: PROJECT_SKILL.into(),
+                places: Places {
+                    sources: Some("project".into()),
+                    types: Some("skill".into()),
+                    files: Some("project".into()),
+                    item: Some(PROJECT_SKILL.into()),
+                    file: None,
+                },
+                every_session: true,
+            })
+        );
+        for id in [PROJECT_SKILL, COMMIT_RULE, STYLE, SERVER] {
+            assert_eq!(row(&view, id).winner, None, "{id}");
+        }
+    }
+
+    #[test]
+    fn the_file_row_of_a_shadowed_item_links_to_the_winner_but_a_file_of_several_items_does_not() {
+        let user_file = "/w/home/.claude/skills/release-notes/SKILL.md";
+        let shared_file = "/w/home/.claude/shared.md";
+        let loser = |path| {
+            shadowed(
+                spec(
+                    at(
+                        item(
+                            Source::User,
+                            ItemType::Skill,
+                            "release-notes",
+                            "Release notes",
+                        ),
+                        path,
+                    ),
+                    30,
+                    900,
+                    ItemState::Shadowed,
+                ),
+                PROJECT_SKILL,
+            )
+        };
+        let other = at(
+            item(Source::User, ItemType::Rule, "other", "Other"),
+            shared_file,
+        );
+        let (environment, scan) = environment(
+            true,
+            vec![
+                loser(user_file),
+                spec(
+                    item(
+                        Source::Project,
+                        ItemType::Skill,
+                        "release-notes",
+                        "Release notes",
+                    ),
+                    30,
+                    1200,
+                    ItemState::Active,
+                ),
+                shadowed(
+                    spec(
+                        at(
+                            item(Source::User, ItemType::Skill, "twin", "Twin"),
+                            shared_file,
+                        ),
+                        1,
+                        0,
+                        ItemState::Shadowed,
+                    ),
+                    PROJECT_SKILL,
+                ),
+                spec(other, 1, 0, ItemState::Active),
+            ],
+        );
+        let place = place_in(
+            "user",
+            "User",
+            Icon::User,
+            "/w/home/.claude",
+            &[user_file, shared_file],
+        );
+
+        let view = build(&environment, &scan, &[place], &query(SidebarMode::Files));
+
+        assert_eq!(
+            row(&view, &format!("file:{user_file}"))
+                .winner
+                .as_ref()
+                .map(|winner| winner.id.as_str()),
+            Some(PROJECT_SKILL)
+        );
+        assert_eq!(row(&view, &format!("file:{shared_file}")).winner, None);
+    }
+
+    #[test]
+    fn an_agents_file_row_says_its_prompt_costs_in_its_own_context() {
+        let agent_file = "/w/home/.claude/agents/auditor.md";
+        let (environment, scan) = environment(
+            true,
+            vec![spec(
+                at(
+                    item(Source::User, ItemType::Agent, "auditor", "Auditor"),
+                    agent_file,
+                ),
+                25,
+                600,
+                ItemState::Active,
+            )],
+        );
+        let place = place_in("user", "User", Icon::User, "/w/home/.claude", &[agent_file]);
+
+        let view = build(&environment, &scan, &[place], &query(SidebarMode::Files));
+
+        assert_eq!(
+            row(&view, &format!("file:{agent_file}"))
+                .when_used
+                .as_deref(),
+            Some("+600 in its own context")
+        );
     }
 
     #[test]

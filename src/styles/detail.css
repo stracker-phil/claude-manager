@@ -1,5 +1,5 @@
 /* The detail pane (docs/ux.md → Main window → Detail): the strip's actions, the head, the property table, the
-   readable configuration, the rendered Markdown, imports and the path. */
+   readable configuration, the rendered Markdown, a skill's files and the imports. */
 .detail-pane__strip { justify-content: flex-end; padding: 0 12px; }
 .detail-strip { display: flex; gap: 4px; }
 .detail-strip__btn { width: 26px; height: 26px; }
@@ -9,24 +9,71 @@
 .detail { display: flex; flex-direction: column; gap: 16px; padding: 4px 24px 32px; }
 
 .detail-head { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.detail-head__kind { display: flex; align-items: center; gap: 6px; color: var(--text-muted); font-size: 11px; white-space: nowrap; }
-.detail-head__kind > span { overflow: hidden; text-overflow: ellipsis; }
+.detail-head__kind { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--text-muted); font-size: 11px; white-space: nowrap; }
+.detail-head__kind > svg { flex: none; }
+/* The kind and source keep their room; the path truncates first. */
+.detail-head__kind-text { flex: none; }
+.detail-head__path { min-width: 0; overflow: hidden; font-family: var(--font-mono); text-overflow: ellipsis; }
+.detail-head__path::before { content: "·"; margin-right: 6px; font-family: var(--font-ui); }
 .detail-head__title { margin: 0; overflow: hidden; font-size: 17px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .detail-head__slug { margin: 0; overflow: hidden; color: var(--text-muted); font-family: var(--font-mono); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .detail-head__lead { margin: 4px 0 0; color: var(--text-secondary); font-size: 14px; line-height: 1.45; user-select: text; -webkit-user-select: text; }
 .detail-head__cost { margin: 4px 0 0; color: var(--text-tertiary); font-size: 12px; }
-.detail-head__cost--dimmed { color: var(--text-faint); }
+/* The fact row: costs, then the issue count toned by the worst issue. */
+.detail-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 6px 0 0; color: var(--text-tertiary); font-size: 12px; font-variant-numeric: tabular-nums; }
+.detail-facts > * + *::before { content: "·"; margin-right: 6px; color: var(--text-faint); }
+.detail-facts--dimmed .detail-facts__cost { color: var(--text-faint); }
+.detail-facts__issues { display: inline-flex; align-items: center; gap: 4px; }
+.detail-facts__issues--fine > svg { color: var(--success-icon); }
+.detail-facts__issues--error { color: var(--danger-text); }
+.detail-facts__issues--warning { color: var(--warning-text); }
+.detail-facts__issues--hint { color: var(--text-muted); }
+.detail-head__reason { margin: 2px 0 0; color: var(--text-muted); font-size: 12px; }
+.detail-note__link { font-weight: 500; }
 .detail-note { margin: 8px 0 0; padding: 8px 12px; border-radius: 8px; background: var(--fill-subtle); color: var(--text-secondary); font-size: 12px; }
 .detail-note--notice { background: var(--banner-info-bg); color: var(--banner-info-text); }
 
 .detail-section { display: flex; flex-direction: column; gap: 6px; }
 .detail-section__title { margin: 0; font-size: 14px; font-weight: 600; }
+.detail-section__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 24px; }
+.detail-section__action { flex: none; font-size: 12px; }
+.detail-section__empty { margin: 0; color: var(--text-muted); font-size: 12px; }
+
+/* The caption above the body: what it is, and its tokens on the right. */
+.detail-body { display: flex; flex-direction: column; gap: 8px; }
+.detail-caption { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-bottom: 4px; border-bottom: 1px solid var(--hairline); color: var(--text-muted); font-size: 11px; }
+.detail-caption__label { font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.detail-caption__tokens { font-variant-numeric: tabular-nums; }
+
+.skill-files { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.skill-files__row {
+  display: flex; align-items: center; gap: 6px; width: 100%; height: 28px; padding: 0 8px;
+  border: 0; border-radius: 6px; background: transparent; color: var(--text); font-size: 14px; text-align: left;
+  transition: background-color var(--motion-fast) var(--ease-out);
+}
+.skill-files__row:hover { background: var(--row-hover-bg); }
+.skill-files__row > svg { flex: none; color: var(--text-tertiary); }
+.skill-files__name { flex: 1 1 0; min-width: 0; overflow: hidden; font-family: var(--font-mono); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.skill-files__size { flex: none; color: var(--text-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
 
 /* Labels left, values right; values wrap, labels don't. */
 .properties { width: 100%; border-collapse: collapse; font-size: 12px; }
 .properties tr + tr > * { border-top: 1px solid var(--hairline); }
 .properties__label { width: 1%; padding: 6px 16px 6px 0; color: var(--text-muted); font-weight: 400; text-align: left; vertical-align: top; white-space: nowrap; }
+.properties__label--key { font-family: var(--font-mono); font-size: 11px; }
 .properties__value { padding: 6px 0; color: var(--text); overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+/* What Claude Code assumes for an unset field. */
+.properties__value--derived { color: var(--text-muted); }
+.properties__swatch { display: inline-flex; align-items: center; gap: 6px; }
+.swatch { flex: none; width: 10px; height: 10px; border-radius: 50%; }
+.swatch--red { background: var(--swatch-red); }
+.swatch--orange { background: var(--swatch-orange); }
+.swatch--yellow { background: var(--swatch-yellow); }
+.swatch--green { background: var(--swatch-green); }
+.swatch--cyan { background: var(--swatch-cyan); }
+.swatch--blue { background: var(--swatch-blue); }
+.swatch--purple { background: var(--swatch-purple); }
+.swatch--pink { background: var(--swatch-pink); }
 .properties__code { font-family: var(--font-mono); font-size: 11px; }
 .properties__list { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .properties__chip { padding: 1px 6px; border-radius: 6px; background: var(--fill-subtle); }
@@ -90,4 +137,3 @@
 .imports__figure { flex: none; color: var(--text-secondary); font-size: 12px; }
 .imports__row--broken .imports__reference, .imports__row--broken > svg { color: var(--text-faint); }
 
-.detail-path { margin: 0; overflow: hidden; color: var(--text-muted); font-family: var(--font-mono); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }

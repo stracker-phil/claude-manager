@@ -5,11 +5,12 @@ use std::path::Path;
 
 use super::files::Location;
 use super::filter::Filter;
-use super::rows::{RowContext, file_name, import_problem, nested_imports, path_cost, state_reason};
+use super::rows::{RowContext, file_name, nested_imports, path_cost};
+use super::states::{import_problem, state_reason};
 use super::{ListQuery, sidebar};
 use crate::cost::{self, ContentKind, compact};
 use crate::environment::{EnvItem, Environment};
-use crate::scan::{ItemType, Scan};
+use crate::scan::Scan;
 use crate::store::ui::{SidebarMode, SidebarSelection};
 
 /// What the selection costs: the row `row` when one is shown, else the sidebar's page or group. `locations` reads
@@ -160,11 +161,7 @@ fn item_summary(environment: &Environment, scan: &Scan, item: &EnvItem) -> Strin
             compact(imported)
         );
     }
-    let used = if item.item_type == ItemType::Agent {
-        "in its own context"
-    } else {
-        "when used"
-    };
+    let used = cost::when_used_words(item.item_type);
     match (every_session, when_used) {
         (0, 0) => format!("{name} · not loaded into context"),
         (every, 0) => format!("{name} · {} every session", tokens(every)),
@@ -231,7 +228,9 @@ fn file_summary(context: &RowContext, locations: &[Location], path: &Path) -> St
         parts.push(format!("{} every session", tokens(every_session)));
     }
     if when_used > 0 {
-        parts.push(format!("+{} when used", compact(when_used)));
+        let used =
+            cost::file_when_used_words(context.items_in(path).iter().map(|item| item.item_type));
+        parts.push(format!("+{} {used}", compact(when_used)));
     }
     parts.join(" · ")
 }
@@ -260,7 +259,7 @@ mod tests {
     use crate::cost::Cost;
     use crate::environment::{ItemState, ProfileInfo, ProjectInfo};
     use crate::list::{Icon, import_row_id};
-    use crate::scan::{Import, ImportState, Item, Source};
+    use crate::scan::{Import, ImportState, Item, ItemType, Source};
 
     const PROJECT: &str = "/w/home/projects/app";
 
@@ -276,6 +275,7 @@ mod tests {
     const NESTED_MD: &str = "project/claude-md/packages-api";
     const LOCAL_SETTINGS: &str = "project-local/settings/settings.local.json";
     const AUDITOR: &str = "plugin:review-kit@example-tools/agent/review-kit:security-auditor";
+    const AUDITOR_FILE: &str = "/w/plugins/review-kit/agents/security-auditor.md";
 
     type Spec = (Item, Cost, ItemState, Option<&'static str>);
 
@@ -474,7 +474,7 @@ mod tests {
                     ItemType::Agent,
                     "review-kit:security-auditor",
                     "Security auditor",
-                    None,
+                    Some(AUDITOR_FILE),
                 ),
                 25,
                 600,
@@ -538,6 +538,13 @@ mod tests {
                 Icon::ProjectLocal,
                 PROJECT,
                 &["/w/home/projects/app/.claude/settings.local.json"],
+            ),
+            location(
+                "plugin:review-kit@example-tools",
+                "review-kit",
+                Icon::Plugin,
+                "/w/plugins/review-kit",
+                &[AUDITOR_FILE],
             ),
         ];
         Demo {
@@ -915,7 +922,15 @@ mod tests {
     fn all_locations_says_the_total_every_session_tokens_and_how_many_files() {
         assert_eq!(
             all_text(&query(SidebarMode::Files)),
-            "All Locations · 1.6k tokens every session · 9 files"
+            "All Locations · 1.6k tokens every session · 10 files"
+        );
+    }
+
+    #[test]
+    fn an_agents_file_says_its_prompt_runs_in_its_own_context() {
+        assert_eq!(
+            row_text(&format!("file:{AUDITOR_FILE}")),
+            "security-auditor.md · review-kit · 25 tokens every session · +600 in its own context"
         );
     }
 

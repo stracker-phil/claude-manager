@@ -10,7 +10,7 @@ import { DetailPane } from "../detail/DetailPane";
 import { resetDetail } from "../detail/state";
 import { resetList } from "../list/state";
 import { createQueryClient } from "../queries/queryClient";
-import { editForm, flag, list, noErrors, skillDraft, text, textForm } from "../test/editing";
+import { SKILL_SPECS, editForm, flag, list, noErrors, skillDraft, text, textForm } from "../test/editing";
 import { FILE_ID, SKILL_ID, filesView, listView } from "../test/listView";
 import { resetEditor } from "./state";
 
@@ -67,10 +67,11 @@ describe("ItemEditor", () => {
       expect(screen.getByText("Every session ≈ 90 → 110 (+20)")).toBeInTheDocument();
     });
 
-    it("shows the file's path below the fields", async () => {
+    it("shows the file's path once, in the kind line above the title", async () => {
       await renderEditor();
 
-      expect(screen.getByText("~/.claude/skills/release-notes/SKILL.md")).toBeInTheDocument();
+      expect(screen.getAllByText("~/.claude/skills/release-notes/SKILL.md")).toHaveLength(1);
+      expect(screen.getByText("~/.claude/skills/release-notes/SKILL.md")).toHaveAttribute("title");
     });
   });
 
@@ -121,25 +122,48 @@ describe("ItemEditor", () => {
       expect([...options].map((option) => option.value)).toEqual(["sonnet", "opus", "haiku"]);
     });
 
-    it("shows a flag's default in the unset choice and switches it on and off", async () => {
+    it("shows a flag as a switch that reads as the schema's default while unset", async () => {
       await renderEditor();
-      const flagSelect = screen.getByRole("combobox", { name: "Disable Model Invocation" });
-      expect(within(flagSelect).getByRole("option", { name: "Default (Off)" })).toBeInTheDocument();
 
-      await userEvent.selectOptions(flagSelect, "On");
-      expect(flagSelect).toHaveValue("true");
+      const toggle = screen.getByRole("switch", { name: "Disable Model Invocation" });
 
-      await userEvent.selectOptions(flagSelect, "Off");
-      expect(flagSelect).toHaveValue("false");
-
-      await userEvent.selectOptions(flagSelect, "Default (Off)");
-      expect(flagSelect).toHaveValue("");
+      expect(toggle).toHaveAttribute("aria-checked", "false");
+      expect(toggle).toBeEnabled();
+      expect(screen.queryByRole("combobox", { name: "Disable Model Invocation" })).not.toBeInTheDocument();
     });
 
-    it("shows a flag that is on as On", async () => {
+    it("reads an unset flag as on when the schema's default is on", async () => {
+      const specs = SKILL_SPECS.map((spec) => (spec.key === "disable-model-invocation" ? { ...spec, default: true } : spec));
+      await renderEditor(editForm({ specs }));
+
+      expect(screen.getByRole("switch", { name: "Disable Model Invocation" })).toHaveAttribute("aria-checked", "true");
+    });
+
+    it("switches a flag on and off", async () => {
+      await renderEditor();
+      const toggle = screen.getByRole("switch", { name: "Disable Model Invocation" });
+
+      await userEvent.click(toggle);
+      expect(toggle).toHaveAttribute("aria-checked", "true");
+
+      await userEvent.click(toggle);
+      expect(toggle).toHaveAttribute("aria-checked", "false");
+    });
+
+    it("shows a flag that is on as switched on", async () => {
       await renderEditor(editForm({ draft: skillDraft({ "disable-model-invocation": flag(true) }) }));
 
-      expect(screen.getByRole("combobox", { name: "Disable Model Invocation" })).toHaveValue("true");
+      expect(screen.getByRole("switch", { name: "Disable Model Invocation" })).toHaveAttribute("aria-checked", "true");
+    });
+
+    it("shows each field's key as the row header", async () => {
+      await renderEditor();
+
+      const table = screen.getByRole("table", { name: "Properties" });
+
+      expect(within(table).getByRole("rowheader", { name: "disable-model-invocation" })).toBeInTheDocument();
+      expect(within(table).getByRole("rowheader", { name: "allowed-tools" })).toBeInTheDocument();
+      expect(within(table).queryByRole("rowheader", { name: "Allowed Tools" })).not.toBeInTheDocument();
     });
 
     it("shows a comma-separated field as tokens and adds one on a comma", async () => {
@@ -194,7 +218,7 @@ describe("ItemEditor", () => {
     it("shows Rust's message under the field and marks the field invalid", async () => {
       await renderEditor(editForm({ check: { errors: [{ field: "effort", message: "Choose one of the listed values" }], cost: null } }));
 
-      const row = screen.getByRole("row", { name: /Effort/ });
+      const row = screen.getByRole("row", { name: /effort/ });
 
       expect(within(row).getByRole("alert")).toHaveTextContent("Choose one of the listed values");
       expect(within(row).getByRole("combobox", { name: "Effort" })).toBeInvalid();

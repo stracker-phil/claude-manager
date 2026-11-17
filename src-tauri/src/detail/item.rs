@@ -8,10 +8,13 @@ use serde_json::Value;
 
 use super::blocks::outline;
 use super::config::{hook_groups, server_groups};
+use super::facts::{body_caption, facts, issues};
+use super::links::{new_file_row, skill_files, winner_link};
 use super::markdown;
 use super::properties::{Property, PropertyGroup, PropertyValue, field_rows};
+use super::reasons::{derived_rows, load_reason};
 use super::settings::readable;
-use super::{DetailContext, DetailCost, ImportEntry, ItemDetail, SourceText};
+use super::{DetailContext, DetailCost, ImportEntry, ItemDetail, SourceText, short_path};
 use crate::cost::{self, ContentKind};
 use crate::environment::profiles::tildify;
 use crate::environment::{EnvItem, ItemState};
@@ -57,6 +60,8 @@ pub fn detail(
     } else {
         Vec::new()
     };
+    let found = issues(scanned, &context.environment.problems);
+    let display_path = scanned.path.as_deref().map(|path| tildify(home, path));
     ItemDetail {
         id: row_id.into(),
         icon: type_icon(scanned.item_type),
@@ -67,13 +72,25 @@ pub fn detail(
         lead: lead(scanned),
         notice: scanned.notice.clone(),
         state_note: state_reason(listed, winner),
-        properties: properties(scanned, home),
+        winner: winner.map(winner_link),
+        facts: Some(facts(listed, scanned, &found)),
+        issues: found,
+        load_reason: load_reason(listed, scanned, home),
+        properties: properties(scanned),
         cost: Some(cost_of(listed)),
         path: scanned.path.clone(),
-        display_path: scanned.path.as_deref().map(|path| tildify(home, path)),
+        short_path: display_path.as_deref().map(short_path),
+        display_path,
         read_only: scanned.read_only,
         outline: outline(&body),
+        body_caption: if markdown_body {
+            body_caption(Some(scanned.item_type), &scanned.body)
+        } else {
+            None
+        },
         body,
+        files: skill_files(scanned, listed, home),
+        new_file_row: new_file_row(scanned),
         groups: groups(scanned),
         imports: imports(&scanned.id, &scanned.imports, home),
         source: source(scanned, markdown_body),
@@ -94,9 +111,11 @@ fn lead(item: &Item) -> Option<String> {
     (is_markdown(item.item_type) && !description.is_empty()).then(|| description.to_string())
 }
 
-/// The fields, then what the scan adds: a rule's paths, a skill's other files, a memory note's date.
-fn properties(item: &Item, home: &Path) -> Vec<Property> {
+/// The fields, what Claude Code assumes for unset ones, then what the scan adds: a rule's paths, a memory note's
+/// date.
+fn properties(item: &Item) -> Vec<Property> {
     let mut rows = field_rows(item.item_type, &item.fields);
+    rows.extend(derived_rows(item));
     if item.item_type == ItemType::Rule
         && !item.paths.is_empty()
         && !rows.iter().any(|row| row.key == "paths")
@@ -107,32 +126,8 @@ fn properties(item: &Item, home: &Path) -> Vec<Property> {
             PropertyValue::code_list(item.paths.clone()),
         ));
     }
-    rows.extend(other_files_row(item, home));
     rows.extend(updated_row(item));
     rows
-}
-
-/// The item's other files, relative to its folder.
-fn other_files_row(item: &Item, home: &Path) -> Option<Property> {
-    if item.extra_files.is_empty() {
-        return None;
-    }
-    let folder = item.path.as_deref().and_then(Path::parent);
-    let items = item
-        .extra_files
-        .iter()
-        .map(
-            |file| match folder.and_then(|folder| file.strip_prefix(folder).ok()) {
-                Some(relative) => relative.display().to_string(),
-                None => tildify(home, file),
-            },
-        )
-        .collect();
-    Some(Property::new(
-        "files",
-        "Other files",
-        PropertyValue::code_list(items),
-    ))
 }
 
 fn updated_row(item: &Item) -> Option<Property> {

@@ -31,6 +31,15 @@ pub struct Property {
     pub key: String,
     pub label: String,
     pub value: PropertyValue,
+    /// A frontmatter field: the table shows its key as written, in the monospaced font, and the label in its
+    /// tooltip.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[ts(as = "Option<bool>", optional)]
+    pub shows_key: bool,
+    /// What Claude Code assumes because the field isn't set (`Inherits`, `All tools`); shown muted.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[ts(as = "Option<bool>", optional)]
+    pub derived: bool,
 }
 
 #[derive(Serialize, TS, Debug, Clone, PartialEq)]
@@ -51,6 +60,15 @@ pub enum PropertyValue {
     },
     Pairs {
         pairs: Vec<Pair>,
+    },
+    /// A boolean field, shown as a switch.
+    Flag {
+        on: bool,
+    },
+    /// An agent's color: its name, and the palette's swatch for the colors Claude Code knows.
+    Swatch {
+        name: String,
+        swatch: Option<String>,
     },
 }
 
@@ -79,6 +97,24 @@ impl Property {
             key: key.into(),
             label: label.into(),
             value,
+            shows_key: false,
+            derived: false,
+        }
+    }
+
+    /// A frontmatter field's row, showing its key.
+    pub fn field(key: &str, label: &str, value: PropertyValue) -> Self {
+        Self {
+            shows_key: true,
+            ..Self::new(key, label, value)
+        }
+    }
+
+    /// The value Claude Code assumes for a field that isn't set.
+    pub fn derived(self) -> Self {
+        Self {
+            derived: true,
+            ..self
         }
     }
 }
@@ -101,6 +137,8 @@ impl PropertyValue {
             Self::Text { text } | Self::Code { text } => text.trim().is_empty(),
             Self::List { items, .. } => items.is_empty(),
             Self::Pairs { pairs } => pairs.is_empty(),
+            Self::Flag { .. } => false,
+            Self::Swatch { name, .. } => name.trim().is_empty(),
         }
     }
 }
@@ -118,11 +156,44 @@ pub fn field_rows(item_type: ItemType, fields: &[Field]) -> Vec<Property> {
                 Some(FieldKind::Csv | FieldKind::List) => {
                     PropertyValue::code_list(list_items(&field.value))
                 }
+                _ if item_type == ItemType::Agent && field.key == "color" => {
+                    swatch(&compact(&field.value))
+                }
+                kind if kind == Some(FieldKind::Boolean) || field.value.is_boolean() => {
+                    flag(&field.value)
+                }
                 _ => generic(&field.value),
             };
-            (!value.is_empty()).then(|| Property::new(&field.key, &label, value))
+            (!value.is_empty()).then(|| Property::field(&field.key, &label, value))
         })
         .collect()
+}
+
+/// The agent colors Claude Code knows, each with a swatch in the palettes (`--swatch-<name>`).
+const SWATCHES: &[&str] = &[
+    "red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink",
+];
+
+fn swatch(name: &str) -> PropertyValue {
+    let known = name.trim().to_ascii_lowercase();
+    PropertyValue::Swatch {
+        name: name.trim().to_string(),
+        swatch: SWATCHES.contains(&known.as_str()).then_some(known),
+    }
+}
+
+/// `true`, `false` or their strings as a switch; anything else as it reads.
+fn flag(value: &Value) -> PropertyValue {
+    match value {
+        Value::Bool(on) => PropertyValue::Flag { on: *on },
+        Value::String(text) if text.trim().eq_ignore_ascii_case("true") => {
+            PropertyValue::Flag { on: true }
+        }
+        Value::String(text) if text.trim().eq_ignore_ascii_case("false") => {
+            PropertyValue::Flag { on: false }
+        }
+        other => generic(other),
+    }
 }
 
 /// A YAML list or a comma-separated string as items.
@@ -357,19 +428,163 @@ mod tests {
         assert_eq!(
             field_rows(ItemType::Skill, &fields),
             [
-                Property::new(
+                Property::field(
                     "allowed-tools",
                     "Allowed tools",
                     list(&["Bash(git log:*)", "Read"], true)
                 ),
-                Property::new("model", "Model", PropertyValue::text("opus")),
-                Property::new(
+                Property::field("model", "Model", PropertyValue::text("opus")),
+                Property::field(
                     "disable-model-invocation",
                     "Only run manually",
-                    PropertyValue::text("On")
+                    PropertyValue::Flag { on: true }
                 ),
-                Property::new("custom-flag", "Custom flag", list(&["a", "b"], false)),
+                Property::field("custom-flag", "Custom flag", list(&["a", "b"], false)),
             ]
+        );
+    }
+
+    #[test]
+    fn boolean_fields_become_flags_whether_given_as_booleans_or_as_text() {
+        for (value, expected) in [
+            (json!(true), PropertyValue::Flag { on: true }),
+            (json!(false), PropertyValue::Flag { on: false }),
+            (json!("true"), PropertyValue::Flag { on: true }),
+            (json!(" False "), PropertyValue::Flag { on: false }),
+            (json!("TRUE"), PropertyValue::Flag { on: true }),
+            (json!("sometimes"), PropertyValue::text("sometimes")),
+        ] {
+            assert_eq!(
+                field_rows(
+                    ItemType::Skill,
+                    &[field("disable-model-invocation", value.clone())]
+                ),
+                [Property::field(
+                    "disable-model-invocation",
+                    "Only run manually",
+                    expected
+                )],
+                "{value}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_boolean_in_a_field_the_schema_does_not_know_is_a_flag_too() {
+        assert_eq!(
+            field_rows(ItemType::Rule, &[field("experimental", json!(false))]),
+            [Property::field(
+                "experimental",
+                "Experimental",
+                PropertyValue::Flag { on: false }
+            )]
+        );
+    }
+
+    #[test]
+    fn an_agents_color_is_a_swatch_for_the_colors_claude_code_knows() {
+        for (value, expected) in [
+            ("blue", Some("blue")),
+            ("Purple", Some("purple")),
+            (" red ", Some("red")),
+            ("teal", None),
+        ] {
+            assert_eq!(
+                field_rows(ItemType::Agent, &[field("color", json!(value))]),
+                [Property::field(
+                    "color",
+                    "Color",
+                    PropertyValue::Swatch {
+                        name: value.trim().into(),
+                        swatch: expected.map(String::from),
+                    }
+                )],
+                "{value}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_empty_color_leaves_no_row_and_a_color_on_other_types_is_plain_text() {
+        assert_eq!(
+            field_rows(ItemType::Agent, &[field("color", json!(" "))]),
+            Vec::<Property>::new()
+        );
+        assert_eq!(
+            field_rows(ItemType::Rule, &[field("color", json!("blue"))]),
+            [Property::field(
+                "color",
+                "Color",
+                PropertyValue::text("blue")
+            )]
+        );
+    }
+
+    #[test]
+    fn a_flag_is_never_empty_and_a_swatch_is_when_it_has_no_name() {
+        assert!(!PropertyValue::Flag { on: false }.is_empty());
+        assert!(
+            PropertyValue::Swatch {
+                name: " ".into(),
+                swatch: None
+            }
+            .is_empty()
+        );
+        assert!(
+            !PropertyValue::Swatch {
+                name: "teal".into(),
+                swatch: None
+            }
+            .is_empty()
+        );
+    }
+
+    #[test]
+    fn a_field_row_shows_its_key_and_a_derived_one_is_muted() {
+        let plain = Property::new("a", "A", PropertyValue::text("x"));
+        let field = Property::field("a", "A", PropertyValue::text("x"));
+
+        assert_eq!((plain.shows_key, plain.derived), (false, false));
+        assert_eq!((field.shows_key, field.derived), (true, false));
+        assert_eq!(
+            (field.clone().derived().shows_key, field.derived().derived),
+            (true, true)
+        );
+    }
+
+    #[test]
+    fn shows_key_and_derived_are_sent_only_when_set_and_flags_and_swatches_carry_their_tags() {
+        let rows = vec![
+            Property::field("b", "B", PropertyValue::Flag { on: true }).derived(),
+            Property::field(
+                "c",
+                "C",
+                PropertyValue::Swatch {
+                    name: "blue".into(),
+                    swatch: Some("blue".into()),
+                },
+            ),
+            Property::new(
+                "d",
+                "D",
+                PropertyValue::Swatch {
+                    name: "teal".into(),
+                    swatch: None,
+                },
+            ),
+        ];
+
+        assert_eq!(
+            serde_json::to_value(&rows).unwrap(),
+            json!([
+                { "key": "b", "label": "B", "value": { "kind": "flag", "on": true },
+                  "showsKey": true, "derived": true },
+                { "key": "c", "label": "C",
+                  "value": { "kind": "swatch", "name": "blue", "swatch": "blue" },
+                  "showsKey": true },
+                { "key": "d", "label": "D",
+                  "value": { "kind": "swatch", "name": "teal", "swatch": null } },
+            ])
         );
     }
 
@@ -380,7 +595,7 @@ mod tests {
 
         assert_eq!(
             field_rows(ItemType::Agent, &tools),
-            [Property::new(
+            [Property::field(
                 "tools",
                 "Tools",
                 list(&["Read", "Grep"], true)
@@ -388,7 +603,7 @@ mod tests {
         );
         assert_eq!(
             field_rows(ItemType::Rule, &paths),
-            [Property::new(
+            [Property::field(
                 "paths",
                 "Applies to",
                 list(&["**/*.ts", "**/*.tsx"], true)

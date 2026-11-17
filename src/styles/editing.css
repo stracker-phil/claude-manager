@@ -1,5 +1,5 @@
 /* The item editor in the detail pane and the review sheet (docs/editing.md). */
-.detail-strip__edit { display: flex; justify-content: flex-end; gap: 6px; width: 132px; }
+.detail-strip__edit { display: flex; justify-content: flex-end; gap: 6px; width: 132px; margin-left: 4px; }
 .detail-strip__tip { display: inline-flex; }
 .detail-strip__text-btn { height: 24px; min-width: 60px; }
 

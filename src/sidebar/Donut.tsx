@@ -1,3 +1,4 @@
+import { useId } from "react";
 import type { Category, ContextPanel, DonutSegment } from "../api";
 import { CATEGORY_COLOR, isFaded } from "../lib/categories";
 
@@ -9,6 +10,8 @@ const RADIUS = (SIZE - STROKE) / 2 - GROWTH;
 /** The surface gap between two segments, in pixels along the ring. */
 const GAP = 2;
 const CENTER = SIZE / 2;
+/** The center button's name, kept while its value changes; the value is read from the live region. */
+const OPEN_PREVIEW = "Show everything a session starts with";
 
 /** A dash of the ring from `start` of the circle (clockwise from the top). The focused one grows outward
  *  only: its inner edge stays, its outer edge moves out. */
@@ -52,6 +55,9 @@ export function Donut({ segments, panel, focus, onHover, onToggle, onOpenPreview
   onOpenPreview: () => void;
 }) {
   const focused = segments.find((segment) => segment.category === focus);
+  const liveId = useId();
+  const value = focused ? focused.amount : panel.percent;
+  const caption = focused ? focused.label : panel.caption;
   return (
     <div className="donut" style={{ width: SIZE, height: SIZE }}>
       <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`} aria-hidden>
@@ -66,10 +72,24 @@ export function Donut({ segments, panel, focus, onHover, onToggle, onOpenPreview
           />
         ))}
       </svg>
-      <button type="button" className="donut__center" title="Show everything a session starts with" onClick={onOpenPreview}>
-        <span className="donut__value">{focused ? focused.amount : panel.percent}</span>
-        <span className="donut__caption">{focused ? focused.label : panel.caption}</span>
+      <button
+        type="button"
+        className="donut__center"
+        title={OPEN_PREVIEW}
+        aria-label={OPEN_PREVIEW}
+        aria-describedby={liveId}
+        onClick={onOpenPreview}
+      >
+        <span className="donut__value" aria-hidden>
+          {value}
+        </span>
+        <span className="donut__caption" aria-hidden>
+          {caption}
+        </span>
       </button>
+      <span id={liveId} className="visually-hidden" aria-live="polite">
+        {`${value} ${caption}`}
+      </span>
     </div>
   );
 }

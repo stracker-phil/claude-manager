@@ -16,6 +16,9 @@ to the page). A `Place` is the mode, the sidebar selection and the selected row.
 - `travel.ts`: `goBack` / `goForward` set the history first, then the list (`useList`), so recording the move
   changes nothing. `goToPlace` / `goToItem` are Go To; `goToItem` takes a `RowTarget` (id, places, every session) and
   an optional mode, so `claude-manager item` and `file` select through it too (`LaunchEvent::Select`, [cli.md](cli.md)).
+- The detail's links go through `goToItem` too: a shadowed item's winner (its state note and Go to Winning Item,
+  ⌘J) and a skill's files (`goToItem(target, "files")`, which opens Files mode on the location's group); each is
+  one step back.
 - `useNavigationSync.ts` (mounted in `App.tsx`) records every list change once `ui.json` is restored, tells Rust
   which item stayed selected for 500 ms (`note_item_opened`) and starts a fresh history when another profile or
   project opens (`environment_changed` with `selection`).

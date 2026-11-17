@@ -11,7 +11,7 @@ import { resetPreview } from "../preview/state";
 import { createQueryClient } from "../queries/queryClient";
 import { glossaryEntry } from "../test/goTo";
 import { heading, itemDetail, paragraph } from "../test/itemDetail";
-import { CLAUDE_MD_ID, FILE_ID, IMPORT_ID, SKILL_ID, filesView, listView, row, section } from "../test/listView";
+import { CLAUDE_MD_ID, FILE_ID, IMPORT_ID, SKILL_ID, SKILL_PATH, filesView, listView, row, section } from "../test/listView";
 import { DetailPane } from "./DetailPane";
 import { resetDetail } from "./state";
 
@@ -121,16 +121,20 @@ describe("DetailPane", () => {
   });
 
   describe("the head", () => {
-    it("shows the kind and source, title, slug, lead and cost of the selected item", async () => {
+    it("shows the kind and source, short path, title, slug, lead, facts and load reason of the selected item", async () => {
       showDetail({});
 
       renderPane();
 
       expect(await screen.findByRole("heading", { name: "Release Notes" })).toBeInTheDocument();
       expect(screen.getByText("Skill · User")).toBeInTheDocument();
+      expect(screen.getByText("~/.claude/skills/release-notes/SKILL.md")).toBeInTheDocument();
       expect(screen.getByText("release-notes")).toBeInTheDocument();
       expect(screen.getByText("Drafts release notes from merged pull requests.")).toBeInTheDocument();
-      expect(screen.getByText("Every session ≈ 90 · When used +1.2k")).toBeInTheDocument();
+      expect(screen.getByText("90 every session")).toBeInTheDocument();
+      expect(screen.getByText("1.2k when used")).toBeInTheDocument();
+      expect(screen.getByText("No issues")).toBeInTheDocument();
+      expect(screen.getByText("Its description loads at session start; the rest when Claude or you use it")).toBeInTheDocument();
     });
 
     it("asks Rust for the detail of the selected row", async () => {
@@ -150,26 +154,22 @@ describe("DetailPane", () => {
       expect(await screen.findByText("Skill · User · Read-only")).toBeInTheDocument();
     });
 
-    it("leaves out the slug, lead and cost an item doesn't have", async () => {
-      showDetail({ slug: null, lead: null, cost: null });
+    it("leaves out the slug, lead, facts and load reason an item doesn't have", async () => {
+      showDetail({ slug: null, lead: null, facts: null, loadReason: null });
 
       renderPane();
 
       await screen.findByRole("heading", { name: "Release Notes" });
-      expect(screen.queryByText(/Every session|When used|Not loaded/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/every session|when used|Not loaded|issue/)).not.toBeInTheDocument();
       expect(screen.queryByText("release-notes")).not.toBeInTheDocument();
     });
 
-    it.each([
-      ["only every-session tokens", { everySession: "≈ 90", whenUsed: null, counted: true }, "Every session ≈ 90"],
-      ["only when-used tokens", { everySession: null, whenUsed: "+1.2k", counted: true }, "When used +1.2k"],
-      ["no tokens", { everySession: null, whenUsed: null, counted: false }, "Not loaded into context"],
-    ])("states a cost with %s", async (_, cost, expected) => {
-      showDetail({ cost });
+    it("states an item that loads nowhere as not loaded into context", async () => {
+      showDetail({ facts: { costs: ["Not loaded into context"], counted: false, issues: "No issues", tone: null } });
 
       renderPane();
 
-      expect(await screen.findByText(expected)).toBeInTheDocument();
+      expect(await screen.findByText("Not loaded into context")).toBeInTheDocument();
     });
 
     it("shows the notice and the state note as notes", async () => {
@@ -181,12 +181,12 @@ describe("DetailPane", () => {
       expect(notes.map((note) => note.textContent)).toEqual(["Commands now merge into skills.", "Shadowed by style (Project)"]);
     });
 
-    it("shows the path with the home folder as ~", async () => {
-      showDetail({});
+    it("shows the folded path in the kind line with the full path in its tooltip", async () => {
+      showDetail({ shortPath: "~/.claude/…/release-notes/SKILL.md" });
 
       renderPane();
 
-      expect(await screen.findByText("~/.claude/skills/release-notes/SKILL.md")).toBeInTheDocument();
+      expect(await screen.findByText("~/.claude/…/release-notes/SKILL.md")).toHaveAttribute("title", SKILL_PATH);
     });
   });
 
@@ -283,7 +283,7 @@ describe("DetailPane", () => {
       expect(within(permissions).getByRole("heading", { name: "Permissions" })).toBeInTheDocument();
       expect(within(permissions).getByRole("table", { name: "Permissions" })).toHaveTextContent("Allow");
       expect(within(screen.getByRole("region", { name: "Hooks" })).getByText("Edit → ./check.sh")).toBeInTheDocument();
-      const body = screen.getByText("Body text.");
+      const body = within(screen.getByRole("region", { name: "Content" })).getByText("Body text.");
       expect(permissions.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 

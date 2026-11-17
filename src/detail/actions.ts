@@ -1,6 +1,7 @@
 import { api, type ItemDetail, type ListRow } from "../api";
 import { openMenu, type MenuEntry } from "../components/menu";
 import { useList } from "../list/state";
+import { goToItem } from "../navigation/travel";
 import { attempt } from "../state/attempt";
 import { useStore } from "../state/store";
 import { headingsAbove } from "./folding";
@@ -10,6 +11,11 @@ import { useDetail } from "./state";
 export function selectedRow(): ListRow | null {
   const { selected, selectedRow: row } = useList.getState();
   return row && row.id === selected ? row : null;
+}
+
+/** Selects the item a shadowed row loses to. */
+export function showWinner(row = selectedRow()) {
+  if (row?.winner) goToItem(row.winner);
 }
 
 export function revealInFinder(row: ListRow) {
@@ -65,5 +71,6 @@ export function rowMenu(row: ListRow): MenuEntry[] {
   }));
   if (row.kind === "folder") return fileActions;
   const showSource = useDetail.getState().showSource;
-  return [{ text: "Show Source", checked: showSource, toggle: true, run: () => useDetail.getState().toggleSource() }, "separator", ...fileActions];
+  const winner: MenuEntry[] = row.winner ? [{ text: "Go to Winning Item", run: () => showWinner(row) }] : [];
+  return [{ text: "Show Source", checked: showSource, toggle: true, run: () => useDetail.getState().toggleSource() }, ...winner, "separator", ...fileActions];
 }

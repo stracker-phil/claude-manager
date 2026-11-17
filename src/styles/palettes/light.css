@@ -82,6 +82,15 @@
   --type-agent: var(--chart-agents);
   --type-output-style: var(--chart-output-style);
   --type-mcp-server: var(--chart-mcp);
+  /* Agent colors: the swatch of an agent's `color` field, Apple's system hues. */
+  --swatch-red: #ff3b30;
+  --swatch-orange: #ff9500;
+  --swatch-yellow: #ffcc00;
+  --swatch-green: #34c759;
+  --swatch-cyan: #32ade6;
+  --swatch-blue: #007aff;
+  --swatch-purple: #af52de;
+  --swatch-pink: #ff2d55;
 
   /* Shadows */
   --shadow-raised: 0 2px 8px rgba(0, 0, 0, 0.16);

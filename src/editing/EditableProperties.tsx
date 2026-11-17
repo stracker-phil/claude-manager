@@ -1,5 +1,5 @@
 import type { Draft, DraftValue, FieldSpec, Property } from "../api";
-import { PropertyValueView } from "../detail/PropertyTable";
+import { PropertyLabel, PropertyValueView } from "../detail/PropertyTable";
 import { useGlossary } from "../queries/useNavigation";
 import { FieldControl, FieldMessage } from "./controls";
 import { errorFor, fieldValue, type FieldErrors } from "./state";
@@ -22,9 +22,7 @@ export function EditableProperties({ specs, kept, draft, errors, onChange }: {
           const error = errorFor(errors, spec.key);
           return (
             <tr key={spec.key}>
-              <th scope="row" className="properties__label" title={define(`property:${spec.key}`) ?? spec.description}>
-                {spec.label}
-              </th>
+              <PropertyLabel keyText={spec.key} label={spec.label} showsKey hint={define(`property:${spec.key}`) ?? spec.description} />
               <td className="properties__value">
                 <FieldControl spec={spec} value={value} error={error} onChange={(next) => onChange(spec.key, next)} />
                 <FieldMessage error={error} />
@@ -34,11 +32,9 @@ export function EditableProperties({ specs, kept, draft, errors, onChange }: {
         })}
         {kept.map((row) => (
           <tr key={row.key} className="properties__kept">
-            <th scope="row" className="properties__label" title="Claude Manager doesn't know this field; saving keeps it as it is">
-              {row.label}
-            </th>
+            <PropertyLabel keyText={row.key} label={row.label} showsKey={!!row.showsKey} hint="Claude Manager doesn't know this field; saving keeps it as it is" />
             <td className="properties__value">
-              <PropertyValueView value={row.value} />
+              <PropertyValueView value={row.value} label={row.label} />
             </td>
           </tr>
         ))}

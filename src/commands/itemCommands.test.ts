@@ -4,8 +4,9 @@ vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await impo
 
 import { api, type ListRow } from "../api";
 import { resetDetail, useDetail } from "../detail/state";
-import { resetList } from "../list/state";
+import { resetList, useList } from "../list/state";
 import { resetStore, useStore } from "../state/store";
+import { goToItem } from "../test/goTo";
 import { CLAUDE_MD_ID, CLAUDE_MD_PATH, row } from "../test/listView";
 import { ITEM_COMMANDS } from "./itemCommands";
 import { clearCommands, getCommand, registerCommands, runPageCommand } from "./registry";
@@ -98,6 +99,36 @@ describe("item commands", () => {
       runPageCommand("item.copyPath");
 
       await vi.waitFor(() => expect(useStore.getState().toasts.map((t) => [t.kind, t.message])).toEqual([["error", "Could not copy the path"]]));
+    });
+  });
+
+  describe("item.showWinner", () => {
+    const winner = () => goToItem({ id: "rule:style-project", places: { sources: "project", types: "rule", files: "project", item: "rule:style-project", file: null } });
+    const shadowed = () => row({ id: "rule:style", path: "/Users/demo/.claude/rules/style.md", name: "style", winner: winner() });
+
+    it("is disabled for a selected row that wins", () => {
+      select(withPath());
+
+      expect(enabled("item.showWinner")).toBe(false);
+    });
+
+    it("is disabled without a selected row", () => {
+      expect(enabled("item.showWinner")).toBe(false);
+      expect(runPageCommand("item.showWinner")).toBe(false);
+    });
+
+    it("is enabled for a shadowed row", () => {
+      select(shadowed());
+
+      expect(enabled("item.showWinner")).toBe(true);
+    });
+
+    it("selects the winning item", () => {
+      resetList({ restored: true, selected: "rule:style", selectedRow: shadowed(), sidebar: { kind: "group", key: "user" } });
+
+      runPageCommand("item.showWinner");
+
+      expect(useList.getState()).toMatchObject({ selected: "rule:style-project", sidebar: { kind: "group", key: "project" } });
     });
   });
 

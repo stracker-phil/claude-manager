@@ -1,10 +1,11 @@
 import { useEffect, useRef } from "react";
-import type { ImportEntry, ItemDetail, ListRow } from "../api";
+import type { BodyCaption, ImportEntry, ItemDetail, ListRow } from "../api";
 import { DetailHeader } from "./DetailHeader";
 import { headingElementId } from "./folding";
 import { ImportList } from "./ImportList";
 import { MarkdownView } from "./MarkdownView";
 import { PropertyTable } from "./PropertyTable";
+import { SkillFiles } from "./SkillFiles";
 import { useDetail } from "./state";
 
 /** Scrolls to the heading the Outline asked for. */
@@ -15,6 +16,16 @@ function useScrollRequests(article: React.RefObject<HTMLElement | null>) {
     const heading = article.current?.querySelector(`#${CSS.escape(headingElementId(request.id))}`);
     heading?.scrollIntoView?.({ block: "start" });
   }, [request, article]);
+}
+
+/** "INSTRUCTIONS … 687 tokens" above the body. */
+function BodyCaptionView({ caption }: { caption: BodyCaption }) {
+  return (
+    <div className="detail-caption">
+      <span className="detail-caption__label">{caption.label}</span>
+      <span className="detail-caption__tokens">{caption.tokens}</span>
+    </div>
+  );
 }
 
 /** An item's or file's detail, or its raw source while Show Source is on. */
@@ -44,15 +55,16 @@ export function ItemDetailView({ detail, importRow, onSelectRow }: {
               <PropertyTable rows={group.rows} label={group.title} />
             </section>
           ))}
-          {detail.body.length > 0 && <MarkdownView row={detail.id} blocks={detail.body} />}
+          {detail.body.length > 0 && (
+            <section className="detail-body" aria-label={detail.bodyCaption?.label ?? "Content"}>
+              {detail.bodyCaption && <BodyCaptionView caption={detail.bodyCaption} />}
+              <MarkdownView row={detail.id} blocks={detail.body} />
+            </section>
+          )}
         </>
       )}
+      {(detail.files.length > 0 || detail.newFileRow) && <SkillFiles files={detail.files} newFileRow={detail.newFileRow} />}
       {detail.imports.length > 0 && <ImportList imports={detail.imports} rowOf={importRow} onSelect={onSelectRow} />}
-      {detail.displayPath && (
-        <p className="detail-path" title={detail.path ?? undefined}>
-          {detail.displayPath}
-        </p>
-      )}
     </article>
   );
 }

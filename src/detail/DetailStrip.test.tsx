@@ -74,6 +74,35 @@ describe("DetailStrip", () => {
   describe("Edit", () => {
     const editButton = () => screen.getByRole("button", { name: "Edit" });
 
+    describe("in the strip alone", () => {
+      const buttonNames = () => screen.getAllByRole("button").map((button) => button.getAttribute("aria-label") ?? button.textContent);
+
+      function renderBareStrip() {
+        resetList({ selected: SKILL_ID, selectedRow: skill() });
+        mocked.itemDetail.mockResolvedValue(itemDetail());
+        render(
+          <QueryClientProvider client={createQueryClient()}>
+            <DetailStrip view={listView()} />
+          </QueryClientProvider>,
+        );
+      }
+
+      it("is the text button in the last slot, after the icon buttons", () => {
+        renderBareStrip();
+
+        expect(buttonNames()).toEqual(["Outline", "Show Source", "Show History", "Reveal in Finder", "Edit"]);
+      });
+
+      it("is replaced by Cancel and Save in the last slots while editing", async () => {
+        renderBareStrip();
+        await waitFor(() => expect(editButton()).toBeEnabled());
+
+        await userEvent.click(editButton());
+
+        await waitFor(() => expect(buttonNames()).toEqual(["Outline", "Show Source", "Show History", "Reveal in Finder", "Cancel", "Save"]));
+      });
+    });
+
     it("is disabled until the item's detail has arrived", () => {
       renderStrip();
 

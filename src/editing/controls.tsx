@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useRef, type TextareaHTMLAttributes } from "react";
 import type { DraftValue, FieldError, FieldSpec } from "../api";
+import { Switch } from "../components/Switch";
 import { TokenField } from "./TokenField";
 
 /** A text area that grows with its text, so the pane scrolls rather than the field. */
@@ -27,15 +28,6 @@ export function FieldMessage({ error }: { error: FieldError | undefined }) {
 interface Choice {
   value: string;
   label: string;
-}
-
-function flagChoices(spec: FieldSpec): Choice[] {
-  const unset = spec.default === true ? "Default (On)" : spec.default === false ? "Default (Off)" : "Not set";
-  return [
-    { value: "", label: unset },
-    { value: "true", label: "On" },
-    { value: "false", label: "Off" },
-  ];
 }
 
 /** The options, with a value the file has that isn't one of them first. */
@@ -97,7 +89,7 @@ function OptionsInput({ spec, invalid, value, onChange }: ControlProps & { value
   );
 }
 
-/** The control for a field of `spec`: text, a menu of options, on/off/default, or tokens. */
+/** The control for a field of `spec`: text, a menu of options, a switch, or tokens. */
 export function FieldControl({ spec, value, error, onChange }: {
   spec: FieldSpec;
   value: DraftValue;
@@ -108,15 +100,8 @@ export function FieldControl({ spec, value, error, onChange }: {
   const setText = (text: string) => onChange({ kind: "text", text });
   switch (value.kind) {
     case "flag":
-      return (
-        <SelectField
-          spec={spec}
-          invalid={invalid}
-          value={value.on === null ? "" : String(value.on)}
-          choices={flagChoices(spec)}
-          onChange={(on) => onChange({ kind: "flag", on: on === "" ? null : on === "true" })}
-        />
-      );
+      // Unset reads as the schema's default; a toggle writes the field.
+      return <Switch on={value.on ?? spec.default === true} label={spec.label} onChange={(on) => onChange({ kind: "flag", on })} />;
     case "list":
       return <TokenField items={value.items} label={spec.label} commaSeparated={spec.kind === "csv"} invalid={invalid} onChange={(items) => onChange({ kind: "list", items })} />;
     case "text":

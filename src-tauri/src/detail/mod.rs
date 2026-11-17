@@ -5,10 +5,13 @@
 mod blocks;
 pub mod commands;
 mod config;
+pub mod facts;
 pub mod file;
 pub mod item;
+pub mod links;
 mod markdown;
 pub mod properties;
+mod reasons;
 mod settings;
 
 use std::path::PathBuf;
@@ -24,6 +27,8 @@ use crate::list::Icon;
 use crate::scan::Scan;
 
 use blocks::{Block, OutlineEntry};
+use facts::{BodyCaption, DetailFacts, Issue};
+use links::{SkillFile, WinnerLink};
 use properties::{Property, PropertyGroup};
 
 /// What the detail pane shows for a row.
@@ -46,15 +51,32 @@ pub struct ItemDetail {
     pub notice: Option<String>,
     /// Why it doesn't load, or that nothing loads a file.
     pub state_note: Option<String>,
+    /// A shadowed item's state note with the winner as a link.
+    pub winner: Option<WinnerLink>,
+    /// The fact row under the lead: its costs and issue count; items only.
+    pub facts: Option<DetailFacts>,
+    /// What is wrong with it: the scan's problems and a failed connection.
+    pub issues: Vec<Issue>,
+    /// When and why it loads, for an item that loads (`Loads when Claude works with src/**`, `Imported by
+    /// CLAUDE.md`).
+    pub load_reason: Option<String>,
     /// The frontmatter fields (and what the item adds, like a rule's globs), empty ones left out.
     pub properties: Vec<Property>,
     pub cost: Option<DetailCost>,
     pub path: Option<PathBuf>,
     /// The path with `~` for the home folder.
     pub display_path: Option<String>,
+    /// The display path for the kind line, its middle folded: `~/…/agents/reviewer.md`.
+    pub short_path: Option<String>,
     pub read_only: bool,
     pub body: Vec<Block>,
+    /// The caption above a Markdown body: `Instructions` or `Content`, and its tokens.
+    pub body_caption: Option<BodyCaption>,
     pub outline: Vec<OutlineEntry>,
+    /// A skill's other files.
+    pub files: Vec<SkillFile>,
+    /// The row New File in this skill starts from (the skill's folder); none for what can't take files.
+    pub new_file_row: Option<String>,
     /// Readable settings, an MCP server's or a hook's entry.
     pub groups: Vec<PropertyGroup>,
     /// A CLAUDE.md file's, rule's or memory note's imports, nested ones after their parent.
@@ -156,6 +178,16 @@ pub fn import_path(id: &str) -> Option<PathBuf> {
     Some(PathBuf::from(&rest[at + 1..]))
 }
 
+/// `~/work/demo/.claude/agents/reviewer.md` → `~/…/agents/reviewer.md`: the root, then the last folder and the
+/// file; short paths stay as they are.
+pub fn short_path(display: &str) -> String {
+    let parts: Vec<&str> = display.split('/').collect();
+    if parts.len() <= 4 {
+        return display.to_string();
+    }
+    format!("{}/…/{}", parts[0], parts[parts.len() - 2..].join("/"))
+}
+
 pub fn not_found(id: &str) -> AppError {
     AppError::NotFound(format!("Nothing in this environment is {id}"))
 }
@@ -175,8 +207,9 @@ mod tests {
     use crate::environment::session::EnvironmentState;
     use crate::environment::{EnvItem, ItemState, ProfileInfo};
     use crate::error::ErrorKind;
-    use crate::list::file_id;
-    use crate::scan::{Field, Import, ImportState, Item, ItemType, Source};
+    use crate::list::{Places, file_id};
+    use crate::navigation::RowTarget;
+    use crate::scan::{Field, Import, ImportState, Item, ItemType, Problem, ProblemKind, Source};
     use crate::test_support::demo::{DemoWorld, seed};
     use crate::test_support::listed_environment;
     use crate::test_support::temp_config_dir;
@@ -238,6 +271,34 @@ mod tests {
                 code,
             },
         )
+    }
+
+    fn field_row(row: Property) -> Property {
+        Property {
+            shows_key: true,
+            ..row
+        }
+    }
+
+    fn derived_row(row: Property) -> Property {
+        Property {
+            derived: true,
+            ..row
+        }
+    }
+
+    fn file_target(file: &str, location: &str) -> RowTarget {
+        RowTarget {
+            id: file_id(Path::new(file)),
+            places: Places {
+                sources: Some(location.into()),
+                types: Some("skill".into()),
+                files: Some(location.into()),
+                item: None,
+                file: Some(file_id(Path::new(file))),
+            },
+            every_session: false,
+        }
     }
 
     /// A hand-built environment under `/w`; nothing in it exists on disk.
@@ -586,12 +647,18 @@ mod tests {
 
         assert_eq!(
             hand.detail("user/rule/scoped").properties,
-            [list_row("paths", "Applies to", &["src/**"], true)]
+            [field_row(list_row(
+                "paths",
+                "Applies to",
+                &["src/**"],
+                true
+            ))]
         );
     }
 
     #[test]
-    fn a_skills_other_files_are_listed_relative_to_its_folder_or_with_a_tilde() {
+    fn a_skills_files_are_listed_relative_to_its_folder_or_with_a_tilde_and_stay_out_of_the_properties()
+     {
         let skill = Item {
             extra_files: vec![
                 PathBuf::from("/w/home/.claude/skills/notes/scripts/collect.sh"),
@@ -606,19 +673,29 @@ mod tests {
         };
         let hand = Hand::new(vec![spec(skill, 1, 0, ItemState::Active)]);
 
+        let detail = hand.detail("user/skill/notes");
+
+        let skill_file = |label: &str, file: &str| SkillFile {
+            label: label.into(),
+            size: String::new(),
+            target: file_target(file, "user"),
+        };
         assert_eq!(
-            hand.detail("user/skill/notes").properties,
-            [list_row(
-                "files",
-                "Other files",
-                &[
+            detail.files,
+            [
+                skill_file(
                     "scripts/collect.sh",
-                    "template.md",
-                    "~/shared/glossary.md",
-                    "/elsewhere/data.csv"
-                ],
-                true
-            )]
+                    "/w/home/.claude/skills/notes/scripts/collect.sh"
+                ),
+                skill_file("template.md", "/w/home/.claude/skills/notes/template.md"),
+                skill_file("~/shared/glossary.md", "/w/home/shared/glossary.md"),
+                skill_file("/elsewhere/data.csv", "/elsewhere/data.csv"),
+            ]
+        );
+        assert!(detail.properties.iter().all(|row| row.key != "files"));
+        assert_eq!(
+            detail.new_file_row.as_deref(),
+            Some("folder:/w/home/.claude/skills/notes")
         );
     }
 
@@ -800,10 +877,20 @@ mod tests {
                 "lead": null,
                 "notice": null,
                 "stateNote": null,
+                "winner": null,
+                "facts": {
+                    "costs": ["5 every session"],
+                    "counted": true,
+                    "issues": "No issues",
+                    "tone": null,
+                },
+                "issues": [],
+                "loadReason": "Loads at session start",
                 "properties": [],
                 "cost": { "everySession": "≈ 5", "whenUsed": null, "counted": true },
                 "path": "/w/home/.claude/rules/r.md",
                 "displayPath": "~/.claude/rules/r.md",
+                "shortPath": "~/.claude/rules/r.md",
                 "readOnly": false,
                 "body": [
                     {
@@ -814,7 +901,16 @@ mod tests {
                     },
                     { "kind": "paragraph", "content": [{ "kind": "text", "text": "text" }] },
                 ],
+                "bodyCaption": {
+                    "label": "Content",
+                    "tokens": format!(
+                        "{} tokens",
+                        cost::compact(cost::estimate("# Hi\n\ntext", ContentKind::Prose))
+                    ),
+                },
                 "outline": [{ "id": "hi", "level": 1, "text": "Hi" }],
+                "files": [],
+                "newFileRow": null,
                 "groups": [],
                 "imports": [],
                 "source": null,
@@ -937,6 +1033,158 @@ mod tests {
                 "{id:?}"
             );
         }
+    }
+
+    #[test]
+    fn a_shadowed_item_links_to_its_winner_and_the_winner_has_no_link() {
+        let hand = release_notes_pair();
+
+        let loser = hand.detail("user/skill/release-notes");
+        let winner = hand.detail("project/skill/release-notes");
+
+        assert_eq!(
+            loser.winner,
+            Some(WinnerLink {
+                before: "Shadowed by ".into(),
+                label: "Release notes".into(),
+                after: " (Project)".into(),
+                target: RowTarget {
+                    id: "project/skill/release-notes".into(),
+                    places: Places {
+                        sources: Some("project".into()),
+                        types: Some("skill".into()),
+                        files: Some("project".into()),
+                        item: Some("project/skill/release-notes".into()),
+                        file: None,
+                    },
+                    every_session: true,
+                },
+            })
+        );
+        assert_eq!(winner.winner, None);
+        assert_eq!(loser.load_reason, None);
+        assert!(!loser.facts.unwrap().counted);
+    }
+
+    #[test]
+    fn a_long_display_path_folds_its_middle_and_a_short_one_stays() {
+        for (display, expected) in [
+            ("~/.claude/CLAUDE.md", "~/.claude/CLAUDE.md"),
+            ("~/.claude/rules/r.md", "~/.claude/rules/r.md"),
+            ("/w/CLAUDE.md", "/w/CLAUDE.md"),
+            (
+                "~/work/demo/.claude/agents/reviewer.md",
+                "~/…/agents/reviewer.md",
+            ),
+            ("/w/home/projects/app/CLAUDE.md", "/…/app/CLAUDE.md"),
+        ] {
+            assert_eq!(short_path(display), expected, "{display}");
+        }
+    }
+
+    #[test]
+    fn the_kind_line_path_is_the_folded_display_path() {
+        let agent = at(
+            item(
+                Source::Project,
+                ItemType::Agent,
+                "reviewer",
+                "reviewer",
+                "Reviewer",
+            ),
+            "/w/home/projects/app/.claude/agents/reviewer.md",
+        );
+        let hand = Hand::new(vec![spec(agent, 5, 0, ItemState::Active)]);
+
+        let detail = hand.detail("project/agent/reviewer");
+
+        assert_eq!(detail.short_path.as_deref(), Some("~/…/agents/reviewer.md"));
+        assert_eq!(
+            detail.display_path.as_deref(),
+            Some("~/projects/app/.claude/agents/reviewer.md")
+        );
+    }
+
+    #[test]
+    fn an_agent_without_a_model_or_tools_shows_what_it_inherits_after_its_fields() {
+        let agent = Item {
+            fields: vec![
+                Field {
+                    key: "color".into(),
+                    value: json!("blue"),
+                },
+                Field {
+                    key: "background".into(),
+                    value: json!(true),
+                },
+            ],
+            ..item(
+                Source::User,
+                ItemType::Agent,
+                "reviewer",
+                "reviewer",
+                "Reviewer",
+            )
+        };
+        let hand = Hand::new(vec![spec(agent, 5, 0, ItemState::Active)]);
+
+        let properties = hand.detail("user/agent/reviewer").properties;
+
+        assert_eq!(
+            properties
+                .iter()
+                .map(|row| (row.key.as_str(), row.shows_key, row.derived))
+                .collect::<Vec<_>>(),
+            [
+                ("color", true, false),
+                ("background", true, false),
+                ("model", true, true),
+                ("tools", true, true),
+            ]
+        );
+        assert_eq!(
+            properties[0].value,
+            PropertyValue::Swatch {
+                name: "blue".into(),
+                swatch: Some("blue".into()),
+            }
+        );
+        assert_eq!(properties[1].value, PropertyValue::Flag { on: true });
+    }
+
+    #[test]
+    fn a_scan_problem_of_the_item_is_an_issue_and_sets_the_facts_tone() {
+        let claude_md = at(
+            item(
+                Source::User,
+                ItemType::ClaudeMd,
+                "CLAUDE.md",
+                "CLAUDE.md",
+                "CLAUDE.md",
+            ),
+            "/w/home/.claude/CLAUDE.md",
+        );
+        let mut hand = Hand::new(vec![spec(claude_md, 10, 0, ItemState::Active)]);
+        hand.environment.problems = vec![Problem {
+            kind: ProblemKind::BrokenImport,
+            message: "docs/missing.md is missing".into(),
+            path: Some(PathBuf::from("/w/home/.claude/CLAUDE.md")),
+            item: None,
+        }];
+
+        let detail = hand.detail("user/claude-md/CLAUDE.md");
+
+        assert_eq!(
+            detail.issues,
+            [Issue {
+                message: "docs/missing.md is missing".into(),
+                severity: facts::Severity::Warning,
+                field: None,
+            }]
+        );
+        let facts = detail.facts.unwrap();
+        assert_eq!(facts.issues, "1 issue");
+        assert_eq!(facts.tone, Some(facts::Severity::Warning));
     }
 
     enum Project {
@@ -1076,19 +1324,22 @@ mod tests {
         assert_eq!(
             detail.properties,
             [
-                list_row(
+                field_row(list_row(
                     "allowed-tools",
                     "Allowed tools",
                     &["Bash(git log:*)", "Read"],
                     true
-                ),
-                list_row(
-                    "files",
-                    "Other files",
-                    &["scripts/collect.sh", "template.md"],
-                    true
-                ),
+                )),
+                derived_row(text_row("invocation", "Invocation", "Claude or you")),
             ]
+        );
+        assert_eq!(
+            detail
+                .files
+                .iter()
+                .map(|file| file.label.as_str())
+                .collect::<Vec<_>>(),
+            ["scripts/collect.sh", "template.md"]
         );
         assert_eq!(
             detail.outline,
@@ -1134,7 +1385,14 @@ mod tests {
             detail.lead.as_deref(),
             Some("Summarizes yesterday's commits for the daily standup.")
         );
-        assert_eq!(detail.properties, Vec::<Property>::new());
+        assert_eq!(
+            detail.properties,
+            [derived_row(text_row(
+                "invocation",
+                "Invocation",
+                "Claude or you"
+            ))]
+        );
     }
 
     #[test]
@@ -1146,12 +1404,12 @@ mod tests {
 
         assert_eq!(
             detail.properties,
-            [list_row(
+            [field_row(list_row(
                 "paths",
                 "Applies to",
                 &["**/*.ts", "**/*.tsx"],
                 true
-            )]
+            ))]
         );
         assert_eq!(detail.lead.as_deref(), Some("TypeScript"));
     }
@@ -1598,6 +1856,8 @@ mod tests {
         assert_eq!(loaded.id, imports[0].row_id);
         assert_eq!(loaded.title, "architecture.md");
         assert_eq!(loaded.state_note, None);
+        assert_eq!(loaded.load_reason.as_deref(), Some("Imported by CLAUDE.md"));
+        assert_eq!(missing.load_reason, None);
         assert_eq!(loaded.body, parse_markdown(&text));
         assert_eq!(
             loaded.source,

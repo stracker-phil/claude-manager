@@ -185,6 +185,8 @@ impl PropertyReport {
                 .map(|pair| format!("{}={}", pair.key, pair.value))
                 .collect::<Vec<_>>()
                 .join(LIST_SEPARATOR),
+            PropertyValue::Flag { on } => if *on { "On" } else { "Off" }.to_string(),
+            PropertyValue::Swatch { name, .. } => name.clone(),
         };
         Self {
             group: group.map(str::to_string),
@@ -405,6 +407,7 @@ mod tests {
             warning: false,
             load: None,
             new_file: false,
+            winner: None,
             depth: 1,
             figure: figure.into(),
             when_used: Some("+1k when used".into()),
@@ -554,6 +557,10 @@ mod tests {
             lead: Some("Drafts release notes".into()),
             notice: Some("A notice".into()),
             state_note: Some("Shadowed by Release notes (Project)".into()),
+            winner: None,
+            facts: None,
+            issues: Vec::new(),
+            load_reason: None,
             properties: Vec::new(),
             cost: Some(DetailCost {
                 every_session: Some("≈ 30".into()),
@@ -564,9 +571,13 @@ mod tests {
                 "/w/home/.claude/skills/release-notes/SKILL.md",
             )),
             display_path: Some("~/.claude/skills/release-notes/SKILL.md".into()),
+            short_path: None,
             read_only: true,
             body: Vec::new(),
+            body_caption: None,
             outline: Vec::new(),
+            files: Vec::new(),
+            new_file_row: None,
             groups: Vec::new(),
             imports: Vec::new(),
             source: None,

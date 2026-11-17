@@ -8,6 +8,8 @@ mod totals;
 use serde::Serialize;
 use ts_rs::TS;
 
+use crate::scan::ItemType;
+
 pub use item::{CostContext, imports_tokens, item_cost};
 pub use totals::{
     CATEGORIES, CONTEXT_WINDOWS, CORE_NOTE, Category, CategoryTotal, Totals, WARNING_TOKENS,
@@ -72,6 +74,28 @@ impl Cost {
     }
 }
 
+/// What a when-used cost is called. An agent runs as a subagent, so its prompt fills its own context, not the
+/// session's.
+pub fn when_used_words(item_type: ItemType) -> &'static str {
+    if item_type == ItemType::Agent {
+        IN_OWN_CONTEXT
+    } else {
+        WHEN_USED
+    }
+}
+
+const WHEN_USED: &str = "when used";
+const IN_OWN_CONTEXT: &str = "in its own context";
+
+/// What the when-used cost of the items in one file is called: an agent's file says where its prompt runs.
+pub fn file_when_used_words(item_types: impl IntoIterator<Item = ItemType>) -> &'static str {
+    let mut types = item_types.into_iter();
+    match (types.next(), types.next()) {
+        (Some(only), None) => when_used_words(only),
+        _ => WHEN_USED,
+    }
+}
+
 /// A token count as the app shows it, marked as an estimate: `≈ 840`, `≈ 9.9k`, `≈ 18k`, `≈ 1.2M`.
 pub fn format_tokens(tokens: u32) -> String {
     format!("≈ {}", compact(tokens))
@@ -125,6 +149,39 @@ mod tests {
             (1_200_000, "1.2 MB"),
         ] {
             assert_eq!(format_size(bytes), expected, "{bytes}");
+        }
+    }
+
+    #[test]
+    fn an_agents_when_used_cost_is_in_its_own_context_and_every_other_types_is_when_used() {
+        for (item_type, expected) in [
+            (ItemType::Agent, "in its own context"),
+            (ItemType::Skill, "when used"),
+            (ItemType::Command, "when used"),
+            (ItemType::ClaudeMd, "when used"),
+            (ItemType::Rule, "when used"),
+        ] {
+            assert_eq!(when_used_words(item_type), expected, "{item_type:?}");
+        }
+    }
+
+    #[test]
+    fn a_file_says_in_its_own_context_only_when_its_one_item_is_an_agent() {
+        assert_eq!(
+            file_when_used_words([ItemType::Agent]),
+            "in its own context"
+        );
+        for types in [
+            vec![ItemType::Skill],
+            vec![],
+            vec![ItemType::Agent, ItemType::Agent],
+            vec![ItemType::Agent, ItemType::Hook],
+        ] {
+            assert_eq!(
+                file_when_used_words(types.clone()),
+                "when used",
+                "{types:?}"
+            );
         }
     }
 

@@ -5,7 +5,8 @@ use std::fs;
 use std::path::Path;
 
 use super::blocks::{Block, outline};
-use super::{DetailContext, ItemDetail, SourceText, item, markdown, not_found};
+use super::facts::body_caption;
+use super::{DetailContext, ItemDetail, SourceText, item, markdown, not_found, short_path};
 use crate::environment::EnvItem;
 use crate::environment::profiles::tildify;
 use crate::error::AppResult;
@@ -91,6 +92,10 @@ pub fn import_row(context: &DetailContext, id: &str, path: &Path) -> AppResult<I
     if detail.state_note.is_some() && !path.exists() {
         detail.notice = None;
     }
+    if detail.state_note.is_none() {
+        detail.load_reason =
+            importer_of(context, path).map(|importer| format!("Imported by {}", importer.name));
+    }
     Ok(detail)
 }
 
@@ -135,6 +140,10 @@ fn file_detail(
         Ok(text) => shown_text(path, text),
         Err(problem) => (Vec::new(), None, Some(problem)),
     };
+    let display_path = tildify(context.paths.home(), path);
+    let body_caption = source
+        .as_ref()
+        .and_then(|source| body_caption(None, &source.text));
     ItemDetail {
         id: id.into(),
         icon: Icon::File,
@@ -148,13 +157,21 @@ fn file_detail(
         lead: None,
         notice: problem,
         state_note,
+        winner: None,
+        facts: None,
+        issues: Vec::new(),
+        load_reason: None,
         properties: Vec::new(),
         cost: None,
         path: Some(path.to_path_buf()),
-        display_path: Some(tildify(context.paths.home(), path)),
+        short_path: Some(short_path(&display_path)),
+        display_path: Some(display_path),
         read_only: location.is_some_and(Location::is_read_only),
         outline: outline(&body),
+        body_caption,
         body,
+        files: Vec::new(),
+        new_file_row: None,
         groups: Vec::new(),
         imports: Vec::new(),
         source,

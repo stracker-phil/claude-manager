@@ -8,6 +8,7 @@ import { api } from "../api";
 import { MenuHost } from "../components/menu";
 import { useMenu } from "../components/menu/state";
 import { resetDetail, useDetail } from "../detail/state";
+import { goToItem } from "../test/goTo";
 import { CLAUDE_MD_ID, FILE_ID, FOLDER_ID, SKILL_ID, filesView, listView, row, section } from "../test/listView";
 import { ItemList } from "./ItemList";
 import { resetList, useList } from "./state";
@@ -155,6 +156,37 @@ describe("ItemList", () => {
       expect(screen.getByRole("menu", { name: "Release Notes" })).toBeInTheDocument();
       expect(screen.getByRole("menuitemcheckbox", { name: "Show Source" })).toBeInTheDocument();
       expect(menuItems().slice(0, 2)).toEqual(["Reveal in Finder", "Copy Path"]);
+    });
+
+    describe("on a shadowed row", () => {
+      const winner = () => goToItem({ id: "rule:style-project", places: { sources: "project", types: "rule", files: "project", item: "rule:style-project", file: null } });
+      const shadowed = () => row({ id: "rule:style", name: "style", path: "/Users/demo/.claude/rules/style.md", winner: winner() });
+
+      it("offers Go to Winning Item", () => {
+        renderWithMenu(listView({ sections: [section({ rows: [shadowed()] })] }));
+
+        fireEvent.contextMenu(option("style"));
+
+        expect(screen.getByRole("menuitem", { name: "Go to Winning Item" })).toBeInTheDocument();
+      });
+
+      it("selects the winning item when Go to Winning Item is chosen", async () => {
+        resetList({ restored: true, sidebar: { kind: "group", key: "user" } });
+        renderWithMenu(listView({ sections: [section({ rows: [shadowed()] })] }));
+        fireEvent.contextMenu(option("style"));
+
+        await userEvent.click(screen.getByRole("menuitem", { name: "Go to Winning Item" }));
+
+        expect(useList.getState()).toMatchObject({ selected: "rule:style-project", sidebar: { kind: "group", key: "project" } });
+      });
+
+      it("leaves Go to Winning Item out for a row that wins", () => {
+        renderWithMenu();
+
+        fireEvent.contextMenu(option("Release Notes"));
+
+        expect(screen.queryByRole("menuitem", { name: "Go to Winning Item" })).not.toBeInTheDocument();
+      });
     });
 
     it("adds the file operations below the reading actions for an item", () => {

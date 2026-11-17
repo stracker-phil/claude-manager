@@ -1,5 +1,20 @@
 import type { Property, PropertyValue } from "../api";
+import { Switch } from "../components/Switch";
+import { tooltip } from "../navigation/glossary";
 import { useGlossary } from "../queries/useNavigation";
+
+/** A row's header: a frontmatter field's key as written (monospaced), else its label. */
+export function PropertyLabel({ keyText, label, showsKey, hint }: { keyText: string; label: string; showsKey: boolean; hint?: string }) {
+  return (
+    <th
+      scope="row"
+      className={showsKey ? "properties__label properties__label--key" : "properties__label"}
+      title={showsKey ? tooltip(label, hint) : hint}
+    >
+      {showsKey ? keyText : label}
+    </th>
+  );
+}
 
 /** Labelled values: the frontmatter's properties, or a settings file's, server's or hook's rows. */
 export function PropertyTable({ rows, label }: { rows: Property[]; label: string }) {
@@ -9,11 +24,9 @@ export function PropertyTable({ rows, label }: { rows: Property[]; label: string
       <tbody>
         {rows.map((row) => (
           <tr key={row.key}>
-            <th scope="row" className="properties__label" title={define(`property:${row.key}`)}>
-              {row.label}
-            </th>
-            <td className="properties__value">
-              <PropertyValueView value={row.value} />
+            <PropertyLabel keyText={row.key} label={row.label} showsKey={!!row.showsKey} hint={define(`property:${row.key}`)} />
+            <td className={row.derived ? "properties__value properties__value--derived" : "properties__value"}>
+              <PropertyValueView value={row.value} label={row.label} />
             </td>
           </tr>
         ))}
@@ -23,12 +36,21 @@ export function PropertyTable({ rows, label }: { rows: Property[]; label: string
 }
 
 /** A property's value as the reading view shows it. */
-export function PropertyValueView({ value }: { value: PropertyValue }) {
+export function PropertyValueView({ value, label }: { value: PropertyValue; label: string }) {
   switch (value.kind) {
     case "text":
       return value.text;
     case "code":
       return <code className="properties__code">{value.text}</code>;
+    case "flag":
+      return <Switch on={value.on} label={label} />;
+    case "swatch":
+      return (
+        <span className="properties__swatch">
+          {value.swatch && <span className={`swatch swatch--${value.swatch}`} aria-hidden />}
+          {value.name}
+        </span>
+      );
     case "list":
       return (
         <ul className="properties__list">

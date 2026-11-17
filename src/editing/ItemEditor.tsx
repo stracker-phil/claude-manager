@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { api, type Draft, type EditForm, type ItemDetail } from "../api";
-import { GlyphIcon } from "../lib/icons";
+import { KindLine } from "../detail/KindLine";
 import { AutoTextarea, FieldMessage } from "./controls";
 import { EditableProperties } from "./EditableProperties";
 import { errorFor, fieldValue, useEditor, withField, withText, type FieldErrors } from "./state";
@@ -45,10 +45,7 @@ export function ItemEditor({ form, draft, detail }: { form: EditForm; draft: Dra
   return (
     <article className="detail detail--editing" aria-label={`Editing ${form.title}`}>
       <header className="detail-head">
-        <div className="detail-head__kind">
-          {detail && <GlyphIcon icon={detail.icon} size={14} />}
-          <span>{kind}</span>
-        </div>
+        <KindLine icon={detail?.icon} kind={kind} shortPath={detail?.shortPath ?? form.displayPath} path={detail?.path} />
         {titleSpec && title?.kind === "text" ? (
           <input
             className={`edit-title${errorFor(errors, titleSpec.key) ? " edit-control--invalid" : ""}`}
@@ -96,9 +93,6 @@ export function ItemEditor({ form, draft, detail }: { form: EditForm; draft: Dra
         onChange={(e) => setDraft(withText(draft, e.target.value))}
       />
       <FieldMessage error={errorFor(errors, textField)} />
-      <p className="detail-path" title={detail?.path ?? undefined}>
-        {form.displayPath}
-      </p>
     </article>
   );
 }

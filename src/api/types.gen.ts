@@ -43,6 +43,19 @@ share: number, };
 
 export type Block = { "kind": "heading", level: number, id: string, content: Array<Inline>, } | { "kind": "paragraph", content: Array<Inline>, } | { "kind": "list", ordered: boolean, start: number | null, items: Array<ListItem>, } | { "kind": "code", language: string | null, text: string, } | { "kind": "quote", blocks: Array<Block>, } | { "kind": "table", align: Array<Align>, head: Array<Array<Inline>>, rows: Array<Array<Array<Inline>>>, } | { "kind": "rule" } | { "kind": "html", text: string, };
 
+/**
+ * The caption above the body: what the body is, and its tokens.
+ */
+export type BodyCaption = { 
+/**
+ * `Instructions` for what Claude picks by its description (skills, agents, commands), else `Content`.
+ */
+label: string, 
+/**
+ * `687 tokens`.
+ */
+tokens: string, };
+
 export type BreakdownCategory = { category: Category, label: string, tokens: number, 
 /**
  * `16k`.
@@ -130,6 +143,28 @@ everySession: string | null, whenUsed: string | null,
  * It counts towards the totals (it loads in this environment).
  */
 counted: boolean, };
+
+/**
+ * The fact row: what the item costs, and how many issues it has.
+ */
+export type DetailFacts = { 
+/**
+ * `67 every session`, `687 in its own context`, `1.4k every session (+3.4k imported)`, or `Not loaded into
+ * context`.
+ */
+costs: Array<string>, 
+/**
+ * It counts towards the totals (it loads in this environment); the costs show muted otherwise.
+ */
+counted: boolean, 
+/**
+ * `No issues`, `1 issue`, `3 issues`.
+ */
+issues: string, 
+/**
+ * The worst issue's severity; `None` with no issues.
+ */
+tone: Severity | null, };
 
 /**
  * One side of a side-by-side row.
@@ -440,6 +475,15 @@ export type InsightKind = "overWarning" | "problem" | "largestFile" | "descripti
 export type InsightTone = "attention" | "info" | "fine";
 
 /**
+ * Something wrong with the item or worth a look.
+ */
+export type Issue = { message: string, severity: Severity, 
+/**
+ * The frontmatter key it is about, when it is about one.
+ */
+field: string | null, };
+
+/**
  * One thing Claude Code loads, or may load, into a session.
  */
 export type Item = { 
@@ -521,13 +565,46 @@ notice: string | null,
  */
 stateNote: string | null, 
 /**
+ * A shadowed item's state note with the winner as a link.
+ */
+winner: WinnerLink | null, 
+/**
+ * The fact row under the lead: its costs and issue count; items only.
+ */
+facts: DetailFacts | null, 
+/**
+ * What is wrong with it: the scan's problems and a failed connection.
+ */
+issues: Array<Issue>, 
+/**
+ * When and why it loads, for an item that loads (`Loads when Claude works with src/**`, `Imported by
+ * CLAUDE.md`).
+ */
+loadReason: string | null, 
+/**
  * The frontmatter fields (and what the item adds, like a rule's globs), empty ones left out.
  */
 properties: Array<Property>, cost: DetailCost | null, path: string | null, 
 /**
  * The path with `~` for the home folder.
  */
-displayPath: string | null, readOnly: boolean, body: Array<Block>, outline: Array<OutlineEntry>, 
+displayPath: string | null, 
+/**
+ * The display path for the kind line, its middle folded: `~/…/agents/reviewer.md`.
+ */
+shortPath: string | null, readOnly: boolean, body: Array<Block>, 
+/**
+ * The caption above a Markdown body: `Instructions` or `Content`, and its tokens.
+ */
+bodyCaption: BodyCaption | null, outline: Array<OutlineEntry>, 
+/**
+ * A skill's other files.
+ */
+files: Array<SkillFile>, 
+/**
+ * The row New File in this skill starts from (the skill's folder); none for what can't take files.
+ */
+newFileRow: string | null, 
 /**
  * Readable settings, an MCP server's or a hook's entry.
  */
@@ -657,6 +734,10 @@ load?: Load,
  * Files mode: New File… can start here (a folder or file of yours, in a folder Claude Code reads).
  */
 newFile?: boolean, 
+/**
+ * The item that wins over a shadowed one (Go to Winning Item).
+ */
+winner?: RowTarget, 
 /**
  * Nesting below the section (imports, folders).
  */
@@ -978,14 +1059,23 @@ name: string,
  */
 displayPath: string, };
 
-export type Property = { key: string, label: string, value: PropertyValue, };
+export type Property = { key: string, label: string, value: PropertyValue, 
+/**
+ * A frontmatter field: the table shows its key as written, in the monospaced font, and the label in its
+ * tooltip.
+ */
+showsKey?: boolean, 
+/**
+ * What Claude Code assumes because the field isn't set (`Inherits`, `All tools`); shown muted.
+ */
+derived?: boolean, };
 
 /**
  * Rows under a heading: a settings file's Permissions, an MCP server's Server.
  */
 export type PropertyGroup = { title: string, rows: Array<Property>, };
 
-export type PropertyValue = { "kind": "text", text: string, } | { "kind": "code", text: string, } | { "kind": "list", items: Array<string>, code: boolean, } | { "kind": "pairs", pairs: Array<Pair>, };
+export type PropertyValue = { "kind": "text", text: string, } | { "kind": "code", text: string, } | { "kind": "list", items: Array<string>, code: boolean, } | { "kind": "pairs", pairs: Array<Pair>, } | { "kind": "flag", on: boolean, } | { "kind": "swatch", name: string, swatch: string | null, };
 
 /**
  * How the review shows a change.
@@ -1059,6 +1149,8 @@ coreTokens: number,
  */
 terminal: TerminalApp, };
 
+export type Severity = "error" | "warning" | "hint";
+
 /**
  * A source, type or location in the sidebar; its count follows the search and the filter, 0 included.
  */
@@ -1083,6 +1175,19 @@ export type SidebarSection = { title: string | null, groups: Array<SidebarGroup>
  * mode), or a group of the mode (a source, a type or a location, by its key).
  */
 export type SidebarSelection = { "kind": "environment" } | { "kind": "sessionPreview" } | { "kind": "all" } | { "kind": "group", key: string, };
+
+/**
+ * A file of a skill's folder besides `SKILL.md`; a click shows it in Files mode.
+ */
+export type SkillFile = { 
+/**
+ * Relative to the skill's folder: `references/style.md`.
+ */
+label: string, 
+/**
+ * `2.4 KB`; empty when the file can't be read.
+ */
+size: string, target: RowTarget, };
 
 /**
  * Where an item comes from.
@@ -1224,3 +1329,8 @@ share: number,
  * `9%`, `<1%`.
  */
 percent: string, };
+
+/**
+ * The state note of a shadowed item with the winner as a link: `Shadowed by ` + `Release notes` + ` (Project)`.
+ */
+export type WinnerLink = { before: string, label: string, after: string, target: RowTarget, };

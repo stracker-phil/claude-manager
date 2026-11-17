@@ -8,11 +8,13 @@ use super::files::Location;
 use super::labels::type_icon;
 use super::lines::{Line, item_line, row_text};
 use super::roles::{FileRoles, load_label, load_of};
+use super::states::import_problem;
 use super::{Icon, ListRow, Places, RowKind};
 use crate::cost::{self, Category, ContentKind, format_size};
 use crate::edits::ops::offered;
 use crate::environment::{EnvItem, Environment, ItemState};
-use crate::scan::{Import, ImportState, Item, MAX_IMPORT_HOPS, Scan, Source, type_info};
+use crate::navigation::RowTarget;
+use crate::scan::{Import, Item, Scan, Source, type_info};
 
 /// The environment's items, looked up by id and by file, and what the files no item stands for are.
 pub struct RowContext<'a> {
@@ -43,7 +45,7 @@ impl<'a> RowContext<'a> {
         self.by_path.get(path).map(Vec::as_slice).unwrap_or(&[])
     }
 
-    fn item(&self, id: &str) -> Option<&'a EnvItem> {
+    pub(super) fn item(&self, id: &str) -> Option<&'a EnvItem> {
         self.environment.items.iter().find(|item| item.id == id)
     }
 
@@ -78,6 +80,7 @@ impl<'a> RowContext<'a> {
 
     pub fn item_row(&self, item: &EnvItem, shared: Option<&str>) -> ListRow {
         let reason = self.reason(item);
+        let winner = self.winner(item).map(RowTarget::item);
         let line = self.line(item);
         ListRow {
             id: item.id.clone(),
@@ -89,23 +92,16 @@ impl<'a> RowContext<'a> {
             description: row_text(reason.as_deref(), &line, shared),
             warning: line.warning,
             figure: figure(item.cost.every_session, item.cost.when_used),
-            when_used: when_used(item.cost.when_used),
+            when_used: when_used(item.cost.when_used, cost::when_used_words(item.item_type)),
             dimmed: reason.is_some(),
             tooltip: tooltip(&[&item.description, reason.as_deref().unwrap_or("")]),
             reason,
+            winner,
             places: item_places(item),
             operations: offered(Some(item.item_type)),
             category: cost::category_of(item.item_type),
             ..ListRow::default()
         }
-    }
-
-    /// Why the item doesn't load, with the winner named for a shadowed one.
-    fn reason(&self, item: &EnvItem) -> Option<String> {
-        state_reason(
-            item,
-            item.shadowed_by.as_deref().and_then(|id| self.item(id)),
-        )
     }
 
     /// A file of `location`'s tree: its items' types and what they cost, or what Claude Code does with it.
@@ -125,6 +121,11 @@ impl<'a> RowContext<'a> {
             .collect();
         labels.dedup();
         let load = load_of(true, every_session, when_used_sum);
+        let used = cost::file_when_used_words(items.iter().map(|item| item.item_type));
+        let winner = match items {
+            [only] => self.winner(only).map(RowTarget::item),
+            _ => None,
+        };
         let descriptions: Vec<&str> = items.iter().map(|item| item.description.as_str()).collect();
         ListRow {
             id: id.clone(),
@@ -138,9 +139,10 @@ impl<'a> RowContext<'a> {
             load,
             depth,
             figure: figure(every_session, when_used_sum),
-            when_used: when_used(when_used_sum),
+            when_used: when_used(when_used_sum, used),
             dimmed: reason.is_some(),
             reason,
+            winner,
             tooltip: tooltip(&[&descriptions.join("\n"), &reasons.join("\n")]),
             places: Places {
                 file: Some(id),
@@ -219,7 +221,7 @@ pub fn folder_row(
     location: &Location,
 ) -> ListRow {
     ListRow {
-        id: format!("folder:{}", path.display()),
+        id: folder_id(path),
         path: Some(path.to_path_buf()),
         kind: RowKind::Folder,
         icon: Icon::Folder,
@@ -231,33 +233,12 @@ pub fn folder_row(
     }
 }
 
-/// Why an item doesn't load, with `winner` named for a shadowed one.
-pub fn state_reason(item: &EnvItem, winner: Option<&EnvItem>) -> Option<String> {
-    match item.state {
-        ItemState::Active => None,
-        ItemState::Shadowed => Some(match winner {
-            Some(winner) => format!("Shadowed by {} ({})", winner.name, winner.source_label),
-            None => "Shadowed".into(),
-        }),
-        ItemState::NeedsApproval => Some("Waiting for approval in Claude Code".into()),
-        ItemState::InactiveStyle => Some("Not the chosen output style".into()),
-    }
-}
-
-/// Why an import doesn't load.
-pub fn import_problem(state: ImportState) -> Option<String> {
-    match state {
-        ImportState::Loaded => None,
-        ImportState::Missing => Some("Missing".into()),
-        ImportState::Unreadable => Some("Can't read it".into()),
-        ImportState::TooDeep => Some(format!(
-            "Not loaded: Claude Code follows imports only {MAX_IMPORT_HOPS} deep"
-        )),
-    }
-}
-
 pub fn file_id(path: &Path) -> String {
     format!("file:{}", path.display())
+}
+
+pub fn folder_id(path: &Path) -> String {
+    format!("folder:{}", path.display())
 }
 
 /// The row of an import below the row `parent_row`.
@@ -370,8 +351,9 @@ fn figure(every_session: u32, when_used: u32) -> String {
     }
 }
 
-fn when_used(tokens: u32) -> Option<String> {
-    (tokens > 0).then(|| format!("+{} when used", cost::compact(tokens)))
+/// `+53 when used`, or `+53 in its own context` for an agent.
+fn when_used(tokens: u32, words: &str) -> Option<String> {
+    (tokens > 0).then(|| format!("+{} {words}", cost::compact(tokens)))
 }
 
 fn tooltip(parts: &[&str]) -> Option<String> {

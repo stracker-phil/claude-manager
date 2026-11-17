@@ -15,14 +15,18 @@ blocking thread).
 |---|---|
 | `title`, `kindLabel`, `sourceLabel`, `slug`, `icon` | the human name, the type's label (or `File`), the source, the slug unless it repeats the name |
 | `lead` | the description, for Markdown items only (settings, hooks and servers describe themselves in their rows) |
-| `notice`, `stateNote` | what Claude Code does with it (commands merge into skills), why it doesn't load (`list::state_reason`), or that nothing loads a file |
-| `properties` | the frontmatter in schema order with the schema's labels, `name` and `description` and empty values left out; csv and list fields as lists; then a rule's globs, a skill's other files, a memory note's date |
-| `cost` | every session and when used (`≈ 120`), and whether it counts in this environment |
-| `body`, `outline` | the Markdown body as blocks and its top-level headings |
+| `notice`, `stateNote`, `winner` | what Claude Code does with it (commands merge into skills), why it doesn't load (`list::state_reason`), or that nothing loads a file; for a shadowed item `winner` (`links.rs`, `WinnerLink`) splits the note around the winner's name with its `RowTarget` |
+| `facts` | the fact row (`facts.rs`, `DetailFacts`): `costs` ("29 every session", "53 in its own context" for an agent, "61 every session (+42 imported)" for a file with imports, else "Not loaded into context"), `counted`, the issue count ("No issues", "2 issues") and the worst `Severity` as `tone` |
+| `issues` | `Issue { message, severity, field }`: the scan's problems with the item's file or imports (broken imports warn, unreadable or invalid files are errors) and a failed MCP connection; validation warnings join them in step 24 |
+| `loadReason` | when and why an active item loads (`reasons.rs`): "Loads when Claude works with src/**", "Only loads when you run /standup", "The first 200 lines load at session start", "Imported by CLAUDE.md" for an import's row; none for inactive items and settings files |
+| `properties` | the frontmatter in schema order, `name` and `description` and empty values left out, each with `showsKey` (the page shows the key as written; the schema's label goes in the tooltip); csv and list fields as lists, booleans as `flag`, an agent's `color` as `swatch` (the palette swatch for Claude Code's eight colors); then what Claude Code assumes for unset fields with `derived` (an agent's model "Inherits", tools "All tools", a skill's or command's Invocation), a rule's globs, a memory note's date |
+| `cost` | every session and when used (`≈ 120`), and whether it counts in this environment (the CLI's `item` report) |
+| `body`, `bodyCaption`, `outline` | the Markdown body as blocks, its caption ("Instructions" for skills, agents and commands, else "Content", with its tokens) and its top-level headings |
+| `files`, `newFileRow` | a skill's other files (`SkillFile`: the path in the folder, the size, a `RowTarget` to its Files mode row) and the `folder:` row New File in this skill starts from, unless the skill is read-only |
 | `groups` | readable settings, an MCP server's or a hook's entry (below) |
 | `imports` | a CLAUDE.md file's, rule's or memory note's imports depth first, with the row ids the list gives them (`import:` in Sources and Types mode, `file:` in Files mode), the problem and the cost |
 | `source` | the raw file (Markdown items, settings files) or a hook's or server's JSON entry, for Show Source |
-| `path`, `displayPath`, `readOnly` | the file, with `~`, and whether the app may write it |
+| `path`, `displayPath`, `shortPath`, `readOnly` | the file, with `~`, with its middle folded for the kind line (`~/…/agents/reviewer.md`, `short_path`), and whether the app may write it |
 
 A file row stands for its item (a settings file for itself, not its hooks; a file with one item for that item);
 a file of several items (`.mcp.json`, `.claude.json`) and a file no item stands for show the file itself.
@@ -61,7 +65,9 @@ contains `key`, `token`, `secret`, `password`, `passwd`, `credential`, `auth`, `
 
 The Item menu holds the reading actions as page commands (`src/commands/itemCommands.ts`), enabled while a row
 with a path (Reveal in Finder ⌥⌘R, Copy Path ⌥⌘C) or any item or file row (Outline, Show Source ⌥⌘U) is
-selected; the palette lists them only then. Copy Path writes the row's `path` to the clipboard. Reveal in Finder
+selected; the palette lists them only then. Go to Winning Item (⌘J, `item.showWinner`) is on while the selected
+row has a `winner` (a shadowed item's row, or the file row of one; `ListRow.winner` from `list::rows`) and selects
+it through `goToItem`; a shadowed row's right-click menu offers it too. Copy Path writes the row's `path` to the clipboard. Reveal in Finder
 and Copy Path are defined once (`PATH_ACTIONS` in `src/detail/actions.ts`) for the Item menu and a row's
 right-click menu; the Outline command counts up `outlineRequest`, and the detail strip opens the Outline under
 its button.
@@ -74,8 +80,12 @@ its button.
   import's button is off).
 - `DetailStrip.tsx`: Outline (a menu of the headings, indented by level; choosing one unfolds what hides it and
   scrolls to it), Show Source (a toggle, state by color), Show History (the file's history,
-  [history.md](history.md)) and Reveal in Finder; each keeps its slot and turns off when it doesn't apply.
-- `ItemDetailView.tsx`, `DetailHeader.tsx`, `PropertyTable.tsx`, `ImportList.tsx`: the head, the tables and the
+  [history.md](history.md)), Reveal in Finder, then the text Edit button (Cancel · Save while editing) in the
+  trailing slot; each keeps its slot and turns off when it doesn't apply.
+- `ItemDetailView.tsx`, `KindLine.tsx` (shared with the editor), `DetailHeader.tsx` (the fact row; the winner link, which
+  goes to the winner through `goToItem`), `PropertyTable.tsx` (`PropertyLabel`, shared with the editor;
+  `components/Switch.tsx` for flags), `SkillFiles.tsx` (each file `goToItem(target, "files")`; New File in this
+  skill… runs `openNewFile(newFileRow)`), `ImportList.tsx`: the head, the tables, the skill's files and the
   imports; `MarkdownView.tsx` and `Inlines.tsx` render the blocks; top-level headings fold what is below them up to
   the next heading of their level (`folding.ts`), the chevron in the gutter on hover.
 - `state.ts` (`useDetail`): folded headings per row, Show Source, the heading to scroll to.
