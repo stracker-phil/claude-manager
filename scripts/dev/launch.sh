@@ -1,6 +1,7 @@
 #!/bin/zsh
 # Restarts the debug app next to the terminal (same screen, free area) without taking focus.
 # Usage: scripts/dev/launch.sh [claude-manager CLI args...]     Terminal app name: $CLAUDE_MANAGER_DEV_TERMINAL (default Terminal)
+# A set CLAUDE_MANAGER_WINDOW_FRAME ("x,y,width,height") replaces the free area; CLAUDE_MANAGER_BACKGROUND=0 lets it take focus.
 set -e
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 APP="$ROOT/src-tauri/target/debug/bundle/macos/Claude Manager (Debug).app"
@@ -13,7 +14,7 @@ STALE=$(find "$ROOT/src" "$ROOT/src-tauri/src" "$ROOT/src-tauri/build.rs" "$ROOT
 
 "$ROOT/scripts/sign-app.sh" "$APP" com.philippstracker.claude-manager.debug
 
-FRAME=$(swift - "${CLAUDE_MANAGER_DEV_TERMINAL:-Terminal}" <<'SWIFT' 2>/dev/null
+FRAME=${CLAUDE_MANAGER_WINDOW_FRAME:-$(swift - "${CLAUDE_MANAGER_DEV_TERMINAL:-Terminal}" <<'SWIFT' 2>/dev/null
 import AppKit
 let owner = CommandLine.arguments[1]
 let mainHeight = NSScreen.screens[0].frame.height
@@ -38,11 +39,11 @@ if let t = term, let b = t["kCGWindowBounds"] as? [String: Double] {
 let w = min(free.width - 16, 1600), h = min(free.height - 16, 1200)
 print("\(Int(free.minX + 8)),\(Int(free.minY + 8)),\(Int(w)),\(Int(h))")
 SWIFT
-)
+)}
 # The debug app has its own data folder and socket, so the release app keeps running beside it; `claude-manager`
 # on the PATH talks to the release app, this build's binary (`$BIN`) to the debug app.
 "$ROOT/scripts/stop-app.sh" "$BIN"
 LOG="${TMPDIR:-/tmp}/claude-manager-dev.log"
-CLAUDE_MANAGER_WINDOW_FRAME="$FRAME" CLAUDE_MANAGER_BACKGROUND=1 nohup "$BIN" "$@" >"$LOG" 2>&1 &
+CLAUDE_MANAGER_WINDOW_FRAME="$FRAME" CLAUDE_MANAGER_BACKGROUND=${CLAUDE_MANAGER_BACKGROUND:-1} nohup "$BIN" "$@" >"$LOG" 2>&1 &
 disown
 echo "Claude Manager started at $FRAME (log: $LOG)"

@@ -1,11 +1,13 @@
 #!/bin/zsh
-# Captures the debug app's window, also in the background: screenshot.sh <out.png> [--overlay]
+# Captures the debug app's window, also in the background: screenshot.sh <out.png> [--overlay | --title <name>]
 # Picks its largest normal window so sheets don't hide the app; the release app is never captured. With
 # --overlay it picks the open overlay instead: the visible window on the highest level above normal windows.
+# With --title it picks the normal window with that title (e.g. Settings).
 MODE=${2:-window}
-WID=$(swift - "$MODE" <<'SWIFT' 2>/dev/null
+WID=$(swift - "$MODE" "${3:-}" <<'SWIFT' 2>/dev/null
 import CoreGraphics
 let overlay = CommandLine.arguments[1] == "--overlay"
+let title = CommandLine.arguments[1] == "--title" ? CommandLine.arguments[2] : nil
 let all = CGWindowListCopyWindowInfo(.optionAll, kCGNullWindowID) as! [[String: Any]]
 // macOS reports a window on another Space as not on screen; then any window of the app counts.
 let ownWindows = all.filter { ($0["kCGWindowOwnerName"] as? String) == "Claude Manager (Debug)" }
@@ -15,7 +17,7 @@ for w in (onscreen.isEmpty ? ownWindows : onscreen) {
   let layer = w["kCGWindowLayer"] as? Int ?? 0
   if overlay {
     guard layer > 0, (w["kCGWindowAlpha"] as? Double ?? 0) > 0.5 else { continue }
-  } else if layer != 0 {
+  } else if layer != 0 || (title != nil && (w["kCGWindowName"] as? String) != title) {
     continue
   }
   let b = w["kCGWindowBounds"] as! [String: Double]

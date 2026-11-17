@@ -68,9 +68,10 @@ The dev scripts work without stealing focus. They are macOS-only (zsh, Swift, `s
 | Script | Does |
 |---|---|
 | `bun run build:app` | builds `src-tauri/target/debug/bundle/macos/Claude Manager (Debug).app` (`tauri.debug.conf.json`, `VITE_DEV_HOOKS=1`) |
-| `scripts/dev/launch.sh [args]` | signs and restarts the debug app next to the terminal without focus; refuses a bundle older than the code |
+| `scripts/dev/launch.sh [args]` | signs and restarts the debug app next to the terminal without focus; refuses a bundle older than the code; a set `CLAUDE_MANAGER_WINDOW_FRAME` places it, `CLAUDE_MANAGER_BACKGROUND=0` lets it take focus |
 | `scripts/dev/js.sh '<js>'` | runs JavaScript in the debug app over its socket (`@<label>` on the first line targets another window) |
-| `scripts/dev/screenshot.sh <png> [--overlay]` | captures the debug window, also on another Space; never the release app |
+| `scripts/dev/screenshot.sh <png> [--overlay \| --title <name>]` | captures the debug window (or the overlay, or the window with that title), also on another Space; never the release app |
+| `scripts/dev/screens.sh [dir]` | reseeds the demo world and captures the README screenshots, dark and light, into `docs/screens/`; brings the window to the front (a covered web view captures blank), shows the home folder as `/Users/demo`, quits the app |
 | `scripts/dev/e2e.sh` | clicks controls twice and fails when the panel, toolbar, first row or the control moved |
 
 ## Signing

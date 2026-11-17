@@ -10,7 +10,7 @@ a diff. It has no network code and no telemetry; costs are local estimates.
 It is a local tool for one person on one Mac. Published as source, as-is: no releases, no binaries, no
 support. To build it or port it, point a coding agent at [AGENTS.md](AGENTS.md).
 
-> Work in progress: the app is being built step by step; this page grows with it.
+![The Sources view: a skill's detail and cost beside everything the environment loads](docs/screens/sources-light.png)
 
 ## What it does
 
@@ -26,7 +26,16 @@ support. To build it or port it, point a coding agent at [AGENTS.md](AGENTS.md).
 - **Keyboard first:** every action has a menu item, a palette entry (⌘K) and a rebindable key, and the
   `claude-manager` command line does what the window does.
 
-All screenshots show made-up demo data from the debug build.
+All screenshots show made-up demo data from the debug build (`scripts/dev/screens.sh`).
+
+| | |
+|---|---|
+| ![The environment overview: totals, context windows, "Worth a look" and the breakdown](docs/screens/environment-dark.png) | ![The Types view: every agent of every source side by side](docs/screens/types-dark.png) |
+| The environment at a glance | By type |
+| ![The Files view: the project's CLAUDE.md with its imports](docs/screens/files-light.png) | ![The session preview: what a new session starts with, source by source](docs/screens/session-dark.png) |
+| The files on disk | What a new session starts with |
+| ![A changed skill description reviewed as a diff with its cost change](docs/screens/review-light.png) | ![Settings, Appearance](docs/screens/settings-dark.png) |
+| Every change is reviewed first | Light, Dark or Automatic |
 
 ## Install
 
@@ -37,12 +46,25 @@ bun run release patch     # builds, signs and installs ~/Applications/Claude Man
 
 ## Command line
 
+The command line asks the running app, so it sees what the window sees. `--json` anywhere on the line prints the
+reply as one JSON line instead of text.
+
 ```sh
-claude-manager                       # show the window
-claude-manager open ~/code/acme      # show a project's environment
-claude-manager status --json
+claude-manager                                # start the app or bring it forward
+claude-manager open ~/code/acme               # show a project's environment
+claude-manager open ~/code/acme --profile ~/.claude-work
+claude-manager sources                        # the list by source; also: types, files
+claude-manager types skills                   # one group, or a search: files "release"
+claude-manager item skill release notes       # select an item and print its detail; --edit opens the editor
+claude-manager file ~/.claude/CLAUDE.md       # select a file and print its detail
+claude-manager session                        # what a new session starts with
+claude-manager environment                    # totals, context windows, "Worth a look", the breakdown
+claude-manager launch                         # open Claude Code in a terminal, in the open environment
+claude-manager status --json                  # version and whether the window shows
 claude-manager quit
 ```
+
+All of it is in [docs/cli.md](docs/cli.md).
 
 ## License
 

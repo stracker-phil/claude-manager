@@ -9,7 +9,7 @@ the subagents for tests, suites and reviews. Every new name-, path- or platform-
 | What | Release | Debug | Where |
 |---|---|---|---|
 | Product name | `Claude Manager` | `Claude Manager (Debug)` | `tauri.conf.json` `productName` and window title, `tauri.debug.conf.json`, `lib.rs` `APP_NAME`, `index.html` |
-| Bundle identifier | `com.philippstracker.claude-manager` | `com.philippstracker.claude-manager.debug` | both configs and `lib.rs` `IDENTIFIER` (tested); names the config dir and logs |
+| Bundle identifier | `com.philippstracker.claude-manager` | `com.philippstracker.claude-manager.debug` | both configs and `lib.rs` `IDENTIFIER` (tested); names the config dir and logs (`scripts/dev/js.sh`, `scripts/dev/screens.sh`) |
 | Binary and CLI | `claude-manager` | the same, called by path | Cargo package name (also the self dev-dependency), `cli/` |
 | Installed links | `~/Applications/Claude Manager.app`, `~/.local/bin/claude-manager` | never installed | `scripts/install.sh` |
 | URL scheme | `claude-manager://` | `claude-manager-debug://` | both configs and `lib.rs` `LINK_SCHEME` (tested) |
