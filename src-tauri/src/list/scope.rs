@@ -1,6 +1,6 @@
-//! What the detail pane shows while a sidebar group is selected and no row is: for a plugin, its facts (whether it
-//! is on and which settings file decides, version, marketplace and where that comes from, how it was installed,
-//! its folder).
+//! What the detail pane shows while a sidebar group is selected and no row is (`group_scope` builds it for every
+//! group); here a plugin's facts: whether it is on and which settings file decides, version, marketplace and where
+//! that comes from, how it was installed, its folder.
 
 use std::path::Path;
 
@@ -15,10 +15,16 @@ use crate::scan::{PluginInfo, Scan, Source};
 #[ts(export, export_to = "src/api/types.gen.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct ScopeSummary {
+    /// What the group is: `Source`, `Plugin`, `Type`; the kind line and the facts table's name.
+    pub kind: String,
     pub title: String,
-    /// The plugin's description.
+    /// What the source is, a plugin's description, how a type loads.
     pub lead: Option<String>,
     pub facts: Vec<ScopeFact>,
+    /// The files its items are read from, as `~` paths; the last line says how many more when there are many.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<String>>", optional)]
+    pub files: Vec<String>,
 }
 
 /// One labeled fact of a summary.
@@ -35,7 +41,7 @@ pub struct ScopeFact {
 }
 
 impl ScopeFact {
-    fn text(label: &str, value: impl Into<String>) -> Self {
+    pub fn text(label: &str, value: impl Into<String>) -> Self {
         Self {
             label: label.into(),
             value: value.into(),
@@ -96,9 +102,11 @@ fn plugin_summary(plugin: &PluginInfo, home: &Path) -> ScopeSummary {
     }));
     facts.push(ScopeFact::code("Folder", tildify(home, &plugin.root)));
     ScopeSummary {
+        kind: "Plugin".into(),
         title: plugin.name.clone(),
         lead: plugin.description.clone(),
         facts,
+        files: Vec::new(),
     }
 }
 
@@ -181,6 +189,8 @@ mod tests {
         assert_eq!(
             shown,
             ScopeSummary {
+                kind: "Plugin".into(),
+                files: Vec::new(),
                 title: "review-kit".into(),
                 lead: Some("Checks pull requests.".into()),
                 facts: vec![
@@ -305,6 +315,8 @@ mod tests {
     #[test]
     fn a_summary_serializes_with_the_names_the_page_reads_and_code_only_when_true() {
         let shown = ScopeSummary {
+            kind: "Plugin".into(),
+            files: Vec::new(),
             title: "review-kit".into(),
             lead: None,
             facts: vec![
@@ -316,12 +328,35 @@ mod tests {
         assert_eq!(
             serde_json::to_value(&shown).unwrap(),
             json!({
+                "kind": "Plugin",
                 "title": "review-kit",
                 "lead": null,
                 "facts": [
                     { "label": "Status", "value": "On" },
                     { "label": "Folder", "value": "~/.claude/plugins/review-kit", "code": true },
                 ]
+            })
+        );
+    }
+
+    #[test]
+    fn a_summary_lists_its_files_only_when_it_has_some() {
+        let shown = ScopeSummary {
+            kind: "Source".into(),
+            title: "User".into(),
+            lead: None,
+            facts: Vec::new(),
+            files: vec!["~/.claude/CLAUDE.md".into(), "and 3 more".into()],
+        };
+
+        assert_eq!(
+            serde_json::to_value(&shown).unwrap(),
+            json!({
+                "kind": "Source",
+                "title": "User",
+                "lead": null,
+                "facts": [],
+                "files": ["~/.claude/CLAUDE.md", "and 3 more"],
             })
         );
     }

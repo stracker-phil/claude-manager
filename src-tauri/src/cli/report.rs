@@ -803,8 +803,13 @@ mod tests {
 
     fn overview() -> Overview {
         Overview {
+            lead: String::new(),
             every_session: "≈ 18k".into(),
             when_used: "+3k".into(),
+            items: "0".into(),
+            by_source: Vec::new(),
+            by_type: Vec::new(),
+            footnote: String::new(),
             windows: windows(),
             model: "opus".into(),
             warning: false,

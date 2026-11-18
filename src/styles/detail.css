@@ -72,6 +72,9 @@ button.detail-facts__issues:hover { text-decoration: underline; }
 .properties__value { padding: 6px 0; color: var(--text); overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 /* What Claude Code assumes for an unset field. */
 .properties__value--derived { color: var(--text-muted); }
+.scope-files { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.scope-files__file { overflow: hidden; color: var(--text-secondary); font-family: var(--font-mono); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; user-select: text; -webkit-user-select: text; }
+.properties__note { margin: 2px 0 0; color: var(--text-muted); font-size: 12px; }
 .properties__swatch { display: inline-flex; align-items: center; gap: 6px; }
 .swatch { flex: none; width: 10px; height: 10px; border-radius: 50%; }
 .swatch--red { background: var(--swatch-red); }

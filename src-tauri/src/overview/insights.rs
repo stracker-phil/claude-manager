@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::Link;
-use crate::cost::{self, WARNING_TOKENS};
+use crate::cost;
 use crate::environment::profiles::tildify;
 use crate::environment::{EnvItem, Environment};
 use crate::list::{Places, adds_output, file_id};
@@ -43,7 +43,7 @@ pub enum InsightTone {
 #[ts(export, export_to = "src/api/types.gen.ts")]
 #[serde(rename_all = "camelCase")]
 pub enum InsightKind {
-    /// The every-session total is above `WARNING_TOKENS`.
+    /// The every-session total is above the threshold of Settings → Claude Code.
     OverWarning,
     /// A file that couldn't be read, parsed or imported.
     Problem,
@@ -114,9 +114,8 @@ fn over_warning(environment: &Environment) -> Option<Insight> {
         kind: InsightKind::OverWarning,
         tone: InsightTone::Attention,
         text: format!(
-            "Every session loads more than {} tokens, half of the {} window.",
-            cost::compact(WARNING_TOKENS),
-            cost::compact(cost::CONTEXT_WINDOWS[0]),
+            "Every session loads more than {} tokens, the threshold set in Settings.",
+            cost::compact(totals.warn_above),
         ),
         links: Vec::new(),
     })
@@ -372,7 +371,7 @@ mod tests {
 
     use super::*;
     use crate::claude_paths::ClaudePaths;
-    use crate::cost::Cost;
+    use crate::cost::{Budget, Cost, WARNING_TOKENS};
     use crate::environment::{ItemState, ProfileInfo};
     use crate::list::item_places;
     use crate::scan::{Import, ImportState, Item, ProblemKind, Source};
@@ -538,8 +537,9 @@ mod tests {
                     key: "over-warning".into(),
                     kind: InsightKind::OverWarning,
                     tone: InsightTone::Attention,
-                    text: "Every session loads more than 100k tokens, half of the 200k window."
-                        .into(),
+                    text:
+                        "Every session loads more than 30k tokens, the threshold set in Settings."
+                            .into(),
                     links: Vec::new(),
                 }]
             } else {
@@ -547,6 +547,29 @@ mod tests {
             };
             assert_eq!(found, expected, "{tokens}");
         }
+    }
+
+    #[test]
+    fn the_over_warning_text_names_the_threshold_of_the_budget() {
+        let mut world = world(vec![active(
+            item(Source::User, ItemType::McpServer, "db", "db"),
+            2_501,
+        )]);
+        world.0.totals = world.0.totals.clone().within(&Budget {
+            core_tokens: 0,
+            warn_above: 2_500,
+            windows: vec![200_000],
+        });
+
+        let found = of_kind(&world, InsightKind::OverWarning);
+
+        assert_eq!(
+            found
+                .iter()
+                .map(|insight| insight.text.as_str())
+                .collect::<Vec<_>>(),
+            ["Every session loads more than 2.5k tokens, the threshold set in Settings."]
+        );
     }
 
     #[test]
@@ -1280,7 +1303,7 @@ mod tests {
                 "key": "over-warning",
                 "kind": "overWarning",
                 "tone": "attention",
-                "text": "Every session loads more than 100k tokens, half of the 200k window.",
+                "text": "Every session loads more than 30k tokens, the threshold set in Settings.",
                 "links": [],
             })
         );

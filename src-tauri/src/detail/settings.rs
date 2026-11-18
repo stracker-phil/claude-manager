@@ -1,5 +1,6 @@
 //! A settings file as readable groups: General (model, output style), Permissions, Environment (secrets
-//! masked), Hooks, Plugins, MCP servers, then every other key under Other.
+//! masked), Hooks, Plugins, MCP servers, a policy file's Restrictions, then every other key under Other. Each known
+//! key says what it does (`setting_keys`).
 
 use serde_json::{Map, Value};
 
@@ -7,32 +8,11 @@ use super::config::{matcher_of, target_of};
 use super::properties::{
     Property, PropertyGroup, PropertyValue, compact, generic, label_for, masked_pairs,
 };
+use super::setting_keys::{
+    ALLOWED, BLOCKED, ENV, GENERAL, KnownKey, MCP, PERMISSIONS, PLUGINS_OFF, PLUGINS_ON,
+    hook_event, other_description,
+};
 
-/// `(key, label)` of the keys General shows first, in this order.
-const GENERAL: &[(&str, &str)] = &[
-    ("model", "Model"),
-    ("outputStyle", "Output style"),
-    ("language", "Language"),
-    ("apiKeyHelper", "API key helper"),
-    ("cleanupPeriodDays", "Keep transcripts (days)"),
-    ("includeCoAuthoredBy", "Co-authored-by line"),
-    ("alwaysThinkingEnabled", "Always think"),
-];
-const PERMISSIONS: &[(&str, &str)] = &[
-    ("allow", "Allow"),
-    ("ask", "Ask"),
-    ("deny", "Deny"),
-    ("defaultMode", "Default mode"),
-    ("additionalDirectories", "More folders"),
-];
-/// The MCP keys of a settings file; `mcpServers` (managed MCP files) is listed per server.
-const MCP: &[(&str, &str)] = &[
-    ("enableAllProjectMcpServers", "Approve all project servers"),
-    ("enabledMcpjsonServers", "Approved project servers"),
-    ("disabledMcpjsonServers", "Turned down project servers"),
-    ("allowedMcpServers", "Allowed servers"),
-    ("deniedMcpServers", "Denied servers"),
-];
 /// Keys a group of their own shows.
 const GROUPED: &[&str] = &[
     "permissions",
@@ -40,6 +20,7 @@ const GROUPED: &[&str] = &[
     "hooks",
     "enabledPlugins",
     "mcpServers",
+    "restrictions",
 ];
 
 pub fn readable(settings: &Map<String, Value>) -> Vec<PropertyGroup> {
@@ -56,14 +37,17 @@ pub fn readable(settings: &Map<String, Value>) -> Vec<PropertyGroup> {
                 .chain(servers(settings.get("mcpServers")))
                 .collect(),
         ),
+        group("Restrictions", restrictions(settings.get("restrictions"))),
     ];
     let other = settings
         .iter()
         .filter(|(key, _)| {
             !GROUPED.contains(&key.as_str())
-                && !GENERAL.iter().chain(MCP).any(|(known, _)| known == key)
+                && !GENERAL.iter().chain(MCP).any(|(known, ..)| known == key)
         })
-        .map(|(key, value)| Property::new(key, &label_for(key), generic(value)))
+        .map(|(key, value)| {
+            Property::new(key, &label_for(key), generic(value)).described(other_description(key))
+        })
         .filter(|row| !row.value.is_empty())
         .collect();
     groups.push(group("Other", other));
@@ -78,9 +62,9 @@ fn group(title: &str, rows: Vec<Property>) -> PropertyGroup {
     }
 }
 
-fn known_rows(map: &Map<String, Value>, keys: &[(&str, &str)]) -> Vec<Property> {
+fn known_rows(map: &Map<String, Value>, keys: &[KnownKey]) -> Vec<Property> {
     keys.iter()
-        .filter_map(|(key, label)| {
+        .filter_map(|(key, label, description)| {
             let value = map.get(*key)?;
             let value = match value {
                 Value::Array(items) => {
@@ -88,7 +72,8 @@ fn known_rows(map: &Map<String, Value>, keys: &[(&str, &str)]) -> Vec<Property> 
                 }
                 other => generic(other),
             };
-            (!value.is_empty()).then(|| Property::new(key, label, value))
+            (!value.is_empty())
+                .then(|| Property::new(key, label, value).described(Some(description)))
         })
         .collect()
 }
@@ -100,7 +85,7 @@ fn permissions(value: Option<&Value>) -> Vec<Property> {
     let mut rows = known_rows(map, PERMISSIONS);
     rows.extend(
         map.iter()
-            .filter(|(key, _)| !PERMISSIONS.iter().any(|(known, _)| known == key))
+            .filter(|(key, _)| !PERMISSIONS.iter().any(|(known, ..)| known == key))
             .map(|(key, value)| Property::new(key, &label_for(key), generic(value))),
     );
     rows
@@ -110,7 +95,7 @@ fn env(value: Option<&Value>) -> Vec<Property> {
     value
         .map(masked_pairs)
         .filter(|pairs| !pairs.is_empty())
-        .map(|pairs| Property::new("env", "Variables", pairs))
+        .map(|pairs| Property::new("env", "Variables", pairs).described(Some(ENV)))
         .into_iter()
         .collect()
 }
@@ -128,6 +113,7 @@ fn hooks(value: Option<&Value>) -> Vec<Property> {
                 event,
                 PropertyValue::code_list(hook_actions(groups)),
             )
+            .described(hook_event(event))
         })
         .collect()
 }
@@ -176,19 +162,44 @@ fn plugins(value: Option<&Value>) -> Vec<Property> {
             .map(|(id, _)| id.split('@').next().unwrap_or(id).to_string())
             .collect()
     };
-    [("enabled", "On", true), ("disabled", "Off", false)]
+    [
+        ("enabled", "On", true, PLUGINS_ON),
+        ("disabled", "Off", false, PLUGINS_OFF),
+    ]
+    .into_iter()
+    .map(|(key, label, on, description)| {
+        Property::new(
+            key,
+            label,
+            PropertyValue::List {
+                items: named(on),
+                code: false,
+            },
+        )
+        .described(Some(description))
+    })
+    .filter(|row| !row.value.is_empty())
+    .collect()
+}
+
+/// A policy file's restriction: Allowed or Blocked by its `allowed` flag, otherwise the raw value.
+fn restrictions(value: Option<&Value>) -> Vec<Property> {
+    value
+        .and_then(Value::as_object)
         .into_iter()
-        .map(|(key, label, on)| {
+        .flatten()
+        .map(|(feature, restriction)| {
+            let value = match restriction.get("allowed").and_then(Value::as_bool) {
+                Some(true) => PropertyValue::text(ALLOWED),
+                Some(false) => PropertyValue::text(BLOCKED),
+                None => generic(restriction),
+            };
             Property::new(
-                key,
-                label,
-                PropertyValue::List {
-                    items: named(on),
-                    code: false,
-                },
+                &format!("restrictions.{feature}"),
+                &label_for(feature),
+                value,
             )
         })
-        .filter(|row| !row.value.is_empty())
         .collect()
 }
 
@@ -279,22 +290,31 @@ mod tests {
         assert_eq!(
             group(&groups, "General").rows,
             [
-                row("model", "Model", PropertyValue::text("opus")),
+                row("model", "Model", PropertyValue::text("opus")).described(Some(
+                    "The model new sessions start with, until you pick another with /model"
+                )),
                 row(
                     "outputStyle",
                     "Output style",
                     PropertyValue::text("Concise")
-                ),
+                )
+                .described(Some("The output style that shapes how Claude answers")),
                 row(
                     "cleanupPeriodDays",
                     "Keep transcripts (days)",
                     PropertyValue::text("30")
-                ),
+                )
+                .described(Some(
+                    "How long Claude Code keeps session transcripts before it deletes them"
+                )),
                 row(
                     "alwaysThinkingEnabled",
                     "Always think",
                     PropertyValue::text("On")
-                ),
+                )
+                .described(Some(
+                    "Whether Claude thinks before it answers, in every session"
+                )),
             ]
         );
         assert_eq!(titles(&groups), ["General"]);
@@ -314,13 +334,16 @@ mod tests {
         assert_eq!(
             group(&groups, "Permissions").rows,
             [
-                row("allow", "Allow", list(&["Bash(git status)", "Read"], true)),
-                row("deny", "Deny", list(&["Read(./.env)"], true)),
+                row("allow", "Allow", list(&["Bash(git status)", "Read"], true))
+                    .described(Some("Tool uses Claude runs without asking")),
+                row("deny", "Deny", list(&["Read(./.env)"], true))
+                    .described(Some("Tool uses Claude never runs")),
                 row(
                     "defaultMode",
                     "Default mode",
                     PropertyValue::text("acceptEdits")
-                ),
+                )
+                .described(Some("The permission mode new sessions start in")),
                 row("customMode", "Custom mode", PropertyValue::text("strict")),
             ]
         );
@@ -351,7 +374,8 @@ mod tests {
                         },
                     ]
                 }
-            )]
+            )
+            .described(Some("Environment variables every session gets"))]
         );
     }
 
@@ -378,11 +402,55 @@ mod tests {
                     "hooks.PostToolUse",
                     "PostToolUse",
                     list(&["Edit|Write → fmt", "Edit|Write → lint", "log"], true)
-                ),
-                row("hooks.Stop", "Stop", list(&["say done"], true)),
-                row("hooks.Notification", "Notification", list(&["Ping"], true)),
+                )
+                .described(Some(
+                    "After Claude used a tool; its output joins the context"
+                )),
+                row("hooks.Stop", "Stop", list(&["say done"], true))
+                    .described(Some("When Claude finishes its answer")),
+                row("hooks.Notification", "Notification", list(&["Ping"], true))
+                    .described(Some("When Claude Code notifies you")),
             ]
         );
+    }
+
+    #[test]
+    fn every_known_hook_event_says_when_it_fires_and_an_unknown_one_says_nothing() {
+        let events = [
+            ("SessionStart", true),
+            ("UserPromptSubmit", true),
+            ("PreToolUse", false),
+            ("PostToolUse", true),
+            ("SubagentStart", true),
+            ("SubagentStop", false),
+            ("Stop", false),
+            ("Notification", false),
+            ("PreCompact", false),
+            ("SessionEnd", false),
+        ];
+        let with_event = |event: &str| {
+            let mut hooks = Map::new();
+            hooks.insert(event.into(), json!([{ "hooks": [{ "command": "x" }] }]));
+            let mut settings = Map::new();
+            settings.insert("hooks".into(), Value::Object(hooks));
+            readable(&settings)
+        };
+        for (event, joins_context) in events {
+            let groups = with_event(event);
+
+            let description = group(&groups, "Hooks").rows[0].description.clone();
+
+            assert!(description.is_some(), "{event}");
+            assert_eq!(
+                description
+                    .unwrap()
+                    .ends_with("its output joins the context"),
+                joins_context,
+                "{event}"
+            );
+        }
+        let unknown = with_event("Teleport");
+        assert_eq!(group(&unknown, "Hooks").rows[0].description, None);
     }
 
     #[test]
@@ -399,8 +467,10 @@ mod tests {
         assert_eq!(
             group(&groups, "Plugins").rows,
             [
-                row("enabled", "On", list(&["review-kit", "solo"], false)),
-                row("disabled", "Off", list(&["lint-helpers"], false)),
+                row("enabled", "On", list(&["review-kit", "solo"], false))
+                    .described(Some("Plugins this file turns on")),
+                row("disabled", "Off", list(&["lint-helpers"], false))
+                    .described(Some("Plugins this file turns off")),
             ]
         );
     }
@@ -411,7 +481,8 @@ mod tests {
 
         assert_eq!(
             group(&groups, "Plugins").rows,
-            [row("enabled", "On", list(&["a"], false))]
+            [row("enabled", "On", list(&["a"], false))
+                .described(Some("Plugins this file turns on"))]
         );
     }
 
@@ -434,12 +505,16 @@ mod tests {
                     "enableAllProjectMcpServers",
                     "Approve all project servers",
                     PropertyValue::text("On")
-                ),
+                )
+                .described(Some(
+                    "Starts every server of the project’s .mcp.json without asking"
+                )),
                 row(
                     "enabledMcpjsonServers",
                     "Approved project servers",
                     list(&["notes-index"], true)
-                ),
+                )
+                .described(Some("Servers of the project’s .mcp.json you approved")),
                 row(
                     "mcpServers.notes-index",
                     "notes-index",
@@ -469,7 +544,8 @@ mod tests {
                     "spinnerTipsEnabled",
                     "Spinner tips enabled",
                     PropertyValue::text("Off")
-                ),
+                )
+                .described(Some("Whether tips show while Claude works")),
                 row(
                     "statusLine",
                     "Status line",
@@ -487,10 +563,93 @@ mod tests {
                             },
                         ]
                     }
-                ),
+                )
+                .described(Some("What Claude Code shows in its status line")),
             ]
         );
         assert_eq!(titles(&groups), ["General", "Other"]);
+    }
+
+    #[test]
+    fn a_key_the_app_does_not_know_under_other_has_no_description() {
+        let groups = groups_of(json!({ "theme": "dark" }));
+
+        assert_eq!(
+            group(&groups, "Other").rows,
+            [row("theme", "Theme", PropertyValue::text("dark"))]
+        );
+    }
+
+    #[test]
+    fn restrictions_read_allowed_or_blocked_and_never_land_under_other() {
+        let groups = groups_of(json!({
+            "restrictions": {
+                "remote_control": { "allowed": false },
+                "web_search": { "allowed": true },
+                "voice_mode": { "note": "pending" },
+            }
+        }));
+
+        assert_eq!(titles(&groups), ["Restrictions"]);
+        assert_eq!(
+            group(&groups, "Restrictions").rows,
+            [
+                row(
+                    "restrictions.remote_control",
+                    "Remote control",
+                    PropertyValue::text("Blocked")
+                ),
+                row(
+                    "restrictions.web_search",
+                    "Web search",
+                    PropertyValue::text("Allowed")
+                ),
+                row(
+                    "restrictions.voice_mode",
+                    "Voice mode",
+                    PropertyValue::Pairs {
+                        pairs: vec![Pair {
+                            key: "note".into(),
+                            value: "pending".into(),
+                            masked: false
+                        }]
+                    }
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn empty_restrictions_make_no_group() {
+        assert_eq!(
+            groups_of(json!({ "restrictions": {} })),
+            Vec::<PropertyGroup>::new()
+        );
+    }
+
+    #[test]
+    fn other_description_names_the_keys_the_app_knows_and_none_for_the_rest() {
+        for (key, expected) in [
+            (
+                "statusLine",
+                Some("What Claude Code shows in its status line"),
+            ),
+            ("disableAllHooks", Some("Turns off every hook")),
+            ("forceLoginMethod", Some("The only way you may sign in")),
+            (
+                "companyAnnouncements",
+                Some("Messages your organization shows when Claude Code starts"),
+            ),
+            (
+                "spinnerTipsEnabled",
+                Some("Whether tips show while Claude works"),
+            ),
+            ("autoUpdates", Some("Whether Claude Code updates itself")),
+            ("theme", None),
+            ("model", None),
+        ] {
+            assert_eq!(other_description(key), expected, "{key}");
+        }
     }
 
     #[test]

@@ -43,9 +43,12 @@ Costs are estimates and show with ≈ where they appear as totals; no "~".
   everything) and the groups of the chosen mode, each with one count in a rounded pill (`--segmented-bg`, 18px,
   tabular figures; items, or every-session cost when sorted by cost). Sources: Managed, Synced, Connectors,
   User titled with its profile ("User (Default)"), Project, Project (Only You), Memory, then a Plugins caption;
-  a plugin that is turned off stays listed, its label and icon faint and "off" in its pill. Selecting a plugin
-  shows its facts in the detail while no row is (status and the settings file that decides, version,
-  marketplace and where it comes from, how it was installed, its folder; `detail/ScopeView.tsx`).
+  a plugin that is turned off stays listed, its label and icon faint and "off" in its pill. Selecting a group
+  (a source, a type or a location) shows its summary in the detail while no row is (`detail/ScopeView.tsx`): the
+  kind line (Source, Plugin, Type), its name, what it is ("From your Claude account; read-only", "Your user
+  settings in ~/.claude, for every project"), Items, Every session and When used, a plugin's facts (status and
+  the settings file that decides, version, marketplace and where it comes from, how it was installed, its
+  folder) and the files its items are read from.
   Types: only the types the environment has; a type at 0 stays while the search or Every Session Only empties it,
   or while it is selected. Rows 28px with an 18px icon, a type's icon in its type color (Type colors below); the
   selected row on `--selection-bg`; the switch is three equal segments on `--segmented-bg`. The sidebar keeps its
@@ -116,9 +119,13 @@ Costs are estimates and show with ≈ where they appear as totals; no "~".
   Inline / Side by Side (remembered), opened at the first change, the cost change in the footer, Back to Editor
   (Esc) · Apply (⌘↩); after Apply the editor stays open on the saved file. New Item, Duplicate, Move, Rename and Convert to Skill are sheets that end in
   the same review.
-- **Environment** (detail): the profile and project, three tiles (Every session, When used, Model), a meter per
-  context window, "Worth a look" (one tinted row per insight: tone icon, text, the rows it is about) and the
-  breakdown, whose categories unfold into their items. A click on a row selects it in the list.
+- **Environment** (detail): the environment's name in the kind line, "Environment" as the title, the lead "What
+  every new session starts with", the profile and project paths, three tiles (Every session, When used, Items), a
+  meter per context window Settings shows, "Worth a look" (one tinted row per insight: tone icon, text, the rows
+  it is about; the problems among them), the tables By source (Claude Code core first) and By type (Name, Items,
+  Every session, When used; `—` where a figure doesn't apply, a plugin that is off faint; a click on a name selects
+  that sidebar group, whose summary the detail then shows), the breakdown, whose categories unfold into their
+  items, and a footnote that the figures are estimates. A click on a row selects it in the list.
 - **Session Preview** (detail): the total with the window shares and the delta, the sources as switches (filled
   when on, outlined when off, the same size; a plugin that is turned off dashed, off until the preview turns it on;
   Reset Preview keeps its slot), then the blocks in session order (a fold chevron in a fixed slot, a category
@@ -133,8 +140,8 @@ Costs are estimates and show with ≈ where they appear as totals; no "~".
   session", a group "Project · 117 tokens every session · 5 items", "Environment · 17k tokens every session, incl.
   16k for Claude Code itself". On the right the environment's total, "≈ 17k tokens every session · 8.3% of context"
   (the share of the window the model most likely gets: 1M for a `[1m]` model, else 200k), the change while
-  previewing (`≈ 18k → 12k tokens every session (−6k) in preview`), the warning tone (`--warning-text`) above the
-  threshold; then the key hints as key caps with their current keys (⌘P Go to, ⌘F Search, ⌘K Commands, ⇧⌘K
+  previewing (`≈ 18k → 12k tokens every session (−6k) in preview`), the warning tone (`--warning-text`) above
+  Settings → Claude Code → Warn above (30k by default); then the key hints as key caps with their current keys (⌘P Go to, ⌘F Search, ⌘K Commands, ⇧⌘K
   Shortcuts; a hint without a key goes away). As the window narrows the hints fold away from the end (by window
   width only, `shell.css`), then the summary truncates.
 - **Type colors** (`lib/icons.tsx`, `styles/icons.css`): `GlyphIcon` draws an item type's icon in its
@@ -163,12 +170,14 @@ Costs are estimates and show with ≈ where they appear as totals; no "~".
   contrast tests.
 
 ### Settings window
-Pages: General, Claude Code, Profiles, Appearance, Shortcuts, Status, About, Privacy & Data ([ADR 0034](adr/0034-settings-is-its-own-window.md)); General and
-Claude Code come with the settings they hold. 880×720 (min 760×560), page list 190px; the current page is
+Pages, under two captions ([ADR 0034](adr/0034-settings-is-its-own-window.md)): App (Claude Code, Profiles, Appearance, Shortcuts) and System
+(Status, Privacy & Data, About); there is no General page, Claude Code holds the app's own settings. 880×720 (min 760×560), page list 190px; the current page is
 filled with `--settings-fill-strong` (no accent choice). Appearance offers Default / Automatic / Light / Dark as
 miniature windows ([ADR 0039](adr/0039-default-appearance-dark-chrome-light-content.md)); Default, the setting of a new install, draws the main window's
 chrome (toolbar strip, sidebar with the cost summary) dark beside the light content panel and status bar. Claude Code offers the terminal app as a segmented control (apps that aren't installed are
-off) and the core share as a number field. Profiles lists every profile with its folder and where it was
+off), the core share and Warn above (the every-session total above which the status bar and the overview turn
+amber, 30k by default) as number fields, and Context windows as toggles (200k, 1M; state by color; Rust marks the only one shown
+`locked`, so it is off). Profiles lists every profile with its folder and where it was
 found (Claude Code's own folder, next to ~/.claude, from `CLAUDE_CONFIG_DIR`, added here, opened before), Remove
 for the ones added here or opened before, and Add Folder… (the native folder panel; a folder already listed or
 missing is refused with a toast).

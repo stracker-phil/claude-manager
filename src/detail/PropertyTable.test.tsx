@@ -56,6 +56,25 @@ describe("PropertyTable", () => {
     expect(screen.getByRole("row", { name: /Model/ })).toHaveAttribute("data-issue-field", "model");
   });
 
+  describe("descriptions", () => {
+    it("shows a row's description below its value", () => {
+      renderTable([
+        property({ key: "model", label: "Model", value: { kind: "text", text: "opus" }, description: "The model sessions start with." }),
+      ]);
+
+      const row = screen.getByRole("row", { name: /Model/ });
+
+      expect(within(row).getByText("opus")).toBeInTheDocument();
+      expect(within(row).getByText("The model sessions start with.")).toBeInTheDocument();
+    });
+
+    it("shows no description line for a row without one", () => {
+      renderTable([property({ key: "model", label: "Model", value: { kind: "text", text: "opus" } })]);
+
+      expect(screen.getByRole("row", { name: "Model opus" })).toBeInTheDocument();
+    });
+  });
+
   describe("values", () => {
     it.each([
       [true, "true"],

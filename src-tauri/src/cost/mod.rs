@@ -2,6 +2,7 @@
 //! *Every session* is what loads into each new session; *when used* is what loads only when Claude or the owner
 //! uses the item. Pure functions: the environment hands in items and settings, nothing here reads files.
 
+mod budget;
 mod item;
 mod totals;
 
@@ -10,6 +11,7 @@ use ts_rs::TS;
 
 use crate::scan::ItemType;
 
+pub use budget::Budget;
 pub use item::{CostContext, imports_tokens, item_cost};
 pub use totals::{
     CATEGORIES, CONTEXT_WINDOWS, CORE_NOTE, Category, CategoryTotal, Totals, WARNING_TOKENS,

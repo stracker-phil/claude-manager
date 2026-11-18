@@ -47,10 +47,10 @@ pub async fn with_resolve_context<R: Send + 'static>(
 ) -> AppResult<R> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
-        let core_tokens = state.settings.get().core_tokens;
+        let budget = state.settings.get().budget();
         state
             .environment
-            .with_context(&state.claude, core_tokens, |scan, context, selection| {
+            .with_context(&state.claude, budget, |scan, context, selection| {
                 view(&state.claude, scan, context, selection)
             })
     })
@@ -63,8 +63,8 @@ pub async fn with_resolve_context<R: Send + 'static>(
 pub async fn get_environment(app: AppHandle) -> AppResult<Environment> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
-        let core_tokens = state.settings.get().core_tokens;
-        state.environment.environment(&state.claude, core_tokens)
+        let budget = state.settings.get().budget();
+        state.environment.environment(&state.claude, budget)
     })
     .await
     .map_err(|e| AppError::Internal(format!("Scanning the environment failed: {e}")))

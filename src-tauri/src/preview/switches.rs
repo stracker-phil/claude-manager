@@ -215,7 +215,7 @@ mod tests {
             &ResolveContext {
                 profile: ProfileInfo::new(&paths, &paths.default_profile()),
                 project: None,
-                core_tokens: 100,
+                budget: 100.into(),
                 project_state: None,
             },
         )

@@ -1,0 +1,9 @@
+{
+  "restrictions": {
+    "remote_sessions": { "allowed": false },
+    "product_feedback": { "allowed": false },
+    "web_search": { "allowed": true },
+    "voice_mode": { "allowed": false },
+    "browser_extension": { "allowed": true }
+  }
+}

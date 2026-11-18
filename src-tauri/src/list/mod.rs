@@ -6,6 +6,7 @@ pub mod commands;
 mod figures;
 mod files;
 mod filter;
+mod group_scope;
 mod header;
 mod labels;
 mod lines;
@@ -16,6 +17,7 @@ mod sections;
 mod sidebar;
 mod states;
 pub mod summary;
+mod tally;
 
 use std::path::PathBuf;
 
@@ -37,6 +39,7 @@ pub use roles::{NOT_LOADED, file_role};
 pub use rows::{NestedImport, file_id, folder_id, import_row_id, item_places, nested_imports};
 pub use scope::{ScopeFact, ScopeSummary};
 pub use states::{SHADOWED_BY, import_problem, state_reason};
+pub use tally::{GroupTally, group_tallies, group_tally, reaches_context};
 
 /// What the list shows.
 #[derive(Deserialize, TS, Debug, Clone, PartialEq, Eq, Default)]
@@ -66,7 +69,8 @@ pub struct ListView {
     pub sections: Vec<ListSection>,
     /// Set when no row shows: why, and which narrowing to clear.
     pub empty: Option<EmptyList>,
-    /// What the detail pane shows for the selected sidebar group while no row is shown: a plugin's facts.
+    /// What the detail pane shows for the selected sidebar group while no row is shown: what it is, its items and
+    /// their cost, its files; a plugin's facts.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub scope: Option<ScopeSummary>,
@@ -266,7 +270,13 @@ pub fn view_for(
         Vec::new()
     };
     ListView {
-        scope: scope::scope_summary(scan, query.group.as_deref(), paths.home()),
+        scope: group_scope::group_summary(
+            environment,
+            scan,
+            query.mode,
+            query.group.as_deref(),
+            paths.home(),
+        ),
         ..build(environment, scan, &found, query)
     }
 }

@@ -299,6 +299,7 @@ mod tests {
                 [
                     (ItemType::ClaudeMd, &*claude_md),
                     (ItemType::Settings, "managed-settings.json"),
+                    (ItemType::Settings, "policy-limits.json"),
                 ],
                 "{project:?}"
             );

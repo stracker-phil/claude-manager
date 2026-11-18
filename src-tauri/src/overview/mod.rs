@@ -6,6 +6,7 @@ pub mod commands;
 mod imports;
 mod insights;
 mod panel;
+mod tables;
 
 use std::path::Path;
 
@@ -20,6 +21,13 @@ use crate::scan::Scan;
 pub use insights::{Insight, InsightKind, InsightTone};
 use insights::{InsightContext, insights};
 pub use panel::ContextPanel;
+pub use tables::CostRow;
+
+/// What the Environment page says under its title.
+const LEAD: &str = "What every new session starts with";
+/// What the Environment page says below its tables.
+const FOOTNOTE: &str = "Every figure is an estimate from the files’ text. /context in Claude Code shows the real \
+     numbers; set Claude Code’s own share in Settings → Claude Code.";
 
 /// What the model line says without a `model` setting.
 pub const DEFAULT_MODEL: &str = "Claude Code’s default";
@@ -51,9 +59,12 @@ impl Link {
 #[ts(export, export_to = "src/api/types.gen.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct Overview {
+    pub lead: String,
     /// `≈ 18k`, the core share included.
     pub every_session: String,
     pub when_used: String,
+    /// How many items the environment has, whether they load or not.
+    pub items: String,
     pub windows: Vec<WindowShare>,
     /// The `model` setting that wins, or `DEFAULT_MODEL`.
     pub model: String,
@@ -66,6 +77,12 @@ pub struct Overview {
     pub donut: Vec<DonutSegment>,
     /// The sidebar's center text, window bars and model line.
     pub panel: ContextPanel,
+    /// Claude Code's core, then each source: items, every session, when used.
+    pub by_source: Vec<CostRow>,
+    /// Each type the environment has.
+    pub by_type: Vec<CostRow>,
+    /// That the figures are estimates.
+    pub footnote: String,
 }
 
 #[derive(Serialize, TS, Debug, Clone, PartialEq)]
@@ -111,8 +128,10 @@ pub fn build(environment: &Environment, scan: &Scan, home: &Path, now: i64) -> O
     let totals = &environment.totals;
     let breakdown = breakdown(environment);
     Overview {
+        lead: LEAD.into(),
         every_session: totals.label.clone(),
         when_used: cost::format_tokens(totals.when_used),
+        items: environment.items.len().to_string(),
         windows: totals.windows.clone(),
         model: environment
             .model
@@ -123,6 +142,9 @@ pub fn build(environment: &Environment, scan: &Scan, home: &Path, now: i64) -> O
         donut: donut(&breakdown, totals.every_session),
         panel: panel::context_panel(totals, environment.model.as_deref()),
         breakdown,
+        by_source: tables::by_source(environment),
+        by_type: tables::by_type(environment),
+        footnote: FOOTNOTE.into(),
     }
 }
 
@@ -403,6 +425,50 @@ mod tests {
     }
 
     #[test]
+    fn the_overview_has_a_lead_a_footnote_and_counts_every_item_loading_or_not() {
+        let overview = overview_of(&sample());
+
+        assert_eq!(overview.lead, "What every new session starts with");
+        assert_eq!(
+            overview.footnote,
+            "Every figure is an estimate from the files’ text. /context in Claude Code shows the real \
+             numbers; set Claude Code’s own share in Settings → Claude Code."
+        );
+        assert_eq!(overview.items, "7");
+        assert_eq!(overview_of(&world(Vec::new(), 0)).items, "0");
+    }
+
+    #[test]
+    fn the_overview_tables_start_with_the_core_and_list_the_sources_and_types() {
+        let overview = overview_of(&sample());
+
+        assert_eq!(
+            overview
+                .by_source
+                .iter()
+                .map(|row| (row.label.as_str(), row.items.as_str()))
+                .collect::<Vec<_>>(),
+            [("Claude Code core", "—"), ("User (Default)", "7")]
+        );
+        assert_eq!(overview.by_source[0].every_session, cost::compact(1_000));
+        assert_eq!(overview.by_source[1].every_session, cost::compact(1_999));
+        assert_eq!(overview.by_source[1].when_used, cost::compact(900));
+        assert_eq!(
+            overview
+                .by_type
+                .iter()
+                .map(|row| (row.label.as_str(), row.items.as_str()))
+                .collect::<Vec<_>>(),
+            [
+                ("Context Files", "1"),
+                ("Rules", "4"),
+                ("Skills", "1"),
+                ("Hooks", "1")
+            ]
+        );
+    }
+
+    #[test]
     fn the_model_is_the_winning_setting_or_claude_codes_default() {
         for (setting, expected) in [(Some("opus"), "opus"), (None, DEFAULT_MODEL)] {
             let mut world = sample();
@@ -574,9 +640,14 @@ mod tests {
             keys,
             [
                 "breakdown",
+                "bySource",
+                "byType",
                 "donut",
                 "everySession",
+                "footnote",
                 "insights",
+                "items",
+                "lead",
                 "model",
                 "panel",
                 "warning",

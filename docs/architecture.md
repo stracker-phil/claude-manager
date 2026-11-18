@@ -97,17 +97,19 @@ One line per module, added with the code.
   file watcher, the lifecycle of the open environment (`lifecycle.rs`) and the commands
   ([environment.md](environment.md)).
 - `list/`: the main window's sidebar groups and list sections for a `ListQuery` (mode, sidebar group, search,
-  every-session filter, sort by cost): grouping, a plugin group's facts (`scope.rs`), the row figures
+  every-session filter, sort by cost): grouping, a group's summary (`group_scope.rs`, a plugin's facts in
+  `scope.rs`), each group's items and cost (`tally.rs`), the row figures
   (`figures.rs`), the context tree (imports below CLAUDE.md files, rules and memory
   notes), Files mode's locations and folder trees (`files.rs`), counts that follow the filters, the status bar's
   summary of the selection (`summary.rs`, `selection_summary`), the header (`header.rs`), the rows' second lines
   (`lines.rs`) and file roles (`roles.rs`); `list_view`, `get_ui_state`, `save_ui_state`, `pane_layout`,
   `set_pane_widths` ([environment.md](environment.md#the-list)).
 - `detail/`: the detail pane's content for a list row (`for_row`): title, lead, property table, the Markdown body
-  as a block tree (`markdown.rs`, `blocks.rs`), readable settings, MCP servers and hooks with secrets masked, imports,
+  as a block tree (`markdown.rs`, `blocks.rs`), readable settings with what each known key does (`setting_keys.rs`), MCP servers and hooks with secrets masked, imports,
   the raw source, a file's text; `item_detail`, `reveal_in_finder` ([reading.md](reading.md)).
 - `overview/`: the environment overview for the Environment entry and the sidebar's donut: insights ("Worth a
-  look", `insights.rs`, `imports.rs`), the breakdown by category and item, the donut's arcs and the context panel (`panel.rs`); `get_overview`
+  look", `insights.rs`, `imports.rs`), the By source and By type tables (`tables.rs`), the breakdown by category
+  and item, the donut's arcs and the context panel (`panel.rs`); `get_overview`
   ([overview.md](overview.md)).
 - `preview/`: the session preview: the blocks a new session starts with (`blocks.rs`), their text in segments
   with imports in place and dynamic values marked (`text.rs`), the layers that resolve the scan again without a
@@ -118,7 +120,8 @@ One line per module, added with the code.
   CLI names (`lookup.rs`: an item by type and name, a file's row, a filter's list query, `RowTarget`);
   `go_to_items`, `note_item_opened`, `glossary` ([navigation.md](navigation.md)).
 - `cost/`: the token estimate per content kind, each item's every-session / when-used cost, the totals by
-  category with the core share and the context-window shares.
+  category with the core share and the context-window shares, measured against the `Budget` from Settings
+  (`budget.rs`).
 - `edits/writer/`: `FileWriter`, the one write path into Claude Code's files, with `Fingerprint` conflicts and
   `WritePolicy` for read-only places.
 - `edits/ops/`: New Item (templates per type), New File, Duplicate, Move, Rename and Convert to Skill as plans;
@@ -151,7 +154,7 @@ One line per module, added with the code.
 - `sidebar/Sidebar.tsx`: Environment, Session Preview, the Sources / Types / Files switch, All Items and the mode's
   groups; `sidebar/CostSummary.tsx` (`Donut.tsx`, `WindowBars.tsx`): the context panel with the donut, its legend,
   the window bars, the model line and the category highlight.
-- `overview/`: the Environment entry's detail (`OverviewView.tsx`, `InsightList.tsx`, `Breakdown.tsx`,
+- `overview/`: the Environment entry's detail (`OverviewView.tsx`, `InsightList.tsx`, `CostTable.tsx`, `Breakdown.tsx`,
   `WindowShares.tsx`) and `links.tsx` (rows that select their list row); `preview/`: the Session Preview entry's
   detail (`SessionPreviewView.tsx`), a block's text (`BlockText.tsx`) and its folded blocks (`state.ts`) ([overview.md](overview.md)).
 - `list/`: the list pane: `state.ts` (the `useList` store: mode, sidebar selection, selected row, filter, sort,
@@ -175,7 +178,7 @@ One line per module, added with the code.
   operations Rust offers on a row), `rows.ts` (the row menu's entries).
 - `detail/`: the detail pane ([reading.md](reading.md)): `DetailPane.tsx` (the shown row's detail or the empty
   state), `DetailStrip.tsx` (Edit, Outline, Show Source, Show History, Reveal in Finder), `ItemDetailView.tsx`, `DetailHeader.tsx`,
-  `PropertyTable.tsx`, `ScopeView.tsx` (a plugin group's facts), `ImportList.tsx`, `MarkdownView.tsx` + `Inlines.tsx` (the block tree), `folding.ts`,
+  `PropertyTable.tsx`, `ScopeView.tsx` (a sidebar group's summary), `ImportList.tsx`, `MarkdownView.tsx` + `Inlines.tsx` (the block tree), `folding.ts`,
   `state.ts` (`useDetail`: folds, Show Source), `actions.ts` (reading actions, a row's menu), `useShownRow.ts`.
 - `commands/`: the page key registry (`registry.ts`), each window's page commands, key routing
   (`useShortcuts`, `useShortcutOverrides`).

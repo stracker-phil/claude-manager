@@ -1,7 +1,7 @@
 //! The demo world (ADR 0022): a made-up Claude Code environment in the debug data folder. A home with the Default
-//! and a Work profile, managed settings, the review-kit plugin, memory notes and two projects, Northwind Notes
-//! and acme-api; with one unparsable skill and one broken import for the problems. Seeded on the debug build's
-//! first launch; `claude-manager dev seed --yes` starts over.
+//! and a Work profile, managed settings and policy limits, the review-kit plugin, memory notes and two projects,
+//! Northwind Notes and acme-api; with one unparsable skill and one broken import for the problems. Seeded on the
+//! debug build's first launch; `claude-manager dev seed --yes` starts over.
 
 mod files;
 mod generated;
@@ -307,6 +307,21 @@ mod tests {
         assert!(claude_md.lines().any(|l| l == "@docs/missing-glossary.md"));
         assert!(!world.northwind().join("docs/missing-glossary.md").exists());
         assert!(world.northwind().join("docs/architecture.md").is_file());
+    }
+
+    #[test]
+    fn the_default_profile_has_a_policy_limits_file_that_allows_and_blocks_features() {
+        let (_dir, world) = seeded();
+
+        let limits = json_at(&world.default_profile().dir().join("policy-limits.json"));
+
+        let restrictions = limits["restrictions"].as_object().unwrap();
+        assert_eq!(restrictions.len(), 5);
+        let allowed: Vec<bool> = restrictions
+            .values()
+            .map(|restriction| restriction["allowed"].as_bool().unwrap())
+            .collect();
+        assert!(allowed.contains(&true) && allowed.contains(&false));
     }
 
     #[test]

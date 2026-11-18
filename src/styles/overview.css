@@ -28,6 +28,28 @@
 .window-share__percent { color: var(--text-secondary); font-variant-numeric: tabular-nums; text-align: right; }
 
 .overview-quiet { margin: 0; color: var(--text-muted); font-size: 12px; }
+.overview-footnote { margin: 0; color: var(--text-tertiary); font-size: 12px; }
+
+/* By source and By type: name, then three right-aligned figure columns. */
+.cost-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
+.cost-table th, .cost-table td { height: 26px; padding: 0 0 0 8px; font-size: 12px; font-weight: 400; text-align: right; white-space: nowrap; }
+.cost-table thead th { color: var(--text-muted); font-size: 11px; }
+.cost-table thead th:nth-child(2) { width: 52px; }
+.cost-table thead th:nth-child(3) { width: 92px; }
+.cost-table thead th:nth-child(4) { width: 80px; }
+.cost-table tbody tr { border-top: 1px solid var(--hairline); }
+.cost-table td { color: var(--text-secondary); }
+.cost-table .cost-table__name { padding-left: 0; text-align: left; }
+.cost-table__label { overflow: hidden; text-overflow: ellipsis; }
+.cost-table tbody .cost-table__name > .cost-table__label { display: block; padding-left: 8px; color: var(--text); font-size: 14px; }
+.cost-table__link {
+  display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; height: 26px; padding: 0 8px;
+  border: 0; border-radius: 6px; background: transparent; color: var(--text); font-size: 14px; text-align: left;
+  transition: background-color var(--motion-fast) var(--ease-out);
+}
+.cost-table__link:hover { background: var(--row-hover-bg); }
+.cost-table__link:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.cost-table__row--dimmed .cost-table__link, .cost-table__row--dimmed td { opacity: 0.5; }
 .insights { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .insight { display: flex; gap: 8px; padding: 8px 10px; border-radius: 8px; background: var(--fill-subtle); }
 .insight__icon { flex: none; margin-top: 1px; color: var(--text-tertiary); }

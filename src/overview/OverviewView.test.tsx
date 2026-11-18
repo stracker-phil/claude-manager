@@ -11,7 +11,7 @@ import { createQueryClient } from "../queries/queryClient";
 import { DEMO_PROFILE, DEMO_PROJECT, environment } from "../test/environment";
 import { glossaryEntry } from "../test/goTo";
 import { CLAUDE_MD_ID, filesView, listView } from "../test/listView";
-import { CLAUDE_MD_LINK, HIDDEN_LINK, insight, overview } from "../test/overview";
+import { CLAUDE_MD_LINK, HIDDEN_LINK, costRow, insight, overview } from "../test/overview";
 import { OverviewView } from "./OverviewView";
 
 const mocked = vi.mocked(api, true);
@@ -46,7 +46,8 @@ describe("OverviewView", () => {
     it("names the project and shows where the environment comes from", async () => {
       renderOverview();
 
-      expect(await screen.findByRole("heading", { name: DEMO_PROJECT.name })).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { name: "Environment" })).toBeInTheDocument();
+      expect(screen.getByText(DEMO_PROJECT.name)).toBeInTheDocument();
       expect(screen.getByText(`${DEMO_PROFILE.displayPath} · ${DEMO_PROJECT.displayPath}`)).toBeInTheDocument();
     });
 
@@ -54,7 +55,6 @@ describe("OverviewView", () => {
       mocked.glossary.mockResolvedValue([
         glossaryEntry("every-session", "Loads at the start of every session."),
         glossaryEntry("when-used", "Loads only when Claude uses the item."),
-        glossaryEntry("model", "The model the session runs."),
         glossaryEntry("context-window", "How much one session can hold."),
       ]);
 
@@ -62,7 +62,6 @@ describe("OverviewView", () => {
 
       await vi.waitFor(() => expect(screen.getByText("Every session", { selector: "dt" })).toHaveAttribute("title", "Loads at the start of every session."));
       expect(screen.getByText("When used", { selector: "dt" })).toHaveAttribute("title", "Loads only when Claude uses the item.");
-      expect(screen.getByText("Model", { selector: "dt" })).toHaveAttribute("title", "The model the session runs.");
       expect(screen.getByText(/200k window/)).toHaveAttribute("title", "How much one session can hold.");
     });
 
@@ -71,17 +70,35 @@ describe("OverviewView", () => {
 
       renderOverview();
 
-      expect(await screen.findByRole("heading", { name: DEMO_PROFILE.name })).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { name: "Environment" })).toBeInTheDocument();
+      expect(screen.getByText(DEMO_PROFILE.name)).toBeInTheDocument();
+      expect(screen.queryByText(DEMO_PROJECT.name)).not.toBeInTheDocument();
       expect(screen.getByText(DEMO_PROFILE.displayPath)).toBeInTheDocument();
     });
 
-    it("shows the every-session and when-used totals and the model", async () => {
+    it("titles the page Environment and shows its lead", async () => {
       renderOverview();
 
-      expect(await screen.findByText("Every session")).toBeInTheDocument();
-      expect(screen.getByText("≈ 18.4k")).toBeInTheDocument();
-      expect(screen.getByText("+5.2k")).toBeInTheDocument();
-      expect(screen.getByText("opus")).toBeInTheDocument();
+      expect(await screen.findByRole("article", { name: "Environment" })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Environment" })).toBeInTheDocument();
+      expect(screen.getByText("What every new session starts with")).toBeInTheDocument();
+    });
+
+    it("shows the every-session, when-used and item totals without the model", async () => {
+      renderOverview();
+
+      expect(await screen.findByText("Every session", { selector: "dt" })).toBeInTheDocument();
+      expect(screen.getByText("≈ 18.4k", { selector: "dd" })).toBeInTheDocument();
+      expect(screen.getByText("+5.2k", { selector: "dd" })).toBeInTheDocument();
+      expect(screen.getByText("Items", { selector: "dt" }).nextElementSibling).toHaveTextContent("12");
+      expect(screen.queryByText("Model", { selector: "dt" })).not.toBeInTheDocument();
+      expect(screen.queryByText("opus")).not.toBeInTheDocument();
+    });
+
+    it("ends with the footnote that the figures are estimates", async () => {
+      renderOverview();
+
+      expect(await screen.findByText("Every figure is an estimate.")).toBeInTheDocument();
     });
 
     it("shows each context window's share", async () => {
@@ -89,6 +106,35 @@ describe("OverviewView", () => {
 
       const windows = await screen.findByRole("list", { name: "Context windows" });
       expect(within(windows).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["200k window9%", "1M window2%"]);
+    });
+  });
+
+  describe("the cost tables", () => {
+    it("lists the rows by source and by type in their own tables", async () => {
+      mocked.getOverview.mockResolvedValue(
+        overview({
+          bySource: [costRow({ label: "Claude Code core", icon: null, key: null, items: "—", everySession: "16k", whenUsed: "—" }), costRow()],
+          byType: [costRow({ label: "Skills", icon: "skill", mode: "types", key: "skill", items: "3" })],
+        }),
+      );
+
+      renderOverview();
+
+      const bySource = await screen.findByRole("region", { name: "By source" });
+      expect(within(bySource).getByRole("rowheader", { name: "Claude Code core" })).toBeInTheDocument();
+      expect(within(bySource).getByRole("row", { name: /^User\s*4\s*1\.2k\s*300$/ })).toBeInTheDocument();
+      const byType = screen.getByRole("region", { name: "By type" });
+      expect(within(byType).getByRole("rowheader", { name: "Skills" })).toBeInTheDocument();
+      expect(within(byType).queryByRole("rowheader", { name: "User" })).not.toBeInTheDocument();
+    });
+
+    it("shows the group of a clicked row in the sidebar", async () => {
+      mocked.getOverview.mockResolvedValue(overview({ byType: [costRow({ label: "Skills", icon: "skill", mode: "types", key: "skill" })] }));
+      renderOverview();
+
+      await userEvent.click(await screen.findByRole("button", { name: "Skills" }));
+
+      expect(useList.getState()).toMatchObject({ mode: "types", sidebar: { kind: "group", key: "skill" }, selected: null });
     });
   });
 

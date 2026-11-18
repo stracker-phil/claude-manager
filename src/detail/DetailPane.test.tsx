@@ -111,7 +111,7 @@ describe("DetailPane", () => {
     });
 
     describe("with a group selected", () => {
-      const scope = { title: "acme-tools", lead: "Release helpers.", facts: [
+      const scope = { kind: "Plugin", title: "acme-tools", lead: "Release helpers.", facts: [
         { label: "Status", value: "Off" },
         { label: "Folder", value: "~/.claude/plugins/acme-tools", code: true },
       ] };
@@ -125,6 +125,8 @@ describe("DetailPane", () => {
         const article = screen.getByRole("article", { name: "acme-tools" });
         expect(within(article).getByRole("heading", { name: "acme-tools" })).toBeInTheDocument();
         expect(within(article).getByText("Release helpers.")).toBeInTheDocument();
+        expect(within(article).getByText("Plugin")).toBeInTheDocument();
+        expect(within(article).getByRole("table", { name: "Plugin" })).toBeInTheDocument();
         expect(within(article).getByRole("rowheader", { name: "Status" })).toBeInTheDocument();
         expect(within(article).getByRole("row", { name: /^Status\s*Off$/ })).toBeInTheDocument();
         expect(screen.queryByText(SELECT_HINT)).not.toBeInTheDocument();

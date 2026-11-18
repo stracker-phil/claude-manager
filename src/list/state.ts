@@ -32,6 +32,8 @@ export interface ListState {
   selectSidebar: (selection: SidebarSelection) => void;
   /** Types mode at the type with id `type`. */
   jumpToType: (type: string) => void;
+  /** The group keyed `key` of `mode` with no row selected, so the detail shows the group's summary. */
+  showGroup: (mode: SidebarMode, key: string) => void;
   select: (row: ListRow | null) => void;
   /** The list took the selected row's latest data. */
   showSelected: (row: ListRow) => void;
@@ -88,6 +90,14 @@ export const useList = create<ListState>()((set, get) => ({
     set((s) => ({
       mode: "types",
       sidebar: { kind: "group", key: type },
+      sidebarByMode: rememberSidebar(s),
+    })),
+  showGroup: (mode, key) =>
+    set((s) => ({
+      mode,
+      sidebar: { kind: "group", key },
+      selected: null,
+      selectedRow: null,
       sidebarByMode: rememberSidebar(s),
     })),
   select: (row) => set({ selected: row?.id ?? null, selectedRow: row }),

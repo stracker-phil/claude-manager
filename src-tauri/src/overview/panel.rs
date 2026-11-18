@@ -4,7 +4,7 @@
 use serde::Serialize;
 use ts_rs::TS;
 
-use crate::cost::{CONTEXT_WINDOWS, Category, Totals, compact, primary_window, window_percent};
+use crate::cost::{Category, Totals, compact, primary_window, window_percent};
 
 /// What the center says under the share of the primary window.
 const CENTER_CAPTION: &str = "before you type";
@@ -18,7 +18,7 @@ pub struct ContextPanel {
     /// The every-session total as a share of the primary window: `2.6%`.
     pub percent: String,
     pub caption: String,
-    /// The primary window first, then the others, smallest first.
+    /// The windows Settings shows: the primary one first, then the others, smallest first.
     pub bars: Vec<WindowBar>,
     /// `Model setting: opus`, `Model setting: default`.
     pub model_line: String,
@@ -46,15 +46,14 @@ pub struct BarSegment {
     pub share: f64,
 }
 
-/// The panel for `totals` under the `model` setting that wins.
+/// The panel for `totals` under the `model` setting that wins; the center measures the primary window even when
+/// Settings hides its bar.
 pub fn context_panel(totals: &Totals, model: Option<&str>) -> ContextPanel {
     let primary = primary_window(model);
-    let windows = std::iter::once(primary).chain(
-        CONTEXT_WINDOWS
-            .iter()
-            .copied()
-            .filter(|window| *window != primary),
-    );
+    let shown = || totals.windows.iter().map(|share| share.window);
+    let windows = shown()
+        .filter(|window| *window == primary)
+        .chain(shown().filter(|window| *window != primary));
     ContextPanel {
         percent: window_percent(totals.every_session, primary),
         caption: CENTER_CAPTION.into(),
@@ -90,7 +89,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::cost::{Cost, totals};
+    use crate::cost::{Budget, Cost, totals};
     use crate::scan::ItemType;
 
     /// 16k core and 4k of context files: 20k every session.
@@ -198,6 +197,42 @@ mod tests {
         assert_shares(
             &panel.bars[1],
             &[(Category::Core, 0.016), (Category::ContextFiles, 0.004)],
+        );
+    }
+
+    fn shown(windows: &[u32]) -> Totals {
+        twenty_thousand().within(&Budget {
+            core_tokens: 16_000,
+            warn_above: 30_000,
+            windows: windows.to_vec(),
+        })
+    }
+
+    #[test]
+    fn only_the_shown_windows_get_a_bar() {
+        let only_large = context_panel(&shown(&[1_000_000]), None);
+        let only_small = context_panel(&shown(&[200_000]), Some("sonnet[1m]"));
+
+        assert_eq!(labels(&only_large), [("1M context", "2% used")]);
+        assert_eq!(labels(&only_small), [("200k context", "10% used")]);
+    }
+
+    #[test]
+    fn the_center_measures_the_primary_window_even_when_its_bar_is_hidden() {
+        let small_hidden = context_panel(&shown(&[1_000_000]), None);
+        let large_hidden = context_panel(&shown(&[200_000]), Some("opus[1m]"));
+
+        assert_eq!(small_hidden.percent, "10%");
+        assert_eq!(large_hidden.percent, "2%");
+    }
+
+    #[test]
+    fn the_primary_bar_comes_first_among_the_shown_ones() {
+        let panel = context_panel(&shown(&[200_000, 1_000_000]), Some("opus[1m]"));
+
+        assert_eq!(
+            labels(&panel),
+            [("1M context", "2% used"), ("200k context", "10% used")]
         );
     }
 

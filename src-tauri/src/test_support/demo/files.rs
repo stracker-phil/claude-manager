@@ -37,6 +37,11 @@ pub const FILES: &[(Place, &str, &str)] = &[
     ),
     (
         Place::DefaultProfile,
+        "policy-limits.json",
+        include_str!("files/policy-limits.json"),
+    ),
+    (
+        Place::DefaultProfile,
         "rules/commit-messages.md",
         include_str!("files/user-rule-commit-messages.md"),
     ),

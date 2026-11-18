@@ -106,7 +106,7 @@ describe("ClaudeCodePage", () => {
       renderPage();
 
       expect(await screen.findByDisplayValue("16000")).toBe(await coreField());
-      expect(screen.getByText("tokens")).toBeInTheDocument();
+      expect(screen.getAllByText("tokens")).toHaveLength(2);
     });
 
     it("saves a new number on Enter", async () => {
@@ -189,6 +189,96 @@ describe("ClaudeCodePage", () => {
 
       await vi.waitFor(() => expect(screen.queryByText("Enter a whole number of tokens")).not.toBeInTheDocument());
       expect(mocked.setCoreTokens).toHaveBeenCalledWith(18000);
+    });
+  });
+
+  describe("the warning threshold", () => {
+    const warnField = () => screen.findByRole("textbox", { name: "Warn above" });
+
+    it("shows the setting in tokens", async () => {
+      mocked.getSettings.mockResolvedValue({ ...DEFAULT_SETTINGS, warnAbove: 45000 });
+      renderPage();
+
+      expect(await screen.findByDisplayValue("45000")).toBe(await warnField());
+    });
+
+    it("saves a new number on Enter without touching the core share", async () => {
+      renderPage();
+      await screen.findByDisplayValue("30000");
+
+      await userEvent.clear(await warnField());
+      await userEvent.type(await warnField(), "50000{Enter}");
+
+      expect(mocked.setWarnAbove).toHaveBeenCalledWith(50000);
+      expect(mocked.setCoreTokens).not.toHaveBeenCalled();
+    });
+
+    it("asks for a whole number instead of saving text", async () => {
+      renderPage();
+      await screen.findByDisplayValue("30000");
+
+      await userEvent.clear(await warnField());
+      await userEvent.type(await warnField(), "high{Enter}");
+
+      expect(await screen.findByText("Enter a whole number of tokens")).toBeInTheDocument();
+      expect(mocked.setWarnAbove).not.toHaveBeenCalled();
+    });
+
+    it("shows the limit Rust names for the field", async () => {
+      mocked.setWarnAbove.mockRejectedValue({ kind: "invalid", message: "Invalid", field: { path: "warnAbove", message: "Between 1000 and 1000000 tokens" } });
+      renderPage();
+      await screen.findByDisplayValue("30000");
+
+      await userEvent.clear(await warnField());
+      await userEvent.type(await warnField(), "5{Enter}");
+
+      expect(await screen.findByText("Between 1000 and 1000000 tokens")).toBeInTheDocument();
+      expect(await warnField()).toBeInvalid();
+    });
+  });
+
+  describe("the context windows", () => {
+    const windows = async () => within(await screen.findByRole("group", { name: "Context windows" }));
+    const choices = (patch: { shown?: boolean; locked?: boolean }[]) =>
+      DEFAULT_SETTINGS.contextWindows.map((choice, i) => ({ ...choice, ...patch[i] }));
+
+    it("offers one toggle per window, pressed when the window is shown", async () => {
+      mocked.getSettings.mockResolvedValue({ ...DEFAULT_SETTINGS, contextWindows: choices([{}, { shown: false }]) });
+      renderPage();
+
+      const toggles = await windows();
+
+      expect(await toggles.findByRole("button", { name: "200k", pressed: true })).toBeEnabled();
+      expect(toggles.getByRole("button", { name: "1M", pressed: false })).toBeEnabled();
+    });
+
+    it("hands the clicked window to Rust to toggle", async () => {
+      renderPage();
+      const toggles = await windows();
+
+      await userEvent.click(await toggles.findByRole("button", { name: "1M" }));
+
+      expect(mocked.toggleContextWindow).toHaveBeenCalledWith(1000000);
+    });
+
+    it("disables the only window that is shown and says why in its tooltip", async () => {
+      mocked.getSettings.mockResolvedValue({ ...DEFAULT_SETTINGS, contextWindows: choices([{ locked: true }, { shown: false }]) });
+      renderPage();
+
+      const only = await (await windows()).findByRole("button", { name: "200k", pressed: true });
+
+      expect(only).toBeDisabled();
+      expect(only).toHaveAttribute("title", "One window always shows");
+    });
+
+    it("shows an error toast when toggling fails", async () => {
+      mocked.toggleContextWindow.mockRejectedValue({ kind: "io", message: "Disk full", code: null });
+      renderPage();
+      const toggles = await windows();
+
+      await userEvent.click(await toggles.findByRole("button", { name: "200k" }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("Could not change the context windows: Disk full");
     });
   });
 });

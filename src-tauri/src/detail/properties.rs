@@ -40,6 +40,10 @@ pub struct Property {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     #[ts(as = "Option<bool>", optional)]
     pub derived: bool,
+    /// What the key does (a settings key), shown muted below the value.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub description: Option<String>,
 }
 
 #[derive(Serialize, TS, Debug, Clone, PartialEq)]
@@ -99,6 +103,15 @@ impl Property {
             value,
             shows_key: false,
             derived: false,
+            description: None,
+        }
+    }
+
+    /// The row with what its key does.
+    pub fn described(self, description: Option<&str>) -> Self {
+        Self {
+            description: description.map(String::from),
+            ..self
         }
     }
 

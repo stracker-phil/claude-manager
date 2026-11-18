@@ -17,7 +17,7 @@ a 0700 dir) and goes through `JsonStore` over `JsonFile`:
 
 | File | Module | Holds | Repair |
 |---|---|---|---|
-| `settings.json` | `store/settings/` (`SettingsStore`) | appearance, Claude Code's core share (`coreTokens`), the terminal app (`terminal`), the profile folders added in Settings → Profiles (`extraProfileDirs`, not part of the `Settings` IPC type; `extra_profile_dirs`, `add_profile_dir`, `remove_profile_dir`) | unknown appearance → System; a core share of the wrong shape → 16 000, above `MAX_CORE_TOKENS` → the maximum; unknown terminal → Terminal; profile folders: entries that are no string, not absolute or repeated dropped |
+| `settings.json` | `store/settings/` (`SettingsStore`) | appearance, Claude Code's core share (`coreTokens`), the warning threshold (`warnAbove`, `set_warn_above`), the context windows with bars (`contextWindows`, `shown_windows` in `SettingsFile`; `toggle_context_window`, which refuses to hide the only one shown; the IPC type lists every window as a `ContextWindowChoice` with its label, `shown` and `locked` for the only one shown; `store/settings/windows.rs` holds them and the threshold), the terminal app (`terminal`), the profile folders added in Settings → Profiles (`extraProfileDirs`, not part of the `Settings` IPC type; `extra_profile_dirs`, `add_profile_dir`, `remove_profile_dir`) | unknown appearance → System; a core share of the wrong shape → 16 000, above `MAX_CORE_TOKENS` → the maximum; a threshold of the wrong shape → `cost::WARNING_TOKENS` (30 000), outside `MIN_WARN_ABOVE`–`MAX_WARN_ABOVE` → the nearest end; windows: unknown ones and repeats dropped, none left → every window; unknown terminal → Terminal; profile folders: entries that are no string, not absolute or repeated dropped |
 | `keybindings.json` | `store/settings/keybindings.rs` | shortcut overrides (`null` = no key) | entries that are no string or null, blank commands and blank keys dropped; trimmed |
 | `recents.json` | `store/recents.rs` (`RecentsStore`) | recent projects and profiles, most recent first | no absolute path, repeats and entries beyond `MAX_RECENTS` dropped |
 | `recent-items.json` | `store/recent_items.rs` (`RecentItemsStore`) | per environment (profile + project) the item ids opened last, most recent first, for Go To | environments without an absolute profile or without items, repeats, blank ids and entries beyond `MAX_ITEMS` / `MAX_ENVIRONMENTS` dropped |
@@ -108,7 +108,8 @@ absolute paths (`.claude.json`, `installed_plugins.json`). `DemoWorld` tells whe
 - Sandbox profile (`home/claude-profiles/sandbox`): CLAUDE.md and settings.json; the seed adds it to
   `extraProfileDirs`, so Settings → Profiles shows an added folder.
 - Work profile (`home/.claude-work`): CLAUDE.md, settings.json, a skill, an agent, its own `.claude.json`.
-- Managed: `managed-settings.json`, CLAUDE.md.
+- Managed: `managed-settings.json`, CLAUDE.md, and the Default profile's `policy-limits.json` (five restrictions,
+  some allowed, some blocked).
 - Projects `projects/northwind-notes` (CLAUDE.md with one working and one broken import, CLAUDE.local.md,
   settings with a SessionStart hook, local settings, a rule with `paths`, a skill, `.mcp.json`),
   `projects/acme-api` (CLAUDE.md, CLAUDE.local.md, local settings with a hook, a rule, an agent, `.mcp.json`) and

@@ -175,11 +175,15 @@ mod tests {
         for (limits, expected) in [
             (
                 json!({ "restrictions": { "voice": { "allowed": false }, "bridge": { "allowed": true } } }),
-                "2 features allowed or blocked by the organization",
+                "2 features allowed or blocked by your organization",
+            ),
+            (
+                json!({ "restrictions": { "voice": { "allowed": false } } }),
+                "1 feature allowed or blocked by your organization",
             ),
             (
                 json!({ "version": 1 }),
-                "0 features allowed or blocked by the organization",
+                "0 features allowed or blocked by your organization",
             ),
         ] {
             let world = World::new();

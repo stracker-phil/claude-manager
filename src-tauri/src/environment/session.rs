@@ -19,6 +19,7 @@ use super::watcher::EnvWatch;
 use super::{Environment, ResolveContext, resolve};
 use crate::claude_paths::{ClaudePaths, Profile};
 use crate::connectors::McpList;
+use crate::cost::Budget;
 use crate::error::AppError;
 use crate::lock::MutexExt;
 use crate::scan::{self, Scan};
@@ -185,8 +186,8 @@ impl EnvironmentState {
     }
 
     /// The open environment, resolved; scans the files (blocking) when no scan of it is kept.
-    pub fn environment(&self, paths: &ClaudePaths, core_tokens: u32) -> Environment {
-        self.with_scan(paths, core_tokens, |environment, _, _| environment)
+    pub fn environment(&self, paths: &ClaudePaths, budget: impl Into<Budget>) -> Environment {
+        self.with_scan(paths, budget, |environment, _, _| environment)
     }
 
     /// Runs `view` on the open environment, the scan it was resolved from and the selection; scans the files
@@ -194,10 +195,10 @@ impl EnvironmentState {
     pub fn with_scan<R>(
         &self,
         paths: &ClaudePaths,
-        core_tokens: u32,
+        budget: impl Into<Budget>,
         view: impl FnOnce(Environment, &Scan, &Selection) -> R,
     ) -> R {
-        self.with_context(paths, core_tokens, |scan, context, selection| {
+        self.with_context(paths, budget, |scan, context, selection| {
             view(resolve(scan, context), scan, selection)
         })
     }
@@ -208,7 +209,7 @@ impl EnvironmentState {
     pub fn with_context<R>(
         &self,
         paths: &ClaudePaths,
-        core_tokens: u32,
+        budget: impl Into<Budget>,
         view: impl FnOnce(&Scan, &ResolveContext, &Selection) -> R,
     ) -> R {
         let (selection, snapshot) = self.open_snapshot(paths);
@@ -219,7 +220,7 @@ impl EnvironmentState {
                 .project
                 .as_deref()
                 .map(|root| ProjectInfo::new(paths, root)),
-            core_tokens,
+            budget: budget.into(),
             project_state: snapshot.project_state.clone(),
         };
         view(&snapshot.scan, &context, &selection)
@@ -657,7 +658,7 @@ mod tests {
             });
 
         assert_eq!(environment, expected);
-        assert_eq!(context.core_tokens, CORE);
+        assert_eq!(context.budget.core_tokens, CORE);
         assert_eq!(
             context
                 .project

@@ -32,6 +32,8 @@ pub fn handlers() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         settings::reassign_shortcut,
         settings::reset_shortcut,
         settings::set_core_tokens,
+        settings::set_warn_above,
+        settings::toggle_context_window,
         settings::set_terminal,
         terminal::list_terminals,
         terminal::launch_unavailable,

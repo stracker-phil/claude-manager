@@ -4,10 +4,10 @@
 use super::figures::active_cost;
 use super::files::Location;
 use super::sections::in_group;
+use super::tally::reaches_context;
 use super::{SidebarGroup, SidebarSection};
 use crate::cost;
 use crate::environment::{EnvItem, Environment};
-use crate::scan::ItemType;
 use crate::store::ui::SidebarMode;
 
 /// The selected group's label, else the All row's ("All Items", "All Locations").
@@ -54,11 +54,6 @@ pub fn file_subtitle(locations: &[Location], group: Option<&str>) -> String {
         .map(|location| location.files.len())
         .sum();
     counted(files, "file")
-}
-
-/// Hooks run outside the context and settings files configure it; every other type can cost tokens there.
-fn reaches_context(item_type: ItemType) -> bool {
-    !matches!(item_type, ItemType::Hook | ItemType::Settings)
 }
 
 fn counted(count: usize, thing: &str) -> String {

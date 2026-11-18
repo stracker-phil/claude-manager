@@ -82,6 +82,25 @@ pub fn set_core_tokens(app: AppHandle, state: State<'_, AppState>, tokens: u32) 
     Ok(())
 }
 
+/// The every-session total above which the status bar and the overview warn.
+#[tauri::command]
+pub fn set_warn_above(app: AppHandle, state: State<'_, AppState>, tokens: u32) -> AppResult<()> {
+    announce(&app, state.settings.set_warn_above(tokens)?);
+    Ok(())
+}
+
+/// Shows the context window `size` or hides it; the only one shown stays.
+#[tauri::command]
+pub fn toggle_context_window(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    size: u32,
+) -> AppResult<()> {
+    state.settings.toggle_context_window(size)?;
+    announce(&app, true);
+    Ok(())
+}
+
 /// The terminal app Launch Claude Code opens.
 #[tauri::command]
 pub fn set_terminal(

@@ -17,7 +17,7 @@ export const PANE_LAYOUT: PaneLayout = {
   list: { min: 300, max: 640, default: 420 },
 };
 
-export const DEFAULT_SETTINGS: Settings = { appearance: "default", shortcuts: {}, coreTokens: 16000, terminal: "terminal" };
+export const DEFAULT_SETTINGS: Settings = { appearance: "default", shortcuts: {}, coreTokens: 16000, warnAbove: 30000, contextWindows: [{ window: 200000, label: "200k", shown: true, locked: false }, { window: 1000000, label: "1M", shown: true, locked: false }], terminal: "terminal" };
 
 /** The terminal apps of a Mac that has only Terminal. */
 export const DEFAULT_TERMINALS: TerminalInfo[] = [
@@ -67,6 +67,8 @@ export function createApiMock(): Api & { emit: <E extends EventName>(event: E, p
     reassignShortcut: vi.fn().mockResolvedValue(undefined),
     resetShortcut: vi.fn().mockResolvedValue(undefined),
     setCoreTokens: vi.fn().mockResolvedValue(undefined),
+    setWarnAbove: vi.fn().mockResolvedValue(undefined),
+    toggleContextWindow: vi.fn().mockResolvedValue(undefined),
     setTerminal: vi.fn().mockResolvedValue(undefined),
     listTerminals: vi.fn().mockResolvedValue(DEFAULT_TERMINALS),
     launchUnavailable: vi.fn().mockResolvedValue(null),

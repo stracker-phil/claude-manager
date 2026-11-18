@@ -1,10 +1,11 @@
-//! The app's settings: the appearance, Claude Code's core share, the terminal app and the profile folders the
-//! owner added in `settings.json` and
+//! The app's settings: the appearance, Claude Code's core share, the warning threshold, the context windows with
+//! bars, the terminal app and the profile folders the owner added in `settings.json` and
 //! the owner's shortcut keys in `keybindings.json`, both through `JsonStore` and read as one `Settings` by
 //! every window.
 
 pub mod commands;
 mod keybindings;
+mod windows;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -13,6 +14,9 @@ use serde::{Deserialize, Deserializer, Serialize};
 use ts_rs::TS;
 
 use self::keybindings::Keybindings;
+pub use self::windows::{ContextWindowChoice, MAX_WARN_ABOVE, MIN_WARN_ABOVE};
+use self::windows::{shown_or_all, window_choices};
+use crate::cost::{Budget, CONTEXT_WINDOWS, WARNING_TOKENS};
 use crate::error::{AppError, AppResult};
 use crate::store::json_store::JsonStore;
 use crate::store::lenient::{lenient, lenient_list};
@@ -50,6 +54,10 @@ pub struct Settings {
     pub shortcuts: Shortcuts,
     /// Claude Code's system prompt and built-in tools, in tokens (an estimate the owner can change).
     pub core_tokens: u32,
+    /// The every-session total above which the status bar and the overview warn, in tokens.
+    pub warn_above: u32,
+    /// Every context window Claude Code offers, smallest first, with whether it shows a bar (at least one does).
+    pub context_windows: Vec<ContextWindowChoice>,
     /// The terminal app Launch Claude Code opens.
     pub terminal: TerminalApp,
 }
@@ -60,7 +68,25 @@ impl Default for Settings {
             appearance: Appearance::default(),
             shortcuts: Shortcuts::default(),
             core_tokens: DEFAULT_CORE_TOKENS,
+            warn_above: WARNING_TOKENS,
+            context_windows: window_choices(&CONTEXT_WINDOWS),
             terminal: TerminalApp::default(),
+        }
+    }
+}
+
+impl Settings {
+    /// What the totals are measured against.
+    pub fn budget(&self) -> Budget {
+        Budget {
+            core_tokens: self.core_tokens,
+            warn_above: self.warn_above,
+            windows: self
+                .context_windows
+                .iter()
+                .filter(|choice| choice.shown)
+                .map(|choice| choice.window)
+                .collect(),
         }
     }
 }
@@ -75,6 +101,11 @@ struct SettingsFile {
     /// Claude Code's own share of every session; counted in the environment's every-session total.
     #[serde(deserialize_with = "lenient_core_tokens")]
     core_tokens: u32,
+    #[serde(deserialize_with = "windows::lenient_warn_above")]
+    warn_above: u32,
+    /// The context windows that show a bar; unknown ones and repeats are dropped, none left is every window.
+    #[serde(rename = "contextWindows", deserialize_with = "lenient_list")]
+    shown_windows: Vec<u32>,
     #[serde(deserialize_with = "lenient")]
     terminal: TerminalApp,
     /// Profile folders added in Settings → Profiles.
@@ -87,6 +118,8 @@ impl Default for SettingsFile {
         Self {
             appearance: Appearance::default(),
             core_tokens: DEFAULT_CORE_TOKENS,
+            warn_above: WARNING_TOKENS,
+            shown_windows: CONTEXT_WINDOWS.to_vec(),
             terminal: TerminalApp::default(),
             extra_profile_dirs: Vec::new(),
         }
@@ -94,7 +127,7 @@ impl Default for SettingsFile {
 }
 
 impl SettingsFile {
-    /// A core share above the maximum is the maximum; profile folders that aren't absolute and repeats are dropped.
+    /// Every value back within its range; profile folders that aren't absolute and repeats dropped.
     fn repaired(self) -> Self {
         let mut extra_profile_dirs: Vec<PathBuf> = Vec::new();
         for dir in self.extra_profile_dirs {
@@ -104,6 +137,8 @@ impl SettingsFile {
         }
         Self {
             core_tokens: self.core_tokens.min(MAX_CORE_TOKENS),
+            warn_above: self.warn_above.clamp(MIN_WARN_ABOVE, MAX_WARN_ABOVE),
+            shown_windows: shown_or_all(&self.shown_windows),
             extra_profile_dirs,
             ..self
         }
@@ -148,6 +183,8 @@ impl SettingsStore {
             appearance: file.appearance,
             shortcuts: self.keybindings.read(|k| k.0.clone()),
             core_tokens: file.core_tokens,
+            warn_above: file.warn_above,
+            context_windows: window_choices(&file.shown_windows),
             terminal: file.terminal,
         }
     }
@@ -340,6 +377,11 @@ mod tests {
                 "appearance": "light",
                 "shortcuts": { "app:logs": null, "app:quit": "Mod+Q" },
                 "coreTokens": 16000,
+                "warnAbove": 30000,
+                "contextWindows": [
+                    { "window": 200000, "label": "200k", "shown": true, "locked": false },
+                    { "window": 1000000, "label": "1M", "shown": true, "locked": false },
+                ],
                 "terminal": "terminal",
             })
         );
@@ -630,6 +672,8 @@ mod tests {
                 serde_json::json!({
                     "appearance": "light",
                     "coreTokens": 16000,
+                    "warnAbove": 30000,
+                    "contextWindows": [200000, 1000000],
                     "terminal": "terminal",
                     "extraProfileDirs": []
                 })

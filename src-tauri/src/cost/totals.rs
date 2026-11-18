@@ -4,14 +4,14 @@
 use serde::Serialize;
 use ts_rs::TS;
 
-use super::{Cost, compact, format_tokens};
+use super::{Budget, Cost, compact, format_tokens};
 use crate::scan::ItemType;
 
 /// The context windows Claude models offer, smallest first.
 pub const CONTEXT_WINDOWS: [u32; 2] = [200_000, 1_000_000];
 
-/// Every-session total above which a session is flagged: half the smaller window.
-pub const WARNING_TOKENS: u32 = CONTEXT_WINDOWS[0] / 2;
+/// Every-session total above which a session is flagged, unless Settings → Claude Code sets another.
+pub const WARNING_TOKENS: u32 = 30_000;
 
 /// How Claude Code marks a model that runs with the 1M window: `sonnet[1m]`.
 const EXTENDED_CONTEXT_SUFFIX: &str = "[1m]";
@@ -153,9 +153,27 @@ pub struct Totals {
     /// The share of the primary window: `2.6% of context` (`for_model` picks the window; the smallest until then).
     pub context: String,
     pub warning: bool,
+    /// The threshold `warning` compares with.
+    #[serde(skip)]
+    #[ts(skip)]
+    pub warn_above: u32,
 }
 
 impl Totals {
+    /// The totals measured against the owner's threshold and with bars for the windows `budget` shows.
+    pub fn within(self, budget: &Budget) -> Self {
+        Self {
+            windows: budget
+                .windows
+                .iter()
+                .map(|window| window_share(self.every_session, *window))
+                .collect(),
+            warning: self.every_session > budget.warn_above,
+            warn_above: budget.warn_above,
+            ..self
+        }
+    }
+
     /// The totals with `context` as a share of the window `model` most likely gets.
     pub fn for_model(self, model: Option<&str>) -> Self {
         Self {
@@ -200,6 +218,7 @@ pub fn totals(loaded: impl IntoIterator<Item = (ItemType, Cost)>, core: u32) -> 
             .collect(),
         context: context_share(every_session, CONTEXT_WINDOWS[0]),
         warning: every_session > WARNING_TOKENS,
+        warn_above: WARNING_TOKENS,
     }
 }
 
@@ -517,7 +536,7 @@ mod tests {
     }
 
     #[test]
-    fn the_warning_is_set_only_above_half_of_the_smaller_window() {
+    fn the_warning_is_set_only_above_the_default_threshold() {
         for (tokens, expected) in [
             (0, false),
             (WARNING_TOKENS - 1, false),
@@ -527,7 +546,71 @@ mod tests {
         ] {
             assert_eq!(totals([], tokens).warning, expected, "{tokens}");
         }
-        assert_eq!(WARNING_TOKENS, 100_000);
+        assert_eq!(WARNING_TOKENS, 30_000);
+        assert_eq!(totals([], 0).warn_above, 30_000);
+    }
+
+    fn budget(warn_above: u32, windows: &[u32]) -> Budget {
+        Budget {
+            core_tokens: 0,
+            warn_above,
+            windows: windows.to_vec(),
+        }
+    }
+
+    #[test]
+    fn within_keeps_only_the_budgets_windows() {
+        let base = totals([], 20_000);
+
+        let only_large = base.clone().within(&budget(30_000, &[1_000_000]));
+        let only_small = base.clone().within(&budget(30_000, &[200_000]));
+        let both = base.clone().within(&budget(30_000, &[200_000, 1_000_000]));
+
+        assert_eq!(percents(&only_large), vec![(1_000_000, "1M", "2%")]);
+        assert_eq!(percents(&only_small), vec![(200_000, "200k", "10%")]);
+        assert_eq!(both.windows, base.windows);
+    }
+
+    #[test]
+    fn within_warns_strictly_above_the_budgets_threshold() {
+        for (every_session, warn_above, expected) in [
+            (1_999, 2_000, false),
+            (2_000, 2_000, false),
+            (2_001, 2_000, true),
+            (40_000, 50_000, false),
+            (40_000, 30_000, true),
+        ] {
+            let within = totals([], every_session).within(&budget(warn_above, &[200_000]));
+
+            assert_eq!(
+                within.warning, expected,
+                "{every_session} against {warn_above}"
+            );
+            assert_eq!(within.warn_above, warn_above);
+        }
+    }
+
+    #[test]
+    fn within_leaves_the_other_figures_alone() {
+        let base = totals([(ItemType::ClaudeMd, Cost::every_session(100))], 1_000);
+
+        let within = base.clone().within(&budget(30_000, &[200_000]));
+
+        assert_eq!(
+            Totals {
+                windows: base.windows.clone(),
+                ..within
+            },
+            base
+        );
+    }
+
+    #[test]
+    fn the_warn_threshold_is_not_sent_to_the_page() {
+        let value = serde_json::to_value(totals([], 0).within(&budget(5_000, &[200_000]))).unwrap();
+
+        assert!(value.get("warnAbove").is_none());
+        assert!(value.get("warn_above").is_none());
     }
 
     #[test]

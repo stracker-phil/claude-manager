@@ -47,10 +47,13 @@ line breaks. Inline HTML stays text; a YAML frontmatter block is left out.
 
 ## Readable configuration (`settings.rs`, `config.rs`, `properties.rs`)
 
-`Property { key, label, value }` with `PropertyValue` text, code (machine text), list (`code` for tools and
-rules) or pairs. A settings file reads as General (model, output style, …), Permissions (allow, ask, deny,
+`Property { key, label, value, description }` with `PropertyValue` text, code (machine text), list (`code` for tools
+and rules) or pairs. A settings file reads as General (model, output style, …), Permissions (allow, ask, deny,
 default mode, more folders), Environment, Hooks (one row per event: `matcher → command`), Plugins (on, off),
-MCP servers, then Other with every key not shown above. An MCP server reads as its transport, command and
+MCP servers, Restrictions (a policy file's `restrictions`, each feature Allowed or Blocked by its `allowed` flag),
+then Other with every key not shown above. `setting_keys.rs` holds the known keys with their labels and what each
+does; the row's `description` shows muted below its value (`PropertyTable.tsx`), for the known keys, the hook
+events, the Environment and Plugins rows and a few keys under Other. An MCP server reads as its transport, command and
 arguments or URL, variables and headers, and the status `claude mcp list` reported; a hook as its event and
 matcher, then each command or prompt with its timeout. Values of environment variables and headers whose name
 contains `key`, `token`, `secret`, `password`, `passwd`, `credential`, `auth`, `cookie` or `session` show as

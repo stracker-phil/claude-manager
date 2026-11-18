@@ -12,6 +12,7 @@ pub mod links;
 mod markdown;
 pub mod properties;
 mod reasons;
+mod setting_keys;
 mod settings;
 
 use std::path::PathBuf;
@@ -1539,8 +1540,11 @@ mod tests {
                 group(
                     "General",
                     vec![
-                        text_row("model", "Model", "opus"),
-                        text_row("outputStyle", "Output style", "Concise"),
+                        text_row("model", "Model", "opus").described(Some(
+                            "The model new sessions start with, until you pick another with /model"
+                        )),
+                        text_row("outputStyle", "Output style", "Concise")
+                            .described(Some("The output style that shapes how Claude answers")),
                     ]
                 ),
                 group(
@@ -1551,23 +1555,28 @@ mod tests {
                             "Allow",
                             &["Bash(git status)", "Bash(bun test:*)", "Read"],
                             true
-                        ),
-                        list_row("deny", "Deny", &["Read(./.env)"], true),
+                        )
+                        .described(Some("Tool uses Claude runs without asking")),
+                        list_row("deny", "Deny", &["Read(./.env)"], true)
+                            .described(Some("Tool uses Claude never runs")),
                     ]
                 ),
                 group(
                     "Environment",
-                    vec![Property::new(
-                        "env",
-                        "Variables",
-                        PropertyValue::Pairs {
-                            pairs: vec![Pair {
-                                key: "EXAMPLE_LOG_LEVEL".into(),
-                                value: "info".into(),
-                                masked: false,
-                            }]
-                        }
-                    )]
+                    vec![
+                        Property::new(
+                            "env",
+                            "Variables",
+                            PropertyValue::Pairs {
+                                pairs: vec![Pair {
+                                    key: "EXAMPLE_LOG_LEVEL".into(),
+                                    value: "info".into(),
+                                    masked: false,
+                                }]
+                            }
+                        )
+                        .described(Some("Environment variables every session gets"))
+                    ]
                 ),
                 group(
                     "Hooks",
@@ -1577,15 +1586,21 @@ mod tests {
                             "PostToolUse",
                             &["Edit|Write → bunx prettier --write \"$CLAUDE_FILE_PATHS\""],
                             true
-                        ),
-                        list_row("hooks.Stop", "Stop", &["say done"], true),
+                        )
+                        .described(Some(
+                            "After Claude used a tool; its output joins the context"
+                        )),
+                        list_row("hooks.Stop", "Stop", &["say done"], true)
+                            .described(Some("When Claude finishes its answer")),
                     ]
                 ),
                 group(
                     "Plugins",
                     vec![
-                        list_row("enabled", "On", &["review-kit"], false),
-                        list_row("disabled", "Off", &["lint-helpers"], false),
+                        list_row("enabled", "On", &["review-kit"], false)
+                            .described(Some("Plugins this file turns on")),
+                        list_row("disabled", "Off", &["lint-helpers"], false)
+                            .described(Some("Plugins this file turns off")),
                     ]
                 ),
             ]

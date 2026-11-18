@@ -23,7 +23,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 use ts_rs::TS;
 
-use crate::cost::{self, CostContext, Totals};
+use crate::cost::{self, Budget, CostContext, Totals};
 use crate::scan::{Problem, Scan};
 
 pub use item::{EnvItem, ItemState};
@@ -55,8 +55,8 @@ pub struct Environment {
 pub struct ResolveContext {
     pub profile: ProfileInfo,
     pub project: Option<ProjectInfo>,
-    /// Claude Code's own share of every session (Settings).
-    pub core_tokens: u32,
+    /// Claude Code's own share of every session, the warning threshold and the windows with bars (Settings).
+    pub budget: Budget,
     /// What the profile's `.claude.json` keeps for the project (MCP approvals, servers switched off in `/mcp`).
     pub project_state: Option<Map<String, Value>>,
 }
@@ -103,8 +103,9 @@ pub fn resolve(scan: &Scan, context: &ResolveContext) -> Environment {
             .iter()
             .filter(|item| item.state == ItemState::Active)
             .map(|item| (item.item_type, item.cost)),
-        context.core_tokens,
+        context.budget.core_tokens,
     )
+    .within(&context.budget)
     .for_model(model.as_deref());
     Environment {
         profile: context.profile.clone(),
@@ -140,7 +141,7 @@ mod tests {
         ResolveContext {
             profile: ProfileInfo::new(&paths, &paths.default_profile()),
             project: project.map(|root| ProjectInfo::new(&paths, Path::new(root))),
-            core_tokens: CORE,
+            budget: CORE.into(),
             project_state,
         }
     }
@@ -218,6 +219,30 @@ mod tests {
     }
 
     #[test]
+    fn the_budget_sets_the_warning_threshold_and_the_windows_with_bars() {
+        for (warn_above, warns) in [(CORE - 1, true), (CORE, false)] {
+            let mut ctx = context(None, None);
+            ctx.budget = Budget {
+                core_tokens: CORE,
+                warn_above,
+                windows: vec![1_000_000],
+            };
+
+            let totals = resolve(&scan_of(Vec::new()), &ctx).totals;
+
+            assert_eq!(totals.warning, warns, "{warn_above}");
+            assert_eq!(
+                totals
+                    .windows
+                    .iter()
+                    .map(|share| share.window)
+                    .collect::<Vec<_>>(),
+                [1_000_000]
+            );
+        }
+    }
+
+    #[test]
     fn the_winning_model_and_output_style_settings_are_reported() {
         let scan = scan_of(vec![
             settings(
@@ -245,7 +270,7 @@ mod tests {
                 .into_iter()
                 .collect();
             let mut ctx = context(None, None);
-            ctx.core_tokens = 20_000;
+            ctx.budget.core_tokens = 20_000;
             resolve(&scan_of(items), &ctx).totals.context
         };
 
@@ -455,7 +480,7 @@ mod tests {
     #[test]
     fn the_core_share_comes_from_the_context() {
         let mut ctx = context(None, None);
-        ctx.core_tokens = 16_000;
+        ctx.budget.core_tokens = 16_000;
 
         let environment = resolve(&scan_of(Vec::new()), &ctx);
 

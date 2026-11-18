@@ -54,7 +54,8 @@ pub(super) fn policy_limits(scan: &mut Scan, source: &Source, path: &Path) {
         file_name(path),
         "Policy limits".into(),
     );
-    item.description = format!("{count} features allowed or blocked by the organization");
+    let features = if count == 1 { "feature" } else { "features" };
+    item.description = format!("{count} {features} allowed or blocked by your organization");
     item.config = Some(Value::Object(policy));
     scan.items.push(item);
 }

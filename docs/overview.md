@@ -13,14 +13,18 @@ the memory notes, `home` writes paths with `~`.
 
 | Field | Holds |
 |---|---|
+| `lead` | "What every new session starts with" |
 | `everySession`, `whenUsed` | the totals as the app shows them (`≈ 18k`) |
-| `windows` | the every-session total as a share of each context window (`Totals::windows`) |
+| `items` | how many items the environment has, loaded or not |
+| `windows` | the every-session total as a share of each context window Settings shows (`Totals::windows`) |
 | `model` | the `model` setting that wins, or `DEFAULT_MODEL` |
-| `warning` | the total is above `cost::WARNING_TOKENS` (half the 200k window) |
+| `warning` | the total is above Settings → Claude Code → Warn above (`warnAbove`, default `cost::WARNING_TOKENS`, 30 000) |
 | `insights` | "Worth a look" (below) |
 | `breakdown` | each category with every-session tokens, in list order: tokens, `amount`, `percent` of the total and its items (most expensive first, ties by name); the core has a `note` instead |
 | `donut` | the same categories as arcs: `start` and `sweep` as fractions of the circle, clockwise from the top |
-| `panel` | the sidebar's context panel (`overview/panel.rs`): `percent` of the primary window (`cost::primary_window`: 1M for a `[1m]` model, else 200k) with its `caption` ("before you type"), one `WindowBar` per window (primary first: "200k context", "8.3% used", a share of the window per category) and `modelLine` ("Model setting: opus", "Model setting: default") |
+| `bySource`, `byType` | the tables (`overview/tables.rs`): one `CostRow` per sidebar group of Sources or Types mode (`list::group_tallies`): label, icon, the group's `mode` and `key` a click selects, `items`, `everySession`, `whenUsed` (`—` for groups of only hooks and settings files), `dimmed` for a plugin that is off; By source starts with Claude Code core (no key, `—` items) |
+| `footnote` | that the figures are estimates and where to tune the core share |
+| `panel` | the sidebar's context panel (`overview/panel.rs`): `percent` of the primary window (`cost::primary_window`: 1M for a `[1m]` model, else 200k) with its `caption` ("before you type"), one `WindowBar` per window Settings shows (primary first: "200k context", "8.3% used", a share of the window per category) and `modelLine` ("Model setting: opus", "Model setting: default") |
 
 A `Link` is a row the overview or the preview points to: a label, a muted detail (the source) and the row's
 `Places`. The page selects `places.item` in Sources and Types mode and `places.file` in Files mode while the list
@@ -33,7 +37,7 @@ below. Each insight has a stable `key`, its `kind`, `tone`, `text` and the `link
 
 | Kind | Tone | When |
 |---|---|---|
-| `overWarning` | attention | the every-session total is above `WARNING_TOKENS` |
+| `overWarning` | attention | the every-session total is above the threshold of Settings → Claude Code ("… more than 30k tokens, the threshold set in Settings.") |
 | `problem` | attention | one per scan problem (unparsable file, broken import, `claude mcp list` failed), the first `MAX_PROBLEMS`, the last naming how many more; linked to the item it belongs to, else to its file (a Files mode row) |
 | `largestFile` | attention | the CLAUDE.md file, rule, memory index or output style that loads the most every session, from `LARGE_FILE_TOKENS` (2 000) on |
 | `descriptions` | attention / fine | per type (skills, agents, commands) that loads: the items whose description is longer than `LONG_DESCRIPTION_CHARS` (500), longest first; or that all are short enough, the longest named |
@@ -111,8 +115,11 @@ Both run on a blocking thread (`environment::commands::with_scan`, `with_resolve
   the other segments, legend rows and bar parts fade); a click on either toggles `highlight` in the list store,
   which stays focused, and the list fades rows of other categories (`ListRow.category`; rows without one fade
   too). Colors are the `--chart-*` tokens (`lib/categories.tsx`).
-- `overview/OverviewView.tsx`: the totals, the model, the window meters (`WindowShares.tsx`), "Worth a look"
-  (`InsightList.tsx`) and the breakdown, whose categories unfold into their items (`Breakdown.tsx`);
+- `overview/OverviewView.tsx`: the head ("Environment", the lead, the profile and project), the tiles Every
+  session, When used and Items, the window meters (`WindowShares.tsx`), "Worth a look" with the problems
+  (`InsightList.tsx`), By source and By type (`CostTable.tsx`: a row's name is a button that runs the list store's
+  `showGroup(mode, key)`, which selects the group with no row so the detail shows its summary), the breakdown,
+  whose categories unfold into their items (`Breakdown.tsx`), and the footnote;
   `links.tsx` turns a `Link` into a row that selects its list row (`useLinkRow`, `LinkRow`, `linkKey`). Both pages
   start with `detail/DetailHead.tsx`.
 - `preview/SessionPreviewView.tsx`: the total with the window shares and the delta, the layer switches (state

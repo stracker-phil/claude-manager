@@ -110,6 +110,28 @@ describe("jumpToType", () => {
   });
 });
 
+describe("showGroup", () => {
+  it("shows the group in its mode with no row selected", () => {
+    resetList({ selected: "skill:a", selectedRow: skill });
+
+    state().showGroup("types", "skill");
+
+    expect(state().mode).toBe("types");
+    expect(state().sidebar).toEqual({ kind: "group", key: "skill" });
+    expect(state().selected).toBeNull();
+    expect(state().selectedRow).toBeNull();
+  });
+
+  it("remembers the group the previous mode showed", () => {
+    resetList({ sidebar: { kind: "group", key: "project" } });
+
+    state().showGroup("types", "skill");
+    state().setMode("sources");
+
+    expect(state().sidebar).toEqual({ kind: "group", key: "project" });
+  });
+});
+
 describe("toggleFolded", () => {
   it("folds a folder and unfolds it on the second call", () => {
     state().toggleFolded("folder:/demo");

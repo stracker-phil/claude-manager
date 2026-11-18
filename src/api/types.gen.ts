@@ -100,13 +100,30 @@ export type ContextPanel = {
  */
 percent: string, caption: string, 
 /**
- * The primary window first, then the others, smallest first.
+ * The windows Settings shows: the primary one first, then the others, smallest first.
  */
 bars: Array<WindowBar>, 
 /**
  * `Model setting: opus`, `Model setting: default`.
  */
 modelLine: string, };
+
+/**
+ * A context window Settings → Claude Code offers.
+ */
+export type ContextWindowChoice = { window: number, 
+/**
+ * `200k`, `1M`.
+ */
+label: string, 
+/**
+ * It shows a bar in the sidebar and the overview.
+ */
+shown: boolean, 
+/**
+ * The only window shown: it can't be hidden.
+ */
+locked: boolean, };
 
 /**
  * An item's estimated tokens.
@@ -130,6 +147,28 @@ counted: boolean,
  * `Every session ≈ 90 → 110 (+20)`, or that the cost stays the same.
  */
 text: string, };
+
+export type CostRow = { label: string, 
+/**
+ * None for the core.
+ */
+icon: Icon | null, 
+/**
+ * The sidebar group a click selects; `key` is None for the core.
+ */
+mode: SidebarMode, key: string | null, 
+/**
+ * `12`, `—` for the core.
+ */
+items: string, 
+/**
+ * `1.2k`, `—` for groups of only hooks and settings files.
+ */
+everySession: string, whenUsed: string, 
+/**
+ * A plugin that is turned off.
+ */
+dimmed?: boolean, };
 
 /**
  * An item's cost as the detail states it.
@@ -823,7 +862,8 @@ all: SidebarGroup, sidebar: Array<SidebarSection>, sections: Array<ListSection>,
  */
 empty: EmptyList | null, 
 /**
- * What the detail pane shows for the selected sidebar group while no row is shown: a plugin's facts.
+ * What the detail pane shows for the selected sidebar group while no row is shown: what it is, its items and
+ * their cost, its files; a plugin's facts.
  */
 scope?: ScopeSummary, };
 
@@ -916,11 +956,15 @@ warning: string | null, };
  */
 export type OutlineEntry = { id: string, level: number, text: string, };
 
-export type Overview = { 
+export type Overview = { lead: string, 
 /**
  * `≈ 18k`, the core share included.
  */
-everySession: string, whenUsed: string, windows: Array<WindowShare>, 
+everySession: string, whenUsed: string, 
+/**
+ * How many items the environment has, whether they load or not.
+ */
+items: string, windows: Array<WindowShare>, 
 /**
  * The `model` setting that wins, or `DEFAULT_MODEL`.
  */
@@ -940,7 +984,19 @@ donut: Array<DonutSegment>,
 /**
  * The sidebar's center text, window bars and model line.
  */
-panel: ContextPanel, };
+panel: ContextPanel, 
+/**
+ * Claude Code's core, then each source: items, every session, when used.
+ */
+bySource: Array<CostRow>, 
+/**
+ * Each type the environment has.
+ */
+byType: Array<CostRow>, 
+/**
+ * That the figures are estimates.
+ */
+footnote: string, };
 
 export type Pair = { key: string, value: string, 
 /**
@@ -1175,7 +1231,11 @@ showsKey?: boolean,
 /**
  * What Claude Code assumes because the field isn't set (`Inherits`, `All tools`); shown muted.
  */
-derived?: boolean, };
+derived?: boolean, 
+/**
+ * What the key does (a settings key), shown muted below the value.
+ */
+description?: string, };
 
 /**
  * Rows under a heading: a settings file's Permissions, an MCP server's Server.
@@ -1216,11 +1276,19 @@ code?: boolean, };
 /**
  * A sidebar group's summary.
  */
-export type ScopeSummary = { title: string, 
+export type ScopeSummary = { 
 /**
- * The plugin's description.
+ * What the group is: `Source`, `Plugin`, `Type`; the kind line and the facts table's name.
  */
-lead: string | null, facts: Array<ScopeFact>, };
+kind: string, title: string, 
+/**
+ * What the source is, a plugin's description, how a type loads.
+ */
+lead: string | null, facts: Array<ScopeFact>, 
+/**
+ * The files its items are read from, as `~` paths; the last line says how many more when there are many.
+ */
+files?: Array<string>, };
 
 export type SessionPreview = { 
 /**
@@ -1274,6 +1342,14 @@ shortcuts: { [key in string]: string | null },
  * Claude Code's system prompt and built-in tools, in tokens (an estimate the owner can change).
  */
 coreTokens: number, 
+/**
+ * The every-session total above which the status bar and the overview warn, in tokens.
+ */
+warnAbove: number, 
+/**
+ * Every context window Claude Code offers, smallest first, with whether it shows a bar (at least one does).
+ */
+contextWindows: Array<ContextWindowChoice>, 
 /**
  * The terminal app Launch Claude Code opens.
  */

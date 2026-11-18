@@ -16,7 +16,8 @@ export function PropertyLabel({ keyText, label, showsKey, hint }: { keyText: str
   );
 }
 
-/** Labelled values: the frontmatter's properties, or a settings file's, server's or hook's rows. */
+/** Labelled values: the frontmatter's properties, or a settings file's, server's or hook's rows; a settings key's
+ *  description shows muted below its value. */
 export function PropertyTable({ rows, label }: { rows: Property[]; label: string }) {
   const define = useGlossary();
   return (
@@ -27,6 +28,7 @@ export function PropertyTable({ rows, label }: { rows: Property[]; label: string
             <PropertyLabel keyText={row.key} label={row.label} showsKey={!!row.showsKey} hint={define(`property:${row.key}`)} />
             <td className={row.derived ? "properties__value properties__value--derived" : "properties__value"}>
               <PropertyValueView value={row.value} label={row.label} />
+              {row.description && <p className="properties__note">{row.description}</p>}
             </td>
           </tr>
         ))}

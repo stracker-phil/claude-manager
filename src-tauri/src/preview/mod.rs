@@ -240,7 +240,7 @@ mod tests {
         ResolveContext {
             profile: ProfileInfo::new(&paths, &paths.default_profile()),
             project: None,
-            core_tokens: core,
+            budget: core.into(),
             project_state: None,
         }
     }
@@ -832,7 +832,8 @@ mod tests {
             claude_md(10_000),
             rule(Source::Project, "api", 30_000),
         ]);
-        let context = context(70_000);
+        let mut context = context(70_000);
+        context.budget.warn_above = 100_000;
         let build_off = |off: &[&str]| build(&scan, &context, &switched_off(off), Path::new(HOME));
 
         let full = build_off(&[]);

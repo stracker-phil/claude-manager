@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { api, toAppError, type TerminalApp, type TerminalInfo } from "../api";
+import { api, toAppError, type ContextWindowChoice, type TerminalApp, type TerminalInfo } from "../api";
 import { useTerminals } from "../queries/useLaunch";
 import { useSettings } from "../queries/useSettings";
 import type { SettingsRow } from "../registry/settingsPages";
@@ -9,6 +9,8 @@ import { Group, Row } from "./controls";
 export const CLAUDE_CODE_ROWS: SettingsRow[] = [
   { id: "terminal", title: "Terminal", keywords: ["launch", "iterm", "ghostty", "warp", "shell"] },
   { id: "core-tokens", title: "Claude Code core", keywords: ["system prompt", "tools", "tokens", "estimate", "cost"] },
+  { id: "warn-above", title: "Warn above", keywords: ["warning", "threshold", "budget", "amber", "tokens"] },
+  { id: "context-windows", title: "Context windows", keywords: ["200k", "1M", "bars", "budget", "model"] },
 ];
 
 /** One segment per terminal app; one that isn't installed is off, unless it is the chosen one. */
@@ -34,7 +36,7 @@ function TerminalPicker({ terminals, value }: { terminals: TerminalInfo[]; value
 }
 
 /** A whole number of tokens, saved on Enter or when the field loses the focus; Rust's limit shows below it. */
-function CoreTokensField({ value }: { value: number | undefined }) {
+function TokensField({ value, label, onSave }: { value: number | undefined; label: string; onSave: (tokens: number) => Promise<void> }) {
   const [text, setText] = useState(value === undefined ? "" : String(value));
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -51,7 +53,7 @@ function CoreTokensField({ value }: { value: number | undefined }) {
       setError(null);
       return;
     }
-    api.setCoreTokens(tokens).then(
+    onSave(tokens).then(
       () => setError(null),
       (e: unknown) => {
         const error = toAppError(e);
@@ -67,7 +69,7 @@ function CoreTokensField({ value }: { value: number | undefined }) {
     <form className="settings-number" onSubmit={submit}>
       <input
         className={`edit-control${error ? " edit-control--invalid" : ""}`}
-        aria-label="Claude Code core"
+        aria-label={label}
         aria-invalid={error ? true : undefined}
         inputMode="numeric"
         value={text}
@@ -80,7 +82,28 @@ function CoreTokensField({ value }: { value: number | undefined }) {
   );
 }
 
-/** Settings → Claude Code: the terminal Launch Claude Code opens and Claude Code's own share of every session. */
+function WindowToggles({ choices }: { choices: ContextWindowChoice[] }) {
+  const toggle = (size: number) => void attempt(api.toggleContextWindow(size), "Could not change the context windows");
+  return (
+    <div className="segmented" role="group" aria-label="Context windows">
+      {choices.map((choice) => (
+        <button
+          key={choice.window}
+          type="button"
+          className="segmented__option"
+          aria-pressed={choice.shown}
+          disabled={choice.locked}
+          title={choice.locked ? "One window always shows" : undefined}
+          onClick={() => toggle(choice.window)}
+        >
+          {choice.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Settings → Claude Code: the terminal, Claude Code's core share, the warning threshold and the context windows. */
 export function ClaudeCodePage() {
   const { data: settings } = useSettings();
   const { data: terminals } = useTerminals();
@@ -98,7 +121,21 @@ export function ClaudeCodePage() {
         anchor="core-tokens"
         description="Claude Code's system prompt and built-in tools, counted in every session's estimate."
       >
-        <CoreTokensField value={settings?.coreTokens} />
+        <TokensField value={settings?.coreTokens} label="Claude Code core" onSave={api.setCoreTokens} />
+      </Row>
+      <Row
+        label="Warn above"
+        anchor="warn-above"
+        description="The every-session total turns amber in the status bar and the overview above this many tokens."
+      >
+        <TokensField value={settings?.warnAbove} label="Warn above" onSave={api.setWarnAbove} />
+      </Row>
+      <Row
+        label="Context windows"
+        anchor="context-windows"
+        description="Shown as bars in the sidebar and the overview. The share of context follows the model: 1M for a [1m] model, else 200k."
+      >
+        <WindowToggles choices={settings?.contextWindows ?? []} />
       </Row>
     </Group>
   );

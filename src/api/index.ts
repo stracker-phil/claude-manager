@@ -77,6 +77,8 @@ export type {
   DiffRow,
   BarSegment,
   ContextPanel,
+  ContextWindowChoice,
+  CostRow,
   DonutSegment,
   Draft,
   DraftCheck,
@@ -219,6 +221,10 @@ export const api = {
   resetShortcut: (command: string, from?: string) => invoke<void>("reset_shortcut", { command, from: from ?? null }),
   /** Claude Code's own share of every session, in tokens. */
   setCoreTokens: (tokens: number) => invoke<void>("set_core_tokens", { tokens }),
+  /** The every-session total above which the status bar and the overview warn, in tokens. */
+  setWarnAbove: (tokens: number) => invoke<void>("set_warn_above", { tokens }),
+  /** Shows the context window `size` (`200000`, `1000000`) or hides it; the only one shown stays. */
+  toggleContextWindow: (size: number) => invoke<void>("toggle_context_window", { size }),
   /** The terminal app Launch Claude Code opens. */
   setTerminal: (terminal: TerminalApp) => invoke<void>("set_terminal", { terminal }),
   /** Every terminal app Launch Claude Code can open, with whether it is installed. */

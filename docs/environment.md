@@ -7,7 +7,8 @@ Both cores are pure; files are read at the edges (`session.rs`, `profiles.rs`, `
 ## Resolving (`environment/mod.rs`, `rules.rs`)
 
 `resolve(&Scan, &ResolveContext) -> Environment`. `ResolveContext` carries the profile and project as the page
-shows them, the core share from Settings and what the profile's `.claude.json` keeps for the project.
+shows them, the `cost::Budget` from Settings (`Settings::budget`: the core share, the warning threshold and the windows
+with bars) and what the profile's `.claude.json` keeps for the project.
 
 - **Settings precedence** (`rules::setting_text`): settings files of User < Project < Project (Only You) <
   Managed; the last that sets a non-blank value wins. `model` and `outputStyle` come from here.
@@ -60,13 +61,15 @@ for structured text (JSON, command lines); blank text is 0, anything else at lea
 
 `totals(loaded, core) -> Totals`: the every-session sum with the core share, the when-used sum, every
 `Category` in list order (Claude Code core, Context files, Memory, Skills, Agents, Output style, MCP; categories
-at 0 stay), the share of each `CONTEXT_WINDOWS` (200k, 1M) and `warning` above `WARNING_TOKENS` (half the 200k
-window). Only `Active` items count. `Totals::for_model` sets `context`, the share of the window the model most likely
+at 0 stay), the share of each `CONTEXT_WINDOWS` (200k, 1M) and `warning` above `WARNING_TOKENS` (30 000).
+`Totals::within(&Budget)` measures them against Settings instead: `windows` only for the windows Settings shows,
+`warning` above `warnAbove` (`warn_above` keeps the threshold for the overview's words). Only `Active` items count. `Totals::for_model` sets `context`, the share of the window the model most likely
 gets (`primary_window`: 1M for a `[1m]` model such as `sonnet[1m]`, else 200k), as `context_share` words it
 (`2.6% of context`, one decimal below ten percent); `resolve` applies the winning `model` setting. Rust formats the
 numbers: `format_tokens` (`≈ 9.9k`, `≈ 18k`), `compact` (`200k`, `1M`), window percentages (`9%`, `<1%`). The core share
 is `coreTokens` in `settings.json` (default `DEFAULT_CORE_TOKENS`, 16 000; at most `MAX_CORE_TOKENS`;
-`set_core_tokens`). The overview, the donut and the session preview build on these totals
+`set_core_tokens`), the threshold `warnAbove` (`set_warn_above`) and the windows `contextWindows`
+(`toggle_context_window`; the primary window still follows the model whether its bar shows or not). The overview, the donut and the session preview build on these totals
 ([overview.md](overview.md)).
 
 ## Profiles and projects (`profiles.rs`, `selection.rs`)
@@ -164,9 +167,15 @@ locations' folders in Files mode and runs it; `list_view` calls that on a blocki
 `search` (every word in the name, slug, description or source; in Files mode the path too) and the
 `everySessionOnly` and `sortByCost` switches.
 
-- **Scope** (`scope.rs`): `view_for` adds `ListView.scope` for a selected plugin group, the plugin's facts the
-  detail pane shows while no row is (status, version, marketplace and its source, install scope, each settings
-  file's switch, folder).
+- **Scope** (`group_scope.rs`, `scope.rs`, `tally.rs`): `view_for` adds `ListView.scope` for a selected group,
+  which the detail pane shows while no row is (`group_summary`): its `kind` (`Source`, `Plugin`, `Type`; the kind
+  line and the facts table's name), title, a `lead` that says what it is ("From your Claude account; read-only",
+  "Your user settings in ~/.claude, for every project", a plugin's description, how a type loads), the facts Items,
+  Every session and When used (`group_tally`; "Nothing in context" for only hooks and settings files), a plugin's
+  facts after them (status, version, marketplace and its source, install scope, each settings file's switch,
+  folder; `scope_summary`), and for a source or location the `files` its items are read from (`~` paths, the first
+  12, then "and N more"). `group_tallies` (`tally.rs`) counts each Sources or Types group before any search or
+  filter; the overview's tables read it too.
 - **Sidebar** (`sidebar.rs`): `ListView.all` is the All Items row (All Locations in Files mode, key `all`, the
   `SidebarSelection::All` the sidebar selects by default) with the groups' counts and costs summed; it lists
   everything by the mode's own groups, like Environment and Session Preview. Sources lists the sources with items, User always

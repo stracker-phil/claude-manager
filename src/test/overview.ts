@@ -1,4 +1,4 @@
-import type { Insight, Link, Overview, Places, PreviewBlock, PreviewLayer, SessionPreview } from "../api";
+import type { CostRow, Insight, Link, Overview, Places, PreviewBlock, PreviewLayer, SessionPreview } from "../api";
 import { CLAUDE_MD_ID, SKILL_ID } from "./listView";
 
 const NO_PLACES: Places = { sources: null, types: null, files: null, item: null, file: null };
@@ -13,6 +13,11 @@ export const SKILL_LINK = link("Release Notes", SKILL_ID, { detail: "User" });
 /** An item the demo list view does not show. */
 export const HIDDEN_LINK = link("Archived Rule", "rule:archived", { detail: "Project" });
 
+/** A row of the overview's cost tables: the user source with 4 items. */
+export function costRow(patch: Partial<CostRow> = {}): CostRow {
+  return { label: "User", icon: "user", mode: "sources", key: "user", items: "4", everySession: "1.2k", whenUsed: "300", ...patch };
+}
+
 export function insight(patch: Partial<Insight> = {}): Insight {
   return { key: "largestFile", kind: "largestFile", tone: "info", text: "CLAUDE.md is the largest file.", links: [], ...patch };
 }
@@ -20,8 +25,13 @@ export function insight(patch: Partial<Insight> = {}): Insight {
 /** The demo overview: every session ≈ 18.4k with the core and context files, one insight, a donut of two arcs. */
 export function overview(patch: Partial<Overview> = {}): Overview {
   return {
+    lead: "What every new session starts with",
     everySession: "≈ 18.4k",
     whenUsed: "+5.2k",
+    items: "12",
+    bySource: [],
+    byType: [],
+    footnote: "Every figure is an estimate.",
     windows: [
       { window: 200000, label: "200k", share: 0.092, percent: "9%" },
       { window: 1000000, label: "1M", share: 0.0184, percent: "2%" },

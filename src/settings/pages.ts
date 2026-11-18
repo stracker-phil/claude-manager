@@ -34,7 +34,7 @@ export function registerCoreSettingsPages() {
     intro: "How Claude Manager starts Claude Code and estimates its share.",
     icon: SquareTerminal,
     order: 2,
-    keywords: ["terminal", "launch", "core"],
+    keywords: ["terminal", "launch", "core", "budget", "warning"],
     rows: CLAUDE_CODE_ROWS,
     component: ClaudeCodePage,
   });
