@@ -453,6 +453,39 @@ mod tests {
     }
 
     #[test]
+    fn every_location_of_the_demo_world_is_shown_starting_with_a_tilde() {
+        let demo = demo();
+
+        let found = demo.locations(Some(demo.world.northwind()));
+
+        assert_eq!(
+            found
+                .iter()
+                .map(|location| (location.key.as_str(), location.display_root.as_str()))
+                .collect::<Vec<_>>(),
+            [
+                ("managed", "~/Library/Application Support/ClaudeCode"),
+                ("user", "~/.claude"),
+                ("project", "~/Projects/northwind-notes"),
+                ("project-local", "~/Projects/northwind-notes"),
+                (
+                    "memory",
+                    "~/.claude/projects/-home-Projects-northwind-notes/memory"
+                ),
+                (
+                    "plugin:review-kit@example-tools",
+                    found[5].display_root.as_str()
+                ),
+                (
+                    "plugin:lint-helpers@example-tools",
+                    "~/Developer/lint-helpers"
+                ),
+            ]
+        );
+        assert!(found[5].display_root.starts_with("~/.claude/plugins/"));
+    }
+
+    #[test]
     fn without_a_project_there_are_no_project_or_memory_locations() {
         let demo = demo();
 

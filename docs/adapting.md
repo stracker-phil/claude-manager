@@ -20,7 +20,7 @@ the subagents for tests, suites and reviews. Every new name-, path- or platform-
 | Env vars | `CLAUDE_MANAGER_SIGN_IDENTITY` | adds `CLAUDE_MANAGER_WINDOW_FRAME`, `CLAUDE_MANAGER_BACKGROUND`, `CLAUDE_MANAGER_ALLOW_FOCUS`, `CLAUDE_MANAGER_DEV_TERMINAL`, `CLAUDE_MANAGER_REAL_CLAUDE`, `CLAUDE_MANAGER_REAL_LAUNCH`, `CLAUDE_MANAGER_STAND_IN_MCP_DELAY_MS` | `dev.rs`, `scripts/dev/` |
 | Dev store | — | `window.claudeManager` (`VITE_DEV_HOOKS=1`) | `src/main.tsx`, `src/windows/settings/main.tsx` |
 | Data | the owner's | the demo seed | `src-tauri/src/test_support/` |
-| Claude Code roots | `~/.claude`, `~/.claude.json`, `/Library/Application Support/ClaudeCode/` | `<config dir>/demo-world/` | `src-tauri/src/claude_paths/` |
+| Claude Code roots | `~/.claude`, `~/.claude.json`, `/Library/Application Support/ClaudeCode/` | `<config dir>/demo-world/home/` (shown as `~`) | `src-tauri/src/claude_paths/` |
 | `claude` binary | `~/.local/bin`, `~/.claude/local`, `/opt/homebrew/bin`, `/usr/local/bin`, else a zsh login shell's `command -v claude` | the stand-in | `src-tauri/src/connectors/` |
 | Recorded launches | — | `launches.jsonl` in the config dir | `src-tauri/src/test_support/fakes/` |
 | Author, license | Philipp Stracker <info@philippstracker.com>, MIT | | `Cargo.toml`, `LICENSE` |

@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use crate::claude_paths::ProjectPaths;
+use crate::claude_paths::{ProjectPaths, tildify};
 use crate::scan::claude_dir::{self, Origin};
 use crate::scan::files::{relative_slug, walk_limited};
 use crate::scan::item::Source;
@@ -51,7 +51,7 @@ fn claude_mds(scan: &mut Scan, origin: &Origin, project: &ProjectPaths) {
     for file in project.ancestor_claude_mds() {
         if file.is_file() {
             let name = context::parent_folder_name(&file);
-            context::claude_md(scan, origin, &file, &file.to_string_lossy(), &name);
+            context::claude_md(scan, origin, &file, &tildify(origin.home, &file), &name);
         }
     }
     context::claude_md(scan, origin, &project.claude_md(), CLAUDE_MD, CLAUDE_MD);
@@ -157,6 +157,20 @@ mod tests {
                 (".claude/CLAUDE.md", ".claude/CLAUDE.md"),
                 ("pkg/CLAUDE.md", "pkg/CLAUDE.md"),
             ]
+        );
+    }
+
+    #[test]
+    fn a_parent_folders_claude_md_under_the_home_is_named_with_a_tilde() {
+        let world = World::new();
+        world.write("home/Projects/CLAUDE.md", "Parent");
+        world.write("home/Projects/app/CLAUDE.md", "Root");
+
+        let found = scan(&world.target(Some("home/Projects/app")));
+
+        assert_eq!(
+            slugs(&found, ItemType::ClaudeMd),
+            vec!["~/Projects/CLAUDE.md", "CLAUDE.md"]
         );
     }
 

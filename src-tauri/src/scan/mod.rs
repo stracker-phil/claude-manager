@@ -289,15 +289,14 @@ mod tests {
     fn the_managed_claude_md_and_settings_are_read_only_on_every_target() {
         for project in ALL_TARGETS {
             let demo = demo(project);
-            let claude_md = demo.world.paths().managed().claude_md();
-            let claude_md = claude_md.to_string_lossy();
+            let claude_md = "~/Library/Application Support/ClaudeCode/CLAUDE.md";
 
             let managed = items_of(&demo.result, &Source::Managed);
 
             assert_eq!(
                 kinds(&demo.result, &Source::Managed),
                 [
-                    (ItemType::ClaudeMd, &*claude_md),
+                    (ItemType::ClaudeMd, claude_md),
                     (ItemType::Settings, "managed-settings.json"),
                     (ItemType::Settings, "policy-limits.json"),
                 ],

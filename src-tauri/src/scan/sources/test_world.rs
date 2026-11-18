@@ -40,7 +40,15 @@ impl World {
 
     /// The default profile, and the project in the folder `project` when given.
     pub fn target(&self, project: Option<&str>) -> Target {
-        let paths = ClaudePaths::in_world(self.dir.path());
+        self.target_in(ClaudePaths::in_world(self.dir.path()), project)
+    }
+
+    /// Like `target`, with the managed settings in `home/Library/Application Support/ClaudeCode` as in the demo world.
+    pub fn demo_target(&self, project: Option<&str>) -> Target {
+        self.target_in(ClaudePaths::demo(self.dir.path()), project)
+    }
+
+    fn target_in(&self, paths: ClaudePaths, project: Option<&str>) -> Target {
         let profile = paths.default_profile();
         let project = project.map(|name| paths.project(&self.path(name)));
         Target {

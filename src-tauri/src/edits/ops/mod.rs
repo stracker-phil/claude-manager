@@ -403,7 +403,7 @@ mod tests {
 
         /// A project folder with no files, open in the lab.
         fn fresh_project(&mut self) -> PathBuf {
-            let root = self.world.root().join("projects/fresh-app");
+            let root = self.world.projects_dir().join("fresh-app");
             fs::create_dir_all(&root).unwrap();
             self.selection.project = Some(root.clone());
             root

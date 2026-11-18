@@ -88,7 +88,7 @@ The scripts are macOS-only (zsh, Swift, `python3`; `screencapture` for overlays)
 | `scripts/dev/launch.sh [args]` | signs and restarts the debug app next to the terminal without focus; refuses a bundle older than the code; a set `CLAUDE_MANAGER_WINDOW_FRAME` places it; refuses `CLAUDE_MANAGER_BACKGROUND=0` without `CLAUDE_MANAGER_ALLOW_FOCUS=1` |
 | `scripts/dev/js.sh '<js>'` | runs JavaScript in the debug app over its socket (`@<label>` on the first line targets another window) |
 | `scripts/dev/screenshot.sh <png> [--window <label> \| --overlay]` | the main window (or the window with that label, e.g. `settings`) drawn by the app (`dev snapshot`), also covered or on another Space; `--overlay` reads the open overlay from the screen, so it must be on screen; never the release app |
-| `scripts/dev/screens.sh [dir]` | reseeds the demo world and captures the README screenshots in the Default, Dark and Light look into `docs/screens/` at the screen's pixel density; the window stays in the background, shows the home folder as `/Users/demo`, quits the app |
+| `scripts/dev/screens.sh [dir]` | reseeds the demo world and captures the README screenshots (main window, Environment page, session preview, Markdown editor, review sheet in the Default look, Types in Dark, Settings) into `docs/screens/` at the screen's pixel density; the window stays in the background, every path reads `~` ([ADR 0042](adr/0042-the-demo-world-lives-under-its-home.md)), quits the app |
 | `scripts/dev/screenshot-looks.sh <dir>` | captures the running debug window in each palette (`default.png`, `light.png`, `dark.png`), whatever macOS is set to, then reloads the page |
 | `scripts/dev/e2e.sh` | clicks controls twice and fails when the panel, toolbar, first row or the control moved |
 

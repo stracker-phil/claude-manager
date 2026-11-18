@@ -10,7 +10,7 @@ a diff. It has no network code and no telemetry; costs are local estimates.
 It is a local tool for one person on one Mac. Published as source, as-is: no releases, no binaries, no
 support. To build it or port it, point a coding agent at [AGENTS.md](AGENTS.md).
 
-![The Sources view: a skill's detail and cost beside everything the environment loads](docs/screens/sources-light.png)
+![The main window: a skill's detail and cost beside everything the environment loads](docs/screens/main.png)
 
 ## What it does
 
@@ -30,12 +30,12 @@ All screenshots show made-up demo data from the debug build (`scripts/dev/screen
 
 | | |
 |---|---|
-| ![The environment overview: totals, context windows, "Worth a look" and the breakdown](docs/screens/environment-dark.png) | ![The Types view: every agent of every source side by side](docs/screens/types-dark.png) |
-| The environment at a glance | By type |
-| ![The Files view: the project's CLAUDE.md with its imports](docs/screens/files-light.png) | ![The session preview: what a new session starts with, source by source](docs/screens/session-dark.png) |
-| The files on disk | What a new session starts with |
-| ![A changed skill description reviewed as a diff with its cost change](docs/screens/review-light.png) | ![Settings, Appearance](docs/screens/settings-dark.png) |
-| Every change is reviewed first | Light, Dark or Automatic |
+| ![The Environment page: totals and the cost tables by source and by type](docs/screens/environment.png) | ![The session preview: the text a new session starts with, source by source](docs/screens/session.png) |
+| The environment at a glance | What a new session starts with |
+| ![The Markdown editor on a CLAUDE.md, with a broken import underlined and warned about](docs/screens/editor.png) | ![A changed skill description reviewed as a diff with its cost change](docs/screens/review.png) |
+| Markdown editing with checks | Every change is reviewed first |
+| ![The Types view in the Dark appearance: every agent of every source side by side](docs/screens/types-dark.png) | ![Settings, Appearance](docs/screens/settings.png) |
+| By type, in Dark | Default, Automatic, Light or Dark |
 
 ## Install
 

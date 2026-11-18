@@ -34,7 +34,7 @@ pub fn default_global_config(world: &DemoWorld) -> Value {
                 "disabledMcpServers": [SWITCHED_OFF_CONNECTOR]
             },
             path_key(&world.harbor()): { "allowedTools": [], "lastStartTime": STARTED[0] },
-            path_key(&world.root().join("projects/retired-prototype")): {
+            path_key(&world.projects_dir().join("retired-prototype")): {
                 "allowedTools": [],
                 "lastStartTime": STARTED[0] + 1
             }

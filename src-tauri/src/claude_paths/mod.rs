@@ -17,6 +17,8 @@ pub use project::{ManagedPaths, ProjectPaths};
 const MANAGED_DIR: &str = "/Library/Application Support/ClaudeCode";
 /// The demo world's folder in the debug data folder.
 const DEMO_WORLD_DIR: &str = "demo-world";
+/// The folder in the demo world's home that holds its projects.
+pub const DEMO_PROJECTS_DIR: &str = "Projects";
 
 /// The roots everything else is found from.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -50,6 +52,15 @@ impl ClaudePaths {
         }
     }
 
+    /// The demo world under `root`, with its managed settings inside its home (ADR 0042).
+    pub fn demo(root: &Path) -> Self {
+        let world = Self::in_world(root);
+        Self {
+            managed: world.home.join(MANAGED_DIR.trim_start_matches('/')),
+            ..world
+        }
+    }
+
     /// The places this build reads: the real ones in release builds; in debug builds the demo world in
     /// `config_dir`, or the real ones read-only when `real_claude` (`CLAUDE_MANAGER_REAL_CLAUDE=1`).
     pub fn for_build(config_dir: &Path, home: &Path, real_claude: bool) -> Self {
@@ -62,7 +73,7 @@ impl ClaudePaths {
                 ..Self::real(home)
             }
         } else {
-            Self::in_world(&demo_world_dir(config_dir))
+            Self::demo(&demo_world_dir(config_dir))
         }
     }
 
@@ -82,12 +93,12 @@ impl ClaudePaths {
 
     /// `~/.claude`, the profile Claude Code uses without `CLAUDE_CONFIG_DIR`.
     pub fn default_profile(&self) -> Profile {
-        Profile::new(&self.home, self.home.join(".claude"))
+        self.profile(&self.home.join(".claude"))
     }
 
     /// The profile in `dir`; the default one when `dir` is `~/.claude`.
     pub fn profile(&self, dir: &Path) -> Profile {
-        Profile::new(&self.home, dir.to_path_buf())
+        Profile::new(&self.home, dir.to_path_buf(), self.ceiling.clone())
     }
 
     pub fn managed(&self) -> ManagedPaths {
@@ -115,10 +126,22 @@ pub fn demo_world_dir(config_dir: &Path) -> PathBuf {
     config_dir.join(DEMO_WORLD_DIR)
 }
 
+/// `path` as `~/...` when it lies under `home`, otherwise unchanged.
+pub fn tildify(home: &Path, path: &Path) -> String {
+    match path.strip_prefix(home) {
+        Ok(rest) if rest.as_os_str().is_empty() => "~".into(),
+        Ok(rest) => format!("~/{}", rest.display()),
+        Err(_) => path.display().to_string(),
+    }
+}
+
 /// A project folder as Claude Code names it under `projects/`: every character other than an ASCII letter or
-/// digit becomes `-` (`/Users/a/my.app` → `-Users-a-my-app`).
-pub fn encode_project(root: &Path) -> String {
-    root.to_string_lossy()
+/// digit becomes `-` (`/Users/a/my.app` → `-Users-a-my-app`). In a made-up world under `world_root` the root
+/// stands in for `/`, so the name never carries the folder the world lives in.
+pub fn encode_project(root: &Path, world_root: Option<&Path>) -> String {
+    let in_world = world_root.and_then(|world| root.strip_prefix(world).ok());
+    let path = in_world.map_or_else(|| root.to_path_buf(), |rest| Path::new("/").join(rest));
+    path.to_string_lossy()
         .chars()
         .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
         .collect()
@@ -146,7 +169,11 @@ mod tests {
         assert_eq!(paths.home(), Path::new("/data/cm/demo-world/home"));
         assert_eq!(
             paths.managed().dir(),
-            Path::new("/data/cm/demo-world/managed")
+            Path::new("/data/cm/demo-world/home/Library/Application Support/ClaudeCode")
+        );
+        assert_eq!(
+            paths,
+            ClaudePaths::demo(&demo_world_dir(Path::new("/data/cm")))
         );
         assert_eq!(
             paths.default_profile().dir(),
@@ -191,6 +218,71 @@ mod tests {
 
         assert_eq!(paths.home(), Path::new("/w/home"));
         assert_eq!(paths.managed().dir(), Path::new("/w/managed"));
+    }
+
+    #[test]
+    fn the_demo_world_keeps_home_and_managed_settings_inside_its_home() {
+        let paths = ClaudePaths::demo(Path::new("/w"));
+
+        assert_eq!(paths.home(), Path::new("/w/home"));
+        assert_eq!(
+            paths.managed().dir(),
+            Path::new("/w/home/Library/Application Support/ClaudeCode")
+        );
+        assert_eq!(paths.world_root(), Some(Path::new("/w")));
+        assert!(!paths.read_only());
+    }
+
+    #[test]
+    fn tildify_writes_the_home_as_a_tilde_and_leaves_other_paths_alone() {
+        for (path, expected) in [
+            ("/home/demo", "~"),
+            ("/home/demo/.claude/CLAUDE.md", "~/.claude/CLAUDE.md"),
+            ("/home/demo2/x", "/home/demo2/x"),
+            (
+                "/Library/Application Support/ClaudeCode",
+                "/Library/Application Support/ClaudeCode",
+            ),
+        ] {
+            assert_eq!(
+                tildify(Path::new(HOME), Path::new(path)),
+                expected,
+                "{path}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_world_encodes_project_folders_from_its_root() {
+        let world = Some(Path::new("/w"));
+
+        for (root, expected) in [
+            ("/w/home/Projects/app", "-home-Projects-app"),
+            ("/w", "-"),
+            ("/elsewhere/app", "-elsewhere-app"),
+        ] {
+            assert_eq!(encode_project(Path::new(root), world), expected, "{root}");
+        }
+        assert_eq!(
+            encode_project(Path::new("/w/home/Projects/app"), None),
+            "-w-home-Projects-app"
+        );
+    }
+
+    #[test]
+    fn memory_in_a_world_uses_the_world_relative_name_and_in_the_real_places_the_absolute_one() {
+        let in_world = ClaudePaths::demo(Path::new("/w")).default_profile();
+
+        assert_eq!(
+            in_world.memory_dir(Path::new("/w/home/Projects/app")),
+            p("/w/home/.claude/projects/-home-Projects-app/memory")
+        );
+        assert_eq!(
+            real()
+                .default_profile()
+                .memory_dir(Path::new("/home/demo/Projects/app")),
+            p("/home/demo/.claude/projects/-home-demo-Projects-app/memory")
+        );
     }
 
     #[test]
@@ -311,7 +403,7 @@ mod tests {
             ("/work/Café", "-work-Caf-"),
             ("/", "-"),
         ] {
-            assert_eq!(encode_project(Path::new(root)), expected, "{root}");
+            assert_eq!(encode_project(Path::new(root), None), expected, "{root}");
         }
     }
 

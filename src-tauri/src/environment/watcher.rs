@@ -234,8 +234,8 @@ mod tests {
         let plan = plan(Some("/w/projects/app"));
 
         for path in [
-            "/w/home/.claude/projects/-w-projects-other/3f2a.jsonl",
-            "/w/home/.claude/projects/-w-projects-app/3f2a.jsonl",
+            "/w/home/.claude/projects/-projects-other/3f2a.jsonl",
+            "/w/home/.claude/projects/-projects-app/3f2a.jsonl",
             "/w/home/.claude/history.jsonl",
             "/w/home/.claude/todos/a.json",
             "/w/home/.claude/settings.json.tmp",
@@ -251,10 +251,13 @@ mod tests {
         let plan = plan(Some("/w/projects/app"));
 
         assert!(plan.is_relevant(Path::new(
-            "/w/home/.claude/projects/-w-projects-app/memory/MEMORY.md"
+            "/w/home/.claude/projects/-projects-app/memory/MEMORY.md"
         )));
         assert!(plan.is_relevant(Path::new(
-            "/w/home/.claude/projects/-w-projects-app/memory/notes/a.md"
+            "/w/home/.claude/projects/-projects-app/memory/notes/a.md"
+        )));
+        assert!(!plan.is_relevant(Path::new(
+            "/w/home/.claude/projects/-w-projects-app/memory/MEMORY.md"
         )));
     }
 
@@ -263,7 +266,7 @@ mod tests {
         let plan = plan(None);
 
         assert!(!plan.is_relevant(Path::new(
-            "/w/home/.claude/projects/-w-projects-app/memory/MEMORY.md"
+            "/w/home/.claude/projects/-projects-app/memory/MEMORY.md"
         )));
     }
 

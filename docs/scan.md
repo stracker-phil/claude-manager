@@ -68,7 +68,8 @@ in one place, `derive::fill`, which `scan::reparse` uses too, so an edited item 
 - Rules (`rules/**/*.md`, 5 deep): slug = path inside `rules/`, `paths` from the frontmatter, imports.
 - CLAUDE.md files: no frontmatter; the whole text is the body; imports. Inside the profile or project folder
   the slug and the name are the path relative to it (`CLAUDE.md`, `.claude/CLAUDE.md`, `docs/CLAUDE.md`,
-  `CLAUDE.local.md`). Outside it the slug is the absolute path and the name says where it is: the managed one
+  `CLAUDE.local.md`). Outside it the slug is the path with the home written as `~`
+  (`claude_paths::tildify`) and the name says where it is: the managed one
   is `CLAUDE.md` (its source says where), a parent folder's is `CLAUDE.md in <folder>`
   (`context::parent_folder_name`).
 

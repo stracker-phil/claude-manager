@@ -10,14 +10,17 @@ pub struct Profile {
     is_default: bool,
     /// Where the default profile keeps `.claude.json`; other profiles keep it inside their folder.
     home: PathBuf,
+    /// The root of the made-up world the profile is in; see `encode_project`.
+    world_root: Option<PathBuf>,
 }
 
 impl Profile {
-    pub(super) fn new(home: &Path, dir: PathBuf) -> Self {
+    pub(super) fn new(home: &Path, dir: PathBuf, world_root: Option<PathBuf>) -> Self {
         Self {
             is_default: dir == home.join(".claude"),
             dir,
             home: home.to_path_buf(),
+            world_root,
         }
     }
 
@@ -120,7 +123,7 @@ impl Profile {
     /// The memory notes Claude keeps for `project` on this profile.
     pub fn memory_dir(&self, project: &Path) -> PathBuf {
         self.projects_dir()
-            .join(encode_project(project))
+            .join(encode_project(project, self.world_root.as_deref()))
             .join("memory")
     }
 }

@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use ts_rs::TS;
 
+pub use crate::claude_paths::tildify;
 use crate::claude_paths::{ClaudePaths, Profile};
 use crate::error::{AppError, AppResult};
 
@@ -59,15 +60,6 @@ fn profile_name(profile: &Profile) -> String {
     chars.next().map_or_else(String::new, |first| {
         first.to_uppercase().chain(chars).collect()
     })
-}
-
-/// `path` with the home folder written as `~`.
-pub fn tildify(home: &Path, path: &Path) -> String {
-    match path.strip_prefix(home) {
-        Ok(rest) if rest.as_os_str().is_empty() => "~".into(),
-        Ok(rest) => format!("~/{}", rest.display()),
-        Err(_) => path.display().to_string(),
-    }
 }
 
 /// Every profile: the Default one first (even before Claude Code created it), then siblings by name, then the

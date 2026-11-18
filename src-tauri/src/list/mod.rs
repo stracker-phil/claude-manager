@@ -1502,7 +1502,7 @@ mod tests {
     }
 
     const REVIEW_AGENT_FILE: &str = "/w/home/.claude/plugins/review-kit/agents/a.md";
-    const LINT_AGENT_FILE: &str = "/w/home/plugins-dev/lint-helpers/agents/b.md";
+    const LINT_AGENT_FILE: &str = "/w/home/Developer/lint-helpers/agents/b.md";
 
     fn one_plugin_off_environment() -> (Environment, Scan) {
         environment(
@@ -1586,7 +1586,7 @@ mod tests {
                 "plugin:lint-helpers@example-tools",
                 "lint-helpers",
                 Icon::Plugin,
-                "/w/home/plugins-dev/lint-helpers",
+                "/w/home/Developer/lint-helpers",
                 &[LINT_AGENT_FILE],
             ),
         ];
@@ -1606,7 +1606,7 @@ mod tests {
                     "plugin:lint-helpers@example-tools",
                     false,
                     "1",
-                    Some("~/plugins-dev/lint-helpers")
+                    Some("~/Developer/lint-helpers")
                 ),
             ]
         );

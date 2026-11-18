@@ -1504,7 +1504,7 @@ mod tests {
                     row_id: format!("import:{id}:{}", architecture.display()),
                     file_row_id: format!("file:{}", architecture.display()),
                     reference: "docs/architecture.md".into(),
-                    display_path: architecture.display().to_string(),
+                    display_path: "~/Projects/northwind-notes/docs/architecture.md".into(),
                     depth: 0,
                     problem: None,
                     figure: cost::compact(cost::estimate(&read(&architecture), ContentKind::Prose)),
@@ -1513,7 +1513,7 @@ mod tests {
                     row_id: format!("import:{id}:{}", glossary.display()),
                     file_row_id: format!("file:{}", glossary.display()),
                     reference: "docs/missing-glossary.md".into(),
-                    display_path: glossary.display().to_string(),
+                    display_path: "~/Projects/northwind-notes/docs/missing-glossary.md".into(),
                     depth: 0,
                     problem: Some("Missing".into()),
                     figure: String::new(),
@@ -2034,7 +2034,7 @@ mod tests {
     }
 
     #[test]
-    fn the_display_path_of_a_file_outside_the_home_stays_absolute() {
+    fn the_display_path_of_a_file_in_a_demo_project_starts_with_a_tilde() {
         let demo = demo(Project::Northwind);
         let architecture = demo.world.northwind().join("docs/architecture.md");
 
@@ -2045,8 +2045,28 @@ mod tests {
             Some(tildify(demo.world.paths().home(), &architecture))
         );
         assert_eq!(
-            detail.display_path,
-            Some(architecture.display().to_string())
+            detail.display_path.as_deref(),
+            Some("~/Projects/northwind-notes/docs/architecture.md")
         );
+    }
+
+    #[test]
+    fn every_item_of_the_demo_world_shows_a_path_starting_with_a_tilde() {
+        let demo = demo(Project::Acme);
+        let ids: Vec<String> = demo.with(|context| {
+            context
+                .environment
+                .items
+                .iter()
+                .map(|item| item.id.clone())
+                .collect()
+        });
+
+        for id in ids {
+            let detail = demo.detail(&id);
+            if let Some(path) = detail.display_path {
+                assert!(path.starts_with('~'), "{id}: {path}");
+            }
+        }
     }
 }

@@ -1,4 +1,5 @@
-//! The demo world (ADR 0022): a made-up Claude Code environment in the debug data folder. A home with the Default
+//! The demo world (ADR 0022): a made-up Claude Code environment in the debug data folder, every part of it under its
+//! home folder, which the app shows as `~` (ADR 0042). A home with the Default
 //! and a Work profile, managed settings and policy limits, the review-kit plugin, memory notes and two projects,
 //! Northwind Notes and acme-api; with one unparsable skill and one broken import for the problems. Seeded on the
 //! debug build's first launch; `claude-manager dev seed --yes` starts over.
@@ -13,7 +14,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use crate::claude_paths::{ClaudePaths, Profile, demo_world_dir};
+use crate::claude_paths::{ClaudePaths, DEMO_PROJECTS_DIR, Profile, demo_world_dir};
 use crate::store::recents::{Recents, RecentsStore};
 use crate::store::settings::SettingsStore;
 
@@ -41,7 +42,7 @@ impl DemoWorld {
     pub fn at(config_dir: &Path) -> Self {
         let root = demo_world_dir(config_dir);
         Self {
-            paths: ClaudePaths::in_world(&root),
+            paths: ClaudePaths::demo(&root),
             root,
         }
     }
@@ -62,17 +63,22 @@ impl DemoWorld {
         self.paths.profile(&self.paths.home().join(".claude-work"))
     }
 
+    /// `~/Projects`, where the demo projects live.
+    pub fn projects_dir(&self) -> PathBuf {
+        self.paths.home().join(DEMO_PROJECTS_DIR)
+    }
+
     pub fn northwind(&self) -> PathBuf {
-        self.root.join("projects").join(NORTHWIND_DIR)
+        self.projects_dir().join(NORTHWIND_DIR)
     }
 
     pub fn acme(&self) -> PathBuf {
-        self.root.join("projects").join(ACME_DIR)
+        self.projects_dir().join(ACME_DIR)
     }
 
     /// A project only the Default profile's `.claude.json` names.
     pub fn harbor(&self) -> PathBuf {
-        self.root.join("projects").join(HARBOR_DIR)
+        self.projects_dir().join(HARBOR_DIR)
     }
 
     /// A profile folder that is no sibling of `~/.claude`; the seed adds it in Settings → Profiles.
@@ -89,7 +95,7 @@ impl DemoWorld {
 
     /// The lint-helpers plugin, installed from a folder outside the profile and turned off.
     pub fn dev_plugin_dir(&self) -> PathBuf {
-        self.root.join("plugins-dev/lint-helpers")
+        self.paths.home().join("Developer/lint-helpers")
     }
 
     pub fn recents(&self) -> Recents {
@@ -285,9 +291,81 @@ mod tests {
         assert_eq!(world.paths().home(), root.join("home"));
         assert_eq!(world.default_profile().dir(), root.join("home/.claude"));
         assert_eq!(world.work_profile().dir(), root.join("home/.claude-work"));
-        assert_eq!(world.northwind(), root.join("projects/northwind-notes"));
-        assert_eq!(world.acme(), root.join("projects/acme-api"));
-        assert_eq!(world.paths().managed().dir(), root.join("managed"));
+        assert_eq!(world.projects_dir(), root.join("home/Projects"));
+        assert_eq!(
+            world.northwind(),
+            root.join("home/Projects/northwind-notes")
+        );
+        assert_eq!(world.acme(), root.join("home/Projects/acme-api"));
+        assert_eq!(world.harbor(), root.join("home/Projects/harbor-site"));
+        assert_eq!(
+            world.dev_plugin_dir(),
+            root.join("home/Developer/lint-helpers")
+        );
+        assert_eq!(
+            world.paths().managed().dir(),
+            root.join("home/Library/Application Support/ClaudeCode")
+        );
+    }
+
+    #[test]
+    fn every_seeded_file_sits_under_the_home() {
+        let (_dir, world) = seeded();
+
+        let files = snapshot(world.root());
+
+        assert!(!files.is_empty());
+        for relative in files.keys() {
+            assert!(
+                relative.starts_with("home"),
+                "{} is outside the home",
+                relative.display()
+            );
+        }
+    }
+
+    #[test]
+    fn the_seeded_memory_folder_is_named_from_the_worlds_root() {
+        let (_dir, world) = seeded();
+
+        assert_eq!(
+            world.default_profile().memory_dir(&world.northwind()),
+            world
+                .default_profile()
+                .dir()
+                .join("projects/-home-Projects-northwind-notes/memory")
+        );
+        assert!(
+            world
+                .default_profile()
+                .dir()
+                .join("projects/-home-Projects-northwind-notes/memory/MEMORY.md")
+                .is_file()
+        );
+    }
+
+    #[test]
+    fn paths_in_the_demo_world_are_shown_starting_with_a_tilde() {
+        let dir = temp_config_dir();
+        let world = DemoWorld::at(dir.path());
+        let home = world.paths().home();
+
+        for (path, expected) in [
+            (world.northwind(), "~/Projects/northwind-notes"),
+            (world.dev_plugin_dir(), "~/Developer/lint-helpers"),
+            (
+                world.paths().managed().dir().to_path_buf(),
+                "~/Library/Application Support/ClaudeCode",
+            ),
+            (world.default_profile().dir().to_path_buf(), "~/.claude"),
+        ] {
+            assert_eq!(
+                crate::claude_paths::tildify(home, &path),
+                expected,
+                "{}",
+                path.display()
+            );
+        }
     }
 
     #[test]
@@ -402,7 +480,7 @@ mod tests {
             world.northwind(),
             world.acme(),
             world.harbor(),
-            world.root().join("projects/retired-prototype"),
+            world.projects_dir().join("retired-prototype"),
         ]
         .map(|path| path.to_string_lossy().into_owned());
         expected.sort();
@@ -410,7 +488,7 @@ mod tests {
         let acme = world.acme().to_string_lossy().into_owned();
         assert!(projects[&acme]["mcpServers"]["scratch-db"].is_object());
         assert!(world.harbor().is_dir());
-        assert!(!world.root().join("projects/retired-prototype").exists());
+        assert!(!world.projects_dir().join("retired-prototype").exists());
     }
 
     #[test]

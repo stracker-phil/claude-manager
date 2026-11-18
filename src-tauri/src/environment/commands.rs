@@ -12,7 +12,7 @@ use super::selection::{self, ProjectInfo, Selection};
 use super::switching;
 use super::{Environment, ResolveContext, resolve};
 use crate::bus::{Command, CommandBus};
-use crate::claude_paths::ClaudePaths;
+use crate::claude_paths::{ClaudePaths, DEMO_PROJECTS_DIR};
 use crate::error::{AppError, AppResult};
 use crate::menu;
 use crate::scan::Scan;
@@ -182,7 +182,7 @@ pub fn reload_environment(app: AppHandle) {
 /// The page command that asks whether to discard unsaved changes, then runs Open Project… again.
 const CONFIRM_OPEN_PROJECT: &str = "editor.confirmOpenProject";
 
-/// The folder panel; the chosen folder opens as the project. Debug builds start in the demo world's projects.
+/// The folder panel; the chosen folder opens as the project. Debug builds start in the demo world's `~/Projects`.
 /// With unsaved changes in the window, the page asks first.
 async fn choose_project(app: AppHandle) -> AppResult<()> {
     if app.state::<AppState>().editing.unsaved() {
@@ -191,8 +191,9 @@ async fn choose_project(app: AppHandle) -> AppResult<()> {
     }
     let (tx, rx) = tokio::sync::oneshot::channel();
     let mut dialog = app.dialog().file().set_title("Open Project");
-    if let Some(world) = app.state::<AppState>().claude.world_root() {
-        dialog = dialog.set_directory(world.join("projects"));
+    let state = app.state::<AppState>();
+    if state.claude.world_root().is_some() {
+        dialog = dialog.set_directory(state.claude.home().join(DEMO_PROJECTS_DIR));
     }
     dialog.pick_folder(move |path| {
         let _ = tx.send(path);

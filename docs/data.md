@@ -35,9 +35,12 @@ the content before, written into a temp folder and renamed into place, at most 2
 `src-tauri/src/claude_paths/` names every place Claude Code keeps files; no other module builds such a path.
 
 - `ClaudePaths`: the home and the managed folder. `real(home)`, `in_world(root)` (a made-up world: `home/`,
-  `managed/`), `for_build(config_dir, home, real_claude)` (release: real; debug: the demo world in
-  `<config dir>/demo-world/`, or the real places read-only with `CLAUDE_MANAGER_REAL_CLAUDE=1`),
-  `read_only_roots(profiles)`.
+  `managed/`), `demo(root)` (a world with the managed folder at `home/Library/Application Support/ClaudeCode`,
+  so all of it is under the home and shows as `~`, [ADR 0042](adr/0042-the-demo-world-lives-under-its-home.md)),
+  `for_build(config_dir, home, real_claude)` (release: real; debug: `demo` in `<config dir>/demo-world/`, or the
+  real places read-only with `CLAUDE_MANAGER_REAL_CLAUDE=1`), `read_only_roots(profiles)`. Its home is the one
+  `tildify(home, path)` (in this module, re-exported by `environment::profiles`) writes as `~` everywhere the
+  app shows a path.
 - `Profile`: a config folder (`~/.claude` is the default): `CLAUDE.md`, `settings.json`, `rules/`, `skills/`,
   `agents/`, `commands/`, `output-styles/`, `plugins/` (`installed_plugins.json`, `known_marketplaces.json`), `projects/<encoded>/memory`,
   synced skills and plugins (`skills/synced/`, `plugins/synced/`), `remote-settings.json`,
@@ -49,7 +52,8 @@ the content before, written into a temp folder and renamed into place, at most 2
 - `ManagedPaths`: `managed-settings.json`, `managed-settings.d/`, `CLAUDE.md`, `managed-mcp.json`, `.claude/`.
 - `ItemDirs`: the rule, skill, agent, command and output-style folders of a `.claude`-shaped folder;
   `PluginPaths`: a plugin's manifest, `hooks/hooks.json` and `.mcp.json`.
-- `encode_project`: a project folder as Claude Code names it under `projects/`.
+- `encode_project`: a project folder as Claude Code names it under `projects/`; in a made-up world its root
+  stands in for `/` (`-home-Projects-northwind-notes`), so the name never carries the debug data folder.
 
 What the scan makes of these files: [scan.md](scan.md).
 
@@ -95,7 +99,8 @@ profile's plugins and synced skills are read-only.
 
 `src-tauri/src/test_support/demo/` ([ADR 0022](adr/0022-the-debug-build-is-a-separate-app-on-demo-data.md)): `files.rs` maps the files in `demo/files/` (neutral
 names, so Claude Code never loads them in this repo) to their places, `generated.rs` writes the files that name
-absolute paths (`.claude.json`, `installed_plugins.json`). `DemoWorld` tells where each part is. Contents:
+absolute paths (`.claude.json`, `installed_plugins.json`). `DemoWorld` tells where each part is; every part is
+under the world's `home/`, so the debug app shows each path with `~` ([ADR 0042](adr/0042-the-demo-world-lives-under-its-home.md)). Contents:
 
 - Default profile: CLAUDE.md with an `@import`, settings.json (model, permissions, env, hooks, enabled
   plugins), two rules (one with `paths`), three skills (one with extra files, one with unparsable
@@ -103,17 +108,17 @@ absolute paths (`.claude.json`, `installed_plugins.json`). `DemoWorld` tells whe
   switches on the built-in Chrome server, records when each project last started, switches the claude.ai Example
   Drive connector off for acme-api and names Harbor Site and a project whose folder is gone), memory notes for
   Northwind Notes (one 90 days old), the review-kit plugin (a skill and an agent), the lint-helpers plugin
-  installed outside the profile in `plugins-dev/` and turned off in the user settings (a skill, a SessionStart
+  installed outside the profile in `~/Developer/lint-helpers` and turned off in the user settings (a skill, a SessionStart
   hook), and `known_marketplaces.json`.
 - Sandbox profile (`home/claude-profiles/sandbox`): CLAUDE.md and settings.json; the seed adds it to
   `extraProfileDirs`, so Settings → Profiles shows an added folder.
 - Work profile (`home/.claude-work`): CLAUDE.md, settings.json, a skill, an agent, its own `.claude.json`.
-- Managed: `managed-settings.json`, CLAUDE.md, and the Default profile's `policy-limits.json` (five restrictions,
+- Managed (`~/Library/Application Support/ClaudeCode`): `managed-settings.json`, CLAUDE.md, and the Default profile's `policy-limits.json` (five restrictions,
   some allowed, some blocked).
-- Projects `projects/northwind-notes` (CLAUDE.md with one working and one broken import, CLAUDE.local.md,
+- Projects in `~/Projects`: `northwind-notes` (CLAUDE.md with one working and one broken import, CLAUDE.local.md,
   settings with a SessionStart hook, local settings, a rule with `paths`, a skill, `.mcp.json`),
-  `projects/acme-api` (CLAUDE.md, CLAUDE.local.md, local settings with a hook, a rule, an agent, `.mcp.json`) and
-  `projects/harbor-site` (CLAUDE.md; only the Default profile's `.claude.json` knows it, not the recents).
+  `acme-api` (CLAUDE.md, CLAUDE.local.md, local settings with a hook, a rule, an agent, `.mcp.json`) and
+  `harbor-site` (CLAUDE.md; only the Default profile's `.claude.json` knows it, not the recents).
 
 The MCP servers in the seeded `.claude.json` and `.mcp.json` files and in the stand-in come from one table,
 `test_support::demo::servers`. `seed_first_run` (called from `run` unless `CLAUDE_MANAGER_REAL_CLAUDE=1`)

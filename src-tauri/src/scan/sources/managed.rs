@@ -1,7 +1,7 @@
 //! Managed: what an administrator deploys to this Mac (CLAUDE.md, `.claude/` items, managed settings and MCP
 //! servers) and what the organization pushes to the profile from its server (remote settings, policy limits).
 
-use crate::claude_paths::Profile;
+use crate::claude_paths::{Profile, tildify};
 use crate::scan::claude_dir::{self, Origin};
 use crate::scan::files::walk;
 use crate::scan::item::Source;
@@ -22,7 +22,7 @@ pub fn scan(target: &Target) -> Scan {
         &mut scan,
         &origin,
         &claude_md,
-        &claude_md.to_string_lossy(),
+        &tildify(origin.home, &claude_md),
         "CLAUDE.md",
     );
     claude_dir::scan_items(&mut scan, &origin, &managed.item_dirs());
@@ -61,7 +61,7 @@ mod tests {
 
     use super::*;
     use crate::scan::item::ItemType;
-    use crate::scan::sources::test_world::{World, of_type, slugs};
+    use crate::scan::sources::test_world::{World, of_type, path_text, slugs};
 
     #[test]
     fn each_json_file_in_the_settings_folder_is_a_read_only_settings_item() {
@@ -198,6 +198,28 @@ mod tests {
             assert_eq!(found.items[0].name, "Policy limits", "{limits}");
             assert_eq!(found.items[0].description, expected, "{limits}");
         }
+    }
+
+    #[test]
+    fn the_managed_claude_md_is_named_by_its_place_with_the_home_as_a_tilde() {
+        let world = World::new();
+        world.write("managed/CLAUDE.md", "Outside the home");
+        world.write(
+            "home/Library/Application Support/ClaudeCode/CLAUDE.md",
+            "Inside the home",
+        );
+
+        let outside = scan(&world.target(None));
+        let inside = scan(&world.demo_target(None));
+
+        assert_eq!(
+            slugs(&outside, ItemType::ClaudeMd),
+            vec![path_text(&world.path("managed/CLAUDE.md")).as_str()]
+        );
+        assert_eq!(
+            slugs(&inside, ItemType::ClaudeMd),
+            vec!["~/Library/Application Support/ClaudeCode/CLAUDE.md"]
+        );
     }
 
     #[test]
