@@ -52,3 +52,4 @@ Why Claude Manager is built the way it is. One record per decision, in Nygard fo
 | [0040](0040-the-status-bar-belongs-to-the-content.md) | Under Default the status bar belongs to the content | Accepted (2026-11-17) |
 | [0041](0041-debug-screenshots-are-taken-inside-the-app.md) | Debug screenshots are taken inside the app | Accepted (2026-11-17) |
 | [0042](0042-the-demo-world-lives-under-its-home.md) | The demo world lives under its home | Accepted (2026-11-18) |
+| [0043](0043-session-logs-measure-what-sessions-really-use.md) | Session logs measure what sessions really use | Accepted (2026-11-18) |

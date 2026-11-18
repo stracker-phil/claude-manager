@@ -10,7 +10,7 @@ export const CLAUDE_CODE_ROWS: SettingsRow[] = [
   { id: "terminal", title: "Terminal", keywords: ["launch", "iterm", "ghostty", "warp", "shell"] },
   { id: "core-tokens", title: "Claude Code core", keywords: ["system prompt", "tools", "tokens", "estimate", "cost"] },
   { id: "warn-above", title: "Warn above", keywords: ["warning", "threshold", "budget", "amber", "tokens"] },
-  { id: "context-windows", title: "Context windows", keywords: ["200k", "1M", "bars", "budget", "model"] },
+  { id: "context-window", title: "Context window", keywords: ["200k", "1M", "bars", "budget", "model", "default"] },
 ];
 
 /** One segment per terminal app; one that isn't installed is off, unless it is the chosen one. */
@@ -82,19 +82,17 @@ function TokensField({ value, label, onSave }: { value: number | undefined; labe
   );
 }
 
-function WindowToggles({ choices }: { choices: ContextWindowChoice[] }) {
-  const toggle = (size: number) => void attempt(api.toggleContextWindow(size), "Could not change the context windows");
+function WindowPicker({ choices }: { choices: ContextWindowChoice[] }) {
+  const select = (size: number) => void attempt(api.setContextWindow(size), "Could not change the context window");
   return (
-    <div className="segmented" role="group" aria-label="Context windows">
+    <div className="segmented" role="group" aria-label="Context window">
       {choices.map((choice) => (
         <button
           key={choice.window}
           type="button"
           className="segmented__option"
-          aria-pressed={choice.shown}
-          disabled={choice.locked}
-          title={choice.locked ? "One window always shows" : undefined}
-          onClick={() => toggle(choice.window)}
+          aria-pressed={choice.selected}
+          onClick={() => select(choice.window)}
         >
           {choice.label}
         </button>
@@ -103,7 +101,7 @@ function WindowToggles({ choices }: { choices: ContextWindowChoice[] }) {
   );
 }
 
-/** Settings → Claude Code: the terminal, Claude Code's core share, the warning threshold and the context windows. */
+/** Settings → Claude Code: the terminal, and what measures a session when the session logs don't say. */
 export function ClaudeCodePage() {
   const { data: settings } = useSettings();
   const { data: terminals } = useTerminals();
@@ -119,7 +117,7 @@ export function ClaudeCodePage() {
       <Row
         label="Claude Code core"
         anchor="core-tokens"
-        description="Claude Code's system prompt and built-in tools, counted in every session's estimate."
+        description="Claude Code's system prompt and built-in tools, counted in every session's estimate. Used until a session of the project has been measured."
       >
         <TokensField value={settings?.coreTokens} label="Claude Code core" onSave={api.setCoreTokens} />
       </Row>
@@ -131,11 +129,11 @@ export function ClaudeCodePage() {
         <TokensField value={settings?.warnAbove} label="Warn above" onSave={api.setWarnAbove} />
       </Row>
       <Row
-        label="Context windows"
-        anchor="context-windows"
-        description="Shown as bars in the sidebar and the overview. The share of context follows the model: 1M for a [1m] model, else 200k."
+        label="Context window"
+        anchor="context-window"
+        description="Used when no recent session shows which window the model gets. A [1m] model, or a session that held more than 200k tokens, means 1M."
       >
-        <WindowToggles choices={settings?.contextWindows ?? []} />
+        <WindowPicker choices={settings?.contextWindows ?? []} />
       </Row>
     </Group>
   );

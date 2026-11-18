@@ -7,7 +7,9 @@ use super::properties::{Property, PropertyValue};
 use crate::environment::profiles::tildify;
 use crate::environment::{EnvItem, ItemState};
 use crate::scan::schema::schema;
-use crate::scan::{Item, ItemType, MEMORY_INDEX_LINES, frontmatter, hook_adds_context};
+use crate::scan::{
+    Item, ItemType, MEMORY_INDEX_BYTES, MEMORY_INDEX_LINES, frontmatter, hook_adds_context,
+};
 
 const MEMORY_INDEX: &str = "MEMORY.md";
 const MANUAL_ONLY: &str = "disable-model-invocation";
@@ -30,7 +32,10 @@ pub fn load_reason(listed: &EnvItem, scanned: &Item, home: &Path) -> Option<Stri
         }
         ItemType::ClaudeMd | ItemType::Rule => "Loads at session start".into(),
         ItemType::MemoryNote if scanned.slug == MEMORY_INDEX => {
-            format!("The first {MEMORY_INDEX_LINES} lines load at session start")
+            format!(
+                "The first {MEMORY_INDEX_LINES} lines (at most {} KB) load at session start",
+                MEMORY_INDEX_BYTES / 1024
+            )
         }
         ItemType::MemoryNote => "Claude reads it from the memory index when it needs it".into(),
         ItemType::Skill | ItemType::Command if listed.cost.every_session == 0 => {
@@ -245,12 +250,10 @@ mod tests {
     }
 
     #[test]
-    fn the_memory_index_says_how_many_of_its_lines_load() {
+    fn the_memory_index_says_how_much_of_it_loads() {
         assert_eq!(
-            reason(ItemType::MemoryNote, "MEMORY.md", 5),
-            Some(format!(
-                "The first {MEMORY_INDEX_LINES} lines load at session start"
-            ))
+            reason(ItemType::MemoryNote, "MEMORY.md", 5).as_deref(),
+            Some("The first 200 lines (at most 25 KB) load at session start")
         );
     }
 

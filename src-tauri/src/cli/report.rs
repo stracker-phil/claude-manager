@@ -788,6 +788,7 @@ mod tests {
             model: None,
             output_style: None,
             connectors_pending: false,
+            measure: crate::environment::Measure::new(None, None, &cost::Budget::from(0)),
         }
     }
 
@@ -835,6 +836,7 @@ mod tests {
                 percent: "9%".into(),
                 caption: "before you type".into(),
                 bars: Vec::new(),
+                window_note: "The model setting asks for the 1M window.".into(),
                 model_line: "Model setting: opus".into(),
             },
         }

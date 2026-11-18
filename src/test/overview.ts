@@ -63,9 +63,9 @@ export function overview(patch: Partial<Overview> = {}): Overview {
       caption: "before you type",
       bars: [
         { label: "200k context", used: "9.2% used", segments: [{ category: "core", share: 0.08 }, { category: "contextFiles", share: 0.012 }] },
-        { label: "1M context", used: "1.8% used", segments: [{ category: "core", share: 0.016 }, { category: "contextFiles", share: 0.0024 }] },
       ],
-      modelLine: "Model setting: opus",
+      windowNote: "Assumed 200k: no recent session shows the window.",
+      modelLine: "Model: claude-opus-5-5 · last session",
     },
     ...patch,
   };

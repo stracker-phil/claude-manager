@@ -23,6 +23,7 @@ use crate::cost::Budget;
 use crate::error::AppError;
 use crate::lock::MutexExt;
 use crate::scan::{self, Scan};
+use crate::sessions::{LogCache, Observed};
 
 /// How many selections keep their scan; switching back to one of them needs no scan.
 pub const KEPT_SNAPSHOTS: usize = 8;
@@ -32,6 +33,8 @@ pub const KEPT_SNAPSHOTS: usize = 8;
 struct Snapshot {
     scan: Scan,
     project_state: Option<Map<String, Value>>,
+    /// What the latest session logs say, read with the scan.
+    observed: Option<Observed>,
 }
 
 struct Current {
@@ -48,6 +51,8 @@ pub struct EnvironmentState {
     /// Signalled whenever a scan ends.
     scanned: Condvar,
     listings: Listings,
+    /// The session logs read so far.
+    pub logs: LogCache,
     watch: Mutex<Option<EnvWatch>>,
 }
 
@@ -79,6 +84,7 @@ impl EnvironmentState {
             }),
             scanned: Condvar::new(),
             listings: Listings::default(),
+            logs: LogCache::default(),
             watch: Mutex::default(),
         }
     }
@@ -221,6 +227,7 @@ impl EnvironmentState {
                 .as_deref()
                 .map(|root| ProjectInfo::new(paths, root)),
             budget: budget.into(),
+            observed: snapshot.observed.clone(),
             project_state: snapshot.project_state.clone(),
         };
         view(&snapshot.scan, &context, &selection)
@@ -276,6 +283,9 @@ impl EnvironmentState {
                 .project
                 .as_deref()
                 .and_then(|root| project_state(&target.profile, root)),
+            observed: self
+                .logs
+                .observe(&target.profile, selection.project.as_deref()),
         }
     }
 }
@@ -476,6 +486,34 @@ mod tests {
 
         assert_eq!(environment.totals.core, 2_000);
         assert!(environment.totals.every_session > 2_000);
+    }
+
+    #[test]
+    fn a_project_with_session_logs_measures_the_core_instead_of_taking_the_setting() {
+        let demo = demo();
+        let state = demo.state(Some(demo.world.northwind()));
+
+        let (observed, measured_core) =
+            state.with_context(demo.world.paths(), 2_000, |scan, context, _| {
+                let environment = resolve(scan, context);
+                (context.observed.clone().unwrap(), environment.totals.core)
+            });
+
+        let core = observed.core_tokens.unwrap();
+        assert!(core > 2_000);
+        assert_eq!(measured_core, core);
+    }
+
+    #[test]
+    fn a_selection_without_a_project_keeps_the_core_setting() {
+        let demo = demo();
+        let state = demo.state(None);
+
+        let core = state.with_context(demo.world.paths(), 2_000, |_, context, _| {
+            context.observed.as_ref().unwrap().core_tokens
+        });
+
+        assert_eq!(core, None);
     }
 
     #[test]

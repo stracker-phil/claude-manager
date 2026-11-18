@@ -17,7 +17,7 @@ a 0700 dir) and goes through `JsonStore` over `JsonFile`:
 
 | File | Module | Holds | Repair |
 |---|---|---|---|
-| `settings.json` | `store/settings/` (`SettingsStore`) | appearance, Claude Code's core share (`coreTokens`), the warning threshold (`warnAbove`, `set_warn_above`), the context windows with bars (`contextWindows`, `shown_windows` in `SettingsFile`; `toggle_context_window`, which refuses to hide the only one shown; the IPC type lists every window as a `ContextWindowChoice` with its label, `shown` and `locked` for the only one shown; `store/settings/windows.rs` holds them and the threshold), the terminal app (`terminal`), the profile folders added in Settings → Profiles (`extraProfileDirs`, not part of the `Settings` IPC type; `extra_profile_dirs`, `add_profile_dir`, `remove_profile_dir`) | unknown appearance → System; a core share of the wrong shape → 16 000, above `MAX_CORE_TOKENS` → the maximum; a threshold of the wrong shape → `cost::WARNING_TOKENS` (30 000), outside `MIN_WARN_ABOVE`–`MAX_WARN_ABOVE` → the nearest end; windows: unknown ones and repeats dropped, none left → every window; unknown terminal → Terminal; profile folders: entries that are no string, not absolute or repeated dropped |
+| `settings.json` | `store/settings/` (`SettingsStore`) | appearance, Claude Code's core share (`coreTokens`), the warning threshold (`warnAbove`, `set_warn_above`), the context window a session gets when the session logs don't show it (`contextWindow`, `set_context_window`; the IPC type lists every window as a `ContextWindowChoice` with its label and `selected`; `store/settings/windows.rs` holds it and the threshold), the terminal app (`terminal`), the profile folders added in Settings → Profiles (`extraProfileDirs`, not part of the `Settings` IPC type; `extra_profile_dirs`, `add_profile_dir`, `remove_profile_dir`) | unknown appearance → System; a core share of the wrong shape → 16 000, above `MAX_CORE_TOKENS` → the maximum; a threshold of the wrong shape → `cost::WARNING_TOKENS` (30 000), outside `MIN_WARN_ABOVE`–`MAX_WARN_ABOVE` → the nearest end; a window Claude Code doesn't offer → 200k; unknown terminal → Terminal; profile folders: entries that are no string, not absolute or repeated dropped |
 | `keybindings.json` | `store/settings/keybindings.rs` | shortcut overrides (`null` = no key) | entries that are no string or null, blank commands and blank keys dropped; trimmed |
 | `recents.json` | `store/recents.rs` (`RecentsStore`) | recent projects and profiles, most recent first | no absolute path, repeats and entries beyond `MAX_RECENTS` dropped |
 | `recent-items.json` | `store/recent_items.rs` (`RecentItemsStore`) | per environment (profile + project) the item ids opened last, most recent first, for Go To | environments without an absolute profile or without items, repeats, blank ids and entries beyond `MAX_ITEMS` / `MAX_ENVIRONMENTS` dropped |
@@ -42,7 +42,7 @@ the content before, written into a temp folder and renamed into place, at most 2
   `tildify(home, path)` (in this module, re-exported by `environment::profiles`) writes as `~` everywhere the
   app shows a path.
 - `Profile`: a config folder (`~/.claude` is the default): `CLAUDE.md`, `settings.json`, `rules/`, `skills/`,
-  `agents/`, `commands/`, `output-styles/`, `plugins/` (`installed_plugins.json`, `known_marketplaces.json`), `projects/<encoded>/memory`,
+  `agents/`, `commands/`, `output-styles/`, `plugins/` (`installed_plugins.json`, `known_marketplaces.json`), `projects/<encoded>` (`project_dir`: the session logs) with its `memory/`,
   synced skills and plugins (`skills/synced/`, `plugins/synced/`), `remote-settings.json`,
   `policy-limits.json`, and `.claude.json` (in the home for the default profile, inside the folder otherwise);
   `config_dir_env()`.
@@ -56,6 +56,26 @@ the content before, written into a temp folder and renamed into place, at most 2
   stands in for `/` (`-home-Projects-northwind-notes`), so the name never carries the debug data folder.
 
 What the scan makes of these files: [scan.md](scan.md).
+
+### Session logs: `sessions/`
+
+Claude Code's log of each session (`<profile>/projects/<encoded>/<session>.jsonl`), read in place and never
+written, best effort ([ADR 0043](adr/0043-session-logs-measure-what-sessions-really-use.md)). `log::summarize(lines) -> SessionLog`: title (`ai-title`), first
+prompt and its tokens, first and last timestamp, the model of the first answer (`<synthetic>` ones skipped), the
+branch, `start_tokens` (the usage of the first answer: input plus cache tokens; none when a compaction came
+first), `peak_tokens` (the fullest request, a compaction's `preTokens` included), compactions, prompts and
+answers; sidechains and unknown lines are skipped. `LogCache` keeps summaries while a log's size and modification
+time stay (`EnvironmentState` holds one), reads a log over 24 MB only at its start and end and skips tool
+results. `observe(profile, project) -> Observed`: the model of the project's latest log that has one (any
+folder's without a project), `large_window` when one of the project's or the profile's 12 latest logs on that
+model carried more than 200k, `start_tokens` less the first prompt and `core_tokens` (`measured_core`: that less
+`listed_tokens`, what the first request's instructions files, listings and MCP tool names carried) only with a
+project. `transcript::read`
+reads one log in full for the Sessions page: prompts (slash commands as `/name args`), answers, tool calls with
+what came back (cut at 600 characters), compactions, the last 2 000 entries; and what the first request carried
+by category (the instructions files, AutoMem as Memory, the skill and agent listings, MCP tool names and server
+instructions; the rest of the measured start is Claude Code's core). Each scan reads `observe`
+once (`session.rs`); what the environment makes of it: [environment.md](environment.md#what-a-session-runs-with-measurers).
 
 ## Writing Claude Code's files: `edits::writer`
 
@@ -115,6 +135,8 @@ under the world's `home/`, so the debug app shows each path with `~` ([ADR 0042]
 - Work profile (`home/.claude-work`): CLAUDE.md, settings.json, a skill, an agent, its own `.claude.json`.
 - Managed (`~/Library/Application Support/ClaudeCode`): `managed-settings.json`, CLAUDE.md, and the Default profile's `policy-limits.json` (five restrictions,
   some allowed, some blocked).
+- Session logs (`sessions.rs`): three for Northwind Notes on the Default profile (Opus, one compacted at 236k,
+  one on Sonnet) and one for acme-api, each file dated by its last entry.
 - Projects in `~/Projects`: `northwind-notes` (CLAUDE.md with one working and one broken import, CLAUDE.local.md,
   settings with a SessionStart hook, local settings, a rule with `paths`, a skill, `.mcp.json`),
   `acme-api` (CLAUDE.md, CLAUDE.local.md, local settings with a hook, a rule, an agent, `.mcp.json`) and

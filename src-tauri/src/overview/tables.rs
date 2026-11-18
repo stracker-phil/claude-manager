@@ -128,6 +128,7 @@ mod tests {
             model: None,
             output_style: None,
             connectors_pending: false,
+            measure: crate::environment::Measure::new(None, None, &cost::Budget::from(core)),
         }
     }
 

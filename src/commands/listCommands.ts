@@ -1,5 +1,6 @@
 import { focusPane } from "../lib/focus";
 import { useList } from "../list/state";
+import { useSessions } from "../sessions/state";
 import type { PageCommand, PageCommandFamily } from "./registry";
 
 /** Go → a type: the type ids and plurals in the type table's order (Rust's `TYPES`). */
@@ -21,7 +22,14 @@ const list = () => useList.getState();
 /** The sidebar's and the list's commands; their keys are menu accelerators (View, List → Find…, Go). */
 export const LIST_COMMANDS: PageCommand[] = [
   { id: "view.environment", title: "Environment", run: () => list().selectSidebar({ kind: "environment" }) },
-  { id: "view.sessionPreview", title: "Session Preview", run: () => list().selectSidebar({ kind: "sessionPreview" }) },
+  {
+    id: "view.sessionPreview",
+    title: "Session Preview",
+    run: () => {
+      useSessions.getState().select(null);
+      list().selectSidebar({ kind: "sessionPreview" });
+    },
+  },
   { id: "view.sources", title: "Sources", run: () => list().setMode("sources") },
   { id: "view.types", title: "Types", run: () => list().setMode("types") },
   { id: "view.files", title: "Files", run: () => list().setMode("files") },

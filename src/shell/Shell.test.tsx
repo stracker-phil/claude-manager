@@ -11,6 +11,7 @@ import { resetList } from "../list/state";
 import { createQueryClient } from "../queries/queryClient";
 import { resetStore, useStore } from "../state/store";
 import { PANE_LAYOUT } from "../test/apiMock";
+import { useSessions } from "../sessions/state";
 import { listView } from "../test/listView";
 import { Shell } from "./Shell";
 
@@ -30,6 +31,7 @@ beforeEach(() => {
   mocked.paneLayout.mockResolvedValue(PANE_LAYOUT);
   resetStore();
   resetList({ restored: true });
+  useSessions.setState({ session: null });
 });
 
 describe("Shell", () => {
@@ -74,6 +76,36 @@ describe("Shell", () => {
     renderShell();
 
     expect(await screen.findByRole("group", { name: "Context usage" })).toBeInTheDocument();
+  });
+
+  describe("on the Sessions page", () => {
+    beforeEach(() => {
+      useSessions.setState({ session: null });
+      resetList({ restored: true, sidebar: { kind: "sessionPreview" }, mode: "files" });
+    });
+
+    it("swaps the item list for the sessions in the list pane, without the item controls or the load legend", async () => {
+      renderShell();
+
+      const pane = screen.getByRole("region", { name: "Sessions" });
+      expect(within(pane).getByText("Sessions")).toBeInTheDocument();
+      expect(await within(pane).findByText("2 past sessions")).toBeInTheDocument();
+      expect(within(pane).getByRole("listbox", { name: "Sessions" })).toBeInTheDocument();
+      expect(screen.queryByRole("region", { name: "Items" })).not.toBeInTheDocument();
+      expect(within(pane).queryByRole("button", { name: "Sort by Cost" })).not.toBeInTheDocument();
+      expect(within(pane).queryByRole("listbox", { name: "Items" })).not.toBeInTheDocument();
+      expect(screen.queryByLabelText("Legend")).not.toBeInTheDocument();
+    });
+
+    it("shows the preview in the detail pane, then the clicked session", async () => {
+      renderShell();
+      expect(await screen.findByRole("article", { name: "Session Preview" })).toBeInTheDocument();
+
+      await userEvent.click(await screen.findByRole("option", { name: "Tidy the release notes" }));
+
+      expect(await screen.findByRole("article", { name: "Session" })).toBeInTheDocument();
+      expect(screen.queryByRole("article", { name: "Session Preview" })).not.toBeInTheDocument();
+    });
   });
 
   it("asks the owner to select an item in the detail pane when a group is selected", () => {

@@ -35,7 +35,12 @@ export function LinkRow({ link, row, figure, depth = 0, hideDetail = false, chil
       className="link-row"
       style={indentStyle(depth)}
       disabled={!row}
-      onClick={() => row && select(row)}
+      onClick={() => {
+        if (!row) return;
+        // From the Sessions page a link opens the item among all items, since that list pane holds sessions.
+        if (useList.getState().sidebar.kind === "sessionPreview") useList.getState().selectSidebar({ kind: "all" });
+        select(row);
+      }}
     >
       {children}
       <span className="link-row__label">{link.label}</span>

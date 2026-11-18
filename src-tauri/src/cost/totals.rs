@@ -1,5 +1,5 @@
 //! An environment's totals: every-session and when-used tokens with Claude Code's own core share, by category
-//! (as Claude Code's `/context` groups them), and as shares of the context windows.
+//! (as Claude Code's `/context` groups them), and as a share of the context window.
 
 use serde::Serialize;
 use ts_rs::TS;
@@ -12,18 +12,6 @@ pub const CONTEXT_WINDOWS: [u32; 2] = [200_000, 1_000_000];
 
 /// Every-session total above which a session is flagged, unless Settings → Claude Code sets another.
 pub const WARNING_TOKENS: u32 = 30_000;
-
-/// How Claude Code marks a model that runs with the 1M window: `sonnet[1m]`.
-const EXTENDED_CONTEXT_SUFFIX: &str = "[1m]";
-
-/// The window a session most likely gets: the largest for a `[1m]` model, else the smallest.
-pub fn primary_window(model: Option<&str>) -> u32 {
-    if model.is_some_and(|model| model.ends_with(EXTENDED_CONTEXT_SUFFIX)) {
-        CONTEXT_WINDOWS[CONTEXT_WINDOWS.len() - 1]
-    } else {
-        CONTEXT_WINDOWS[0]
-    }
-}
 
 /// `2.6%`, `31%`: `tokens` as a share of `window`, one decimal below ten percent.
 pub fn window_percent(tokens: u32, window: u32) -> String {
@@ -79,10 +67,6 @@ const _: () = {
         index += 1;
     }
 };
-
-/// What the core category holds, said beside it in the overview and the session preview.
-pub const CORE_NOTE: &str =
-    "Claude Code’s system prompt and built-in tools; its size is set in Settings";
 
 impl Category {
     /// The words of Claude Code's `/context`.
@@ -149,8 +133,9 @@ pub struct Totals {
     pub label: String,
     /// Every category in list order, the core first; categories at 0 stay.
     pub categories: Vec<CategoryTotal>,
+    /// The window a session gets (`within` picks it; the smallest until then).
     pub windows: Vec<WindowShare>,
-    /// The share of the primary window: `2.6% of context` (`for_model` picks the window; the smallest until then).
+    /// The share of that window: `2.6% of context`.
     pub context: String,
     pub warning: bool,
     /// The threshold `warning` compares with.
@@ -160,24 +145,13 @@ pub struct Totals {
 }
 
 impl Totals {
-    /// The totals measured against the owner's threshold and with bars for the windows `budget` shows.
-    pub fn within(self, budget: &Budget) -> Self {
+    /// The totals measured against the owner's threshold and the context `window` a session gets.
+    pub fn within(self, budget: &Budget, window: u32) -> Self {
         Self {
-            windows: budget
-                .windows
-                .iter()
-                .map(|window| window_share(self.every_session, *window))
-                .collect(),
+            windows: vec![window_share(self.every_session, window)],
+            context: context_share(self.every_session, window),
             warning: self.every_session > budget.warn_above,
             warn_above: budget.warn_above,
-            ..self
-        }
-    }
-
-    /// The totals with `context` as a share of the window `model` most likely gets.
-    pub fn for_model(self, model: Option<&str>) -> Self {
-        Self {
-            context: context_share(self.every_session, primary_window(model)),
             ..self
         }
     }
@@ -212,10 +186,7 @@ pub fn totals(loaded: impl IntoIterator<Item = (ItemType, Cost)>, core: u32) -> 
                 tokens,
             })
             .collect(),
-        windows: CONTEXT_WINDOWS
-            .iter()
-            .map(|window| window_share(every_session, *window))
-            .collect(),
+        windows: vec![window_share(every_session, CONTEXT_WINDOWS[0])],
         context: context_share(every_session, CONTEXT_WINDOWS[0]),
         warning: every_session > WARNING_TOKENS,
         warn_above: WARNING_TOKENS,
@@ -390,15 +361,11 @@ mod tests {
     }
 
     #[test]
-    fn the_totals_are_shares_of_the_200k_and_1m_windows() {
+    fn the_totals_start_as_a_share_of_the_200k_window() {
         let totals = totals([(ItemType::ClaudeMd, Cost::every_session(2_000))], 16_000);
 
-        assert_eq!(
-            percents(&totals),
-            vec![(200_000, "200k", "9%"), (1_000_000, "1M", "2%")]
-        );
+        assert_eq!(percents(&totals), vec![(200_000, "200k", "9%")]);
         assert!((totals.windows[0].share - 0.09).abs() < 1e-9);
-        assert!((totals.windows[1].share - 0.018).abs() < 1e-9);
     }
 
     #[test]
@@ -414,10 +381,7 @@ mod tests {
         let totals = totals([], 0);
 
         assert_eq!(totals.label, "≈ 0");
-        assert_eq!(
-            percents(&totals),
-            vec![(200_000, "200k", "0%"), (1_000_000, "1M", "0%")]
-        );
+        assert_eq!(percents(&totals), vec![(200_000, "200k", "0%")]);
     }
 
     #[test]
@@ -450,24 +414,11 @@ mod tests {
                 ],
                 "windows": [
                     { "window": 200000, "label": "200k", "share": 0.0, "percent": "0%" },
-                    { "window": 1000000, "label": "1M", "share": 0.0, "percent": "0%" },
                 ],
                 "context": "0% of context",
                 "warning": false,
             })
         );
-    }
-
-    #[test]
-    fn the_primary_window_is_the_1m_one_only_for_a_1m_model() {
-        for (model, expected) in [
-            (Some("sonnet[1m]"), 1_000_000),
-            (Some("opus"), 200_000),
-            (Some("claude-sonnet-4-5"), 200_000),
-            (None, 200_000),
-        ] {
-            assert_eq!(primary_window(model), expected, "{model:?}");
-        }
     }
 
     #[test]
@@ -516,26 +467,6 @@ mod tests {
     }
 
     #[test]
-    fn for_model_recomputes_only_the_context_share_for_the_models_window() {
-        let base = totals([], 20_000);
-
-        let extended = base.clone().for_model(Some("sonnet[1m]"));
-        let standard = base.clone().for_model(Some("opus"));
-        let unset = base.clone().for_model(None);
-
-        assert_eq!(extended.context, "2% of context");
-        assert_eq!(standard.context, "10% of context");
-        assert_eq!(unset.context, "10% of context");
-        assert_eq!(
-            Totals {
-                context: base.context.clone(),
-                ..extended
-            },
-            base
-        );
-    }
-
-    #[test]
     fn the_warning_is_set_only_above_the_default_threshold() {
         for (tokens, expected) in [
             (0, false),
@@ -550,25 +481,24 @@ mod tests {
         assert_eq!(totals([], 0).warn_above, 30_000);
     }
 
-    fn budget(warn_above: u32, windows: &[u32]) -> Budget {
+    fn budget(warn_above: u32) -> Budget {
         Budget {
-            core_tokens: 0,
             warn_above,
-            windows: windows.to_vec(),
+            ..Budget::from(0)
         }
     }
 
     #[test]
-    fn within_keeps_only_the_budgets_windows() {
+    fn within_measures_the_share_against_the_given_window_only() {
         let base = totals([], 20_000);
 
-        let only_large = base.clone().within(&budget(30_000, &[1_000_000]));
-        let only_small = base.clone().within(&budget(30_000, &[200_000]));
-        let both = base.clone().within(&budget(30_000, &[200_000, 1_000_000]));
+        let large = base.clone().within(&budget(30_000), 1_000_000);
+        let small = base.clone().within(&budget(30_000), 200_000);
 
-        assert_eq!(percents(&only_large), vec![(1_000_000, "1M", "2%")]);
-        assert_eq!(percents(&only_small), vec![(200_000, "200k", "10%")]);
-        assert_eq!(both.windows, base.windows);
+        assert_eq!(percents(&large), vec![(1_000_000, "1M", "2%")]);
+        assert_eq!(large.context, "2% of context");
+        assert_eq!(percents(&small), vec![(200_000, "200k", "10%")]);
+        assert_eq!(small.context, "10% of context");
     }
 
     #[test]
@@ -580,7 +510,7 @@ mod tests {
             (40_000, 50_000, false),
             (40_000, 30_000, true),
         ] {
-            let within = totals([], every_session).within(&budget(warn_above, &[200_000]));
+            let within = totals([], every_session).within(&budget(warn_above), 200_000);
 
             assert_eq!(
                 within.warning, expected,
@@ -594,7 +524,7 @@ mod tests {
     fn within_leaves_the_other_figures_alone() {
         let base = totals([(ItemType::ClaudeMd, Cost::every_session(100))], 1_000);
 
-        let within = base.clone().within(&budget(30_000, &[200_000]));
+        let within = base.clone().within(&budget(30_000), 200_000);
 
         assert_eq!(
             Totals {
@@ -607,7 +537,7 @@ mod tests {
 
     #[test]
     fn the_warn_threshold_is_not_sent_to_the_page() {
-        let value = serde_json::to_value(totals([], 0).within(&budget(5_000, &[200_000]))).unwrap();
+        let value = serde_json::to_value(totals([], 0).within(&budget(5_000), 200_000)).unwrap();
 
         assert!(value.get("warnAbove").is_none());
         assert!(value.get("warn_above").is_none());

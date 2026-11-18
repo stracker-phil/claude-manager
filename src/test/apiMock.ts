@@ -6,6 +6,7 @@ import { itemDetail } from "./itemDetail";
 import { listView } from "./listView";
 import { landing, landingRow, newFileForm, newItemForm, operationCheck, transferForm } from "./operations";
 import { overview, sessionPreview } from "./overview";
+import { sessionDetail, sessionList } from "./sessions";
 
 type Handler = (payload: unknown) => void;
 
@@ -17,7 +18,7 @@ export const PANE_LAYOUT: PaneLayout = {
   list: { min: 300, max: 640, default: 420 },
 };
 
-export const DEFAULT_SETTINGS: Settings = { appearance: "default", shortcuts: {}, coreTokens: 16000, warnAbove: 30000, contextWindows: [{ window: 200000, label: "200k", shown: true, locked: false }, { window: 1000000, label: "1M", shown: true, locked: false }], terminal: "terminal" };
+export const DEFAULT_SETTINGS: Settings = { appearance: "default", shortcuts: {}, coreTokens: 16000, warnAbove: 30000, contextWindows: [{ window: 200000, label: "200k", selected: true }, { window: 1000000, label: "1M", selected: false }], terminal: "terminal" };
 
 /** The terminal apps of a Mac that has only Terminal. */
 export const DEFAULT_TERMINALS: TerminalInfo[] = [
@@ -68,7 +69,7 @@ export function createApiMock(): Api & { emit: <E extends EventName>(event: E, p
     resetShortcut: vi.fn().mockResolvedValue(undefined),
     setCoreTokens: vi.fn().mockResolvedValue(undefined),
     setWarnAbove: vi.fn().mockResolvedValue(undefined),
-    toggleContextWindow: vi.fn().mockResolvedValue(undefined),
+    setContextWindow: vi.fn().mockResolvedValue(undefined),
     setTerminal: vi.fn().mockResolvedValue(undefined),
     listTerminals: vi.fn().mockResolvedValue(DEFAULT_TERMINALS),
     launchUnavailable: vi.fn().mockResolvedValue(null),
@@ -86,6 +87,9 @@ export function createApiMock(): Api & { emit: <E extends EventName>(event: E, p
     itemDetail: vi.fn().mockImplementation(async (id: string) => itemDetail({ id })),
     getOverview: vi.fn().mockResolvedValue(overview()),
     sessionPreview: vi.fn().mockImplementation(async () => sessionPreview()),
+    sessionList: vi.fn().mockImplementation(async () => sessionList()),
+    sessionDetail: vi.fn().mockImplementation(async (id: string) => sessionDetail({ id })),
+    resumeSession: vi.fn().mockResolvedValue("claude --resume"),
     previewSwitches: vi.fn().mockResolvedValue({ off: [], on: [] }),
     goToItems: vi.fn().mockResolvedValue([]),
     noteItemOpened: vi.fn().mockResolvedValue(undefined),

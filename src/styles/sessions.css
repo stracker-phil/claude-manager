@@ -1,0 +1,35 @@
+/* The Sessions page: the list pane's past sessions and a past session to read. */
+.session-list__empty { padding: 16px; font-size: 12px; }
+
+.session-view__actions { display: flex; gap: 8px; }
+.session-view__actions .btn { display: inline-flex; align-items: center; gap: 6px; }
+.session-view__note { margin: 0; color: var(--text-muted); font-size: 12px; }
+
+.session-start { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; font-size: 12px; }
+.session-start__row { display: flex; align-items: center; gap: 8px; min-height: 22px; }
+.session-start__label { flex: 1; min-width: 0; }
+.session-start__amount { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+.transcript { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.transcript__prompt,
+.transcript__answer { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.transcript__prompt { align-self: flex-end; max-width: 85%; padding: 6px 10px; border-radius: 10px; background: var(--selection-bg); }
+.transcript__answer { padding: 0 2px; }
+.transcript__tool-head {
+  display: flex; align-items: center; gap: 6px; width: 100%; padding: 2px 0; border: 0; background: none;
+  color: var(--text-muted); font: inherit; font-size: 12px; text-align: left;
+}
+.transcript__tool-head:disabled { opacity: 1; }
+.transcript__tool-head svg { flex: none; transition: transform var(--motion-fast) var(--ease-out); }
+.transcript__chevron--open { transform: rotate(90deg); }
+.transcript__tool-name { flex: none; color: var(--text); font-weight: 500; }
+.transcript__tool-summary { min-width: 0; overflow: hidden; font-family: var(--font-mono); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.transcript__tool-result {
+  margin: 4px 0 0 18px; padding: 6px 8px; border-radius: 6px; background: var(--fill-subtle); font-family: var(--font-mono);
+  font-size: 11px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text;
+}
+.transcript__compaction {
+  display: flex; align-items: center; gap: 8px; color: var(--text-muted); font-size: 11px;
+}
+.transcript__compaction::before,
+.transcript__compaction::after { content: ""; flex: 1; border-top: 1px solid var(--hairline); }

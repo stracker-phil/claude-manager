@@ -3,7 +3,9 @@
 use std::path::{Path, PathBuf};
 
 use super::{ContentKind, Cost, estimate};
-use crate::scan::{Import, ImportState, Item, ItemType, MEMORY_INDEX_LINES, Source, frontmatter};
+use crate::scan::{
+    Import, ImportState, Item, ItemType, Source, frontmatter, memory_head, without_block_comments,
+};
 
 const MEMORY_INDEX: &str = "MEMORY.md";
 const MANUAL_ONLY: &str = "disable-model-invocation";
@@ -46,12 +48,29 @@ pub fn item_cost(item: &Item, context: &CostContext) -> Cost {
     }
 }
 
+/// Claude Code lists at most this many characters of a skill's description.
+pub const MAX_LISTED_DESCRIPTION: usize = 1_536;
+
+/// The part of a skill's or command's `description` Claude Code lists.
+pub fn listed_description(item_type: ItemType, description: &str) -> &str {
+    if !matches!(item_type, ItemType::Skill | ItemType::Command) {
+        return description;
+    }
+    match description.char_indices().nth(MAX_LISTED_DESCRIPTION) {
+        Some((end, _)) => &description[..end],
+        None => description,
+    }
+}
+
 /// Skills, commands and agents: a line with the name and description is listed in every session (when `listed`)
 /// so Claude can pick it; the body loads when it runs.
 fn listed(item: &Item, name: &str, listed: bool) -> Cost {
     let listing = if listed {
         estimate(
-            &format!("- {name}: {}", item.description),
+            &format!(
+                "- {name}: {}",
+                listed_description(item.item_type, &item.description)
+            ),
             ContentKind::Prose,
         )
     } else {
@@ -67,9 +86,10 @@ fn manual_only(item: &Item) -> bool {
     frontmatter::flag(&item.fields, MANUAL_ONLY)
 }
 
-/// The text with every file it imports.
+/// The text with every file it imports, as Claude Code loads it.
 fn context_tokens(item: &Item) -> u32 {
-    estimate(&item.body, ContentKind::Prose) + imports_tokens(&item.imports)
+    estimate(&without_block_comments(&item.body), ContentKind::Prose)
+        + imports_tokens(&item.imports)
 }
 
 /// What the loaded files among `imports` add, their own imports included.
@@ -77,14 +97,17 @@ pub fn imports_tokens(imports: &[Import]) -> u32 {
     imports
         .iter()
         .filter(|import| import.state == ImportState::Loaded)
-        .map(|import| estimate(&import.text, ContentKind::Prose) + imports_tokens(&import.imports))
+        .map(|import| {
+            estimate(&without_block_comments(&import.text), ContentKind::Prose)
+                + imports_tokens(&import.imports)
+        })
         .sum()
 }
 
-/// Only the first `MEMORY_INDEX_LINES` lines of the memory index load.
+/// Only the head of the memory index loads (`scan::memory_head`).
 fn memory_index_tokens(item: &Item) -> u32 {
-    let head: Vec<&str> = item.body.lines().take(MEMORY_INDEX_LINES).collect();
-    estimate(&head.join("\n"), ContentKind::Prose) + imports_tokens(&item.imports)
+    let body = without_block_comments(&item.body);
+    estimate(memory_head(&body).0, ContentKind::Prose) + imports_tokens(&item.imports)
 }
 
 /// A project CLAUDE.md in a subfolder (not the project's own, not `.claude/CLAUDE.md`, not a parent folder's).
@@ -272,6 +295,45 @@ mod tests {
     }
 
     #[test]
+    fn the_memory_index_also_stops_at_25_kb_at_a_line_end() {
+        let mut index = item(ItemType::MemoryNote, "MEMORY.md");
+        index.body = vec!["x".repeat(300); 100].join("\n");
+
+        assert_eq!(cost(&index), Cost::every_session(7_107));
+    }
+
+    #[test]
+    fn block_comments_cost_nothing_in_files_rules_the_memory_index_and_imports() {
+        let comment = "<!-- note to self\nspanning lines -->\n";
+        let mut claude_md = item(ItemType::ClaudeMd, "CLAUDE.md");
+        claude_md.body = format!("{comment}{}", prose(20));
+        let mut rule = item(ItemType::Rule, "style");
+        rule.body = format!("{comment}{}", prose(10));
+        let mut index = item(ItemType::MemoryNote, "MEMORY.md");
+        index.body = format!("{comment}{}", prose(10));
+        let mut importing = with_body(item(ItemType::ClaudeMd, "CLAUDE.md"), 10);
+        let mut imported = import(ImportState::Loaded, 5, vec![]);
+        imported.text = format!("<!-- hidden -->\n{}", prose(5));
+        importing.imports = vec![imported];
+
+        assert_eq!(cost(&claude_md), Cost::every_session(20));
+        assert_eq!(cost(&rule), Cost::every_session(10));
+        assert_eq!(cost(&index), Cost::every_session(10));
+        assert_eq!(cost(&importing), Cost::every_session(15));
+    }
+
+    #[test]
+    fn a_comment_inside_a_fenced_block_still_costs() {
+        let mut claude_md = item(ItemType::ClaudeMd, "CLAUDE.md");
+        claude_md.body = format!("```html\n<!-- shown -->\n```\n{}", prose(10));
+
+        assert_eq!(
+            cost(&claude_md),
+            Cost::every_session(estimate(&claude_md.body, ContentKind::Prose))
+        );
+    }
+
+    #[test]
     fn a_short_memory_index_loads_whole() {
         let index = with_body(item(ItemType::MemoryNote, "MEMORY.md"), 10);
 
@@ -296,6 +358,59 @@ mod tests {
                 every_session: 5,
                 when_used: 20
             }
+        );
+    }
+
+    #[test]
+    fn only_a_skill_or_commands_description_is_cut_in_the_listing_at_a_character() {
+        let long = "d".repeat(2_000);
+        let accented = "é".repeat(2_000);
+
+        for (item_type, description, expected) in [
+            (
+                ItemType::Skill,
+                long.as_str(),
+                "d".repeat(MAX_LISTED_DESCRIPTION),
+            ),
+            (
+                ItemType::Command,
+                long.as_str(),
+                "d".repeat(MAX_LISTED_DESCRIPTION),
+            ),
+            (
+                ItemType::Skill,
+                accented.as_str(),
+                "é".repeat(MAX_LISTED_DESCRIPTION),
+            ),
+            (ItemType::Agent, long.as_str(), long.clone()),
+            (ItemType::McpServer, long.as_str(), long.clone()),
+            (ItemType::Skill, "Drafts notes", "Drafts notes".to_string()),
+            (ItemType::Skill, "", String::new()),
+        ] {
+            assert_eq!(
+                listed_description(item_type, description),
+                expected,
+                "{item_type:?} {}",
+                description.len()
+            );
+        }
+    }
+
+    #[test]
+    fn a_skill_description_over_the_limit_costs_what_the_limit_costs() {
+        let described = |length: usize| {
+            let mut skill = item(ItemType::Skill, "s");
+            skill.description = "d".repeat(length);
+            skill
+        };
+
+        assert_eq!(
+            cost(&described(5_000)),
+            cost(&described(MAX_LISTED_DESCRIPTION))
+        );
+        assert!(
+            cost(&described(MAX_LISTED_DESCRIPTION)).every_session
+                > cost(&described(1_000)).every_session
         );
     }
 

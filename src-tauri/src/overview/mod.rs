@@ -13,14 +13,14 @@ use std::path::Path;
 use serde::Serialize;
 use ts_rs::TS;
 
-use crate::cost::{self, CATEGORIES, CORE_NOTE, Category, WindowShare};
+use crate::cost::{self, CATEGORIES, Category, Totals, WindowShare};
 use crate::environment::{EnvItem, Environment};
 use crate::list::{Places, item_places};
 use crate::scan::Scan;
 
 pub use insights::{Insight, InsightKind, InsightTone};
 use insights::{InsightContext, insights};
-pub use panel::ContextPanel;
+pub use panel::{ContextPanel, context_panel};
 pub use tables::CostRow;
 
 /// What the Environment page says under its title.
@@ -140,7 +140,7 @@ pub fn build(environment: &Environment, scan: &Scan, home: &Path, now: i64) -> O
         warning: totals.warning,
         insights: insights(environment, &InsightContext { scan, home, now }),
         donut: donut(&breakdown, totals.every_session),
-        panel: panel::context_panel(totals, environment.model.as_deref()),
+        panel: panel::context_panel(totals, &environment.measure),
         breakdown,
         by_source: tables::by_source(environment),
         by_type: tables::by_type(environment),
@@ -174,7 +174,7 @@ fn breakdown(environment: &Environment) -> Vec<BreakdownCategory> {
             tokens: category.tokens,
             amount: cost::compact(category.tokens),
             percent: percent(category.tokens, total),
-            note: (category.category == Category::Core).then(|| CORE_NOTE.into()),
+            note: (category.category == Category::Core).then(|| environment.measure.core_note()),
             items: category_items(environment, category.category)
                 .into_iter()
                 .map(breakdown_item)
@@ -206,6 +206,25 @@ fn breakdown_item(item: &EnvItem) -> BreakdownItem {
         link: Link::for_item(item),
         amount: cost::compact(item.cost.every_session),
     }
+}
+
+/// The donut of `totals` alone, for a session measured from its log.
+pub fn donut_of(totals: &Totals) -> Vec<DonutSegment> {
+    let breakdown: Vec<BreakdownCategory> = totals
+        .categories
+        .iter()
+        .filter(|category| category.tokens > 0)
+        .map(|category| BreakdownCategory {
+            category: category.category,
+            label: category.label.clone(),
+            tokens: category.tokens,
+            amount: cost::compact(category.tokens),
+            percent: percent(category.tokens, totals.every_session),
+            items: Vec::new(),
+            note: None,
+        })
+        .collect();
+    donut(&breakdown, totals.every_session)
 }
 
 fn donut(breakdown: &[BreakdownCategory], total: u32) -> Vec<DonutSegment> {
@@ -242,12 +261,15 @@ mod tests {
     use crate::claude_paths::ClaudePaths;
     use crate::cost::Cost;
     use crate::environment::selection::Selection;
-    use crate::environment::{ItemState, ProfileInfo};
+    use crate::environment::{ItemState, Measure, ProfileInfo};
     use crate::scan::{Item, ItemType, Source};
+    use crate::sessions::Observed;
     use crate::test_support::demo::seed;
     use crate::test_support::listed_environment;
     use crate::test_support::temp_config_dir;
 
+    const CORE_NOTE: &str =
+        "Claude Code’s system prompt and built-in tools; its size is set in Settings";
     const HOME: &str = "/w/home";
     const NOW: i64 = 1_800_000_000_000;
 
@@ -283,6 +305,7 @@ mod tests {
             model: None,
             output_style: None,
             connectors_pending: false,
+            measure: Measure::new(None, None, &cost::Budget::from(core)),
         };
         let scan = Scan {
             items: specs.into_iter().map(|spec| spec.0).collect(),
@@ -518,6 +541,58 @@ mod tests {
     }
 
     #[test]
+    fn the_core_note_names_the_session_the_core_was_measured_in() {
+        let mut world = sample();
+        world.0.measure = Measure::new(
+            None,
+            Some(&Observed {
+                model: "claude-opus-5-5".into(),
+                large_window: false,
+                start_tokens: None,
+                started: Some("2026-11-10T12:00:00Z".into()),
+                core_tokens: Some(1_000),
+            }),
+            &cost::Budget::from(0),
+        );
+
+        let overview = overview_of(&world);
+
+        assert_eq!(
+            overview.breakdown[0].note.as_deref(),
+            Some(
+                "Claude Code’s system prompt, tools and what it adds to every session: ≈ 1k as your latest session on \
+                 Nov 10 measured it"
+            )
+        );
+    }
+
+    #[test]
+    fn the_panel_shows_the_measured_window_and_model() {
+        let mut world = sample();
+        world.0.measure = Measure::new(
+            Some("sonnet"),
+            Some(&Observed {
+                model: "claude-opus-5-5".into(),
+                large_window: true,
+                start_tokens: None,
+                started: None,
+                core_tokens: None,
+            }),
+            &cost::Budget::from(1_000),
+        );
+
+        let panel = overview_of(&world).panel;
+
+        assert_eq!(panel.model_line, "Model: claude-opus-5-5 · last session");
+        assert_eq!(panel.bars.len(), 1);
+        assert_eq!(panel.bars[0].label, "1M context");
+        assert_eq!(
+            panel.window_note,
+            "A recent session on this model held more than 200k tokens, so it runs with the 1M window."
+        );
+    }
+
+    #[test]
     fn a_categorys_items_are_sorted_by_cost_then_name_and_only_loading_ones_count() {
         let world = sample();
 
@@ -613,6 +688,38 @@ mod tests {
         assert_eq!(overview.donut[0].category, Category::Core);
         assert_close(overview.donut[0].start, 0.0);
         assert_close(overview.donut[0].sweep, 1.0);
+    }
+
+    #[test]
+    fn the_donut_of_totals_alone_matches_the_overview_donut_of_the_same_totals() {
+        let world = sample();
+
+        assert_eq!(donut_of(&world.0.totals), overview_of(&world).donut);
+    }
+
+    #[test]
+    fn the_donut_of_empty_totals_is_empty() {
+        assert_eq!(donut_of(&cost::totals([], 0)), Vec::new());
+    }
+
+    #[test]
+    fn the_donut_of_totals_lists_the_categories_with_tokens_in_list_order() {
+        let totals = cost::totals([(ItemType::Skill, Cost::every_session(1_000))], 3_000);
+
+        let donut = donut_of(&totals);
+
+        assert_eq!(
+            donut
+                .iter()
+                .map(|arc| (arc.category, arc.amount.as_str(), arc.percent.as_str()))
+                .collect::<Vec<_>>(),
+            [
+                (Category::Core, "3k", "75%"),
+                (Category::Skills, "1k", "25%")
+            ]
+        );
+        assert_close(donut[1].start, 0.75);
+        assert_close(donut[1].sweep, 0.25);
     }
 
     #[test]

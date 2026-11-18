@@ -117,7 +117,5 @@ span.preview-block__name { display: flex; align-items: center; gap: 6px; height:
 .preview-import > .preview-text { white-space: pre-wrap; }
 .preview-import__head { margin: 0 -8px; font-family: var(--font-ui); }
 .preview-import__head .link-row { height: 24px; font-size: 12px; font-weight: 600; }
-/* Filled in or run by Claude Code, never by the preview. */
-.preview-dynamic { padding: 0 2px; border: 1px dashed var(--chart-output-style); border-radius: 4px; color: var(--warning-text); cursor: help; }
 /* A plugin that is turned off in the environment: dashed in both states, so the switch keeps its size. */
 .layer-chip--turned-off { border-style: dashed; }

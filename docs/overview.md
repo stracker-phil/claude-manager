@@ -16,7 +16,7 @@ the memory notes, `home` writes paths with `~`.
 | `lead` | "What every new session starts with" |
 | `everySession`, `whenUsed` | the totals as the app shows them (`≈ 18k`) |
 | `items` | how many items the environment has, loaded or not |
-| `windows` | the every-session total as a share of each context window Settings shows (`Totals::windows`) |
+| `windows` | the every-session total as a share of the window a session gets (`Totals::windows`, [environment.md](environment.md#what-a-session-runs-with-measurers)) |
 | `model` | the `model` setting that wins, or `DEFAULT_MODEL` |
 | `warning` | the total is above Settings → Claude Code → Warn above (`warnAbove`, default `cost::WARNING_TOKENS`, 30 000) |
 | `insights` | "Worth a look" (below) |
@@ -24,7 +24,7 @@ the memory notes, `home` writes paths with `~`.
 | `donut` | the same categories as arcs: `start` and `sweep` as fractions of the circle, clockwise from the top |
 | `bySource`, `byType` | the tables (`overview/tables.rs`): one `CostRow` per sidebar group of Sources or Types mode (`list::group_tallies`): label, icon, the group's `mode` and `key` a click selects, `items`, `everySession`, `whenUsed` (`—` for groups of only hooks and settings files), `dimmed` for a plugin that is off; By source starts with Claude Code core (no key, `—` items) |
 | `footnote` | that the figures are estimates and where to tune the core share |
-| `panel` | the sidebar's context panel (`overview/panel.rs`): `percent` of the primary window (`cost::primary_window`: 1M for a `[1m]` model, else 200k) with its `caption` ("before you type"), one `WindowBar` per window Settings shows (primary first: "200k context", "8.3% used", a share of the window per category) and `modelLine` ("Model setting: opus", "Model setting: default") |
+| `panel` | the sidebar's context panel (`overview/panel.rs`, `context_panel(totals, &Measure)`): `percent` of the window a session gets with its `caption` ("before you type"), one `WindowBar` for that window ("1M context", "3.1% used", a share of the window per category), `windowNote` (where the window comes from) and `modelLine` ("Model: claude-opus-5-5 · last session", "Model setting: opus") |
 
 A `Link` is a row the overview or the preview points to: a label, a muted detail (the source) and the row's
 `Places`. The page selects `places.item` in Sources and Types mode and `places.file` in Files mode while the list
@@ -54,18 +54,25 @@ preview). The scan is resolved again without the items of the sources in `off` a
 enabled (`adjusted`), so a same-named item of another source can win instead and the settings that remain decide
 the model, the output style and MCP approvals. A key no layer has is ignored. Nothing is written.
 
-- **Blocks** (`blocks.rs`), in session order: Claude Code core, the CLAUDE.md files that load every session (in
-  source order), rules without `paths`, the memory index, Skills (skills and commands), Agents and MCP tools as
-  one listing each, the output style. Each block has its category, tokens and `amount`; a file's block links to
-  its item. `lines` keep a file's loaded imports and a listing's items as links (the CLI's `session` prints them).
+- **Blocks** (`blocks.rs`), in the order Claude Code sends them (its session logs show it, [data.md](data.md#session-logs-sessions)): Claude Code
+  core (system prompt and tools, `Measure::core_note`), the output style, then what it adds before the first
+  prompt: MCP tools, Agents and Skills (skills and commands) as one listing each, the CLAUDE.md files that load
+  every session (in source order), rules without `paths`, the memory index, and "Added at session start" (`Varies`:
+  the active SessionStart hooks as lines, whose output joins the context and is never run here, the environment
+  and date, the instructions of MCP servers that connect). Each block has its category, tokens and `amount`; a
+  file's block links to its item. `lines` keep a file's loaded imports and a listing's items as links (the CLI's
+  `session` prints them). The Skills block's `note` says when the listing outgrows 1% of the window, where Claude
+  Code shortens it.
 - **Text** (`content`, `text.rs`): the segments the block's text is made of, built from `Item.body` and
-  `Import.text`: `text`; `imported` (an `@path` that loaded, the first time the block references it: the
-  reference as written, the tildified path, its amount, a `Link` to the import's row and its own segments, so
-  imports nest); `dynamic` (`$ARGUMENTS`, `$0`–`$9`, `${…}` and !`command`, with `command` and the `hint` the
-  tooltip shows; never run). Fenced blocks are skipped; imports also skip code spans, as `scan::imports` does. A
-  reference that is missing, repeated or circular stays text. The memory index stops after
-  `MEMORY_INDEX_LINES` with a `note` on the lines left out. A listing's text is one line per item as the tool
-  lists it: `- name: description` (a command with its `/`).
+  `Import.text` as Claude Code loads them (`scan::without_block_comments`: block HTML comments left out): `text`;
+  `imported` (an `@path` that loaded, the first time the block references it: the reference as written, the
+  tildified path, its amount, a `Link` to the import's row and its own segments, so imports nest). Instructions
+  files reach the session as written: `$ARGUMENTS` and !`command` are only filled in or run in a skill or command
+  that runs, so they stay text. Fenced blocks are skipped; imports also skip code spans, as `scan::imports` does.
+  A reference that is missing, repeated, circular or more than `MAX_IMPORT_HOPS` (4) deep stays text. The memory
+  index stops after `MEMORY_INDEX_LINES` lines or `MEMORY_INDEX_BYTES` (25 KB, `scan::memory_head`) with a `note`
+  on the lines left out. A listing's text is one line per item as the tool lists it: `- name: description` (a
+  command with its `/`; a skill's or command's description cut at `MAX_LISTED_DESCRIPTION`, 1 536 characters).
 - **Layers** (`layers`): every source with an item that loads and every plugin that is turned off, in source
   order (never reordered by the switches), with what its items add every session when on, `on`, `turnedOff`,
   `switched` (differs from how the environment has it) and the `hint` a click follows. `lead` is the page's lead

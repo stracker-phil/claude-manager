@@ -30,6 +30,12 @@ pub const GLOSSARY: &[GlossaryEntry] = &[
          settings: everything one Claude Code session can load.",
     ),
     entry(
+        "sessions",
+        "Sessions",
+        "Preview first: what a new session starts with. Then the project's past sessions from Claude Code's logs, \
+         to read and resume; while one is selected, the context panel shows what it ran with.",
+    ),
+    entry(
         "session-preview",
         "Session preview",
         "What a new session starts with, in the order Claude Code loads it. Switching a source off here only \
@@ -212,6 +218,14 @@ mod tests {
             "How much of the context window is already taken when a new session starts. The rest is left for \
              your conversation and Claude's work."
         );
+    }
+
+    #[test]
+    fn the_sessions_page_is_explained_before_the_session_preview() {
+        let position = |key: &str| GLOSSARY.iter().position(|entry| entry.key == key).unwrap();
+
+        assert_eq!(find("sessions").map(|entry| entry.term), Some("Sessions"));
+        assert_eq!(position("sessions") + 1, position("session-preview"));
     }
 
     #[test]

@@ -61,16 +61,29 @@ for structured text (JSON, command lines); blank text is 0, anything else at lea
 
 `totals(loaded, core) -> Totals`: the every-session sum with the core share, the when-used sum, every
 `Category` in list order (Claude Code core, Context files, Memory, Skills, Agents, Output style, MCP; categories
-at 0 stay), the share of each `CONTEXT_WINDOWS` (200k, 1M) and `warning` above `WARNING_TOKENS` (30 000).
-`Totals::within(&Budget)` measures them against Settings instead: `windows` only for the windows Settings shows,
-`warning` above `warnAbove` (`warn_above` keeps the threshold for the overview's words). Only `Active` items count. `Totals::for_model` sets `context`, the share of the window the model most likely
-gets (`primary_window`: 1M for a `[1m]` model such as `sonnet[1m]`, else 200k), as `context_share` words it
-(`2.6% of context`, one decimal below ten percent); `resolve` applies the winning `model` setting. Rust formats the
-numbers: `format_tokens` (`≈ 9.9k`, `≈ 18k`), `compact` (`200k`, `1M`), window percentages (`9%`, `<1%`). The core share
-is `coreTokens` in `settings.json` (default `DEFAULT_CORE_TOKENS`, 16 000; at most `MAX_CORE_TOKENS`;
-`set_core_tokens`), the threshold `warnAbove` (`set_warn_above`) and the windows `contextWindows`
-(`toggle_context_window`; the primary window still follows the model whether its bar shows or not). The overview, the donut and the session preview build on these totals
-([overview.md](overview.md)).
+at 0 stay), the share of the smallest window and `warning` above `WARNING_TOKENS` (30 000).
+`Totals::within(&Budget, window)` measures them against Settings and the window a session gets: `windows` (that
+one window), `context` (`2.6% of context`, one decimal below ten percent) and `warning` above `warnAbove`
+(`warn_above` keeps the threshold for the overview's words). Only `Active` items count. Rust formats the numbers:
+`format_tokens` (`≈ 9.9k`, `≈ 18k`), `compact` (`200k`, `1M`), window percentages (`9%`, `<1%`). The overview,
+the donut and the session preview build on these totals ([overview.md](overview.md)).
+
+### What a session runs with (`measure.rs`)
+
+`Measure::new(model setting, Option<&Observed>, &Budget)` decides what `resolve` measures with
+([ADR 0043](adr/0043-session-logs-measure-what-sessions-really-use.md)); `Environment.measure` keeps it:
+
+- **Model**: the one the latest session ran on (`sessions::Observed`), else the winning `model` setting, else
+  Claude Code's default (`model_line`: "Model: claude-opus-5-5 · last session", "Model setting: opus").
+- **Window**: 1M for a `[1m]` model setting or when a recent session on the model carried more than 200k,
+  else Settings → Claude Code's `contextWindow` (`Budget.default_window`; `window_note` says which).
+- **Core**: `Observed.core_tokens`, what the open project's latest session started with less its first prompt and
+  what its own log shows for the instructions files, listings and MCP tool names (`sessions::measured_core`; none
+  below 2 000), so it doesn't follow the items as they change; else `coreTokens` in `settings.json` (default
+  `DEFAULT_CORE_TOKENS`, 16 000; at most `MAX_CORE_TOKENS`; `set_core_tokens`). `core_note` says which, beside the
+  core in the overview and the session preview.
+
+The threshold is `warnAbove` (`set_warn_above`), the fallback window `contextWindow` (`set_context_window`).
 
 ## Profiles and projects (`profiles.rs`, `selection.rs`)
 

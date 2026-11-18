@@ -120,10 +120,14 @@ impl Profile {
         self.dir.join("projects")
     }
 
-    /// The memory notes Claude keeps for `project` on this profile.
-    pub fn memory_dir(&self, project: &Path) -> PathBuf {
+    /// What Claude Code keeps for `project` on this profile: its session logs and the memory folder.
+    pub fn project_dir(&self, project: &Path) -> PathBuf {
         self.projects_dir()
             .join(encode_project(project, self.world_root.as_deref()))
-            .join("memory")
+    }
+
+    /// The memory notes Claude keeps for `project` on this profile.
+    pub fn memory_dir(&self, project: &Path) -> PathBuf {
+        self.project_dir(project).join("memory")
     }
 }

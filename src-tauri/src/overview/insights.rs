@@ -372,7 +372,7 @@ mod tests {
     use super::*;
     use crate::claude_paths::ClaudePaths;
     use crate::cost::{Budget, Cost, WARNING_TOKENS};
-    use crate::environment::{ItemState, ProfileInfo};
+    use crate::environment::{ItemState, Measure, ProfileInfo};
     use crate::list::item_places;
     use crate::scan::{Import, ImportState, Item, ProblemKind, Source};
 
@@ -449,6 +449,7 @@ mod tests {
             model: None,
             output_style: None,
             connectors_pending: false,
+            measure: Measure::new(None, None, &Budget::from(0)),
         };
         let scan = Scan {
             items: specs.into_iter().map(|spec| spec.0).collect(),
@@ -555,11 +556,13 @@ mod tests {
             item(Source::User, ItemType::McpServer, "db", "db"),
             2_501,
         )]);
-        world.0.totals = world.0.totals.clone().within(&Budget {
-            core_tokens: 0,
-            warn_above: 2_500,
-            windows: vec![200_000],
-        });
+        world.0.totals = world.0.totals.clone().within(
+            &Budget {
+                warn_above: 2_500,
+                ..Budget::from(0)
+            },
+            200_000,
+        );
 
         let found = of_kind(&world, InsightKind::OverWarning);
 

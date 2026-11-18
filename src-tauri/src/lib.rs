@@ -29,6 +29,7 @@ pub mod overview;
 pub mod preview;
 mod remote;
 pub mod scan;
+pub mod sessions;
 pub mod state;
 pub mod status;
 pub mod store;

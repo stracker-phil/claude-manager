@@ -35,7 +35,7 @@ pub fn launch_unavailable(state: State<'_, AppState>) -> Option<String> {
 }
 
 /// How `result` reads on the page's toast.
-fn outcome(result: &AppResult<String>) -> LaunchOutcome {
+pub fn outcome(result: &AppResult<String>) -> LaunchOutcome {
     match result {
         Ok(message) => LaunchOutcome {
             ok: true,

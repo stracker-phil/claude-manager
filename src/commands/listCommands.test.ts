@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { resetList, useList } from "../list/state";
+import { useSessions } from "../sessions/state";
 import { LIST_COMMANDS, LIST_FAMILIES } from "./listCommands";
 import { clearCommands, registerCommands, registerFamilies, runPageCommand } from "./registry";
 
@@ -33,6 +34,14 @@ describe("list commands", () => {
 
     runPageCommand("view.environment");
     expect(state().sidebar).toEqual({ kind: "environment" });
+  });
+
+  it("view.sessionPreview also leaves a selected past session for the preview", () => {
+    useSessions.setState({ session: "session-notes-1" });
+
+    runPageCommand("view.sessionPreview");
+
+    expect(useSessions.getState().session).toBeNull();
   });
 
   it.each([

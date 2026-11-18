@@ -225,15 +225,18 @@ mod tests {
 
     use super::*;
     use crate::claude_paths::ClaudePaths;
-    use crate::cost::{CORE_NOTE, Category};
+    use crate::cost::Category;
     use crate::environment::ProfileInfo;
     use crate::list::Places;
     use crate::overview::Link;
     use crate::scan::{Field, Import, ImportState, Item, ItemType};
+    use crate::sessions::Observed;
 
     const HOME: &str = "/w/home";
     const CORE: u32 = 100;
     const CLAUDE_MD: &str = "user/claude-md/CLAUDE.md";
+    const CORE_NOTE: &str =
+        "Claude Code’s system prompt and built-in tools; its size is set in Settings";
 
     fn context(core: u32) -> ResolveContext {
         let paths = ClaudePaths::in_world(Path::new("/w"));
@@ -241,6 +244,7 @@ mod tests {
             profile: ProfileInfo::new(&paths, &paths.default_profile()),
             project: None,
             budget: core.into(),
+            observed: None,
             project_state: None,
         }
     }
@@ -328,24 +332,67 @@ mod tests {
         scan_of(vec![claude_md(20), rule(Source::Project, "api", 10)])
     }
 
+    fn session_hook(source: Source, event: &str, description: &str) -> Item {
+        with_description(item(source, ItemType::Hook, event, event), description)
+    }
+
+    fn session_start_block(lines: Vec<PreviewLine>, hook_outputs: &[&str]) -> PreviewBlock {
+        let mut text: Vec<String> = hook_outputs
+            .iter()
+            .map(|description| format!("SessionStart hook output: {description}"))
+            .collect();
+        text.extend([
+            "The environment: working folder, git status, platform, shell and OS version"
+                .to_string(),
+            "The model and today's date".to_string(),
+            "The instructions of the MCP servers that connect".to_string(),
+        ]);
+        PreviewBlock {
+            key: "session-start".into(),
+            title: "Added at session start".into(),
+            subtitle: "Known only when the session starts; the preview runs nothing".into(),
+            category: Category::Core,
+            tokens: 0,
+            amount: "Varies".into(),
+            link: None,
+            lines,
+            content: vec![PreviewSegment::Text {
+                text: text.join("\n"),
+            }],
+            note: None,
+        }
+    }
+
+    fn session_start_of(preview: &SessionPreview) -> &PreviewBlock {
+        preview.blocks.last().expect("every preview has blocks")
+    }
+
+    /// The blocks between the core and the session-start block.
+    fn middle(preview: &SessionPreview) -> &[PreviewBlock] {
+        &preview.blocks[1..preview.blocks.len() - 1]
+    }
+
     #[test]
-    fn a_session_starts_with_the_core_and_nothing_else_when_nothing_loads() {
+    fn a_session_starts_with_the_core_and_what_the_start_adds_when_nothing_loads() {
         let preview = preview(&scan_of(Vec::new()), &[]);
 
         assert_eq!(
             preview.blocks,
-            vec![PreviewBlock {
-                key: "core".into(),
-                title: "Claude Code core".into(),
-                subtitle: CORE_NOTE.into(),
-                category: Category::Core,
-                tokens: CORE,
-                amount: "≈ 100".into(),
-                link: None,
-                lines: Vec::new(),
-                content: Vec::new(),
-                note: None,
-            }]
+            vec![
+                PreviewBlock {
+                    key: "core".into(),
+                    title: "Claude Code core".into(),
+                    subtitle: CORE_NOTE.into(),
+                    category: Category::Core,
+                    tokens: CORE,
+                    amount: "≈ 100".into(),
+                    link: None,
+                    lines: Vec::new(),
+                    content: Vec::new(),
+                    note: None,
+                },
+                session_start_block(Vec::new(), &[]),
+            ]
         );
         assert_eq!(preview.layers, Vec::new());
         assert_eq!((preview.tokens, preview.actual_tokens), (100, 100));
@@ -418,15 +465,94 @@ mod tests {
                 .collect::<Vec<_>>(),
             [
                 ("core", Category::Core),
+                ("user/output-style/concise", Category::OutputStyle),
+                ("mcp", Category::Mcp),
+                ("agents", Category::Agents),
+                ("skills", Category::Skills),
                 (CLAUDE_MD, Category::ContextFiles),
                 ("user/rule/style", Category::ContextFiles),
                 ("memory/memory/MEMORY.md", Category::Memory),
-                ("skills", Category::Skills),
-                ("agents", Category::Agents),
-                ("mcp", Category::Mcp),
-                ("user/output-style/concise", Category::OutputStyle),
+                ("session-start", Category::Core),
             ]
         );
+    }
+
+    #[test]
+    fn the_session_start_block_lists_the_active_session_start_hooks_with_their_output() {
+        let scan = scan_of(vec![
+            session_hook(Source::User, "SessionStart", "Print the branch"),
+            session_hook(Source::Project, "SessionStart", "List open tasks"),
+            session_hook(Source::User, "Stop", "Play a sound"),
+        ]);
+
+        let preview = preview(&scan, &[]);
+
+        let block = session_start_of(&preview);
+        assert_eq!(
+            block.content,
+            session_start_block(Vec::new(), &["Print the branch", "List open tasks"]).content
+        );
+        assert_eq!(
+            block
+                .lines
+                .iter()
+                .map(|line| (line.link.label.as_str(), line.amount.as_str(), line.depth))
+                .collect::<Vec<_>>(),
+            [("SessionStart", "Varies", 0), ("SessionStart", "Varies", 0)]
+        );
+        assert_eq!(
+            (block.tokens, block.amount.as_str(), block.category),
+            (0, "Varies", Category::Core)
+        );
+    }
+
+    #[test]
+    fn a_session_start_hook_of_a_turned_off_plugin_is_not_listed() {
+        let plugin = Source::Plugin {
+            id: REVIEW_KIT.into(),
+        };
+        let mut scan = scan_with_plugin_off();
+        scan.items = vec![session_hook(plugin, "SessionStart", "Print the branch")];
+
+        let preview = with_switches(&scan, &[], &[]);
+
+        assert_eq!(
+            session_start_of(&preview),
+            &session_start_block(Vec::new(), &[])
+        );
+    }
+
+    #[test]
+    fn a_session_start_hook_of_a_layer_switched_off_is_not_listed() {
+        let scan = scan_of(vec![
+            session_hook(Source::User, "SessionStart", "Print the branch"),
+            session_hook(Source::Project, "SessionStart", "List open tasks"),
+        ]);
+
+        let preview = preview(&scan, &["project"]);
+
+        assert_eq!(
+            session_start_of(&preview).content,
+            session_start_block(Vec::new(), &["Print the branch"]).content
+        );
+        assert_eq!(session_start_of(&preview).lines.len(), 1);
+    }
+
+    #[test]
+    fn the_session_start_block_costs_nothing_in_the_totals() {
+        let without = preview(&user_and_project(), &[]);
+        let with_hook = {
+            let mut items = user_and_project().items;
+            items.push(session_hook(
+                Source::User,
+                "SessionStart",
+                "Print the branch",
+            ));
+            preview(&scan_of(items), &[])
+        };
+
+        assert_eq!(with_hook.tokens, without.tokens);
+        assert_eq!(with_hook.total, without.total);
     }
 
     #[test]
@@ -576,7 +702,7 @@ mod tests {
 
         let preview = preview(&scan, &[]);
 
-        let listings: Vec<(&str, &str, u32, &str, Vec<(&str, &str, u32)>)> = preview.blocks[1..]
+        let listings: Vec<(&str, &str, u32, &str, Vec<(&str, &str, u32)>)> = middle(&preview)
             .iter()
             .map(|block| {
                 (
@@ -595,6 +721,8 @@ mod tests {
         assert_eq!(
             listings,
             [
+                ("mcp", "MCP tools (1)", 7, "≈ 7", vec![("db", "7", 0)]),
+                ("agents", "Agents (1)", 7, "≈ 7", vec![("Reviewer", "7", 0)]),
                 (
                     "skills",
                     "Skills (2)",
@@ -602,14 +730,19 @@ mod tests {
                     "≈ 11",
                     vec![("Release", "6", 0), ("Standup", "5", 0)]
                 ),
-                ("agents", "Agents (1)", 7, "≈ 7", vec![("Reviewer", "7", 0)]),
-                ("mcp", "MCP tools (1)", 7, "≈ 7", vec![("db", "7", 0)]),
             ]
         );
-        assert!(preview.blocks[1..].iter().all(|block| block.link.is_none()));
+        assert!(middle(&preview).iter().all(|block| block.link.is_none()));
         assert_eq!(
-            preview.blocks[1].subtitle,
-            "Listed in the Skill tool; the instructions load when used"
+            middle(&preview)
+                .iter()
+                .map(|block| block.subtitle.as_str())
+                .collect::<Vec<_>>(),
+            [
+                "Tool names of the servers; a tool's full definition loads when Claude looks it up",
+                "Listed in the Agent tool beside Claude Code's own; the prompt loads when Claude hands work over",
+                "Listed in the Skill tool beside Claude Code's own; the instructions load when used",
+            ]
         );
     }
 
@@ -620,8 +753,11 @@ mod tests {
             ..rule(Source::User, "typescript", 10)
         };
         for (items, expected) in [
-            (vec![when_used_only], vec!["core"]),
-            (vec![claude_md(20)], vec!["core", CLAUDE_MD]),
+            (vec![when_used_only], vec!["core", "session-start"]),
+            (
+                vec![claude_md(20)],
+                vec!["core", CLAUDE_MD, "session-start"],
+            ),
         ] {
             let preview = preview(&scan_of(items), &[]);
 
@@ -693,14 +829,14 @@ mod tests {
         let preview = preview(&scan_of(vec![waiting]), &[]);
 
         assert_eq!(preview.layers, Vec::new());
-        assert_eq!(block_keys(&preview), ["core"]);
+        assert_eq!(block_keys(&preview), ["core", "session-start"]);
     }
 
     #[test]
     fn switching_a_layer_off_drops_its_blocks_and_tokens_and_reports_the_change() {
         let preview = preview(&user_and_project(), &["project"]);
 
-        assert_eq!(block_keys(&preview), ["core", CLAUDE_MD]);
+        assert_eq!(block_keys(&preview), ["core", CLAUDE_MD, "session-start"]);
         assert_eq!(
             (
                 preview.tokens,
@@ -721,8 +857,36 @@ mod tests {
                 .iter()
                 .map(|window| window.percent.as_str())
                 .collect::<Vec<_>>(),
-            ["<1%", "<1%"]
+            ["<1%"]
         );
+    }
+
+    #[test]
+    fn the_core_block_carries_the_measured_core_and_its_note_when_a_session_measured_it() {
+        let mut context = context(CORE);
+        context.observed = Some(Observed {
+            model: "claude-opus-5-5".into(),
+            large_window: false,
+            start_tokens: None,
+            started: Some("2026-11-10T12:00:00Z".into()),
+            core_tokens: Some(14_000),
+        });
+        let scan = user_and_project();
+
+        let preview = build(
+            &scan,
+            &context,
+            &switched_off(&["project"]),
+            Path::new(HOME),
+        );
+
+        assert_eq!(preview.blocks[0].tokens, 14_000);
+        assert_eq!(
+            preview.blocks[0].subtitle,
+            "Claude Code’s system prompt, tools and what it adds to every session: ≈ 14k as your latest session on \
+             Nov 10 measured it"
+        );
+        assert_eq!((preview.tokens, preview.actual_tokens), (14_020, 14_030));
     }
 
     #[test]
@@ -743,7 +907,7 @@ mod tests {
         );
         assert_eq!(
             block_keys(&preview),
-            ["core", CLAUDE_MD, "project/rule/api"]
+            ["core", CLAUDE_MD, "project/rule/api", "session-start"]
         );
     }
 
@@ -751,7 +915,7 @@ mod tests {
     fn switching_every_layer_off_leaves_the_core() {
         let preview = preview(&user_and_project(), &["user", "project"]);
 
-        assert_eq!(block_keys(&preview), ["core"]);
+        assert_eq!(block_keys(&preview), ["core", "session-start"]);
         assert_eq!(preview.tokens, 100);
         assert_eq!(preview.change.as_deref(), Some("≈ 130 → 100"));
         assert_eq!(preview.delta.as_deref(), Some("−30"));
@@ -793,7 +957,7 @@ mod tests {
 
         let preview = preview(&scan, &["user"]);
 
-        assert_eq!(block_keys(&preview), ["core", "skills"]);
+        assert_eq!(block_keys(&preview), ["core", "skills", "session-start"]);
         assert_eq!(preview.blocks[1].lines[0].link.detail, "Project");
         assert_eq!((preview.tokens, preview.actual_tokens), (110, 103));
         assert_eq!(preview.change.as_deref(), Some("≈ 103 → 110"));
@@ -1018,12 +1182,12 @@ mod tests {
             (
                 201,
                 200,
-                Some("Only the first 200 lines load; 1 more are left out."),
+                Some("Only the first 200 lines (at most 25 KB) load; 1 more are left out."),
             ),
             (
                 230,
                 200,
-                Some("Only the first 200 lines load; 30 more are left out."),
+                Some("Only the first 200 lines (at most 25 KB) load; 30 more are left out."),
             ),
         ] {
             let preview = preview(&scan_of(vec![index(lines)]), &[]);
@@ -1037,6 +1201,135 @@ mod tests {
             );
             assert_eq!(block.note.as_deref(), note, "{lines}");
         }
+    }
+
+    #[test]
+    fn the_memory_index_is_also_cut_at_25_kb_at_a_line_end() {
+        let line = format!("- {}", "n".repeat(298));
+        let body = vec![line.as_str(); 150].join("\n");
+        let index = Item {
+            body,
+            ..item(
+                Source::Memory,
+                ItemType::MemoryNote,
+                "MEMORY.md",
+                "Memory index",
+            )
+        };
+
+        let preview = preview(&scan_of(vec![index]), &[]);
+
+        let block = &preview.blocks[1];
+        let fitting = 25 * 1024 / (line.len() + 1);
+        assert_eq!(
+            block.content,
+            vec![PreviewSegment::Text {
+                text: vec![line.as_str(); fitting].join("\n")
+            }]
+        );
+        assert_eq!(
+            block.note,
+            Some(format!(
+                "Only the first 200 lines (at most 25 KB) load; {} more are left out.",
+                150 - fitting
+            ))
+        );
+    }
+
+    #[test]
+    fn block_comments_are_left_out_of_a_files_text_and_its_cost() {
+        let commented = Item {
+            body: "<!-- reminder to self -->\nUse tabs.\n".into(),
+            ..claude_md(0)
+        };
+        let plain = Item {
+            body: "Use tabs.".into(),
+            ..claude_md(0)
+        };
+
+        let preview = preview(&scan_of(vec![commented]), &[]);
+        let plain_preview = self::preview(&scan_of(vec![plain]), &[]);
+
+        assert_eq!(
+            preview.blocks[1].content,
+            vec![PreviewSegment::Text {
+                text: "Use tabs.".into()
+            }]
+        );
+        assert_eq!(preview.blocks[1].tokens, plain_preview.blocks[1].tokens);
+    }
+
+    #[test]
+    fn the_skills_listing_gets_a_note_above_one_percent_of_the_window() {
+        let skills_with = |count: usize, description: &str| {
+            scan_of(
+                (0..count)
+                    .map(|n| {
+                        with_description(
+                            item(
+                                Source::User,
+                                ItemType::Skill,
+                                &format!("skill-{n}"),
+                                "Skill",
+                            ),
+                            description,
+                        )
+                    })
+                    .collect(),
+            )
+        };
+        let note = Some(
+            "Over 1% of the 200k window: Claude Code shortens the listing, the least used skills first.",
+        );
+
+        let small = preview(&skills_with(1, "Drafts notes"), &[]);
+        let large = preview(&skills_with(10, &"d".repeat(1_536)), &[]);
+
+        let skills = |preview: &SessionPreview| -> (u32, Option<String>) {
+            let block = preview
+                .blocks
+                .iter()
+                .find(|block| block.key == "skills")
+                .unwrap();
+            (block.tokens, block.note.clone())
+        };
+        assert_eq!(skills(&small).1, None);
+        assert!(skills(&large).0 > 2_000);
+        assert_eq!(skills(&large).1.as_deref(), note);
+    }
+
+    #[test]
+    fn a_skill_description_over_the_listing_limit_is_cut_in_the_listing_but_an_agents_is_not() {
+        let long = "d".repeat(2_000);
+        let scan = scan_of(vec![
+            with_description(
+                item(Source::User, ItemType::Skill, "release", "Release"),
+                &long,
+            ),
+            with_description(
+                item(Source::User, ItemType::Agent, "reviewer", "Reviewer"),
+                &long,
+            ),
+        ]);
+
+        let preview = preview(&scan, &[]);
+
+        let text_of = |key: &str| match preview
+            .blocks
+            .iter()
+            .find(|block| block.key == key)
+            .unwrap()
+            .content
+            .as_slice()
+        {
+            [PreviewSegment::Text { text }] => text.clone(),
+            other => panic!("{key}: expected one text segment, got {other:?}"),
+        };
+        assert_eq!(
+            text_of("skills"),
+            format!("- release: {}", "d".repeat(cost::MAX_LISTED_DESCRIPTION))
+        );
+        assert_eq!(text_of("agents"), format!("- reviewer: {long}"));
     }
 
     #[test]
@@ -1088,7 +1381,7 @@ mod tests {
 
         let preview = preview(&scan, &[]);
 
-        let listings: Vec<(&str, String, Option<&str>)> = preview.blocks[1..]
+        let listings: Vec<(&str, String, Option<&str>)> = middle(&preview)
             .iter()
             .map(|block| {
                 let [PreviewSegment::Text { text }] = block.content.as_slice() else {
@@ -1100,13 +1393,13 @@ mod tests {
         assert_eq!(
             listings,
             [
+                ("mcp", "- db: node tools/db.js".to_string(), None),
+                ("agents", "- reviewer: Reviews code".to_string(), None),
                 (
                     "skills",
                     "- release: Drafts notes\n- /standup: Daily".to_string(),
                     None
                 ),
-                ("agents", "- reviewer: Reviews code".to_string(), None),
-                ("mcp", "- db: node tools/db.js".to_string(), None),
             ]
         );
     }
@@ -1197,7 +1490,7 @@ mod tests {
                 hint: "review-kit is turned off; preview the session with it".into(),
             }
         );
-        assert_eq!(block_keys(&preview), ["core", CLAUDE_MD]);
+        assert_eq!(block_keys(&preview), ["core", CLAUDE_MD, "session-start"]);
         assert_eq!((preview.tokens, preview.actual_tokens), (120, 120));
         assert_eq!(
             (preview.change.as_deref(), preview.delta.as_deref()),
@@ -1212,7 +1505,10 @@ mod tests {
         let preview = with_switches(&scan, &[], &[REVIEW_KIT_KEY]);
 
         let added = preview.tokens - 120;
-        assert_eq!(block_keys(&preview), ["core", CLAUDE_MD, "skills"]);
+        assert_eq!(
+            block_keys(&preview),
+            ["core", "skills", CLAUDE_MD, "session-start"]
+        );
         assert_eq!((preview.tokens, preview.actual_tokens), (120 + added, 120));
         assert_eq!(layer_amount, cost::compact(added));
         assert!(added > 0);
@@ -1247,7 +1543,11 @@ mod tests {
                 "{off:?} {on:?}"
             );
             assert_eq!(preview.tokens, 120, "{off:?} {on:?}");
-            assert_eq!(block_keys(&preview), ["core", CLAUDE_MD], "{off:?} {on:?}");
+            assert_eq!(
+                block_keys(&preview),
+                ["core", CLAUDE_MD, "session-start"],
+                "{off:?} {on:?}"
+            );
         }
     }
 

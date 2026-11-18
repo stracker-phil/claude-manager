@@ -38,7 +38,7 @@ Costs are estimates and show with ≈ where they appear as totals; no "~".
   `claude` isn't found) and the profile as a smaller pop-up button with a muted "Profile" caption before the
   semibold name (the profiles, the open one checked, then Manage Profiles…, which opens Settings → Profiles).
   Tooltips end with the command's current key.
-- **Sidebar**: Environment (overview and insights) and Session Preview at the top; below, a segmented
+- **Sidebar**: Environment (overview and insights) and Sessions at the top; below, a segmented
   Sources / Types / Files switch, then All Items (All Locations in Files mode; selected by default; lists
   everything) and the groups of the chosen mode, each with one count in a rounded pill (`--segmented-bg`, 18px,
   tabular figures; items, or every-session cost when sorted by cost). Sources: Managed, Synced, Connectors,
@@ -55,10 +55,10 @@ Costs are estimates and show with ≈ where they appear as totals; no "~".
   width in every mode.
 - **Context panel** (`sidebar/CostSummary.tsx`), at the bottom of the sidebar below a hairline, stacked: a 112px
   donut of the every-session cost by category, centered, its center "8.3% / before you type" (the share of the
-  primary window: 1M for a `[1m]` model, else 200k; a click opens Session Preview), a "?" at its top right whose
+  window a session gets, from the session logs or Settings; a click opens Sessions on Preview), a "?" at its top right whose
   tooltip explains it; the legend below at full width (20px rows: dot, label, amount; labels never truncate);
-  one bar per context window ("200k context … 8.3% used", stacked in the category colors); "Model setting: opus"
-  ("default" without one). Hovering a segment or a legend row focuses the category: its segment grows 3px outward
+  one bar for that window ("1M context … 3.1% used", stacked in the category colors; its label's tooltip says
+  where the window comes from); the model line ("Model: claude-opus-5-5 · last session", "Model setting: opus"). Hovering a segment or a legend row focuses the category: its segment grows 3px outward
   into room the ring leaves (nothing else moves), the center shows its amount and label, the other segments, rows
   and bar parts fade. A click on either highlights the category: its legend row takes `--selection-bg` and the
   list fades the rows of the other categories; a second click ends it. The panel keeps its height.
@@ -69,7 +69,7 @@ Costs are estimates and show with ≈ where they appear as totals; no "~".
   state by color only. Search (⌘F) opens the field in the titles' place, so nothing beside it moves; Esc or the
   button again clears and closes it, and it stays open while it holds text. Typing asks Rust once it pauses
   (120ms). Below, every item in the selection, grouped by the other dimension under sticky group headers (Sources →
-  by type, Types → by source; All Items, Environment and Session Preview list everything by the mode's own); a
+  by type, Types → by source; All Items and Environment list everything by the mode's own; Sessions lists sessions); a
   group note shows only when it adds something (what a source is; the load text several rows share); flat when
   sorted by cost; a tree for CLAUDE.md files, rules and memory notes with their imports. Item and file rows take
   two lines (50px): the type icon, the name at 14px with the slug muted, and below it the second line in tertiary
@@ -121,17 +121,26 @@ Costs are estimates and show with ≈ where they appear as totals; no "~".
   the same review.
 - **Environment** (detail): the environment's name in the kind line, "Environment" as the title, the lead "What
   every new session starts with", the profile and project paths, three tiles (Every session, When used, Items), a
-  meter per context window Settings shows, "Worth a look" (one tinted row per insight: tone icon, text, the rows
+  meter for the window a session gets, "Worth a look" (one tinted row per insight: tone icon, text, the rows
   it is about; the problems among them), the tables By source (Claude Code core first) and By type (Name, Items,
   Every session, When used; `—` where a figure doesn't apply, a plugin that is off faint; a click on a name selects
   that sidebar group, whose summary the detail then shows), the breakdown, whose categories unfold into their
   items, and a footnote that the figures are estimates. A click on a row selects it in the list.
-- **Session Preview** (detail): the total with the window shares and the delta, the sources as switches (filled
+- **Sessions** (list pane): "Sessions" with "N past sessions" (its tooltip how long Claude Code keeps logs), then
+  Preview pinned first and always there, then "Past sessions" with the open project's sessions newest first (title,
+  "Today, 14:02 · 34 min · model · Compacted once · branch", "27k → 236k" as the figure); ↑/↓ move between them.
+  While a past session is selected the context panel shows that session (its measured start as the donut, its
+  model and window); anything else, Preview included, shows the environment's.
+- **Session** (detail of a past session): kind "Session", the title and when; Resume in Claude Code (`claude
+  --resume`); a facts table (Model, Context, Prompts, Compactions, Branch, Kept until); "Session start" with the
+  measured start by category; "Conversation": prompts as tinted bubbles on the right, answers as text, each tool call
+  one muted line (name, what it was asked; a click shows what came back), compactions as a divider.
+- **Preview** (detail of Sessions → Preview): the total with the window shares and the delta, the sources as switches (filled
   when on, outlined when off, the same size; a plugin that is turned off dashed, off until the preview turns it on;
   Reset Preview keeps its slot), then the blocks in session order (a fold chevron in a fixed slot, a category
   dot, title, amount, where it comes from) with the text the session gets: monospaced and wrapped, an imported file
-  as a box in place of its `@path` (its link and amount on top), dynamic values outlined dashed in orange with what
-  Claude Code does with them as the tooltip, the memory index's left-out lines as a note. The Preview menu and the
+  as a box in place of its `@path` (its link and amount on top), the memory index's left-out lines and an
+  oversized skill listing as a note; "Added at session start" closes it. The Preview menu and the
   palette switch the same sources ("Include <source>", Reset Preview).
 - **Status bar** ([ADR 0038](adr/0038-the-status-bar-shows-the-selection-and-key-hints.md), `shell/StatusBar.tsx`): on the left, one line about the shown
   row, else the sidebar's page or group, worded in Rust (`list::summary`): "Code reviewer · 29 tokens every session
@@ -176,8 +185,7 @@ filled with `--settings-fill-strong` (no accent choice). Appearance offers Defau
 miniature windows ([ADR 0039](adr/0039-default-appearance-dark-chrome-light-content.md)); Default, the setting of a new install, draws the main window's
 chrome (toolbar strip, sidebar with the cost summary) dark beside the light content panel and status bar. Claude Code offers the terminal app as a segmented control (apps that aren't installed are
 off), the core share and Warn above (the every-session total above which the status bar and the overview turn
-amber, 30k by default) as number fields, and Context windows as toggles (200k, 1M; state by color; Rust marks the only one shown
-`locked`, so it is off). Profiles lists every profile with its folder and where it was
+amber, 30k by default) as number fields, and Context window as a segmented single choice (200k, 1M; used when no recent session shows the window). Profiles lists every profile with its folder and where it was
 found (Claude Code's own folder, next to ~/.claude, from `CLAUDE_CONFIG_DIR`, added here, opened before), Remove
 for the ones added here or opened before, and Add Folder… (the native folder panel; a folder already listed or
 missing is refused with a toast).
@@ -192,7 +200,7 @@ Project and Open Project.
 
 ### Glossary
 Terms are explained in the tooltips of the labels that use them ([ADR 0029](adr/0029-one-tooltip-host-per-window.md)), from Rust's glossary
-([navigation.md](navigation.md#glossary)): Environment and Session Preview in the sidebar, the sources (Sources and Files
+([navigation.md](navigation.md#glossary)): Environment and Sessions in the sidebar, the sources (Sources and Files
 mode), Every session / When used / Model tiles, the context-window meters and bars, the context panel's "?" and model
 line, Claude Code core in the legend, the
 estimate in the status bar, Imports and Applies to in the detail.

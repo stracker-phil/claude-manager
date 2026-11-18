@@ -385,6 +385,21 @@ mod tests {
     }
 
     #[test]
+    fn a_projects_session_logs_live_in_its_encoded_folder_of_the_profile() {
+        let real = real().profile(Path::new("/p"));
+        let in_world = ClaudePaths::demo(Path::new("/w")).default_profile();
+
+        assert_eq!(
+            real.project_dir(Path::new("/Users/a/my.app")),
+            p("/p/projects/-Users-a-my-app")
+        );
+        assert_eq!(
+            in_world.project_dir(Path::new("/w/home/Projects/app")),
+            p("/w/home/.claude/projects/-home-Projects-app")
+        );
+    }
+
+    #[test]
     fn memory_lives_under_the_encoded_project_folder_of_the_profile() {
         let profile = real().profile(Path::new("/p"));
 

@@ -8,8 +8,10 @@ vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await impo
 import { api } from "../api";
 import { resetList, useList } from "../list/state";
 import { createQueryClient } from "../queries/queryClient";
+import { useSessions } from "../sessions/state";
 import { glossaryEntry } from "../test/goTo";
 import { overview } from "../test/overview";
+import { SESSION_ID, sessionDetail } from "../test/sessions";
 import { CostSummary } from "./CostSummary";
 
 const mocked = vi.mocked(api, true);
@@ -29,7 +31,9 @@ function renderSummary() {
 beforeEach(() => {
   vi.clearAllMocks();
   mocked.getOverview.mockResolvedValue(overview());
+  mocked.sessionDetail.mockImplementation(async (id: string) => sessionDetail({ id }));
   resetList();
+  useSessions.setState({ session: null });
 });
 
 describe("CostSummary", () => {
@@ -43,19 +47,28 @@ describe("CostSummary", () => {
     expect(center()).toHaveTextContent("before you type");
   });
 
-  it("shows one bar per context window with its label and used share", async () => {
+  it("shows the one bar for the window a session gets, with its label and used share", async () => {
     renderSummary();
 
     expect(await screen.findByText("200k context")).toBeInTheDocument();
     expect(screen.getByText("9.2% used")).toBeInTheDocument();
-    expect(screen.getByText("1M context")).toBeInTheDocument();
-    expect(screen.getByText("1.8% used")).toBeInTheDocument();
+    expect(screen.queryByText("1M context")).not.toBeInTheDocument();
   });
 
-  it("shows the model setting line", async () => {
+  it("carries the glossary entry and the window note in the bar label's tooltip", async () => {
+    mocked.glossary.mockResolvedValue([glossaryEntry("context-window", "The room a session has for its context.")]);
     renderSummary();
 
-    expect(await screen.findByText("Model setting: opus")).toBeInTheDocument();
+    const label = await screen.findByText("200k context");
+
+    await vi.waitFor(() => expect(label.title).toMatch(/^The room a session has for its context\.\n/));
+    expect(label.title).toContain("Assumed 200k: no recent session shows the window.");
+  });
+
+  it("shows the model line", async () => {
+    renderSummary();
+
+    expect(await screen.findByText("Model: claude-opus-5-5 · last session")).toBeInTheDocument();
   });
 
   it("names the group Context usage", async () => {
@@ -71,13 +84,73 @@ describe("CostSummary", () => {
     expect(await screen.findByTitle("How much of the window a new session fills.")).toBeInTheDocument();
   });
 
-  it("opens the Session Preview when the center is clicked", async () => {
+  it("opens the Sessions page on the Preview when the center is clicked", async () => {
     renderSummary();
     await legendRow(/Claude Code/);
 
     await userEvent.click(center());
 
     expect(useList.getState().sidebar).toEqual({ kind: "sessionPreview" });
+    expect(useSessions.getState().session).toBeNull();
+  });
+
+  describe("on the Sessions page", () => {
+    beforeEach(() => {
+      resetList({ sidebar: { kind: "sessionPreview" } });
+    });
+
+    it("shows the donut, legend, bar and model line of the selected past session", async () => {
+      useSessions.setState({ session: SESSION_ID });
+
+      renderSummary();
+
+      expect(await screen.findByText("Model: claude-opus-5-5 · this session")).toBeInTheDocument();
+      expect(legend(/Claude Code/)).toHaveTextContent("14k");
+      expect(legend(/Context files/)).toHaveTextContent("1.9k");
+      expect(center()).toHaveTextContent("7.9%");
+      expect(center()).toHaveTextContent("at session start");
+      expect(screen.getByText("7.9% used")).toBeInTheDocument();
+      expect(screen.queryByText("Model: claude-opus-5-5 · last session")).not.toBeInTheDocument();
+    });
+
+    it("shows the environment's figures while the Preview is selected", async () => {
+      renderSummary();
+
+      expect(await legendRow(/Claude Code/)).toHaveTextContent("16k");
+      expect(center()).toHaveTextContent("9.2%");
+      expect(mocked.sessionDetail).not.toHaveBeenCalled();
+    });
+
+    it("keeps the environment's figures until the selected session has been read", async () => {
+      mocked.sessionDetail.mockReturnValue(new Promise(() => {}));
+      useSessions.setState({ session: SESSION_ID });
+
+      renderSummary();
+
+      expect(await legendRow(/Claude Code/)).toHaveTextContent("16k");
+    });
+
+    it("returns to the Preview and keeps the Sessions page when the center is clicked", async () => {
+      useSessions.setState({ session: SESSION_ID });
+      renderSummary();
+      await screen.findByText("Model: claude-opus-5-5 · this session");
+
+      await userEvent.click(center());
+
+      expect(useSessions.getState().session).toBeNull();
+      expect(useList.getState().sidebar).toEqual({ kind: "sessionPreview" });
+      expect(await screen.findByText("Model: claude-opus-5-5 · last session")).toBeInTheDocument();
+    });
+  });
+
+  it("shows the environment's figures on another page even while a session is selected", async () => {
+    resetList({ sidebar: { kind: "environment" } });
+    useSessions.setState({ session: SESSION_ID });
+
+    renderSummary();
+
+    expect(await legendRow(/Claude Code/)).toHaveTextContent("16k");
+    expect(mocked.sessionDetail).not.toHaveBeenCalled();
   });
 
   it("renders nothing while the overview is unread or has no segments", async () => {

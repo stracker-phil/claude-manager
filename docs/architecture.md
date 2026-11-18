@@ -112,10 +112,15 @@ One line per module, added with the code.
   and item, the donut's arcs and the context panel (`panel.rs`); `get_overview`
   ([overview.md](overview.md)).
 - `preview/`: the session preview: the blocks a new session starts with (`blocks.rs`), their text in segments
-  with imports in place and dynamic values marked (`text.rs`), the layers that resolve the scan again without a
+  as Claude Code loads them with imports in place (`text.rs`), the layers that resolve the scan again without a
   source or with a plugin that is turned off, the switches shared by the view, the menu and the palette
   (`switches.rs`, `PreviewState` in `AppState`), `session_preview`, `preview_switches` and the bus commands
   `preview:include:<key>`, `preview:reset` (`commands.rs`) ([overview.md](overview.md)).
+- `sessions/`: Claude Code's session logs, read-only ([data.md](data.md#session-logs-sessions)): `log.rs` (a log's
+  summary), `LogCache` and `observe` (`mod.rs`, what the environment measures with), `transcript.rs` (a log read in
+  full: the conversation and the measured start by category), `view.rs` (the Sessions list and a past session's
+  detail with its donut and panel) and `commands.rs` (`session_list_view`, `session_detail_view`,
+  `resume_session`).
 - `navigation/`: Go To's items with the recently opened first (`go_to.rs`), the glossary (`glossary.rs`) and what the
   CLI names (`lookup.rs`: an item by type and name, a file's row, a filter's list query, `RowTarget`);
   `go_to_items`, `note_item_opened`, `glossary` ([navigation.md](navigation.md)).
@@ -151,12 +156,15 @@ One line per module, added with the code.
   `shell/useClaudeLaunched.ts` (the launch's toast),
   `shell/StatusBar.tsx` (the selection's summary and the key hints), `shell/EnvironmentTotal.tsx` (the status
   bar's every-session total with its share of the context, or the session preview's change).
-- `sidebar/Sidebar.tsx`: Environment, Session Preview, the Sources / Types / Files switch, All Items and the mode's
+- `sidebar/Sidebar.tsx`: Environment, Sessions, the Sources / Types / Files switch, All Items and the mode's
   groups; `sidebar/CostSummary.tsx` (`Donut.tsx`, `WindowBars.tsx`): the context panel with the donut, its legend,
   the window bars, the model line and the category highlight.
 - `overview/`: the Environment entry's detail (`OverviewView.tsx`, `InsightList.tsx`, `CostTable.tsx`, `Breakdown.tsx`,
-  `WindowShares.tsx`) and `links.tsx` (rows that select their list row); `preview/`: the Session Preview entry's
-  detail (`SessionPreviewView.tsx`), a block's text (`BlockText.tsx`) and its folded blocks (`state.ts`) ([overview.md](overview.md)).
+  `WindowShares.tsx`) and `links.tsx` (rows that select their list row); `preview/`: Sessions → Preview's
+  detail (`SessionPreviewView.tsx`), a block's text (`BlockText.tsx`) and its folded blocks (`state.ts`) ([overview.md](overview.md));
+  `sessions/`: the Sessions page: `SessionList.tsx` (the list pane's strip and list, Preview first), `SessionView.tsx`
+  (a past session's detail) and `state.ts` (`useSessions`: the selected session, `null` for Preview); the context
+  panel shows the selected session's donut and panel (`queries/useSessions.ts`).
 - `list/`: the list pane: `state.ts` (the `useList` store: mode, sidebar selection, selected row, filter, sort,
   search, folded folders), `useUiStateSync.ts` (restores and saves `ui.json`), `rows.ts` (pure: folding, the
   rows ↑↓ move through, the selection after a mode switch, the query), `ItemList.tsx`, `ListRowView.tsx` (two-line

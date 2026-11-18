@@ -14,6 +14,7 @@ import "./codemirror.css";
 import "./editing.css";
 import "./operations.css";
 import "./overview.css";
+import "./sessions.css";
 import "./overlays.css";
 import "./menu.css";
 import "./palette.css";

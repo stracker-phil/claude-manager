@@ -12,10 +12,12 @@ use ts_rs::TS;
 use crate::scan::ItemType;
 
 pub use budget::Budget;
-pub use item::{CostContext, imports_tokens, item_cost};
+pub use item::{
+    CostContext, MAX_LISTED_DESCRIPTION, imports_tokens, item_cost, listed_description,
+};
 pub use totals::{
-    CATEGORIES, CONTEXT_WINDOWS, CORE_NOTE, Category, CategoryTotal, Totals, WARNING_TOKENS,
-    WindowShare, category_of, primary_window, totals, window_percent,
+    CATEGORIES, CONTEXT_WINDOWS, Category, CategoryTotal, Totals, WARNING_TOKENS, WindowShare,
+    category_of, totals, window_percent,
 };
 
 /// Prose (Markdown, descriptions) packs more characters into a token than JSON or command lines.

@@ -89,15 +89,10 @@ pub fn set_warn_above(app: AppHandle, state: State<'_, AppState>, tokens: u32) -
     Ok(())
 }
 
-/// Shows the context window `size` or hides it; the only one shown stays.
+/// The window a session gets when the session logs don't show it.
 #[tauri::command]
-pub fn toggle_context_window(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    size: u32,
-) -> AppResult<()> {
-    state.settings.toggle_context_window(size)?;
-    announce(&app, true);
+pub fn set_context_window(app: AppHandle, state: State<'_, AppState>, size: u32) -> AppResult<()> {
+    announce(&app, state.settings.set_context_window(size)?);
     Ok(())
 }
 

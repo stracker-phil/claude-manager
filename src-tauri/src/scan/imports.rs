@@ -1,5 +1,5 @@
 //! `@path` imports of CLAUDE.md files, rules and memory notes, resolved the way Claude Code follows them: relative
-//! to the importing file, `~/` from the home folder, at most five hops deep, never in a circle.
+//! to the importing file, `~/` from the home folder, at most four hops deep, never in a circle.
 
 use std::fs;
 use std::io;
@@ -9,7 +9,7 @@ use super::Scan;
 use super::item::{Import, ImportState, Problem, ProblemKind};
 
 /// Claude Code follows imports this many hops deep.
-pub const MAX_IMPORT_HOPS: usize = 5;
+pub const MAX_IMPORT_HOPS: usize = 4;
 
 const STOP_CHARS: &[char] = &['`', '"', '\'', '<', '>', '(', ')'];
 const TRAILING_PUNCTUATION: &[char] = &['.', ',', ';', ':', '!', '?'];
@@ -402,7 +402,7 @@ mod tests {
     }
 
     #[test]
-    fn imports_stop_after_the_fifth_hop_with_a_broken_import_problem() {
+    fn imports_stop_after_the_last_allowed_hop_with_a_broken_import_problem() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
         let last = MAX_IMPORT_HOPS + 1;

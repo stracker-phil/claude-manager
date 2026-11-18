@@ -9,6 +9,7 @@ pub mod commands;
 mod item;
 pub mod lifecycle;
 pub mod listings;
+pub mod measure;
 pub mod profiles;
 mod recent;
 mod rules;
@@ -26,8 +27,10 @@ use ts_rs::TS;
 
 use crate::cost::{self, Budget, CostContext, Totals};
 use crate::scan::{Problem, Scan};
+use crate::sessions::Observed;
 
 pub use item::{EnvItem, ItemState};
+pub use measure::Measure;
 pub use profiles::ProfileInfo;
 pub use selection::ProjectInfo;
 
@@ -49,6 +52,10 @@ pub struct Environment {
     pub output_style: Option<String>,
     /// `claude mcp list` hasn't answered yet: the Connectors (and their cost) are still missing.
     pub connectors_pending: bool,
+    /// The model, the window and the core share the totals use.
+    #[serde(skip)]
+    #[ts(skip)]
+    pub measure: Measure,
 }
 
 /// What resolving needs besides the scan.
@@ -56,8 +63,10 @@ pub struct Environment {
 pub struct ResolveContext {
     pub profile: ProfileInfo,
     pub project: Option<ProjectInfo>,
-    /// Claude Code's own share of every session, the warning threshold and the windows with bars (Settings).
+    /// Claude Code's own share of every session, the warning threshold and the default window (Settings).
     pub budget: Budget,
+    /// What the latest session logs say; `None` leaves the model, the window and the core to the settings.
+    pub observed: Option<Observed>,
     /// What the profile's `.claude.json` keeps for the project (MCP approvals, servers switched off in `/mcp`).
     pub project_state: Option<Map<String, Value>>,
 }
@@ -99,15 +108,15 @@ pub fn resolve(scan: &Scan, context: &ResolveContext) -> Environment {
             }
         })
         .collect();
+    let measure = Measure::new(model.as_deref(), context.observed.as_ref(), &context.budget);
     let totals = cost::totals(
         items
             .iter()
             .filter(|item| item.state == ItemState::Active)
             .map(|item| (item.item_type, item.cost)),
-        context.budget.core_tokens,
+        measure.core_tokens,
     )
-    .within(&context.budget)
-    .for_model(model.as_deref());
+    .within(&context.budget, measure.window);
     Environment {
         profile: context.profile.clone(),
         project: context.project.clone(),
@@ -117,7 +126,13 @@ pub fn resolve(scan: &Scan, context: &ResolveContext) -> Environment {
         model,
         output_style,
         connectors_pending: scan.connectors_pending,
+        measure,
     }
+}
+
+/// The number the winning settings file gives `key` (`cleanupPeriodDays`).
+pub fn setting_number(scan: &Scan, key: &str) -> Option<f64> {
+    rules::setting_number(&scan.items, key)
 }
 
 #[cfg(test)]
@@ -143,6 +158,7 @@ mod tests {
             profile: ProfileInfo::new(&paths, &paths.default_profile()),
             project: project.map(|root| ProjectInfo::new(&paths, Path::new(root))),
             budget: CORE.into(),
+            observed: None,
             project_state,
         }
     }
@@ -220,13 +236,13 @@ mod tests {
     }
 
     #[test]
-    fn the_budget_sets_the_warning_threshold_and_the_windows_with_bars() {
+    fn the_budget_sets_the_warning_threshold_and_the_default_window() {
         for (warn_above, warns) in [(CORE - 1, true), (CORE, false)] {
             let mut ctx = context(None, None);
             ctx.budget = Budget {
                 core_tokens: CORE,
                 warn_above,
-                windows: vec![1_000_000],
+                default_window: 1_000_000,
             };
 
             let totals = resolve(&scan_of(Vec::new()), &ctx).totals;
@@ -264,7 +280,7 @@ mod tests {
     }
 
     #[test]
-    fn the_context_share_uses_the_window_of_the_winning_model() {
+    fn the_context_share_uses_the_window_of_the_winning_model_setting_or_the_default() {
         let with_model = |model: Option<&str>| {
             let items = model
                 .map(|model| settings(Source::User, json!({ "model": model })))
@@ -278,6 +294,79 @@ mod tests {
         assert_eq!(with_model(None), "10% of context");
         assert_eq!(with_model(Some("opus")), "10% of context");
         assert_eq!(with_model(Some("sonnet[1m]")), "2% of context");
+    }
+
+    #[test]
+    fn an_observed_session_decides_the_model_the_window_and_the_core() {
+        let mut ctx = context(None, None);
+        ctx.observed = Some(Observed {
+            model: "claude-opus-5-5".into(),
+            large_window: true,
+            start_tokens: None,
+            started: Some("2026-11-10T09:00:00Z".into()),
+            core_tokens: Some(14_500),
+        });
+        let scan = scan_of(vec![settings(Source::User, json!({ "model": "haiku" }))]);
+
+        let environment = resolve(&scan, &ctx);
+
+        assert_eq!(environment.model.as_deref(), Some("haiku"));
+        assert_eq!(
+            environment.measure.model.as_deref(),
+            Some("claude-opus-5-5")
+        );
+        assert_eq!(environment.measure.window, 1_000_000);
+        assert_eq!(environment.totals.core, 14_500);
+        assert_eq!(environment.totals.every_session, 14_500);
+        assert_eq!(environment.totals.windows[0].window, 1_000_000);
+    }
+
+    fn observed_with_core(core_tokens: Option<u32>) -> Observed {
+        Observed {
+            model: "claude-opus-5-5".into(),
+            large_window: false,
+            start_tokens: Some(20_000),
+            started: Some("2026-11-10T09:00:00Z".into()),
+            core_tokens,
+        }
+    }
+
+    fn rule_scan() -> Scan {
+        scan_of(vec![with_body(
+            item(Source::User, ItemType::Rule, "style"),
+            "Answer briefly and prefer plain words over jargon in every reply.",
+        )])
+    }
+
+    #[test]
+    fn a_measured_core_does_not_depend_on_the_items_so_more_items_make_a_higher_total() {
+        let mut ctx = context(None, None);
+        ctx.observed = Some(observed_with_core(Some(14_000)));
+
+        let without_items = resolve(&scan_of(Vec::new()), &ctx);
+        let with_items = resolve(&rule_scan(), &ctx);
+
+        let items = with_items.items[0].cost.every_session;
+        assert!(items > 0);
+        assert_eq!(without_items.totals.core, 14_000);
+        assert_eq!(with_items.totals.core, 14_000);
+        assert_eq!(without_items.totals.every_session, 14_000);
+        assert_eq!(with_items.totals.every_session, 14_000 + items);
+        assert_eq!(
+            with_items.measure.core_measured.as_deref(),
+            Some("2026-11-10T09:00:00Z")
+        );
+    }
+
+    #[test]
+    fn an_observation_without_a_measured_core_leaves_the_core_to_the_settings() {
+        let mut ctx = context(None, None);
+        ctx.observed = Some(observed_with_core(None));
+
+        let environment = resolve(&rule_scan(), &ctx);
+
+        assert_eq!(environment.totals.core, CORE);
+        assert_eq!(environment.measure.core_measured, None);
     }
 
     #[test]

@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, SystemTime};
 
-use super::script::{is_inherited, launch_script};
+use super::script::{is_inherited, session_script};
 use super::{LaunchRequest, TerminalApp, TerminalLauncher};
 use crate::connectors::{CLAUDE_MISSING, find_claude, require_claude};
 use crate::error::{AppError, AppResult};
@@ -75,7 +75,12 @@ impl SystemTerminal {
         }
         create_private_dir(&self.scripts)?;
         self.remove_old_scripts();
-        let script = launch_script(dir, request.config_dir.as_deref(), claude);
+        let script = session_script(
+            dir,
+            request.config_dir.as_deref(),
+            claude,
+            request.resume.as_deref(),
+        );
         for attempt in 0..NAME_ATTEMPTS {
             let stamp = SystemTime::now()
                 .duration_since(SystemTime::UNIX_EPOCH)
@@ -151,6 +156,7 @@ impl TerminalLauncher for SystemTerminal {
 mod tests {
     use std::os::unix::fs::PermissionsExt;
 
+    use super::super::script::launch_script;
     use super::*;
     use crate::error::ErrorKind;
     use crate::test_support::temp_config_dir;
@@ -162,6 +168,7 @@ mod tests {
             project: project.map(Path::to_path_buf),
             config_dir: None,
             terminal,
+            resume: None,
         }
     }
 
@@ -266,6 +273,7 @@ mod tests {
             project: None,
             config_dir: Some(work.path().join(".claude-work")),
             terminal: TerminalApp::Terminal,
+            resume: None,
         };
 
         let file = terminal.write_script(&request, Path::new(CLAUDE)).unwrap();
@@ -276,6 +284,28 @@ mod tests {
                 work.path(),
                 Some(&work.path().join(".claude-work")),
                 Path::new(CLAUDE)
+            )
+        );
+    }
+
+    #[test]
+    fn a_request_to_resume_a_session_ends_up_in_the_script() {
+        let work = temp_config_dir();
+        let terminal = SystemTerminal::new(work.path(), &work.path().join("scripts"));
+        let request = LaunchRequest {
+            resume: Some("4c5d6e7f-8a9b-4c0d-9e1f-2a3b4c5d6e7f".into()),
+            ..request(None, TerminalApp::Terminal)
+        };
+
+        let file = terminal.write_script(&request, Path::new(CLAUDE)).unwrap();
+
+        assert_eq!(
+            fs::read_to_string(file).unwrap(),
+            session_script(
+                work.path(),
+                None,
+                Path::new(CLAUDE),
+                Some("4c5d6e7f-8a9b-4c0d-9e1f-2a3b4c5d6e7f")
             )
         );
     }

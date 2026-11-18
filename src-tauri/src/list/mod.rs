@@ -452,6 +452,7 @@ mod tests {
             model: None,
             output_style: None,
             connectors_pending: false,
+            measure: crate::environment::Measure::new(None, None, &crate::cost::Budget::from(0)),
         };
         let scan = Scan {
             items: specs.into_iter().map(|spec| spec.0).collect(),
@@ -805,7 +806,7 @@ mod tests {
                 (
                     2,
                     "docs/deep.md",
-                    "Not loaded: Claude Code follows imports only 5 deep",
+                    "Not loaded: Claude Code follows imports only 4 deep",
                     "",
                     true
                 ),

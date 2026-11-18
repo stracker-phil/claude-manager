@@ -35,7 +35,7 @@ Navigation is page commands too (`src/commands/navigationCommands.ts`, [navigati
 (⌘[) and Forward (⌘]), enabled while the history has a place that way, and Go to Item… (⌘P, the palette with `@`);
 File → Switch Project… (⌃⌘P, the palette with `:`).
 
-The list's actions are page commands with menu items: Go → Environment, Session Preview (⌘0), Sources (⌘1),
+The list's actions are page commands with menu items: Go → Environment, Session Preview (⌘0, Sessions on Preview), Sources (⌘1),
 Types (⌘2), Files (⌘3), the Source and Location submenus (below), then All Types (⌥⌘0, `page:go.type.all`) and each
 type in the type table's order (⌥⌘1–9 from Context Files and Memory to Output Styles; Settings Files has no key;
 `page:go.type.<type id>`); View → Focus Previous Pane (⌥⌘←) and Focus Next Pane (⌥⌘→) (`page:view.focusPane.previous`,

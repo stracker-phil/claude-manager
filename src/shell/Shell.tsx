@@ -6,6 +6,7 @@ import { ListStrip } from "../list/ListStrip";
 import { LoadLegend } from "../list/LoadDot";
 import { useList } from "../list/state";
 import { useCurrentListView } from "../list/useCurrentListView";
+import { SessionList, SessionsStrip } from "../sessions/SessionList";
 import { CostSummary } from "../sidebar/CostSummary";
 import { Sidebar } from "../sidebar/Sidebar";
 import { useStore } from "../state/store";
@@ -23,6 +24,7 @@ function detailMinWidth(panel: HTMLElement): number {
 export function Shell({ status }: { status?: ReactNode }) {
   const sidebarHidden = useStore((s) => s.sidebarHidden);
   const filesMode = useList((s) => s.mode === "files");
+  const sessions = useList((s) => s.sidebar.kind === "sessionPreview");
   const view = useCurrentListView();
   const { layout, widths, resize, commit } = usePaneLayout();
   const panel = useRef<HTMLElement>(null);
@@ -57,14 +59,14 @@ export function Shell({ status }: { status?: ReactNode }) {
           <Toolbar />
         </header>
         <main ref={panel} className="content-panel">
-          <section className="pane list-pane" aria-label="Items">
+          <section className="pane list-pane" aria-label={sessions ? "Sessions" : "Items"}>
             <div className="pane__strip list-pane__strip" data-tauri-drag-region>
-              <ListStrip view={view} />
+              {sessions ? <SessionsStrip /> : <ListStrip view={view} />}
             </div>
             <div className="pane__body scroller">
-              <ItemList view={view} />
+              {sessions ? <SessionList /> : <ItemList view={view} />}
             </div>
-            {filesMode && <LoadLegend />}
+            {filesMode && !sessions && <LoadLegend />}
           </section>
           {layout && widths && (
             <PaneSplitter

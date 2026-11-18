@@ -41,6 +41,8 @@ import type {
   ProjectInfo,
   ReviewLayout,
   PreviewSwitches,
+  SessionDetail,
+  SessionList,
   SessionPreview,
   Settings,
   SidebarSelection,
@@ -152,7 +154,13 @@ export type {
   PreviewSwitches,
   ReviewLayout,
   RowTarget,
+  SessionDetail,
+  SessionFact,
+  SessionList,
   SessionPreview,
+  SessionRow,
+  StartRow,
+  TranscriptEntry,
   ScopeFact,
   ScopeSummary,
   Settings,
@@ -223,8 +231,8 @@ export const api = {
   setCoreTokens: (tokens: number) => invoke<void>("set_core_tokens", { tokens }),
   /** The every-session total above which the status bar and the overview warn, in tokens. */
   setWarnAbove: (tokens: number) => invoke<void>("set_warn_above", { tokens }),
-  /** Shows the context window `size` (`200000`, `1000000`) or hides it; the only one shown stays. */
-  toggleContextWindow: (size: number) => invoke<void>("toggle_context_window", { size }),
+  /** The window (`200000`, `1000000`) a session gets when the session logs don't show it. */
+  setContextWindow: (size: number) => invoke<void>("set_context_window", { size }),
   /** The terminal app Launch Claude Code opens. */
   setTerminal: (terminal: TerminalApp) => invoke<void>("set_terminal", { terminal }),
   /** Every terminal app Launch Claude Code can open, with whether it is installed. */
@@ -268,6 +276,12 @@ export const api = {
   /** What a new session starts with, as the preview's switches are; nothing is written. Switching runs
    *  `preview:include:<key>` and `preview:reset` on the bus. */
   sessionPreview: () => invoke<SessionPreview>("session_preview"),
+  /** The open project's past sessions from Claude Code's logs, newest first. */
+  sessionList: () => invoke<SessionList>("session_list_view"),
+  /** A past session to read, with what it started with and the context panel it had. */
+  sessionDetail: (id: string) => invoke<SessionDetail>("session_detail_view", { id }),
+  /** Starts Claude Code on a past session (`claude --resume`); its outcome also arrives as `claude_launched`. */
+  resumeSession: (id: string) => invoke<string>("resume_session", { id }),
   /** The sources the session preview leaves out and the plugins it turns on. */
   previewSwitches: () => invoke<PreviewSwitches>("preview_switches"),
   /** Every item of the open environment for Go To, the ones opened last first. */

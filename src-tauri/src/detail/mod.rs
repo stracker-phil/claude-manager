@@ -327,6 +327,7 @@ mod tests {
                 model: None,
                 output_style: None,
                 connectors_pending: false,
+                measure: crate::environment::Measure::new(None, None, &cost::Budget::from(0)),
             };
             Self {
                 selection: Selection {
@@ -787,7 +788,7 @@ mod tests {
                     reference: "docs/deep.md".into(),
                     display_path: "~/.claude/docs/deep.md".into(),
                     depth: 0,
-                    problem: Some("Not loaded: Claude Code follows imports only 5 deep".into()),
+                    problem: Some("Not loaded: Claude Code follows imports only 4 deep".into()),
                     figure: String::new(),
                 },
             ]

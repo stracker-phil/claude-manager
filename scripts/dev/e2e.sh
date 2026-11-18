@@ -45,6 +45,7 @@ sleep 1
     firstLegend: rect('.cost-legend__row'),
     layers: rect('.preview-layers'),
     firstLayer: rect('.layer-chip'),
+    sessionList: rect('.session-list'),
     toolbarRow: vertical('.toolbar'),
     panelRow: vertical('.content-panel'),
     statusRow: vertical('.status-bar'),
@@ -90,6 +91,11 @@ sleep 1
     if (store.getState().sidebarHidden) {
       store.setState({ sidebarHidden: false });
       await wait(400);
+    }
+    // The app may restore Environment or Sessions, whose list pane has no item controls.
+    if (list.getState().sidebar.kind !== 'all') {
+      list.getState().selectSidebar({ kind: 'all' });
+      await wait(800);
     }
     const frame = ['sidebar', 'toolbar', 'panel', 'listStrip', 'detailStrip', 'status', 'modeSwitch', 'search'];
     // An item stays selected throughout, so the detail is measured too.
@@ -205,10 +211,21 @@ sleep 1
     await toggleTwice('back and forward', travel, [...frame, 'history', 'project', 'profile']);
     // The donut's legend highlights a category in the list: only colors change.
     await toggleTwice('category highlight', click('.cost-legend__row'), [...frame, 'legend', 'firstLegend', 'firstRow']);
-    // The session preview: switching a layer off and on again keeps the switches and the head in place.
-    [...document.querySelectorAll('.sidebar-row')].find((row) => row.textContent.includes('Session Preview')).click();
+    // Sessions → Preview: switching a layer off and on again keeps the switches and the head in place.
+    [...document.querySelectorAll('.sidebar-row')].find((row) => row.textContent.includes('Sessions')).click();
+    await wait(800);
+    document.querySelector('.session-list [aria-label="Preview"]').click();
     await wait(800);
     await toggleTwice('preview layer', click('.layer-chip'), [...frame, 'layers', 'firstLayer', 'detailHead']);
+    // A past session and back to Preview: the session list stays where it is.
+    let pastNext = true;
+    const pickSession = () => {
+      const options = document.querySelectorAll('.session-list [role="option"]');
+      if (options.length < 2) throw new Error('no past session in the list');
+      options[pastNext ? 1 : 0].click();
+      pastNext = !pastNext;
+    };
+    await toggleTwice('past session', pickSession, [...frame, 'sessionList']);
     report(drift.length === 0 ? 'OK' : 'DRIFT ' + drift.join(' | '));
   } catch (error) {
     report('ERROR ' + error);

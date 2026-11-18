@@ -1,4 +1,5 @@
-//! The settings that measure a session: the warning threshold and the context windows that show a bar, at least one.
+//! The settings that measure a session: the warning threshold and the context window a session gets when the
+//! session logs don't show it.
 
 use serde::{Deserialize, Deserializer, Serialize};
 use ts_rs::TS;
@@ -20,40 +21,28 @@ pub struct ContextWindowChoice {
     pub window: u32,
     /// `200k`, `1M`.
     pub label: String,
-    /// It shows a bar in the sidebar and the overview.
-    pub shown: bool,
-    /// The only window shown: it can't be hidden.
-    pub locked: bool,
+    /// The window a session gets when the session logs don't show it.
+    pub selected: bool,
 }
 
-/// Every window of `CONTEXT_WINDOWS`, shown when `shown` names it.
-pub(super) fn window_choices(shown: &[u32]) -> Vec<ContextWindowChoice> {
-    let only_one = shown.len() == 1;
+/// Every window of `CONTEXT_WINDOWS`, `selected` marked.
+pub(super) fn window_choices(selected: u32) -> Vec<ContextWindowChoice> {
     CONTEXT_WINDOWS
         .iter()
-        .map(|&size| {
-            let is_shown = shown.contains(&size);
-            ContextWindowChoice {
-                window: size,
-                label: compact(size),
-                shown: is_shown,
-                locked: is_shown && only_one,
-            }
+        .map(|&size| ContextWindowChoice {
+            window: size,
+            label: compact(size),
+            selected: size == selected,
         })
         .collect()
 }
 
-/// The windows of `CONTEXT_WINDOWS` that `sizes` names, smallest first; every window when it names none.
-pub(super) fn shown_or_all(sizes: &[u32]) -> Vec<u32> {
-    let known: Vec<u32> = CONTEXT_WINDOWS
-        .iter()
-        .copied()
-        .filter(|size| sizes.contains(size))
-        .collect();
-    if known.is_empty() {
-        CONTEXT_WINDOWS.to_vec()
+/// `size` when Claude Code offers it, else the smallest window.
+pub(super) fn known_window(size: u32) -> u32 {
+    if CONTEXT_WINDOWS.contains(&size) {
+        size
     } else {
-        known
+        CONTEXT_WINDOWS[0]
     }
 }
 
@@ -63,11 +52,8 @@ pub(super) fn lenient_warn_above<'de, D: Deserializer<'de>>(
     lenient_or(deserializer, WARNING_TOKENS)
 }
 
-fn windows_error(message: String) -> AppError {
-    AppError::InvalidField {
-        field: "contextWindows".into(),
-        message,
-    }
+pub(super) fn lenient_window<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u32, D::Error> {
+    lenient_or(deserializer, CONTEXT_WINDOWS[0])
 }
 
 impl SettingsStore {
@@ -86,32 +72,20 @@ impl SettingsStore {
         })
     }
 
-    /// Shows the window `size` or hides it; a window Claude Code doesn't offer, or hiding the only one shown, is a
-    /// `contextWindows` field error.
-    pub fn toggle_context_window(&self, size: u32) -> AppResult<()> {
+    /// Whether it changed; a window Claude Code doesn't offer is a `contextWindow` field error.
+    pub fn set_context_window(&self, size: u32) -> AppResult<bool> {
         if !CONTEXT_WINDOWS.contains(&size) {
             let offered: Vec<String> = CONTEXT_WINDOWS.iter().map(|w| compact(*w)).collect();
-            return Err(windows_error(format!(
-                "Claude Code offers {} windows",
-                offered.join(" and ")
-            )));
+            return Err(AppError::InvalidField {
+                field: "contextWindow".into(),
+                message: format!("Claude Code offers {} windows", offered.join(" and ")),
+            });
         }
         self.settings.update(|s| {
-            if s.shown_windows == [size] {
-                return Err(windows_error("Keep at least one window".into()));
-            }
-            let toggled: Vec<u32> = if s.shown_windows.contains(&size) {
-                s.shown_windows
-                    .iter()
-                    .copied()
-                    .filter(|known| *known != size)
-                    .collect()
-            } else {
-                s.shown_windows.iter().copied().chain([size]).collect()
-            };
-            s.shown_windows = shown_or_all(&toggled);
-            Ok(())
-        })?
+            let changed = s.context_window != size;
+            s.context_window = size;
+            changed
+        })
     }
 }
 
@@ -130,18 +104,18 @@ mod tests {
         (dir, store)
     }
 
-    fn shown(store: &SettingsStore) -> Vec<u32> {
+    fn selected(store: &SettingsStore) -> Vec<u32> {
         store
             .get()
             .context_windows
             .iter()
-            .filter(|choice| choice.shown)
+            .filter(|choice| choice.selected)
             .map(|choice| choice.window)
             .collect()
     }
 
     #[test]
-    fn a_new_store_warns_above_30000_and_shows_every_window() {
+    fn a_new_store_warns_above_30000_and_selects_the_smallest_window() {
         let settings = SettingsStore::default().get();
 
         assert_eq!(settings.warn_above, 30_000);
@@ -151,14 +125,12 @@ mod tests {
                 ContextWindowChoice {
                     window: 200_000,
                     label: "200k".into(),
-                    shown: true,
-                    locked: false
+                    selected: true
                 },
                 ContextWindowChoice {
                     window: 1_000_000,
                     label: "1M".into(),
-                    shown: true,
-                    locked: false
+                    selected: false
                 },
             ]
         );
@@ -167,23 +139,23 @@ mod tests {
             Budget {
                 core_tokens: 16_000,
                 warn_above: 30_000,
-                windows: vec![200_000, 1_000_000],
+                default_window: 200_000,
             }
         );
     }
 
     #[test]
-    fn the_budget_keeps_only_the_shown_windows() {
+    fn the_budget_carries_the_threshold_and_the_selected_window() {
         let store = SettingsStore::default();
         store.set_warn_above(45_000).unwrap();
-        store.toggle_context_window(200_000).unwrap();
+        store.set_context_window(1_000_000).unwrap();
 
         assert_eq!(
             store.get().budget(),
             Budget {
                 core_tokens: 16_000,
                 warn_above: 45_000,
-                windows: vec![1_000_000],
+                default_window: 1_000_000,
             }
         );
     }
@@ -213,40 +185,39 @@ mod tests {
     }
 
     #[test]
-    fn unknown_windows_and_repeats_are_dropped_on_load() {
-        for (text, expected) in [
-            ("[1000000, 200000, 200000]", vec![200_000, 1_000_000]),
-            ("[1000000, 5, 1000000]", vec![1_000_000]),
-            ("[200000]", vec![200_000]),
+    fn a_saved_context_window_loads_selected() {
+        for (text, expected) in [("200000", 200_000), ("1000000", 1_000_000)] {
+            let (_dir, store) = store_with(&format!(r#"{{"contextWindow":{text}}}"#));
+
+            assert_eq!(selected(&store), vec![expected], "{text}");
+            assert_eq!(store.get().budget().default_window, expected, "{text}");
+        }
+    }
+
+    #[test]
+    fn an_unknown_or_misshapen_context_window_loads_as_the_smallest() {
+        for text in [
+            "500000",
+            "0",
+            "-5",
+            "1.5",
+            "\"big\"",
+            "null",
+            "[1000000]",
+            "{}",
         ] {
-            let (_dir, store) = store_with(&format!(r#"{{"contextWindows":{text}}}"#));
+            let (_dir, store) = store_with(&format!(r#"{{"contextWindow":{text}}}"#));
 
-            assert_eq!(shown(&store), expected, "{text}");
+            assert_eq!(selected(&store), vec![200_000], "{text}");
         }
     }
 
     #[test]
-    fn no_known_window_loads_as_every_window() {
-        for text in ["[]", "[5, 7]", "\"big\"", "null", "{}"] {
-            let (_dir, store) = store_with(&format!(r#"{{"contextWindows":{text}}}"#));
+    fn a_settings_file_without_a_context_window_selects_the_smallest() {
+        let (_dir, store) = store_with(r#"{"warnAbove":40000}"#);
 
-            assert_eq!(shown(&store), vec![200_000, 1_000_000], "{text}");
-        }
-    }
-
-    #[test]
-    fn the_only_window_shown_is_locked() {
-        let (_dir, store) = store_with(r#"{"contextWindows":[1000000]}"#);
-
-        let choices = store.get().context_windows;
-
-        assert_eq!(
-            choices
-                .iter()
-                .map(|c| (c.window, c.shown, c.locked))
-                .collect::<Vec<_>>(),
-            vec![(200_000, false, false), (1_000_000, true, true)]
-        );
+        assert_eq!(selected(&store), vec![200_000]);
+        assert_eq!(store.get().warn_above, 40_000);
     }
 
     #[test]
@@ -279,71 +250,41 @@ mod tests {
     }
 
     #[test]
-    fn toggling_a_shown_window_hides_it() {
+    fn setting_the_context_window_reports_whether_it_changed_and_moves_the_selection() {
         let store = SettingsStore::default();
 
-        store.toggle_context_window(1_000_000).unwrap();
-
-        assert_eq!(shown(&store), vec![200_000]);
-        assert_eq!(
-            store
-                .get()
-                .context_windows
-                .iter()
-                .map(|c| (c.shown, c.locked))
-                .collect::<Vec<_>>(),
-            vec![(true, true), (false, false)]
-        );
+        assert_eq!(store.set_context_window(200_000), Ok(false));
+        assert_eq!(store.set_context_window(1_000_000), Ok(true));
+        assert_eq!(store.set_context_window(1_000_000), Ok(false));
+        assert_eq!(selected(&store), vec![1_000_000]);
+        assert_eq!(store.set_context_window(200_000), Ok(true));
+        assert_eq!(selected(&store), vec![200_000]);
     }
 
     #[test]
-    fn toggling_a_hidden_window_shows_it_and_keeps_the_windows_sorted() {
+    fn an_unknown_context_window_is_a_field_error_naming_the_offered_ones_and_changes_nothing() {
         let store = SettingsStore::default();
-        store.toggle_context_window(200_000).unwrap();
-        assert_eq!(shown(&store), vec![1_000_000]);
+        store.set_context_window(1_000_000).unwrap();
 
-        store.toggle_context_window(200_000).unwrap();
+        for size in [0, 500_000, u32::MAX] {
+            let err = store.set_context_window(size).unwrap_err();
 
-        assert_eq!(shown(&store), vec![200_000, 1_000_000]);
-        assert_eq!(
-            store.get().budget().windows,
-            vec![200_000, 1_000_000],
-            "the budget reads them smallest first"
-        );
+            let field = err.field().unwrap();
+            assert_eq!(field.path, "contextWindow", "{size}");
+            assert_eq!(
+                field.message, "Claude Code offers 200k and 1M windows",
+                "{size}"
+            );
+        }
+        assert_eq!(selected(&store), vec![1_000_000]);
     }
 
     #[test]
-    fn the_only_window_shown_cannot_be_hidden() {
-        let store = SettingsStore::default();
-        store.toggle_context_window(200_000).unwrap();
-
-        let err = store.toggle_context_window(1_000_000).unwrap_err();
-
-        let field = err.field().unwrap();
-        assert_eq!(field.path, "contextWindows");
-        assert_eq!(field.message, "Keep at least one window");
-        assert_eq!(shown(&store), vec![1_000_000]);
-    }
-
-    #[test]
-    fn an_unknown_window_is_a_field_error_naming_the_offered_ones() {
-        let store = SettingsStore::default();
-
-        let err = store.toggle_context_window(500_000).unwrap_err();
-
-        let field = err.field().unwrap();
-        assert_eq!(field.path, "contextWindows");
-        assert!(field.message.contains("200k"), "{}", field.message);
-        assert!(field.message.contains("1M"), "{}", field.message);
-        assert_eq!(shown(&store), vec![200_000, 1_000_000]);
-    }
-
-    #[test]
-    fn the_threshold_and_windows_survive_a_reopen() {
+    fn the_threshold_and_window_survive_a_reopen() {
         let dir = temp_config_dir();
         let store = SettingsStore::open(dir.path());
         store.set_warn_above(60_000).unwrap();
-        store.toggle_context_window(200_000).unwrap();
+        store.set_context_window(1_000_000).unwrap();
 
         let reopened = SettingsStore::open(dir.path()).get();
 
@@ -352,6 +293,6 @@ mod tests {
         let saved: serde_json::Value =
             serde_json::from_slice(&fs::read(dir.path().join("settings.json")).unwrap()).unwrap();
         assert_eq!(saved["warnAbove"], serde_json::json!(60_000));
-        assert_eq!(saved["contextWindows"], serde_json::json!([1_000_000]));
+        assert_eq!(saved["contextWindow"], serde_json::json!(1_000_000));
     }
 }

@@ -7,6 +7,7 @@
 mod files;
 mod generated;
 mod servers;
+mod sessions;
 
 use std::fs;
 use std::io;
@@ -19,6 +20,9 @@ use crate::store::recents::{Recents, RecentsStore};
 use crate::store::settings::SettingsStore;
 
 use self::files::{FILES, MEMORY_NOTES, Place};
+use self::sessions::{
+    ACME_SESSIONS, DemoSession, NORTHWIND_SESSIONS, logged_at, session_end, session_log,
+};
 
 pub use generated::{DEV_PLUGIN_ID, PLUGIN_ID, SWITCHED_OFF_CONNECTOR};
 pub use servers::{DemoServer, Transport, USER_SERVERS, project_servers};
@@ -179,7 +183,25 @@ pub fn seed(config_dir: &Path) -> io::Result<DemoWorld> {
         &generated::known_marketplaces(&world),
     )?;
     write_memory(&world)?;
+    write_sessions(&world, &world.northwind(), NORTHWIND_SESSIONS)?;
+    write_sessions(&world, &world.acme(), ACME_SESSIONS)?;
     Ok(world)
+}
+
+/// The session logs of `project` on the Default profile, each dated by its last entry.
+fn write_sessions(world: &DemoWorld, project: &Path, sessions: &[DemoSession]) -> io::Result<()> {
+    let dir = world.default_profile().project_dir(project);
+    let cwd = project.to_string_lossy();
+    for session in sessions {
+        let log = session_log(session, &cwd, logged_at());
+        let path = dir.join(format!("{}.jsonl", session.id));
+        write(&path, &log)?;
+        fs::File::options()
+            .write(true)
+            .open(&path)?
+            .set_modified(session_end(&log, session, SystemTime::now()))?;
+    }
+    Ok(())
 }
 
 fn write_memory(world: &DemoWorld) -> io::Result<()> {
@@ -215,6 +237,12 @@ mod tests {
     use std::collections::BTreeMap;
 
     use super::*;
+    use chrono::Local;
+
+    use crate::cost::{Budget, Category, ContentKind, estimate};
+    use crate::sessions::transcript::{self, TranscriptEntry};
+    use crate::sessions::view::{session_detail, session_list};
+    use crate::sessions::{LISTED_LOGS, LogCache, find_log, read_log, session_id, session_logs};
     use crate::test_support::temp_config_dir;
 
     fn seeded() -> (tempfile::TempDir, DemoWorld) {
@@ -279,6 +307,234 @@ mod tests {
                 path.display()
             );
         }
+    }
+
+    fn seeded_log(world: &DemoWorld, project: &Path, session: &DemoSession) -> PathBuf {
+        world
+            .default_profile()
+            .project_dir(project)
+            .join(format!("{}.jsonl", session.id))
+    }
+
+    #[test]
+    fn every_demo_session_is_a_log_in_its_projects_folder_that_reads_back_as_written() {
+        let (_dir, world) = seeded();
+        let cache = LogCache::default();
+
+        for (project, sessions) in [
+            (world.northwind(), NORTHWIND_SESSIONS),
+            (world.acme(), ACME_SESSIONS),
+        ] {
+            for session in sessions {
+                let log = cache
+                    .summary(&seeded_log(&world, &project, session))
+                    .unwrap();
+
+                assert_eq!(log.title.as_deref(), Some(session.title), "{}", session.id);
+                assert_eq!(log.first_prompt.as_deref(), Some(session.turns[0].prompt));
+                assert_eq!(log.model.as_deref(), Some(session.model));
+                assert_eq!(log.branch.as_deref(), Some(session.branch));
+                assert_eq!(log.prompts as usize, session.turns.len(), "{}", session.id);
+                assert_eq!(
+                    log.compactions,
+                    u32::from(session.compacted.is_some()),
+                    "{}",
+                    session.id
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_flaky_test_session_peaked_above_200k_before_it_compacted() {
+        let (_dir, world) = seeded();
+        let session = &NORTHWIND_SESSIONS[1];
+
+        let log = LogCache::default()
+            .summary(&seeded_log(&world, &world.northwind(), session))
+            .unwrap();
+
+        assert_eq!(log.peak_tokens, 236_000);
+        assert_eq!(log.compactions, 1);
+    }
+
+    #[test]
+    fn the_sessions_are_dated_by_their_last_entry_and_listed_newest_first() {
+        let (_dir, world) = seeded();
+        let modified = |session: &DemoSession| {
+            fs::metadata(seeded_log(&world, &world.northwind(), session))
+                .unwrap()
+                .modified()
+                .unwrap()
+        };
+
+        let dates: Vec<SystemTime> = NORTHWIND_SESSIONS.iter().map(modified).collect();
+
+        assert!(dates.windows(2).all(|pair| pair[0] > pair[1]), "{dates:?}");
+        assert!(dates[0] < SystemTime::now());
+    }
+
+    #[test]
+    fn observing_demo_northwind_gives_opus_the_large_window_and_a_start() {
+        let (_dir, world) = seeded();
+
+        let observed = LogCache::default()
+            .observe(&world.default_profile(), Some(&world.northwind()))
+            .unwrap();
+
+        assert_eq!(observed.model, "claude-opus-5-5");
+        assert!(observed.large_window);
+        let first = NORTHWIND_SESSIONS[0].turns[0].prompt;
+        assert_eq!(
+            observed.start_tokens,
+            Some(27_000 - estimate(first, ContentKind::Prose))
+        );
+        let latest = LogCache::default()
+            .summary(&seeded_log(
+                &world,
+                &world.northwind(),
+                &NORTHWIND_SESSIONS[0],
+            ))
+            .unwrap();
+        assert!(latest.listed_tokens > 0);
+        assert_eq!(
+            observed.core_tokens,
+            Some(27_000 - latest.prompt_tokens - latest.listed_tokens)
+        );
+    }
+
+    #[test]
+    fn the_demo_logs_attachments_list_instructions_and_skills_but_no_agent_names() {
+        let (_dir, world) = seeded();
+
+        let log = LogCache::default()
+            .summary(&seeded_log(
+                &world,
+                &world.northwind(),
+                &NORTHWIND_SESSIONS[0],
+            ))
+            .unwrap();
+
+        let listed = transcript::read(
+            read_log(&seeded_log(
+                &world,
+                &world.northwind(),
+                &NORTHWIND_SESSIONS[0],
+            ))
+            .unwrap()
+            .lines(),
+        )
+        .start;
+        assert_eq!(
+            listed
+                .tokens
+                .iter()
+                .map(|(category, _)| *category)
+                .collect::<Vec<_>>(),
+            [Category::Skills, Category::ContextFiles]
+        );
+        assert_eq!(log.listed_tokens, listed.total());
+    }
+
+    #[test]
+    fn demo_northwinds_sessions_are_listed_newest_first_with_their_titles() {
+        let (_dir, world) = seeded();
+        let profile = world.default_profile();
+        let cache = LogCache::default();
+
+        let paths = session_logs(&profile, Some(&world.northwind()), LISTED_LOGS);
+        let ids: Vec<String> = paths.iter().filter_map(|path| session_id(path)).collect();
+        let logs: Vec<(String, std::sync::Arc<crate::sessions::SessionLog>)> = ids
+            .iter()
+            .cloned()
+            .zip(paths.iter().map(|path| cache.summary(path).unwrap()))
+            .collect();
+        let borrowed: Vec<(String, &crate::sessions::SessionLog)> = logs
+            .iter()
+            .map(|(id, log)| (id.clone(), log.as_ref()))
+            .collect();
+
+        let list = session_list(&borrowed, 30, Local::now());
+
+        assert_eq!(
+            ids,
+            NORTHWIND_SESSIONS
+                .iter()
+                .map(|session| session.id)
+                .collect::<Vec<_>>()
+        );
+        assert_eq!(
+            list.rows
+                .iter()
+                .map(|row| row.title.as_str())
+                .collect::<Vec<_>>(),
+            [
+                "Draft the 2.4 release notes",
+                "Fix the flaky sync test",
+                "Rename the export command"
+            ]
+        );
+        assert_eq!(list.rows[1].amount, "27k → 236k");
+        assert_eq!(list.rows[1].note, "Compacted once · fix/sync-test");
+    }
+
+    #[test]
+    fn the_flaky_test_session_detail_shows_its_compaction_and_a_1m_panel() {
+        let (_dir, world) = seeded();
+        let profile = world.default_profile();
+        let session = &NORTHWIND_SESSIONS[1];
+        let path = find_log(&profile, Some(&world.northwind()), session.id).unwrap();
+        let log = LogCache::default().summary(&path).unwrap();
+        let text = read_log(&path).unwrap();
+
+        let detail = session_detail(
+            session.id,
+            &log,
+            transcript::read(text.lines()),
+            false,
+            30,
+            &Budget::from(16_000),
+            Local::now(),
+        );
+
+        assert!(detail.entries.contains(&TranscriptEntry::Compaction {
+            amount: "236k".into()
+        }));
+        assert!(detail.entries.contains(&TranscriptEntry::Tool {
+            name: "Grep".into(),
+            summary: "setTimeout".into(),
+            result: "src/sync/queue.ts:42: setTimeout(flush, 50)".into()
+        }));
+        assert_eq!(detail.panel.bars[0].label, "1M context");
+        assert_eq!(
+            detail.panel.window_note,
+            "This session held more than 200k tokens, so it ran with the 1M window."
+        );
+        assert_eq!(
+            detail.panel.model_line,
+            "Model: claude-opus-5-5 · this session"
+        );
+        assert_eq!(
+            detail
+                .start
+                .iter()
+                .map(|row| row.category)
+                .collect::<Vec<_>>(),
+            [Category::Core, Category::ContextFiles, Category::Skills]
+        );
+    }
+
+    #[test]
+    fn observing_demo_acme_gives_sonnet_on_the_default_window() {
+        let (_dir, world) = seeded();
+
+        let observed = LogCache::default()
+            .observe(&world.default_profile(), Some(&world.acme()))
+            .unwrap();
+
+        assert_eq!(observed.model, "claude-sonnet-5-5");
+        assert!(!observed.large_window);
+        assert!(observed.start_tokens.is_some());
     }
 
     #[test]

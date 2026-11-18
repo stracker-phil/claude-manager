@@ -9,9 +9,11 @@ import { api, type ImportEntry, type ItemDetail } from "../api";
 import { resetList, useList } from "../list/state";
 import { resetPreview } from "../preview/state";
 import { createQueryClient } from "../queries/queryClient";
+import { useSessions } from "../sessions/state";
 import { glossaryEntry } from "../test/goTo";
 import { heading, itemDetail, paragraph } from "../test/itemDetail";
 import { CLAUDE_MD_ID, FILE_ID, IMPORT_ID, SKILL_ID, SKILL_PATH, filesView, listView, row, section } from "../test/listView";
+import { SESSION_ID } from "../test/sessions";
 import { DetailPane } from "./DetailPane";
 import { resetDetail } from "./state";
 
@@ -52,6 +54,7 @@ beforeEach(() => {
   resetList();
   resetDetail();
   resetPreview();
+  useSessions.setState({ session: null });
 });
 
 describe("DetailPane", () => {
@@ -102,12 +105,34 @@ describe("DetailPane", () => {
       expect(screen.queryByText(SELECT_HINT)).not.toBeInTheDocument();
     });
 
-    it("shows the session preview while the Session Preview entry is selected", async () => {
+    it("shows the session preview on the Sessions page while no session is selected", async () => {
       resetList({ sidebar: { kind: "sessionPreview" } });
 
       renderPane();
 
       expect(await screen.findByRole("article", { name: "Session Preview" })).toBeInTheDocument();
+      expect(screen.queryByRole("article", { name: "Session" })).not.toBeInTheDocument();
+    });
+
+    it("shows the selected past session on the Sessions page instead of the preview", async () => {
+      resetList({ sidebar: { kind: "sessionPreview" } });
+      useSessions.setState({ session: SESSION_ID });
+
+      renderPane();
+
+      expect(await screen.findByRole("article", { name: "Session" })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Tidy the release notes" })).toBeInTheDocument();
+      expect(screen.queryByRole("article", { name: "Session Preview" })).not.toBeInTheDocument();
+    });
+
+    it("ignores a selected past session while another sidebar entry is selected", async () => {
+      resetList({ sidebar: { kind: "environment" } });
+      useSessions.setState({ session: SESSION_ID });
+
+      renderPane();
+
+      expect(await screen.findByRole("article", { name: "Environment" })).toBeInTheDocument();
+      expect(screen.queryByRole("article", { name: "Session" })).not.toBeInTheDocument();
     });
 
     describe("with a group selected", () => {

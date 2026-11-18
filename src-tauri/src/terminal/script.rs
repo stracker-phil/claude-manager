@@ -42,7 +42,24 @@ fn claude_command(claude: &Path, config_dir: Option<&Path>) -> String {
 }
 
 pub fn launch_script(dir: &Path, config_dir: Option<&Path>, claude: &Path) -> String {
-    let command = claude_command(claude, config_dir);
+    session_script(dir, config_dir, claude, None)
+}
+
+/// `launch_script` that resumes the session `resume` (`claude --resume <id>`) instead of starting a new one.
+pub fn session_script(
+    dir: &Path,
+    config_dir: Option<&Path>,
+    claude: &Path,
+    resume: Option<&str>,
+) -> String {
+    let command = match resume {
+        Some(id) => format!(
+            "{} --resume {}",
+            claude_command(claude, config_dir),
+            quote(id)
+        ),
+        None => claude_command(claude, config_dir),
+    };
     format!(
         r#"#!/bin/sh
 rm -f "$0"
@@ -145,6 +162,67 @@ mod tests {
         assert_eq!(
             command_the_shell_receives(&script),
             "env -u CLAUDE_CONFIG_DIR '/w/home/.local/bin/claude'"
+        );
+    }
+
+    #[test]
+    fn a_session_script_resumes_the_session_by_its_id() {
+        let id = "4c5d6e7f-8a9b-4c0d-9e1f-2a3b4c5d6e7f";
+        for (config_dir, expected) in [
+            (
+                None,
+                format!("env -u CLAUDE_CONFIG_DIR '/w/home/.local/bin/claude' --resume '{id}'"),
+            ),
+            (
+                Some(Path::new("/w/home/.claude-work")),
+                format!(
+                    "env CLAUDE_CONFIG_DIR='/w/home/.claude-work' '/w/home/.local/bin/claude' --resume '{id}'"
+                ),
+            ),
+        ] {
+            let script = session_script(
+                Path::new("/w/projects/acme-api"),
+                config_dir,
+                Path::new("/w/home/.local/bin/claude"),
+                Some(id),
+            );
+
+            assert_eq!(
+                command_the_shell_receives(&script),
+                expected,
+                "{config_dir:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_session_script_without_an_id_is_the_launch_script() {
+        let dir = Path::new("/w/projects/acme-api");
+        let claude = Path::new("/w/home/.local/bin/claude");
+
+        assert_eq!(
+            session_script(dir, None, claude, None),
+            launch_script(dir, None, claude)
+        );
+    }
+
+    #[test]
+    fn a_hostile_session_id_stays_one_word() {
+        let id = "x'; touch pwned; echo '";
+
+        let script = session_script(
+            Path::new("/w/projects/acme-api"),
+            None,
+            Path::new("/w/home/.local/bin/claude"),
+            Some(id),
+        );
+
+        assert_eq!(
+            command_the_shell_receives(&script),
+            format!(
+                "env -u CLAUDE_CONFIG_DIR '/w/home/.local/bin/claude' --resume {}",
+                quote(id)
+            )
         );
     }
 

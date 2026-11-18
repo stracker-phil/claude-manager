@@ -12,6 +12,7 @@ import { itemDetail } from "../test/itemDetail";
 import { historyEntry, historyInfo } from "../test/history";
 import { SKILL_ID, SKILL_PATH, listView } from "../test/listView";
 import { overview, sessionPreview } from "../test/overview";
+import { SESSION_ID, sessionDetail, sessionList } from "../test/sessions";
 import { createQueryClient } from "./queryClient";
 import { useAppStatus } from "./useAppStatus";
 import { useEnvironment, useProfileEntries, useProfiles, useRecentProjects } from "./useEnvironment";
@@ -23,6 +24,7 @@ import { useListView } from "./useListView";
 import { useMenuCommands } from "./useMenuCommands";
 import { useMenuShortcuts } from "./useMenuShortcuts";
 import { useOverview, usePreviewSwitches, useSessionPreview } from "./useOverview";
+import { useSessionDetail, useSessionList } from "./useSessions";
 import { useSettings } from "./useSettings";
 import { useSelectionSummary, useStatusHints } from "./useStatusBar";
 
@@ -55,6 +57,8 @@ function renderReads() {
         overview: useOverview().data,
         preview: useSessionPreview().data,
         previewSwitches: usePreviewSwitches().data,
+        sessions: useSessionList().data,
+        session: useSessionDetail(SESSION_ID).data,
         fileHistory: useFileHistory(SKILL_PATH).data,
         historyInfo: useHistoryInfo().data,
         launchUnavailable: useLaunchUnavailable().data,
@@ -79,6 +83,8 @@ beforeEach(() => {
   mocked.getOverview.mockResolvedValue(overview());
   mocked.sessionPreview.mockImplementation(async () => sessionPreview());
   mocked.previewSwitches.mockResolvedValue({ off: [], on: [] });
+  mocked.sessionList.mockImplementation(async () => sessionList());
+  mocked.sessionDetail.mockImplementation(async (id: string) => sessionDetail({ id }));
   mocked.menuCommands.mockResolvedValue([{ menu: "File", label: "Quit", command: "app:quit", key: "Mod+Q" }]);
   mocked.fileHistory.mockResolvedValue([]);
   mocked.historyInfo.mockResolvedValue(historyInfo({ entries: 0, text: "No changes kept" }));
@@ -234,6 +240,41 @@ describe("useEvents", () => {
     await emit("environment_changed", "selection");
 
     await waitFor(() => expect(result.current.previewSwitches).toEqual({ off: ["user"], on: [] }));
+  });
+
+  it("reads the session list again on environment_changed", async () => {
+    const { result } = renderReads();
+    await waitFor(() => expect(result.current.sessions?.rows).toHaveLength(2));
+    mocked.sessionList.mockImplementation(async () => sessionList({ rows: sessionList().rows.slice(0, 1) }));
+
+    await emit("environment_changed", "selection");
+
+    await waitFor(() => expect(result.current.sessions?.rows).toHaveLength(1));
+  });
+
+  it.each<[EventName, EventPayloads[EventName]]>([
+    ["settings_changed", null],
+    ["environment_changed", "files"],
+  ])("reads a session's detail again on %s", async (event, payload) => {
+    const { result } = renderReads();
+    await waitFor(() => expect(result.current.session?.title).toBe("Tidy the release notes"));
+    mocked.sessionDetail.mockImplementation(async (id: string) => sessionDetail({ id, title: "Tidy the release notes (renamed)" }));
+
+    await emit(event, payload);
+
+    await waitFor(() => expect(result.current.session?.title).toBe("Tidy the release notes (renamed)"));
+  });
+
+  it("leaves the session list alone on settings_changed", async () => {
+    const { result } = renderReads();
+    await waitFor(() => expect(result.current.sessions?.rows).toHaveLength(2));
+    mocked.sessionList.mockImplementation(async () => sessionList({ rows: [] }));
+    mocked.getSettings.mockResolvedValue({ ...DEFAULT_SETTINGS, appearance: "dark" });
+
+    await emit("settings_changed");
+    await waitFor(() => expect(result.current.settings?.appearance).toBe("dark"));
+
+    expect(result.current.sessions?.rows).toHaveLength(2);
   });
 
   it("leaves the environment alone on preview_changed", async () => {

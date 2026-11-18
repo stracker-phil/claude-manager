@@ -96,15 +96,19 @@ export type CommandLine = { path: string, link: CliLink, };
 
 export type ContextPanel = { 
 /**
- * The every-session total as a share of the primary window: `2.6%`.
+ * The every-session total as a share of the window: `2.6%`.
  */
 percent: string, caption: string, 
 /**
- * The windows Settings shows: the primary one first, then the others, smallest first.
+ * The window a session gets.
  */
 bars: Array<WindowBar>, 
 /**
- * `Model setting: opus`, `Model setting: default`.
+ * Where the window comes from, for its tooltip.
+ */
+windowNote: string, 
+/**
+ * `Model: claude-opus-5-5 · last session`, `Model setting: opus`.
  */
 modelLine: string, };
 
@@ -117,13 +121,9 @@ export type ContextWindowChoice = { window: number,
  */
 label: string, 
 /**
- * It shows a bar in the sidebar and the overview.
+ * The window a session gets when the session logs don't show it.
  */
-shown: boolean, 
-/**
- * The only window shown: it can't be hidden.
- */
-locked: boolean, };
+selected: boolean, };
 
 /**
  * An item's estimated tokens.
@@ -1146,11 +1146,7 @@ path: string,
 /**
  * `120`.
  */
-amount: string, link: Link, content: Array<PreviewSegment>, } | { "kind": "dynamic", text: string, 
-/**
- * A shell command (!`…`) rather than a placeholder.
- */
-command: boolean, hint: string, };
+amount: string, link: Link, content: Array<PreviewSegment>, };
 
 export type PreviewSwitches = { 
 /**
@@ -1290,6 +1286,40 @@ lead: string | null, facts: Array<ScopeFact>,
  */
 files?: Array<string>, };
 
+export type SessionDetail = { id: string, title: string, 
+/**
+ * `Today, 14:02 · 34 min`.
+ */
+when: string, facts: Array<SessionFact>, 
+/**
+ * What the first request carried, by category, the core first; empty when the log doesn't show it.
+ */
+start: Array<StartRow>, 
+/**
+ * `≈ 31k`.
+ */
+startTotal: string, entries: Array<TranscriptEntry>, 
+/**
+ * `412 earlier entries are left out.`
+ */
+leftOut: string | null, 
+/**
+ * The sidebar's donut and panel while the session is selected.
+ */
+donut: Array<DonutSegment>, panel: ContextPanel, };
+
+export type SessionFact = { label: string, value: string, };
+
+export type SessionList = { 
+/**
+ * The open project's past sessions (any folder's without one), newest first.
+ */
+rows: Array<SessionRow>, 
+/**
+ * How long Claude Code keeps session logs, as the page says it.
+ */
+kept: string, };
+
 export type SessionPreview = { 
 /**
  * What the page is and how to use it.
@@ -1333,6 +1363,28 @@ context: string,
  */
 warning: boolean, };
 
+export type SessionRow = { 
+/**
+ * The log's name, which `claude --resume` takes.
+ */
+id: string, 
+/**
+ * Claude Code's title, else the first prompt.
+ */
+title: string, 
+/**
+ * `Today, 14:02 · 34 min · claude-opus-5-5`.
+ */
+subtitle: string, 
+/**
+ * `31k → 236k`: what it started with and the fullest it got.
+ */
+amount: string, 
+/**
+ * `Compacted once`, `main`; empty when there's nothing to say.
+ */
+note: string, };
+
 export type Settings = { appearance: Appearance, 
 /**
  * The owner's key for a command id, overriding its default; `null` leaves the command without one.
@@ -1347,7 +1399,8 @@ coreTokens: number,
  */
 warnAbove: number, 
 /**
- * Every context window Claude Code offers, smallest first, with whether it shows a bar (at least one does).
+ * Every context window Claude Code offers, smallest first; the selected one is what a session gets when the
+ * session logs don't show it.
  */
 contextWindows: Array<ContextWindowChoice>, 
 /**
@@ -1416,6 +1469,12 @@ export type SourceText = { text: string,
  */
 language: string | null, };
 
+export type StartRow = { category: Category, label: string, 
+/**
+ * `≈ 4.2k`.
+ */
+amount: string, };
+
 /**
  * The terminal app Launch Claude Code opens (Settings → Claude Code).
  */
@@ -1450,11 +1509,37 @@ label: string,
 /**
  * Every category in list order, the core first; categories at 0 stay.
  */
-categories: Array<CategoryTotal>, windows: Array<WindowShare>, 
+categories: Array<CategoryTotal>, 
 /**
- * The share of the primary window: `2.6% of context` (`for_model` picks the window; the smallest until then).
+ * The window a session gets (`within` picks it; the smallest until then).
+ */
+windows: Array<WindowShare>, 
+/**
+ * The share of that window: `2.6% of context`.
  */
 context: string, warning: boolean, };
+
+export type TranscriptEntry = { "kind": "prompt", text: string, 
+/**
+ * RFC 3339.
+ */
+time: string, } | { "kind": "answer", text: string, } | { "kind": "tool", 
+/**
+ * `Read`, `Bash`.
+ */
+name: string, 
+/**
+ * What it was asked: `tests/sync_test.ts`, `git log --oneline`.
+ */
+summary: string, 
+/**
+ * What came back, cut short; empty until it came back.
+ */
+result: string, } | { "kind": "compaction", 
+/**
+ * The context it held then: `236k`.
+ */
+amount: string, };
 
 /**
  * What the operation's sheet starts from.

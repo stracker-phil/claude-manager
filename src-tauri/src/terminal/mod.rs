@@ -27,6 +27,9 @@ pub struct LaunchRequest {
     pub config_dir: Option<PathBuf>,
     #[serde(default)]
     pub terminal: TerminalApp,
+    /// A past session to resume (`claude --resume <id>`) instead of a new one.
+    #[serde(default)]
+    pub resume: Option<String>,
 }
 
 impl LaunchRequest {
@@ -37,6 +40,7 @@ impl LaunchRequest {
             config_dir: profile.config_dir_env().map(Path::to_path_buf),
             project: selection.project,
             terminal,
+            resume: None,
         }
     }
 }
@@ -78,6 +82,7 @@ mod tests {
                 project: Some(PathBuf::from("/w/projects/acme-api")),
                 config_dir: None,
                 terminal: TerminalApp::Ghostty,
+                resume: None,
             }
         );
     }
@@ -98,7 +103,33 @@ mod tests {
                 project: None,
                 config_dir: Some(PathBuf::from("/w/home/.claude-work")),
                 terminal: TerminalApp::Warp,
+                resume: None,
             }
+        );
+    }
+
+    #[test]
+    fn a_request_without_a_resume_field_starts_a_new_session() {
+        let request: LaunchRequest =
+            serde_json::from_value(serde_json::json!({ "project": null, "configDir": null }))
+                .unwrap();
+
+        assert_eq!(request.resume, None);
+    }
+
+    #[test]
+    fn a_request_names_the_session_to_resume_as_resume() {
+        let request: LaunchRequest = serde_json::from_value(serde_json::json!({
+            "project": "/w/projects/acme-api",
+            "configDir": null,
+            "terminal": "terminal",
+            "resume": "4c5d6e7f-8a9b-4c0d-9e1f-2a3b4c5d6e7f"
+        }))
+        .unwrap();
+
+        assert_eq!(
+            request.resume.as_deref(),
+            Some("4c5d6e7f-8a9b-4c0d-9e1f-2a3b4c5d6e7f")
         );
     }
 }

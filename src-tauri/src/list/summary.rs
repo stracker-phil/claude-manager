@@ -35,7 +35,7 @@ pub fn selection_summary(
     }
     match sidebar {
         SidebarSelection::Environment => environment_summary("Environment", environment),
-        SidebarSelection::SessionPreview => environment_summary("Session Preview", environment),
+        SidebarSelection::SessionPreview => environment_summary("Sessions", environment),
         SidebarSelection::All => {
             scope_summary(&context, locations, query, sidebar::ALL_KEY).unwrap_or_default()
         }
@@ -501,6 +501,7 @@ mod tests {
             model: None,
             output_style: None,
             connectors_pending: false,
+            measure: crate::environment::Measure::new(None, None, &crate::cost::Budget::from(0)),
         };
         let scan = Scan {
             items: specs.into_iter().map(|spec| spec.0).collect(),
@@ -996,7 +997,7 @@ mod tests {
         );
         assert_eq!(
             summarize(&sources, &SidebarSelection::SessionPreview, None),
-            "Session Preview · 11k tokens every session, incl. 9k for Claude Code itself"
+            "Sessions · 11k tokens every session, incl. 9k for Claude Code itself"
         );
     }
 

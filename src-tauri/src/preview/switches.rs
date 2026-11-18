@@ -216,6 +216,7 @@ mod tests {
                 profile: ProfileInfo::new(&paths, &paths.default_profile()),
                 project: None,
                 budget: 100.into(),
+                observed: None,
                 project_state: None,
             },
         )

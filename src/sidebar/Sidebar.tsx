@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { LayoutDashboard, ListStart } from "lucide-react";
+import { History, LayoutDashboard } from "lucide-react";
 import type { ListView, SidebarGroup, SidebarMode, SidebarSelection } from "../api";
 import { GlyphIcon } from "../lib/icons";
 import { useList } from "../list/state";
@@ -88,7 +88,7 @@ export function Sidebar({ view }: { view: ListView | undefined }) {
     <div className="sidebar-content">
       <div className="sidebar-section">
         <SidebarRow selection={{ kind: "environment" }} icon={<LayoutDashboard size={16} aria-hidden />} label="Environment" tooltip={define("environment")} />
-        <SidebarRow selection={{ kind: "sessionPreview" }} icon={<ListStart size={16} aria-hidden />} label="Session Preview" tooltip={define("session-preview")} />
+        <SidebarRow selection={{ kind: "sessionPreview" }} icon={<History size={16} aria-hidden />} label="Sessions" tooltip={define("sessions")} />
       </div>
       <ModeSwitch />
       {view && <AllRow group={view.all} />}

@@ -237,48 +237,48 @@ describe("ClaudeCodePage", () => {
     });
   });
 
-  describe("the context windows", () => {
-    const windows = async () => within(await screen.findByRole("group", { name: "Context windows" }));
-    const choices = (patch: { shown?: boolean; locked?: boolean }[]) =>
-      DEFAULT_SETTINGS.contextWindows.map((choice, i) => ({ ...choice, ...patch[i] }));
+  describe("the context window", () => {
+    const windows = async () => within(await screen.findByRole("group", { name: "Context window" }));
+    const choices = (selected: number) => DEFAULT_SETTINGS.contextWindows.map((choice) => ({ ...choice, selected: choice.window === selected }));
 
-    it("offers one toggle per window, pressed when the window is shown", async () => {
-      mocked.getSettings.mockResolvedValue({ ...DEFAULT_SETTINGS, contextWindows: choices([{}, { shown: false }]) });
+    it("offers one segment per window and presses only the selected one", async () => {
+      mocked.getSettings.mockResolvedValue({ ...DEFAULT_SETTINGS, contextWindows: choices(1000000) });
       renderPage();
 
-      const toggles = await windows();
+      const segments = await windows();
 
-      expect(await toggles.findByRole("button", { name: "200k", pressed: true })).toBeEnabled();
-      expect(toggles.getByRole("button", { name: "1M", pressed: false })).toBeEnabled();
+      expect(await segments.findByRole("button", { name: "1M", pressed: true })).toBeEnabled();
+      expect(segments.getByRole("button", { name: "200k", pressed: false })).toBeEnabled();
+      expect(segments.getAllByRole("button", { pressed: true })).toHaveLength(1);
     });
 
-    it("hands the clicked window to Rust to toggle", async () => {
+    it("hands the clicked window's size to Rust", async () => {
       renderPage();
-      const toggles = await windows();
+      const segments = await windows();
 
-      await userEvent.click(await toggles.findByRole("button", { name: "1M" }));
+      await userEvent.click(await segments.findByRole("button", { name: "1M" }));
 
-      expect(mocked.toggleContextWindow).toHaveBeenCalledWith(1000000);
+      expect(mocked.setContextWindow).toHaveBeenCalledWith(1000000);
     });
 
-    it("disables the only window that is shown and says why in its tooltip", async () => {
-      mocked.getSettings.mockResolvedValue({ ...DEFAULT_SETTINGS, contextWindows: choices([{ locked: true }, { shown: false }]) });
+    it("keeps the selected window pressed and sets it again when it is clicked", async () => {
       renderPage();
+      const segments = await windows();
 
-      const only = await (await windows()).findByRole("button", { name: "200k", pressed: true });
+      await userEvent.click(await segments.findByRole("button", { name: "200k", pressed: true }));
 
-      expect(only).toBeDisabled();
-      expect(only).toHaveAttribute("title", "One window always shows");
+      expect(mocked.setContextWindow).toHaveBeenCalledWith(200000);
+      expect(segments.getByRole("button", { name: "200k", pressed: true })).toBeInTheDocument();
     });
 
-    it("shows an error toast when toggling fails", async () => {
-      mocked.toggleContextWindow.mockRejectedValue({ kind: "io", message: "Disk full", code: null });
+    it("shows an error toast when setting the window fails", async () => {
+      mocked.setContextWindow.mockRejectedValue({ kind: "io", message: "Disk full", code: null });
       renderPage();
-      const toggles = await windows();
+      const segments = await windows();
 
-      await userEvent.click(await toggles.findByRole("button", { name: "200k" }));
+      await userEvent.click(await segments.findByRole("button", { name: "1M" }));
 
-      expect(await screen.findByRole("alert")).toHaveTextContent("Could not change the context windows: Disk full");
+      expect(await screen.findByRole("alert")).toHaveTextContent("Could not change the context window: Disk full");
     });
   });
 });

@@ -16,12 +16,6 @@ function Segment({ segment, rowOf }: { segment: PreviewSegment; rowOf: RowOf }) 
   switch (segment.kind) {
     case "text":
       return <span>{segment.text}</span>;
-    case "dynamic":
-      return (
-        <span className={segment.command ? "preview-dynamic preview-dynamic--command" : "preview-dynamic"} title={segment.hint}>
-          {segment.text}
-        </span>
-      );
     case "imported":
       return (
         <div className="preview-import" aria-label={`Imported ${segment.reference}`}>

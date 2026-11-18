@@ -13,7 +13,7 @@ use crate::overview::commands as overview;
 use crate::preview::commands as preview;
 use crate::store::settings::commands as settings;
 use crate::terminal::commands as terminal;
-use crate::{bus, commands, menu, status};
+use crate::{bus, commands, menu, sessions, status};
 
 pub fn handlers() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
@@ -33,7 +33,7 @@ pub fn handlers() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         settings::reset_shortcut,
         settings::set_core_tokens,
         settings::set_warn_above,
-        settings::toggle_context_window,
+        settings::set_context_window,
         settings::set_terminal,
         terminal::list_terminals,
         terminal::launch_unavailable,
@@ -81,6 +81,9 @@ pub fn handlers() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         history::clear_history,
         overview::get_overview,
         preview::session_preview,
+        sessions::commands::session_list_view,
+        sessions::commands::session_detail_view,
+        sessions::commands::resume_session,
         preview::preview_switches,
         navigation::go_to_items,
         navigation::note_item_opened,

@@ -66,6 +66,7 @@ mod tests {
             project: project.map(PathBuf::from),
             config_dir: config_dir.map(PathBuf::from),
             terminal: TerminalApp::Terminal,
+            resume: None,
         }
     }
 
@@ -111,17 +112,20 @@ mod tests {
                 serde_json::json!({
                     "project": "/w/projects/northwind-notes",
                     "configDir": null,
-                    "terminal": "terminal"
+                    "terminal": "terminal",
+                    "resume": null
                 }),
                 serde_json::json!({
                     "project": null,
                     "configDir": "/w/home/.claude-work",
-                    "terminal": "terminal"
+                    "terminal": "terminal",
+                    "resume": null
                 }),
                 serde_json::json!({
                     "project": "/w/projects/acme-api",
                     "configDir": "/w/home/.claude-work",
-                    "terminal": "terminal"
+                    "terminal": "terminal",
+                    "resume": null
                 }),
             ]
         );

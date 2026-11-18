@@ -106,6 +106,30 @@ describe("SessionPreviewView", () => {
     });
   });
 
+  describe("a block's link on the Sessions page", () => {
+    it("switches the sidebar to All and selects the row, since the list pane holds sessions there", async () => {
+      resetList({ sidebar: { kind: "sessionPreview" } });
+      renderPreview();
+
+      const blocks = await screen.findByRole("list", { name: "Blocks" });
+      await userEvent.click(within(blocks).getByRole("button", { name: /CLAUDE\.md/ }));
+
+      expect(useList.getState().sidebar).toEqual({ kind: "all" });
+      expect(useList.getState().selected).toBe(CLAUDE_MD_ID);
+    });
+
+    it("keeps the sidebar where it is on another page", async () => {
+      resetList({ sidebar: { kind: "group", key: "user" } });
+      renderPreview();
+
+      const blocks = await screen.findByRole("list", { name: "Blocks" });
+      await userEvent.click(within(blocks).getByRole("button", { name: /CLAUDE\.md/ }));
+
+      expect(useList.getState().sidebar).toEqual({ kind: "group", key: "user" });
+      expect(useList.getState().selected).toBe(CLAUDE_MD_ID);
+    });
+  });
+
   describe("block text", () => {
     const withContent = (patch: Partial<PreviewBlock>) =>
       mocked.sessionPreview.mockImplementation(async () => sessionPreview({ blocks: [previewBlock({ key: "memory", title: "Memory", ...patch })] }));
@@ -118,31 +142,23 @@ describe("SessionPreviewView", () => {
       content: [{ kind: "text", text: "Keep headings short." }],
     };
 
-    it("shows plain text, a dynamic value with its hint, and an imported file with its amount and own text", async () => {
-      withContent({
-        content: [
-          { kind: "text", text: "Run with " },
-          { kind: "dynamic", text: "$ARGUMENTS", command: false, hint: "Replaced by the arguments you pass" },
-          { kind: "text", text: " then:\n" },
-          importedStyle,
-        ],
-      });
+    it("shows plain text and an imported file with its amount and own text", async () => {
+      withContent({ content: [{ kind: "text", text: "Run it weekly, then:\n" }, importedStyle] });
 
       renderPreview();
 
-      expect(await screen.findByText(/Run with/)).toBeInTheDocument();
-      expect(screen.getByText("$ARGUMENTS")).toHaveAttribute("title", "Replaced by the arguments you pass");
+      expect(await screen.findByText(/Run it weekly/)).toBeInTheDocument();
       const imported = screen.getByLabelText("Imported @docs/style.md");
       expect(within(imported).getByRole("button", { name: /docs\/style\.md/ })).toHaveTextContent("120");
       expect(within(imported).getByText("Keep headings short.")).toBeInTheDocument();
     });
 
-    it("shows a shell command's output marker with its hint", async () => {
-      withContent({ content: [{ kind: "dynamic", text: "!`git status`", command: true, hint: "Runs the command first" }] });
+    it.each(["Run with $ARGUMENTS now", "Status: !`git status`"])("shows %s as plain text without a hint", async (text) => {
+      withContent({ content: [{ kind: "text", text }] });
 
       renderPreview();
 
-      expect(await screen.findByText("!`git status`")).toHaveAttribute("title", "Runs the command first");
+      expect(await screen.findByText(text)).not.toHaveAttribute("title");
     });
 
     it("shows nested imports inside their parent", async () => {

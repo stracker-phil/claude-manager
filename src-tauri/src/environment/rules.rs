@@ -46,6 +46,14 @@ pub fn setting_text(items: &[Item], key: &str) -> Option<String> {
         .map(String::from)
 }
 
+/// The number the winning settings file gives `key`.
+pub fn setting_number(items: &[Item], key: &str) -> Option<f64> {
+    settings_in_order(items)
+        .into_iter()
+        .rev()
+        .find_map(|settings| settings.get(key)?.as_f64())
+}
+
 /// Each item's state and the id of the item that shadows it, in item order.
 pub fn states(
     items: &[Item],
@@ -489,6 +497,48 @@ mod tests {
             assert_eq!(
                 setting_text(&items, "model").as_deref(),
                 Some("opus"),
+                "{label}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_number_setting_comes_from_the_winning_settings_file() {
+        let user = settings(Source::User, json!({ "cleanupPeriodDays": 30 }));
+        let project = settings(Source::Project, json!({ "cleanupPeriodDays": 90 }));
+        let local = settings(Source::ProjectLocal, json!({ "cleanupPeriodDays": 7.5 }));
+
+        for (files, expected) in [
+            (vec![&user], Some(30.0)),
+            (vec![&user, &project], Some(90.0)),
+            (vec![&project, &local, &user], Some(7.5)),
+            (vec![], None),
+        ] {
+            let items: Vec<Item> = files.into_iter().cloned().collect();
+            assert_eq!(
+                setting_number(&items, "cleanupPeriodDays"),
+                expected,
+                "{} files",
+                items.len()
+            );
+        }
+    }
+
+    #[test]
+    fn a_setting_that_is_no_number_leaves_the_decision_to_the_next_file() {
+        for (stronger, label) in [
+            (json!({ "cleanupPeriodDays": "90" }), "text"),
+            (json!({ "cleanupPeriodDays": null }), "null"),
+            (json!({}), "missing"),
+        ] {
+            let items = [
+                settings(Source::User, json!({ "cleanupPeriodDays": 30 })),
+                settings(Source::ProjectLocal, stronger),
+            ];
+
+            assert_eq!(
+                setting_number(&items, "cleanupPeriodDays"),
+                Some(30.0),
                 "{label}"
             );
         }

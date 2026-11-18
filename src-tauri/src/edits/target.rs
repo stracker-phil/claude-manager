@@ -289,6 +289,7 @@ mod tests {
             model: None,
             output_style: None,
             connectors_pending: false,
+            measure: crate::environment::Measure::new(None, None, &crate::cost::Budget::from(0)),
         };
         let selection = Selection {
             profile: paths.default_profile().dir().to_path_buf(),

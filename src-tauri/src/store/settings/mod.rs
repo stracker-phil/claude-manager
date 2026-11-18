@@ -15,7 +15,7 @@ use ts_rs::TS;
 
 use self::keybindings::Keybindings;
 pub use self::windows::{ContextWindowChoice, MAX_WARN_ABOVE, MIN_WARN_ABOVE};
-use self::windows::{shown_or_all, window_choices};
+use self::windows::{known_window, window_choices};
 use crate::cost::{Budget, CONTEXT_WINDOWS, WARNING_TOKENS};
 use crate::error::{AppError, AppResult};
 use crate::store::json_store::JsonStore;
@@ -56,7 +56,8 @@ pub struct Settings {
     pub core_tokens: u32,
     /// The every-session total above which the status bar and the overview warn, in tokens.
     pub warn_above: u32,
-    /// Every context window Claude Code offers, smallest first, with whether it shows a bar (at least one does).
+    /// Every context window Claude Code offers, smallest first; the selected one is what a session gets when the
+    /// session logs don't show it.
     pub context_windows: Vec<ContextWindowChoice>,
     /// The terminal app Launch Claude Code opens.
     pub terminal: TerminalApp,
@@ -69,7 +70,7 @@ impl Default for Settings {
             shortcuts: Shortcuts::default(),
             core_tokens: DEFAULT_CORE_TOKENS,
             warn_above: WARNING_TOKENS,
-            context_windows: window_choices(&CONTEXT_WINDOWS),
+            context_windows: window_choices(CONTEXT_WINDOWS[0]),
             terminal: TerminalApp::default(),
         }
     }
@@ -81,12 +82,11 @@ impl Settings {
         Budget {
             core_tokens: self.core_tokens,
             warn_above: self.warn_above,
-            windows: self
+            default_window: self
                 .context_windows
                 .iter()
-                .filter(|choice| choice.shown)
-                .map(|choice| choice.window)
-                .collect(),
+                .find(|choice| choice.selected)
+                .map_or(CONTEXT_WINDOWS[0], |choice| choice.window),
         }
     }
 }
@@ -103,9 +103,9 @@ struct SettingsFile {
     core_tokens: u32,
     #[serde(deserialize_with = "windows::lenient_warn_above")]
     warn_above: u32,
-    /// The context windows that show a bar; unknown ones and repeats are dropped, none left is every window.
-    #[serde(rename = "contextWindows", deserialize_with = "lenient_list")]
-    shown_windows: Vec<u32>,
+    /// The window a session gets when the session logs don't show it; an unknown one is the smallest.
+    #[serde(deserialize_with = "windows::lenient_window")]
+    context_window: u32,
     #[serde(deserialize_with = "lenient")]
     terminal: TerminalApp,
     /// Profile folders added in Settings → Profiles.
@@ -119,7 +119,7 @@ impl Default for SettingsFile {
             appearance: Appearance::default(),
             core_tokens: DEFAULT_CORE_TOKENS,
             warn_above: WARNING_TOKENS,
-            shown_windows: CONTEXT_WINDOWS.to_vec(),
+            context_window: CONTEXT_WINDOWS[0],
             terminal: TerminalApp::default(),
             extra_profile_dirs: Vec::new(),
         }
@@ -138,7 +138,7 @@ impl SettingsFile {
         Self {
             core_tokens: self.core_tokens.min(MAX_CORE_TOKENS),
             warn_above: self.warn_above.clamp(MIN_WARN_ABOVE, MAX_WARN_ABOVE),
-            shown_windows: shown_or_all(&self.shown_windows),
+            context_window: known_window(self.context_window),
             extra_profile_dirs,
             ..self
         }
@@ -184,7 +184,7 @@ impl SettingsStore {
             shortcuts: self.keybindings.read(|k| k.0.clone()),
             core_tokens: file.core_tokens,
             warn_above: file.warn_above,
-            context_windows: window_choices(&file.shown_windows),
+            context_windows: window_choices(file.context_window),
             terminal: file.terminal,
         }
     }
@@ -379,8 +379,8 @@ mod tests {
                 "coreTokens": 16000,
                 "warnAbove": 30000,
                 "contextWindows": [
-                    { "window": 200000, "label": "200k", "shown": true, "locked": false },
-                    { "window": 1000000, "label": "1M", "shown": true, "locked": false },
+                    { "window": 200000, "label": "200k", "selected": true },
+                    { "window": 1000000, "label": "1M", "selected": false },
                 ],
                 "terminal": "terminal",
             })
@@ -673,7 +673,7 @@ mod tests {
                     "appearance": "light",
                     "coreTokens": 16000,
                     "warnAbove": 30000,
-                    "contextWindows": [200000, 1000000],
+                    "contextWindow": 200000,
                     "terminal": "terminal",
                     "extraProfileDirs": []
                 })

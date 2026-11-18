@@ -124,11 +124,12 @@ describe("Sidebar", () => {
     expect(screen.queryByRole("group", { name: "Plugins" })).not.toBeInTheDocument();
   });
 
-  it("keeps the environment, session preview and mode switch before the list has arrived", () => {
+  it("keeps the environment, sessions and mode switch before the list has arrived", () => {
     renderSidebar(null);
 
     expect(group("Environment")).toBeInTheDocument();
-    expect(group("Session Preview")).toBeInTheDocument();
+    expect(group("Sessions")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Session Preview/ })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Sources" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^User/ })).not.toBeInTheDocument();
   });
@@ -154,12 +155,12 @@ describe("Sidebar", () => {
     expect(useList.getState().selected).toBeNull();
   });
 
-  it("selects the session preview", async () => {
+  it("selects the Sessions page", async () => {
     renderSidebar();
 
-    await userEvent.click(group("Session Preview"));
+    await userEvent.click(group("Sessions"));
 
-    expect(group("Session Preview")).toHaveAttribute("aria-current", "true");
+    expect(group("Sessions")).toHaveAttribute("aria-current", "true");
   });
 
   it("shows the current mode as pressed and switches mode on click", async () => {
@@ -176,17 +177,17 @@ describe("Sidebar", () => {
     beforeEach(() => {
       mocked.glossary.mockResolvedValue([
         glossaryEntry("environment", "Everything one session loads."),
-        glossaryEntry("session-preview", "What the session starts with."),
+        glossaryEntry("sessions", "Past sessions and what a new one starts with."),
         glossaryEntry("source:user", "Your profile's own items."),
         glossaryEntry("source:plugin", "Items an installed plugin brings."),
       ]);
     });
 
-    it("explains the Environment and Session Preview rows", async () => {
+    it("explains the Environment and Sessions rows", async () => {
       renderSidebar();
 
       await waitFor(() => expect(group("Environment")).toHaveAttribute("title", "Everything one session loads."));
-      expect(group("Session Preview")).toHaveAttribute("title", "What the session starts with.");
+      expect(group("Sessions")).toHaveAttribute("title", "Past sessions and what a new one starts with.");
     });
 
     it("explains a group in Sources mode, after the group's own tooltip", async () => {

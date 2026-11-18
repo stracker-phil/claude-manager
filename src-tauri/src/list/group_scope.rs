@@ -211,6 +211,7 @@ mod tests {
             model: None,
             output_style: None,
             connectors_pending: false,
+            measure: crate::environment::Measure::new(None, None, &cost::Budget::from(0)),
         };
         let scan = Scan {
             items: specs.into_iter().map(|spec| spec.0).collect(),
