@@ -1,13 +1,14 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { resetList, useList } from "../list/state";
-import { LIST_COMMANDS } from "./listCommands";
-import { clearCommands, registerCommands, runPageCommand } from "./registry";
+import { LIST_COMMANDS, LIST_FAMILIES } from "./listCommands";
+import { clearCommands, registerCommands, registerFamilies, runPageCommand } from "./registry";
 
 const state = () => useList.getState();
 
 beforeEach(() => {
   clearCommands();
   registerCommands(LIST_COMMANDS);
+  registerFamilies(LIST_FAMILIES);
   resetList();
 });
 
@@ -46,6 +47,25 @@ describe("list commands", () => {
     expect(state().sidebar).toEqual({ kind: "group", key: type });
   });
 
+  it("go.type.all shows All Items in Types mode and keeps the selected row", () => {
+    resetList({ mode: "sources", sidebar: { kind: "group", key: "user" }, selected: "skill:a" });
+
+    runPageCommand("go.type.all");
+
+    expect(state()).toMatchObject({ mode: "types", sidebar: { kind: "all" }, selected: "skill:a" });
+  });
+
+  it.each([
+    ["go.source.plugin:review-kit", "sources", "plugin:review-kit"],
+    ["go.location.user", "files", "user"],
+  ] as const)("%s opens %s mode at the group %s and keeps the selected row", (id, mode, key) => {
+    resetList({ mode: "types", selected: "skill:a" });
+
+    expect(runPageCommand(id)).toBe(true);
+
+    expect(state()).toMatchObject({ mode, sidebar: { kind: "group", key }, selected: "skill:a" });
+  });
+
   it.each([
     ["go.type.claude-md", "Context Files"],
     ["go.type.memory", "Memory"],
@@ -53,10 +73,10 @@ describe("list commands", () => {
     expect(LIST_COMMANDS.find((c) => c.id === id)?.title).toBe(title);
   });
 
-  it("lists the Go commands in the type table's order, Memory second", () => {
+  it("lists the Go commands with All Types first, then the type table's order, Memory second", () => {
     const titles = LIST_COMMANDS.filter((c) => c.id.startsWith("go.type.")).map((c) => c.title);
 
-    expect(titles.slice(0, 3)).toEqual(["Context Files", "Memory", "Rules"]);
+    expect(titles.slice(0, 4)).toEqual(["All Types", "Context Files", "Memory", "Rules"]);
   });
 
   it("list.everySessionOnly and list.sortByCost toggle their filters", () => {
@@ -66,6 +86,13 @@ describe("list commands", () => {
 
     runPageCommand("list.everySessionOnly");
     expect(state()).toMatchObject({ everySessionOnly: false, sortByCost: true });
+  });
+
+  it("titles the Go to Source and Location families", () => {
+    expect(LIST_FAMILIES.map((f) => [f.prefix, f.title])).toEqual([
+      ["go.source.", "Source"],
+      ["go.location.", "Location"],
+    ]);
   });
 
   it("list.search asks the search field for the focus", () => {

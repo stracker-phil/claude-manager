@@ -14,7 +14,7 @@ use crate::cli::report::LaunchReport;
 use crate::error::AppError;
 use crate::ipc::{HandlerResult, IpcMessage};
 use crate::terminal::commands::launch_and_announce;
-use crate::{launch, window};
+use crate::{bus, launch, menu, window};
 
 /// Lets the reply to `quit` reach the sender before the app exits.
 const QUIT_DELAY: Duration = Duration::from_millis(200);
@@ -68,6 +68,11 @@ pub async fn handle(app: AppHandle, message: IpcMessage) -> HandlerResult {
         IpcMessage::Launch => json(LaunchReport {
             message: launch_and_announce(app).await?,
         }),
+        IpcMessage::Commands => json(menu::catalog::catalog(&app)),
+        IpcMessage::RunCommand { id } => {
+            bus::app::run_command(app, id).await?;
+            ack()
+        }
         message @ (IpcMessage::Activate { .. } | IpcMessage::Error { .. }) => {
             launch::queue(&app, message);
             ack()

@@ -30,7 +30,15 @@ const KEY_LABELS: Record<string, string> = {
 /** The owner's keys by command id (the settings' `shortcuts`); `null` leaves a command without one. */
 export type Overrides = Record<string, string | null>;
 
+/** A command family: any id under `prefix` runs `run` with the rest of the id, e.g. `go.source.<key>`. */
+export interface PageCommandFamily {
+  prefix: string;
+  title: string;
+  run: (argument: string) => void | Promise<void>;
+}
+
 const commands = new Map<string, PageCommand>();
+const families = new Map<string, PageCommandFamily>();
 let overrides: Overrides = {};
 
 /** Adds commands; a later registration of the same id replaces the earlier one. */
@@ -38,8 +46,13 @@ export function registerCommands(list: PageCommand[]) {
   for (const c of list) commands.set(c.id, c);
 }
 
+export function registerFamilies(list: PageCommandFamily[]) {
+  for (const f of list) families.set(f.prefix, f);
+}
+
 export function clearCommands() {
   commands.clear();
+  families.clear();
   overrides = {};
 }
 
@@ -47,13 +60,19 @@ export function allCommands(): PageCommand[] {
   return [...commands.values()];
 }
 
+/** The command of `id`, else a family's command for the argument after its prefix. */
 export function getCommand(id: string): PageCommand | undefined {
-  return commands.get(id);
+  const command = commands.get(id);
+  if (command) return command;
+  const family = [...families.values()].find((f) => id.startsWith(f.prefix) && id.length > f.prefix.length);
+  if (!family) return undefined;
+  const argument = id.slice(family.prefix.length);
+  return { id, title: family.title, run: () => family.run(argument) };
 }
 
 /** Runs a registered, enabled command; false when there is none to run. */
 export function runPageCommand(id: string): boolean {
-  const command = commands.get(id);
+  const command = getCommand(id);
   if (!command || !isEnabled(command)) return false;
   void command.run();
   return true;

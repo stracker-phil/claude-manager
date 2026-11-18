@@ -25,6 +25,7 @@ pub fn start(
         .manage(state)
         .manage(commands_bus())
         .manage(menu::MenuKeys::default())
+        .manage(menu::MenuLists::default())
         .plugin(log_plugin())
         .plugin(tauri_plugin_opener::init())
         .plugin(window::navigation::guard())

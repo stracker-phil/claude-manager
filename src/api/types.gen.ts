@@ -882,7 +882,7 @@ menu: string, label: string, command: string,
  */
 key: string | null, 
 /**
- * A check item's state: a source in the session preview.
+ * A check item's state: a source in the session preview, the open profile.
  */
 checked?: boolean, };
 

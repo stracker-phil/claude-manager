@@ -695,6 +695,144 @@ fn session_environment_and_launch_ask_the_running_app_only() {
     }
 }
 
+fn run_command(id: &str) -> IpcMessage {
+    IpcMessage::RunCommand { id: id.into() }
+}
+
+fn command_entry(
+    id: &str,
+    key: Option<&str>,
+    title: &str,
+    enabled: Option<bool>,
+) -> crate::menu::catalog::CommandEntry {
+    crate::menu::catalog::CommandEntry {
+        id: id.into(),
+        title: title.into(),
+        menu: None,
+        key: key.map(str::to_string),
+        enabled,
+    }
+}
+
+#[test]
+fn commands_asks_the_running_app_only() {
+    assert_eq!(parse_args(&["commands"]), ask(IpcMessage::Commands, false));
+    assert_eq!(
+        parse_args(&["commands", "--json"]),
+        ask(IpcMessage::Commands, true)
+    );
+}
+
+#[test]
+fn command_runs_the_id_and_asks_the_running_app_only() {
+    assert_eq!(
+        parse_args(&["command", "page:view.files"]),
+        ask(run_command("page:view.files"), false)
+    );
+    assert_eq!(
+        parse_args(&["--json", "command", "project:close"]),
+        ask(run_command("project:close"), true)
+    );
+}
+
+#[test]
+fn a_family_prefix_and_its_argument_join_into_one_id() {
+    for args in [
+        &["command", "app:settings:", "shortcuts"][..],
+        &["command", "app:settings:shortcuts"],
+    ] {
+        assert_eq!(
+            parse_args(args),
+            ask(run_command("app:settings:shortcuts"), false),
+            "{args:?}"
+        );
+    }
+    assert_eq!(
+        parse_args(&["command", "project:select:", "/w/projects/northwind-shop"]),
+        ask(
+            run_command("project:select:/w/projects/northwind-shop"),
+            false
+        )
+    );
+}
+
+#[test]
+fn command_without_an_id_or_with_a_third_word_is_a_usage_error() {
+    for args in [&["command"][..], &["command", "app:settings:", "a", "b"]] {
+        assert_eq!(exit_code(parse_args(args)), 2, "{args:?}");
+    }
+}
+
+#[test]
+fn the_help_lists_the_commands_and_command_subcommands_with_an_example() {
+    match parse_args(&["--help"]) {
+        CliOutcome::Exit { message, code } => {
+            assert_eq!(code, 0);
+            for word in [
+                "commands",
+                "command ",
+                "claude-manager command app:settings: shortcuts",
+            ] {
+                assert!(message.contains(word), "{word}");
+            }
+        }
+        other => panic!("expected an exit, got {other:?}"),
+    }
+}
+
+#[test]
+fn the_commands_reply_prints_one_tab_separated_line_per_command() {
+    let entries = vec![
+        command_entry(
+            "app:settings:shortcuts",
+            Some("⇧⌘K"),
+            "Keyboard Shortcuts…",
+            Some(true),
+        ),
+        command_entry("page:view.files", Some("⌘3"), "Files", None),
+        command_entry("app:logs", None, "Open Log Folder", Some(true)),
+        command_entry("project:close", None, "Close Project", Some(false)),
+        command_entry(
+            "claude:launch",
+            Some("⇧⌘L"),
+            "Launch Claude Code",
+            Some(false),
+        ),
+    ];
+
+    assert_eq!(
+        reply::render(
+            &IpcMessage::Commands,
+            &serde_json::to_value(&entries).unwrap()
+        ),
+        Ok(Some(
+            "app:settings:shortcuts\t⇧⌘K\tKeyboard Shortcuts…\n\
+             page:view.files\t⌘3\tFiles\n\
+             app:logs\t\tOpen Log Folder\n\
+             project:close\t\tClose Project (unavailable)\n\
+             claude:launch\t⇧⌘L\tLaunch Claude Code (unavailable)"
+                .to_string()
+        ))
+    );
+}
+
+#[test]
+fn an_empty_commands_reply_prints_nothing_and_a_malformed_one_is_an_error() {
+    assert_eq!(reply::commands_text(&[]), "");
+    assert!(unexpected(reply::render(
+        &IpcMessage::Commands,
+        &serde_json::json!({ "bogus": 1 })
+    )));
+}
+
+#[test]
+fn running_a_command_renders_nothing() {
+    assert_eq!(
+        reply::render(&run_command("page:view.files"), &serde_json::Value::Null),
+        Ok(None)
+    );
+}
+
 #[test]
 fn the_launcher_contracts_replies_have_exactly_their_fields() {
     assert_eq!(

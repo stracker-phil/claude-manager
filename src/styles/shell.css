@@ -55,6 +55,8 @@
 .pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .pane__strip { flex: none; display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 16px; }
 .pane__body { flex: 1; min-height: 0; }
+/* Focus Previous / Next Pane focuses the detail; its ring stays inside the pane. */
+.detail-pane__body:focus-visible { outline-offset: -2px; }
 .list-pane { border-right: 1px solid var(--hairline); }
 
 /* The drag handles on the sidebar's and the list's trailing edges: a 6px hit area over the hairline. */

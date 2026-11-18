@@ -10,6 +10,7 @@ import {
   hasCommandOrControl,
   normalizeBinding,
   registerCommands,
+  registerFamilies,
   resolveBinding,
   resolveKeydown,
   setOverrides,
@@ -80,6 +81,48 @@ describe("runPageCommand", () => {
 
     expect(runPageCommand("demo.run")).toBe(false);
     expect(run).not.toHaveBeenCalled();
+  });
+});
+
+describe("command families", () => {
+  const family = (run = vi.fn()) => ({ prefix: "go.source.", title: "Source", run });
+
+  it("runs the family with the rest of the id as its argument", () => {
+    const run = vi.fn();
+    registerFamilies([family(run)]);
+
+    expect(getCommand("go.source.plugin:review-kit")?.title).toBe("Source");
+    expect(runPageCommand("go.source.plugin:review-kit")).toBe(true);
+
+    expect(run).toHaveBeenCalledWith("plugin:review-kit");
+  });
+
+  it("lets an exact id win over a family", () => {
+    const run = vi.fn();
+    const exact = command({ id: "go.source.user", run: vi.fn() });
+    registerFamilies([family(run)]);
+    registerCommands([exact]);
+
+    runPageCommand("go.source.user");
+
+    expect(getCommand("go.source.user")).toBe(exact);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("does not match the bare prefix or another id", () => {
+    registerFamilies([family()]);
+
+    expect(getCommand("go.source.")).toBeUndefined();
+    expect(runPageCommand("go.source.")).toBe(false);
+    expect(getCommand("go.location.user")).toBeUndefined();
+  });
+
+  it("forgets families once cleared", () => {
+    registerFamilies([family()]);
+
+    clearCommands();
+
+    expect(getCommand("go.source.user")).toBeUndefined();
   });
 });
 

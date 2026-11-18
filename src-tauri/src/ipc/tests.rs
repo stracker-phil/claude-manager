@@ -194,6 +194,16 @@ fn command_line_messages_have_their_wire_shapes() {
             serde_json::json!({ "type": "environment" }),
         ),
         (IpcMessage::Launch, serde_json::json!({ "type": "launch" })),
+        (
+            IpcMessage::Commands,
+            serde_json::json!({ "type": "commands" }),
+        ),
+        (
+            IpcMessage::RunCommand {
+                id: "app:settings:shortcuts".into(),
+            },
+            serde_json::json!({ "type": "runCommand", "id": "app:settings:shortcuts" }),
+        ),
     ] {
         assert_eq!(serde_json::to_value(&message).unwrap(), wire, "{wire}");
         assert_eq!(
@@ -277,6 +287,13 @@ fn command_line_message_kinds_name_the_type() {
         (IpcMessage::Session, "Session"),
         (IpcMessage::Environment, "Environment"),
         (IpcMessage::Launch, "Launch"),
+        (IpcMessage::Commands, "Commands"),
+        (
+            IpcMessage::RunCommand {
+                id: "project:close".into(),
+            },
+            "RunCommand",
+        ),
     ] {
         assert_eq!(message.kind(), kind, "{message:?}");
     }
@@ -425,6 +442,13 @@ fn only_launch_messages_are_launches() {
         ),
         (IpcMessage::Status, false),
         (IpcMessage::Quit, false),
+        (IpcMessage::Commands, false),
+        (
+            IpcMessage::RunCommand {
+                id: "project:close".into(),
+            },
+            false,
+        ),
     ] {
         assert_eq!(message.is_launch(), expected, "{message:?}");
     }

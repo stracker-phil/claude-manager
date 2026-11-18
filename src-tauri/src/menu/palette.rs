@@ -1,12 +1,14 @@
-//! The menu bar's items as the command palette lists them (ADR 0031), the session preview's sources among them.
+//! The menu bar's items as the command palette lists them (ADR 0031): the menus' lists (profiles, sources,
+//! locations) and the session preview's sources among them.
 
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 use ts_rs::TS;
 
 use super::keys::{binding, effective_accelerator};
+use super::lists::{MenuLists, palette_rows, with_lists};
 use super::preview::with_preview_sources;
-use super::{PALETTE, menu_items};
+use super::{Item, PALETTE, menu_items};
 use crate::bus::{self, CommandStatus};
 use crate::state::AppState;
 use crate::store::settings::Shortcuts;
@@ -21,16 +23,16 @@ pub struct MenuCommand {
     pub command: String,
     /// The key the menu item has now, in the page's notation (`Mod+Ctrl+S`).
     pub key: Option<String>,
-    /// A check item's state: a source in the session preview.
+    /// A check item's state: a source in the session preview, the open profile.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub checked: Option<bool>,
 }
 
-/// Every enabled item of the menus, in menu order, with the owner's keys; Command Palette… itself is left out.
-pub fn listed(commands: &dyn CommandStatus, shortcuts: &Shortcuts) -> Vec<MenuCommand> {
+/// Every item of the menus `keep` takes, in menu order, with the owner's keys.
+pub fn menu_rows(shortcuts: &Shortcuts, keep: impl Fn(&Item) -> bool) -> Vec<MenuCommand> {
     menu_items()
-        .filter(|(_, item)| item.command != PALETTE.command && commands.is_enabled(item.command))
+        .filter(|(_, item)| keep(item))
         .map(|(menu, item)| MenuCommand {
             menu: menu.to_string(),
             label: item.label.to_string(),
@@ -41,13 +43,28 @@ pub fn listed(commands: &dyn CommandStatus, shortcuts: &Shortcuts) -> Vec<MenuCo
         .collect()
 }
 
+/// Every enabled item of the menus, in menu order, with the owner's keys; Command Palette… itself is left out.
+pub fn listed(commands: &dyn CommandStatus, shortcuts: &Shortcuts) -> Vec<MenuCommand> {
+    menu_rows(shortcuts, |item| {
+        item.command != PALETTE.command && commands.is_enabled(item.command)
+    })
+}
+
+/// The palette's rows: the enabled menu items, the lists' entries that have a palette row (a profile, a source, a
+/// location) and the Preview menu's sources.
 #[tauri::command]
 pub fn menu_commands(app: AppHandle) -> Vec<MenuCommand> {
     let registry = app.state::<bus::Commands>();
     let state = app.state::<AppState>();
     let shortcuts = state.settings.get().shortcuts;
+    let lists = app
+        .state::<MenuLists>()
+        .all()
+        .into_iter()
+        .map(|(list, entries)| (list, palette_rows(list, &entries)))
+        .collect();
     with_preview_sources(
-        listed(&registry.available(&app), &shortcuts),
+        with_lists(listed(&registry.available(&app), &shortcuts), lists),
         &state.preview.layers(),
     )
 }
@@ -94,6 +111,10 @@ mod tests {
         "claude:launch",
         "page:history.back",
         "page:history.forward",
+        "project:close",
+        "page:view.focusPane.previous",
+        "page:view.focusPane.next",
+        "page:go.type.all",
         "page:go.type.claude-md",
         "page:go.type.rule",
         "page:go.type.skill",
@@ -176,9 +197,12 @@ mod tests {
                 "page:file.new",
                 "project:open",
                 "page:palette.projects",
+                "project:close",
                 "claude:launch",
                 "window:close",
                 "page:view.toggleSidebar",
+                "page:view.focusPane.previous",
+                "page:view.focusPane.next",
                 "environment:reload",
                 "page:history.back",
                 "page:history.forward",
@@ -188,6 +212,7 @@ mod tests {
                 "page:view.sources",
                 "page:view.types",
                 "page:view.files",
+                "page:go.type.all",
                 "page:go.type.claude-md",
                 "page:go.type.memory",
                 "page:go.type.rule",
@@ -300,6 +325,10 @@ mod tests {
             ("page:list.everySessionOnly", Some("Mod+Alt+A")),
             ("page:list.sortByCost", None),
             ("preview:reset", None),
+            ("project:close", None),
+            ("page:view.focusPane.previous", Some("Mod+Alt+ArrowLeft")),
+            ("page:view.focusPane.next", Some("Mod+Alt+ArrowRight")),
+            ("page:go.type.all", Some("Mod+Alt+0")),
             ("page:go.type.claude-md", Some("Mod+Alt+1")),
             ("page:go.type.memory", Some("Mod+Alt+2")),
             ("page:go.type.rule", Some("Mod+Alt+3")),

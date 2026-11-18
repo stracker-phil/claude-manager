@@ -35,6 +35,19 @@ pub const TOGGLE_SIDEBAR: Item = item(
     "page:view.toggleSidebar",
     "CmdOrCtrl+Ctrl+S",
 );
+/// Keyboard focus to the pane before or after the one that has it: the sidebar, the list, the detail.
+pub const FOCUS_PANES: &[Item] = &[
+    item(
+        "Focus Previous Pane",
+        "page:view.focusPane.previous",
+        "CmdOrCtrl+Alt+Left",
+    ),
+    item(
+        "Focus Next Pane",
+        "page:view.focusPane.next",
+        "CmdOrCtrl+Alt+Right",
+    ),
+];
 /// Back and forward through the window's selections.
 pub const HISTORY: &[Item] = &[
     item("Back", "page:history.back", "CmdOrCtrl+BracketLeft"),
@@ -99,8 +112,9 @@ const fn jump(command: &'static str, accelerator: &'static str) -> Item {
     item(plural_of(command), command, accelerator)
 }
 
-/// Go → a type in Types mode, in the type table's order; the first nine have a key.
+/// Go → Types mode at All Types, then at each type in the type table's order; the first nine types have a key.
 pub const TYPE_JUMPS: &[Item] = &[
+    item("All Types", "page:go.type.all", "CmdOrCtrl+Alt+0"),
     jump("page:go.type.claude-md", "CmdOrCtrl+Alt+1"),
     jump("page:go.type.memory", "CmdOrCtrl+Alt+2"),
     jump("page:go.type.rule", "CmdOrCtrl+Alt+3"),
@@ -149,6 +163,11 @@ pub const ITEM_FILE: &[Item] = &[
     item("Copy Path", "page:item.copyPath", "CmdOrCtrl+Alt+C"),
 ];
 pub const OPEN_PROJECT: Item = item("Open Project…", "project:open", "CmdOrCtrl+O");
+/// Back to the profile alone.
+pub const CLOSE_PROJECT: Item = plain(
+    "Close Project",
+    crate::environment::switching::CLOSE_PROJECT_COMMAND,
+);
 /// The palette narrowed to the recent projects (`:`).
 pub const SWITCH_PROJECT: Item = item(
     "Switch Project…",
@@ -178,19 +197,25 @@ pub type MenuDef = (&'static str, &'static [&'static [Item]]);
 
 /// macOS's standard items (About, Services, Hide, …) go around these: Settings above Services, Quit below Hide.
 pub const APP_MENU: MenuDef = (crate::APP_NAME, &[&[SETTINGS], &[QUIT]]);
+/// File → Open Recent follows Switch Project…, Profile gets its own group after Close Project (`menu::lists`).
 pub const FILE_MENU: MenuDef = (
     "File",
     &[
         NEW,
-        &[OPEN_PROJECT, SWITCH_PROJECT],
+        &[OPEN_PROJECT, SWITCH_PROJECT, CLOSE_PROJECT],
         &[LAUNCH_CLAUDE],
         &[CLOSE],
     ],
 );
 /// macOS's standard editing items only.
 pub const EDIT_MENU: MenuDef = ("Edit", &[]);
-/// The window's appearance only, above macOS's Enter Full Screen; what the list shows lives in Go and List.
-pub const VIEW_MENU: MenuDef = ("View", &[&[TOGGLE_SIDEBAR], &[RELOAD], &[PALETTE]]);
+/// The window's panes, Reload and the palette, above macOS's Enter Full Screen; what the list shows lives in Go
+/// and List.
+pub const VIEW_MENU: MenuDef = (
+    "View",
+    &[&[TOGGLE_SIDEBAR], FOCUS_PANES, &[RELOAD], &[PALETTE]],
+);
+/// Go → Source and Location follow Files in a group of their own (`menu::lists`).
 pub const GO_MENU: MenuDef = (
     "Go",
     &[
@@ -363,6 +388,8 @@ mod tests {
                 "page:file.new",
                 "page:palette.projects",
                 "page:view.toggleSidebar",
+                "page:view.focusPane.previous",
+                "page:view.focusPane.next",
                 "page:palette.open",
                 "page:history.back",
                 "page:history.forward",
@@ -372,6 +399,7 @@ mod tests {
                 "page:view.sources",
                 "page:view.types",
                 "page:view.files",
+                "page:go.type.all",
                 "page:go.type.claude-md",
                 "page:go.type.memory",
                 "page:go.type.rule",
@@ -404,7 +432,7 @@ mod tests {
     }
 
     #[test]
-    fn the_view_menu_holds_the_sidebar_toggle_reload_and_the_palette() {
+    fn the_view_menu_holds_the_sidebar_toggle_pane_focus_reload_and_the_palette() {
         let view: Vec<(&str, Option<&str>)> = menu_items()
             .filter(|(menu, _)| *menu == "View")
             .map(|(_, item)| (item.label, item.accelerator))
@@ -413,6 +441,8 @@ mod tests {
             view,
             [
                 ("Toggle Sidebar", Some("CmdOrCtrl+Ctrl+S")),
+                ("Focus Previous Pane", Some("CmdOrCtrl+Alt+Left")),
+                ("Focus Next Pane", Some("CmdOrCtrl+Alt+Right")),
                 ("Reload", Some("CmdOrCtrl+R")),
                 ("Command Palette…", Some("CmdOrCtrl+K")),
             ]
@@ -442,7 +472,7 @@ mod tests {
     }
 
     #[test]
-    fn the_go_menu_jumps_to_each_type_with_a_key_for_the_first_nine() {
+    fn the_go_menu_jumps_to_all_types_then_each_type_with_a_key_for_the_first_nine() {
         let go: Vec<(&str, &str, Option<&str>)> = menu_items()
             .filter(|(menu, _)| *menu == "Go")
             .skip(8)
@@ -451,6 +481,7 @@ mod tests {
         assert_eq!(
             go,
             [
+                ("All Types", "page:go.type.all", Some("CmdOrCtrl+Alt+0")),
                 (
                     "Context Files",
                     "page:go.type.claude-md",
@@ -478,7 +509,7 @@ mod tests {
     }
 
     #[test]
-    fn the_file_menu_makes_new_things_opens_projects_and_launches_claude_above_close() {
+    fn the_file_menu_makes_new_things_opens_and_closes_projects_and_launches_claude_above_close() {
         let (title, groups) = FILE_MENU;
 
         let shown: Vec<Vec<(&str, &str, Option<&str>)>> = groups
@@ -505,6 +536,7 @@ mod tests {
                         "page:palette.projects",
                         Some("CmdOrCtrl+Ctrl+P")
                     ),
+                    ("Close Project", "project:close", None),
                 ],
                 vec![(
                     "Launch Claude Code",
@@ -650,9 +682,12 @@ mod tests {
                 ("File", "page:file.new"),
                 ("File", "project:open"),
                 ("File", "page:palette.projects"),
+                ("File", "project:close"),
                 ("File", "claude:launch"),
                 ("File", "window:close"),
                 ("View", "page:view.toggleSidebar"),
+                ("View", "page:view.focusPane.previous"),
+                ("View", "page:view.focusPane.next"),
                 ("View", "environment:reload"),
                 ("View", "page:palette.open"),
                 ("Go", "page:history.back"),
@@ -663,6 +698,7 @@ mod tests {
                 ("Go", "page:view.sources"),
                 ("Go", "page:view.types"),
                 ("Go", "page:view.files"),
+                ("Go", "page:go.type.all"),
                 ("Go", "page:go.type.claude-md"),
                 ("Go", "page:go.type.memory"),
                 ("Go", "page:go.type.rule"),

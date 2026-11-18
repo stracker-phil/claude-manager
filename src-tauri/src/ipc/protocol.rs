@@ -58,6 +58,12 @@ pub enum IpcMessage {
     Environment,
     /// Launch Claude Code in the open environment (`claude:launch`).
     Launch,
+    /// Every command the app can run now, with its key and whether it is enabled.
+    Commands,
+    /// Runs the bus command `id`, as its menu item does.
+    RunCommand {
+        id: String,
+    },
     /// Runs JavaScript in a window (used by scripts/dev to drive the UI).
     #[cfg(debug_assertions)]
     Eval {
@@ -104,6 +110,8 @@ impl IpcMessage {
             IpcMessage::Session => "Session",
             IpcMessage::Environment => "Environment",
             IpcMessage::Launch => "Launch",
+            IpcMessage::Commands => "Commands",
+            IpcMessage::RunCommand { .. } => "RunCommand",
             #[cfg(debug_assertions)]
             IpcMessage::Eval { .. } => "Eval",
             #[cfg(debug_assertions)]

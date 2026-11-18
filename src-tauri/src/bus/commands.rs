@@ -181,6 +181,63 @@ mod tests {
     }
 
     #[test]
+    fn close_project_is_a_visible_command_with_its_title() {
+        let bus = registered();
+
+        let info = bus.info("project:close").unwrap();
+
+        assert_eq!(info.title, "Close Project");
+        assert!(!info.hidden);
+    }
+
+    #[test]
+    fn the_switching_ids_resolve_to_hidden_commands() {
+        let bus = registered();
+
+        for (id, title) in [
+            (
+                "project:select:/w/projects/northwind-shop",
+                "Open Recent Project",
+            ),
+            ("profile:select:/w/home/.claude-work", "Switch Profile"),
+            ("environment:continueSwitch", "Continue Switching"),
+        ] {
+            let info = bus.info(id).unwrap_or_else(|| panic!("{id} is unknown"));
+            assert_eq!(info.title, title, "{id}");
+            assert!(info.hidden, "{id}");
+        }
+        assert_eq!(bus.family("project:select:").unwrap().arg, "<folder>");
+        assert_eq!(bus.family("profile:select:").unwrap().arg, "<folder>");
+    }
+
+    #[test]
+    fn the_visible_commands_leave_out_the_families_and_hidden_commands() {
+        let visible: Vec<String> = registered()
+            .visible()
+            .into_iter()
+            .map(|(id, _)| id)
+            .collect();
+
+        for id in [
+            "project:close",
+            "app:settings",
+            "preview:reset",
+            "project:open",
+        ] {
+            assert!(visible.iter().any(|v| v == id), "{id}");
+        }
+        for id in [
+            "project:select:<folder>",
+            "profile:select:<folder>",
+            "environment:continueSwitch",
+            "page:<command>",
+            "window:close",
+        ] {
+            assert!(!visible.iter().any(|v| v == id), "{id}");
+        }
+    }
+
+    #[test]
     fn ids_outside_the_registered_ones_are_unknown() {
         let bus = registered();
         for id in ["app:nope", "settings", "window:open"] {

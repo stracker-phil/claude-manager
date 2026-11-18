@@ -1,14 +1,18 @@
 //! The menu bar (App, File, Edit, View, Go, List, Preview, Item, Window, Help). Every custom item's id is the command it runs; `page:<id>`
-//! items run the main window's own commands. The standard items (About, Services, Hide, the Edit items, Minimize,
+//! items run the main window's own commands. File → Open Recent and Profile, Go → Source and Location and the
+//! Preview menu's sources follow the open environment (`lists`, `follow`, `preview`). The standard items (About, Services, Hide, the Edit items, Minimize,
 //! Enter Full Screen) are macOS's own. Plain-letter keys stay off the menu items, so they never take a typed
 //! letter from a text field (ADR 0033).
 //!
 //! The bar is built once and then updated in place; it is built again only when its keys change (ADR 0032).
 
 mod build;
+pub mod catalog;
+mod follow;
 pub mod hints;
 mod items;
 pub mod keys;
+mod lists;
 pub mod palette;
 mod preview;
 pub mod shortcuts;
@@ -25,7 +29,9 @@ use crate::state::AppState;
 use crate::store::settings::Shortcuts;
 
 pub use build::build;
+pub use follow::follow_environment;
 pub use items::*;
+pub use lists::MenuLists;
 pub use preview::show_preview_sources;
 
 /// Whether the menu items' keys are off while Settings → Shortcuts records one.

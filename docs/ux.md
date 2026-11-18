@@ -76,7 +76,7 @@ Costs are estimates and show with ≈ where they appear as totals; no "~".
   12px (why it is grayed first, then its description, an MCP connector's status, a settings file's keys, or how it
   loads; a failed connector in `--warning-text`); on the right the every-session figure with "+x when used" (an agent's "+x in its own
   context") fading in below it on the selected row. Imports and folders take one line (32px). ↑↓ move the selection; letters typed
-  while the list has the focus select the next row starting with them. The selection survives a mode switch (the
+  while the list has the focus select the next row starting with them; ↵ edits the selected row when it can be edited. The selection survives a mode switch (the
   sidebar selects the group that holds it); another mode or group starts at the top. An empty list says why and
   offers Clear Search / Show All.
 - **Files mode**: each location as a folder tree (a folder row folds what is below it, its file count on the

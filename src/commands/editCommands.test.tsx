@@ -97,6 +97,7 @@ describe("edit commands", () => {
   describe.each([
     ["editor.confirmClose", "window:close"],
     ["editor.confirmOpenProject", "project:open"],
+    ["editor.confirmSwitch", "environment:continueSwitch"],
   ])("%s", (id, command) => {
     const run = () => {
       render(<ConfirmHost />);

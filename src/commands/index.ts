@@ -1,7 +1,8 @@
 import { useEffect } from "react";
 import { api } from "../api";
+import { LIST_FAMILIES } from "./listCommands";
 import { MAIN_COMMANDS } from "./mainCommands";
-import { registerCommands, runPageCommand } from "./registry";
+import { registerCommands, registerFamilies, runPageCommand } from "./registry";
 import { SETTINGS_COMMANDS } from "./settingsCommands";
 import { useShortcutOverrides } from "./useShortcutOverrides";
 import { useShortcuts } from "./useShortcuts";
@@ -13,6 +14,7 @@ export function useMainCommands() {
   useShortcutOverrides();
   useEffect(() => {
     registerCommands(MAIN_COMMANDS);
+    registerFamilies(LIST_FAMILIES);
     let listening = true;
     const stopListening = api.on("page_command", (id) => {
       if (listening) void runPageCommand(id);

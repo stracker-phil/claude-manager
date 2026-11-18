@@ -101,6 +101,19 @@ impl<H: Host> CommandBus<H> {
         self.find(id).is_some_and(|found| enabled(found.info, host))
     }
 
+    /// The commands a list shows, in registration order: a command's id, a family's prefix with its argument
+    /// (`app:settings:<page>`); hidden ones are left out.
+    pub fn visible(&self) -> Vec<(String, &Info<H>)> {
+        self.entries
+            .iter()
+            .map(|entry| match entry {
+                Entry::Command(c) => (c.id.to_string(), &c.info),
+                Entry::Family(f) => (format!("{}{}", f.prefix, f.arg), &f.info),
+            })
+            .filter(|(_, info)| !info.hidden)
+            .collect()
+    }
+
     pub fn family(&self, prefix: &str) -> Option<&Family<H>> {
         self.entries.iter().find_map(|entry| match entry {
             Entry::Family(f) if f.prefix == prefix => Some(f),
@@ -476,6 +489,56 @@ mod tests {
         let defaults = bus.info("plain").unwrap();
         assert_eq!(defaults.help, "Title");
         assert!(!defaults.hidden);
+    }
+
+    #[test]
+    fn visible_lists_commands_and_families_in_registration_order_without_the_hidden_ones() {
+        let mut bus = CommandBus::<TestHost>::default();
+        bus.add(logging("app:open"));
+        bus.add(
+            Command::new("app:secret", "Secret")
+                .hidden()
+                .run_now(|_| {}),
+        );
+        bus.add_family(logging_family("filter:set:"));
+        bus.add_family(
+            Command::new("page:", "Window Action")
+                .hidden()
+                .family("<command>")
+                .run(|_: TestHost, _| async { Ok(()) }),
+        );
+        bus.add(logging("app:close"));
+
+        let visible = bus.visible();
+
+        assert_eq!(
+            visible
+                .iter()
+                .map(|(id, info)| (id.as_str(), info.title))
+                .collect::<Vec<_>>(),
+            [
+                ("app:open", "Title"),
+                ("filter:set:<arg>", "Title"),
+                ("app:close", "Title"),
+            ]
+        );
+    }
+
+    #[test]
+    fn visible_lists_a_replaced_registration_once_at_its_new_place() {
+        let mut bus = CommandBus::<TestHost>::default();
+        bus.add(logging("app:open"));
+        bus.add(logging("app:close"));
+        bus.add(logging("app:open"));
+
+        let ids: Vec<String> = bus.visible().into_iter().map(|(id, _)| id).collect();
+
+        assert_eq!(ids, ["app:close", "app:open"]);
+    }
+
+    #[test]
+    fn an_empty_bus_has_nothing_visible() {
+        assert!(CommandBus::<TestHost>::default().visible().is_empty());
     }
 
     #[test]

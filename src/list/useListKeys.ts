@@ -45,8 +45,14 @@ function typeAhead(e: KeyboardEvent, typed: Typed, rows: ListRow[], at: number, 
 }
 
 /** Arrow keys move the selection wherever the keys are, unless something else uses them; letters typed while the
- *  list has the focus select the next row starting with them. */
-export function useListKeys(list: RefObject<HTMLElement | null>, rows: ListRow[], selected: string | null, select: (row: ListRow) => void) {
+ *  list has the focus select the next row starting with them, and ↵ runs `onEnter` (Edit) then. */
+export function useListKeys(
+  list: RefObject<HTMLElement | null>,
+  rows: ListRow[],
+  selected: string | null,
+  select: (row: ListRow) => void,
+  onEnter?: () => void,
+) {
   const typed = useRef<Typed>({ prefix: "", at: 0 });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -56,10 +62,16 @@ export function useListKeys(list: RefObject<HTMLElement | null>, rows: ListRow[]
         step(e, rows, at, select);
         return;
       }
-      if (e.key.length !== 1 || e.key === " " || document.activeElement !== list.current) return;
+      if (document.activeElement !== list.current) return;
+      if (e.key === "Enter" && !e.shiftKey && onEnter) {
+        e.preventDefault();
+        onEnter();
+        return;
+      }
+      if (e.key.length !== 1 || e.key === " ") return;
       typed.current = typeAhead(e, typed.current, rows, at, select);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [list, rows, selected, select]);
+  }, [list, rows, selected, select, onEnter]);
 }

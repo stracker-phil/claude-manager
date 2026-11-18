@@ -98,6 +98,14 @@ export async function confirmClose() {
   closeWindow();
 }
 
+/** Rust asks before Open Recent, Close Project or a profile switch with unsaved changes: discard them and switch,
+ *  or stay. */
+export async function confirmSwitch() {
+  if (!(await leaveEditing())) return;
+  await api.setUnsavedChanges(false).catch(() => {});
+  void api.runCommand("environment:continueSwitch").catch((e: unknown) => toast("error", toAppError(e).message));
+}
+
 /** Rust asks before Open Project… with unsaved changes: discard them and choose a project, or stay. */
 export async function confirmOpenProject() {
   if (!(await leaveEditing())) return;

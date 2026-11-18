@@ -110,6 +110,38 @@ describe("jumpToType", () => {
   });
 });
 
+describe("jumpTo", () => {
+  it("shows a group of a mode and keeps the selected row", () => {
+    resetList({ selected: "skill:a", selectedRow: skill });
+
+    state().jumpTo("files", { kind: "group", key: "user" });
+
+    expect(state().mode).toBe("files");
+    expect(state().sidebar).toEqual({ kind: "group", key: "user" });
+    expect(state().selected).toBe("skill:a");
+    expect(state().selectedRow).toBe(skill);
+  });
+
+  it("shows All Items of a mode", () => {
+    resetList({ mode: "sources", sidebar: { kind: "group", key: "user" } });
+
+    state().jumpTo("types", { kind: "all" });
+
+    expect(state().mode).toBe("types");
+    expect(state().sidebar).toEqual({ kind: "all" });
+  });
+
+  it("remembers the group the previous mode showed", () => {
+    resetList({ mode: "sources", sidebar: { kind: "group", key: "project" } });
+
+    state().jumpTo("types", { kind: "group", key: "skill" });
+    state().setMode("sources");
+
+    expect(state().sidebar).toEqual({ kind: "group", key: "project" });
+    expect(state().selected).toBeNull();
+  });
+});
+
 describe("showGroup", () => {
   it("shows the group in its mode with no row selected", () => {
     resetList({ selected: "skill:a", selectedRow: skill });

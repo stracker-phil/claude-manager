@@ -1,6 +1,7 @@
 //! `AppState`: what Tauri manages for the commands.
 
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use crate::claude_paths::{ClaudePaths, Profile};
 use crate::connectors::McpList;
@@ -41,6 +42,8 @@ pub struct AppState {
     pub environment: EnvironmentState,
     /// The session preview's switches, shared by the view, the Preview menu and the palette.
     pub preview: PreviewState,
+    /// A switch from the menus or the palette waiting until the page discarded its unsaved changes.
+    pub pending_switch: Mutex<Option<Selection>>,
     pub mcp: Box<dyn McpList>,
     pub terminal: Box<dyn TerminalLauncher>,
     /// `CLAUDE_CONFIG_DIR` of the environment the app was started in; never in a made-up world.
@@ -84,6 +87,7 @@ impl AppState {
             history,
             environment: EnvironmentState::new(selection),
             preview: PreviewState::default(),
+            pending_switch: Mutex::default(),
             mcp: sources.mcp,
             terminal: sources.terminal,
         }

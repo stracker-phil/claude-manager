@@ -1,9 +1,11 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, type MouseEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type MouseEvent } from "react";
 import type { ListRow, ListView } from "../api";
 import { openContextMenu } from "../components/menu";
+import { runPageCommand } from "../commands/registry";
 import { rowMenu } from "../detail/actions";
 import { operationEntries } from "../operations/rows";
 import { useListGlide } from "../lib/motion";
+import { useItemDetail } from "../queries/useItemDetail";
 import { ListRowView } from "./ListRowView";
 import { findRow, selectableRows, shownSections } from "./rows";
 import { useList } from "./state";
@@ -50,7 +52,13 @@ export function ItemList({ view }: { view: ListView | undefined }) {
   const list = useRef<HTMLDivElement>(null);
   const shown = useMemo(() => shownSections(view?.sections ?? [], folded), [view, folded]);
   const rows = useMemo(() => selectableRows(shown), [shown]);
-  useListKeys(list, rows, selected, select);
+  // ↵ edits the selected row as Edit (⌘E) does, only when Rust says it can be edited.
+  const { data: detail } = useItemDetail(selected);
+  const editable = !!detail && detail.id === selected && !detail.editBlocked;
+  const edit = useCallback(() => {
+    if (editable) runPageCommand("item.edit");
+  }, [editable]);
+  useListKeys(list, rows, selected, select, edit);
   useListGlide(list);
 
   // A right-click selects what it opens the menu for, as Finder does; a folder only folds, so it stays unselected.

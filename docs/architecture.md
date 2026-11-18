@@ -79,7 +79,7 @@ One line per module, added with the code.
 - `bus/`: the command bus (`CommandBus<H: Host>`, `Command`, families) and the app's own commands; `run_command`
   for the page ([commands.md](commands.md)).
 - `menu/`: the `MENUS` table (`items.rs`), building the bar (`build.rs`), updating it in place (`refresh`), key
-  notations (`keys.rs`), Settings → Shortcuts (`shortcuts.rs`), the status bar's key hints (`hints.rs`), the palette's items (`palette.rs`) and the Preview menu's sources (`preview.rs`).
+  notations (`keys.rs`), Settings → Shortcuts (`shortcuts.rs`), the status bar's key hints (`hints.rs`), the palette's items (`palette.rs`), the Preview menu's sources (`preview.rs`), the lists that follow the environment (`lists.rs`, `follow.rs`: Open Recent, Profile, Go → Source and Location) and `claude-manager commands`' listing (`catalog.rs`).
 - `window/`: showing and hiding windows, ⌘W, `page:<id>` commands; `settings.rs` the Settings window;
   `navigation.rs` keeps webviews on app pages.
 - `status.rs`: Settings → Status (`app_status`); `folders.rs`: Open Log Folder and Show Data Folder.
@@ -161,7 +161,7 @@ One line per module, added with the code.
   search, folded folders), `useUiStateSync.ts` (restores and saves `ui.json`), `rows.ts` (pure: folding, the
   rows ↑↓ move through, the selection after a mode switch, the query), `ItemList.tsx`, `ListRowView.tsx` (two-line
   rows), `ListStrip.tsx` (the header: title, subtitle, New, Search, the toggles), `LoadDot.tsx` (Files mode's dots and
-  legend), `useListKeys.ts` (↑↓, type-to-select), `useCurrentListView.ts` (the search waits 120ms for the next
+  legend), `useListKeys.ts` (↑↓, type-to-select, ↵ edits), `useCurrentListView.ts` (the search waits 120ms for the next
   keystroke, `lib/useDebounced.ts`); a row's right-click opens its reading actions. `shell/PaneSplitter.tsx` and
   `shell/usePaneLayout.ts`: the sidebar's and the list's drag handles and their widths in `ui.json`.
 - `editing/`: the item editor ([editing.md](editing.md)): `state.ts` (`useEditor`), `actions.ts` (Edit, Cancel,

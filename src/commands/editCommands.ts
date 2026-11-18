@@ -1,12 +1,12 @@
 import { selectedRow } from "../detail/actions";
-import { confirmClose, confirmOpenProject, reviewDraft, startEditing } from "../editing/actions";
+import { confirmClose, confirmOpenProject, confirmSwitch, reviewDraft, startEditing } from "../editing/actions";
 import { isEditing, useEditor } from "../editing/state";
 import type { PageCommand } from "./registry";
 
 const editingSelected = () => isEditing(useEditor.getState(), selectedRow()?.id);
 
 /** The Item menu's editing commands (their keys are menu accelerators), and the questions Rust asks the page
- *  before the window closes or another project opens with unsaved changes. */
+ *  before the window closes or another environment opens with unsaved changes. */
 export const EDIT_COMMANDS: PageCommand[] = [
   {
     id: "item.edit",
@@ -21,4 +21,5 @@ export const EDIT_COMMANDS: PageCommand[] = [
   { id: "item.showChanges", title: "Show Changes", when: editingSelected, run: reviewDraft },
   { id: "editor.confirmClose", title: "Close Window", run: confirmClose },
   { id: "editor.confirmOpenProject", title: "Open Project…", run: confirmOpenProject },
+  { id: "editor.confirmSwitch", title: "Switch Environment", run: confirmSwitch },
 ];

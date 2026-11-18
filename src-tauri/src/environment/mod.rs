@@ -15,6 +15,7 @@ mod rules;
 pub mod selection;
 pub mod session;
 mod switched_off;
+pub mod switching;
 pub mod watcher;
 
 use std::path::PathBuf;

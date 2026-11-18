@@ -21,6 +21,8 @@ same cores the window uses.
 | `session` | `Session` | no | — | the session preview, every source on |
 | `environment` | `Environment` | no | — | the overview: profile, project, totals, windows, model, "Worth a look", the breakdown |
 | `launch` | `Launch` | no | Runs `claude:launch` and shows its toast ([launch.md](launch.md)) | how it went |
+| `commands` | `Commands` | no | — | every command it can run now (`menu::catalog`): the menus' items in menu order (disabled ones too), the menus' lists (Open Recent, Profile, Source, Location) and the Preview menu's sources where the menus have them, then the bus's other visible commands; one tab-separated line each: id, key (`⇧⌘K`), title, "(unavailable)" while it can't run. `--json`: `[CommandEntry]` (`id`, `title`, `menu`, `key`, `enabled`; `enabled` is null for `page:` commands, which the page enables) |
+| `command <id> [<arg>]` | `RunCommand` | no | Runs the bus command `<id>` (`<arg>` appended: a family's argument, `command app:settings: shortcuts`), as its menu item does; `page:` ids run in the main window | nothing |
 | `status` | `Status` | no | — | version and whether the window shows |
 | `quit` | `Quit` | no | Quits the app | nothing |
 | `eval <js>`, `dev seed --yes` | `Eval`, `DevSeed` | no | Debug builds only (scripts/dev) | — |
@@ -49,7 +51,7 @@ same cores the window uses.
 | Code | When |
 |---|---|
 | 0 | Done; also an empty list |
-| 1 | The app refused: `not_found` (no such item or file), `invalid` (`--edit` on a row that can't be edited, `launch` while `claude` isn't found), `conflict` (`open` while the window has unsaved changes). Text: the message on stderr. `--json`: `{"kind","message"}` on stdout |
+| 1 | The app refused: `not_found` (no such item or file, an unknown command id), `invalid` (`--edit` on a row that can't be edited, `launch` while `claude` isn't found, `command` with a command that is off), `conflict` (`open` while the window has unsaved changes). Text: the message on stderr. `--json`: `{"kind","message"}` on stdout |
 | 2 | Usage error (clap: unknown subcommand, type or flag, a missing folder), or a subcommand that needs the app while it isn't running ("Claude Manager isn't running") |
 
 `open`, `show`, `focus` and a bare launch start the app when it isn't running: the process then becomes the app

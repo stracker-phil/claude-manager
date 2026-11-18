@@ -12,8 +12,8 @@ use crate::connectors;
 use crate::edits::writer::WritePolicy;
 use crate::error::AppResult;
 use crate::events::ENVIRONMENT_CHANGED_EVENT;
-use crate::preview;
 use crate::state::AppState;
+use crate::{menu, preview};
 
 /// The payload of `environment_changed`.
 #[derive(Serialize, TS, Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,21 +32,23 @@ pub enum EnvironmentChange {
     Connectors,
 }
 
-/// Tells the page what changed; the session preview follows the environment.
+/// Tells the page what changed; the session preview and the menus' lists follow the environment.
 fn announce(app: &AppHandle, change: EnvironmentChange) {
     if let Err(e) = app.emit(ENVIRONMENT_CHANGED_EVENT, change) {
         log::warn!("Couldn't announce {ENVIRONMENT_CHANGED_EVENT}: {e}");
     }
     preview::commands::follow_environment(app);
+    menu::follow_environment(app);
 }
 
-/// At startup: the writer's read-only places, the watcher and the Preview menu follow the restored environment,
-/// whose Connectors are asked for.
+/// At startup: the writer's read-only places, the watcher, the Preview menu and the menus' lists follow the restored
+/// environment, whose Connectors are asked for.
 pub fn start(app: &AppHandle) {
     follow_profiles(app);
     watch(app);
     list_connectors(app);
     preview::commands::follow_environment(app);
+    menu::follow_environment(app);
 }
 
 /// Asks `claude mcp list` for the open environment on its own thread, unless its answer is kept or on its way;

@@ -52,6 +52,10 @@ const EXAMPLES: &str = "Examples:
   claude-manager session                  what a new session starts with
   claude-manager environment              totals, what is worth a look, the breakdown
   claude-manager launch                   open Claude Code in a terminal
+  claude-manager commands                 every command id with its key and title
+  claude-manager command page:view.files  run a command, as its menu item does
+  claude-manager command app:settings: shortcuts
+                                          a command of a family, with its argument
   claude-manager status --json            whether it runs, as JSON";
 
 #[derive(Parser, Debug)]
@@ -136,6 +140,16 @@ enum Command {
     Environment,
     /// Open Claude Code in a terminal, in the open project and profile
     Launch,
+    /// List every command the app can run now: its id, key, title and whether it is available
+    Commands,
+    /// Run a command by its id, as its menu item does (see `claude-manager commands`)
+    #[command(name = "command")]
+    Run {
+        /// The command's id, or a family's prefix (`app:settings:`)
+        id: String,
+        /// The family's argument, appended to the id (`shortcuts`)
+        arg: Option<String>,
+    },
     /// Run JavaScript in a window of the running debug app (scripts/dev)
     #[cfg(debug_assertions)]
     Eval {
@@ -252,6 +266,10 @@ fn message(command: Command) -> IpcMessage {
         Command::Session => IpcMessage::Session,
         Command::Environment => IpcMessage::Environment,
         Command::Launch => IpcMessage::Launch,
+        Command::Commands => IpcMessage::Commands,
+        Command::Run { id, arg } => IpcMessage::RunCommand {
+            id: id + arg.as_deref().unwrap_or_default(),
+        },
         #[cfg(debug_assertions)]
         Command::Eval { js } => IpcMessage::Eval { js },
         #[cfg(debug_assertions)]

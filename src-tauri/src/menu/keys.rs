@@ -47,6 +47,19 @@ const NAMED: &[&str] = &[
     "PageDown",
 ];
 
+/// How macOS menus show the named keys that have a symbol.
+const SYMBOLS: &[(&str, &str)] = &[
+    ("Enter", "↩"),
+    ("Escape", "⎋"),
+    ("Tab", "⇥"),
+    ("Backspace", "⌫"),
+    ("Delete", "⌦"),
+    ("ArrowUp", "↑"),
+    ("ArrowDown", "↓"),
+    ("ArrowLeft", "←"),
+    ("ArrowRight", "→"),
+];
+
 /// A key with its modifiers; `key` is in the page's spelling (`K`, `,`, `ArrowUp`, `F5`).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Combo {
@@ -104,6 +117,22 @@ impl Combo {
             .find(|(binding, _)| *binding == self.key)
             .map_or(self.key.as_str(), |(_, name)| name);
         self.join(["CmdOrCtrl", "Ctrl", "Alt", "Shift"], key)
+    }
+
+    /// `⌃⌥⇧⌘K`, as macOS menus show it.
+    pub fn label(&self) -> String {
+        let key = SYMBOLS
+            .iter()
+            .find(|(name, _)| *name == self.key)
+            .map_or(self.key.as_str(), |(_, symbol)| symbol);
+        let flags = [self.control, self.option, self.shift, self.command];
+        let mut label: String = ["⌃", "⌥", "⇧", "⌘"]
+            .into_iter()
+            .zip(flags)
+            .filter_map(|(symbol, on)| on.then_some(symbol))
+            .collect();
+        label.push_str(key);
+        label
     }
 
     fn join(&self, names: [&str; 4], key: &str) -> String {
@@ -438,6 +467,34 @@ mod tests {
             let back = Combo::parse(&combo.binding()).unwrap();
             assert_eq!(back, combo, "{accelerator}");
             assert_eq!(back.accelerator(), accelerator, "{accelerator}");
+        }
+    }
+
+    #[test]
+    fn the_label_shows_macos_symbols_in_control_option_shift_command_order() {
+        for (text, expected) in [
+            ("Mod+K", "⌘K"),
+            ("Mod+Shift+K", "⇧⌘K"),
+            ("Shift+Alt+Ctrl+Cmd+X", "⌃⌥⇧⌘X"),
+            ("CmdOrCtrl+Alt+0", "⌥⌘0"),
+            ("Ctrl+J", "⌃J"),
+            ("Mod+,", "⌘,"),
+            ("Mod+F5", "⌘F5"),
+            ("F5", "F5"),
+            ("Mod+Alt+Left", "⌥⌘←"),
+            ("Mod+Alt+Right", "⌥⌘→"),
+            ("Mod+Up", "⌘↑"),
+            ("Mod+Down", "⌘↓"),
+            ("Mod+Enter", "⌘↩"),
+            ("Mod+Esc", "⌘⎋"),
+            ("Mod+Tab", "⌘⇥"),
+            ("Mod+Backspace", "⌘⌫"),
+            ("Mod+Delete", "⌘⌦"),
+            ("Mod+Space", "⌘Space"),
+            ("Mod+PageUp", "⌘PageUp"),
+        ] {
+            let combo = Combo::parse(text).unwrap_or_else(|| panic!("{text} parses"));
+            assert_eq!(combo.label(), expected, "{text}");
         }
     }
 

@@ -60,6 +60,9 @@ claude-manager file ~/.claude/CLAUDE.md       # select a file and print its deta
 claude-manager session                        # what a new session starts with
 claude-manager environment                    # totals, context windows, "Worth a look", the breakdown
 claude-manager launch                         # open Claude Code in a terminal, in the open environment
+claude-manager commands                       # every command id with its key and title
+claude-manager command page:view.files        # run a command as its menu item does
+claude-manager command app:settings: shortcuts  # a command family with its argument
 claude-manager status --json                  # version and whether the window shows
 claude-manager quit
 ```

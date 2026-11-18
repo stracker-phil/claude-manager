@@ -9,16 +9,18 @@ use tauri_plugin_dialog::DialogExt;
 use super::lifecycle;
 use super::profiles::{self, ProfileEntry, ProfileInfo};
 use super::selection::{self, ProjectInfo, Selection};
+use super::switching;
 use super::{Environment, ResolveContext, resolve};
 use crate::bus::{Command, CommandBus};
 use crate::claude_paths::ClaudePaths;
 use crate::error::{AppError, AppResult};
+use crate::menu;
 use crate::scan::Scan;
 use crate::state::AppState;
 use crate::store::settings::commands as settings_commands;
 use crate::window;
 
-fn existing_folder(path: &Path) -> AppResult<PathBuf> {
+pub(super) fn existing_folder(path: &Path) -> AppResult<PathBuf> {
     if path.is_absolute() && path.is_dir() {
         Ok(path.to_path_buf())
     } else {
@@ -159,6 +161,7 @@ pub fn remove_profile_dir(app: AppHandle, path: PathBuf) -> AppResult<()> {
 fn profiles_changed(app: &AppHandle, changed: bool) {
     if changed {
         lifecycle::follow_profiles(app);
+        menu::follow_environment(app);
     }
     settings_commands::announce(app, changed);
 }
@@ -220,4 +223,5 @@ pub fn register(bus: &mut CommandBus<AppHandle>) {
                 Ok(())
             }),
     );
+    switching::register(bus);
 }

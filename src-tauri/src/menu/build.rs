@@ -8,6 +8,7 @@ use super::items::{
     APP_MENU, EDIT_MENU, Item, MENUS, MenuDef, PREVIEW_MENU, VIEW_MENU, WINDOW_MENU,
 };
 use super::keys::effective_accelerator;
+use super::lists::{self, LISTS};
 use super::preview::{SUBMENU_ID, source_items};
 use super::{MenuKeys, shown_groups};
 use crate::bus::{self, CommandStatus};
@@ -51,6 +52,22 @@ fn with_items<'a>(
             None => menu_item().build(ctx.app)?,
         };
         builder = builder.item(&built);
+        builder = with_lists_after(ctx, builder, item.command)?;
+    }
+    Ok(builder)
+}
+
+/// The submenus of the lists that follow the item of `command` (`menu::lists`).
+fn with_lists_after<'a>(
+    ctx: &Ctx<'a>,
+    mut builder: Builder<'a>,
+    command: &str,
+) -> tauri::Result<Builder<'a>> {
+    for list in LISTS.iter().filter(|list| list.after == command) {
+        if list.separated {
+            builder = builder.separator();
+        }
+        builder = builder.item(&lists::submenu(ctx.app, list)?);
     }
     Ok(builder)
 }

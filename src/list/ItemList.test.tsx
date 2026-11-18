@@ -1,14 +1,20 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { act, fireEvent, render as renderPlain, screen, within, type RenderOptions } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api } from "../api";
+import { EDIT_COMMANDS } from "../commands/editCommands";
+import { clearCommands, registerCommands } from "../commands/registry";
 import { MenuHost } from "../components/menu";
 import { useMenu } from "../components/menu/state";
 import { resetDetail, useDetail } from "../detail/state";
+import { createQueryClient } from "../queries/queryClient";
 import { goToItem } from "../test/goTo";
+import { itemDetail } from "../test/itemDetail";
 import { CLAUDE_MD_ID, FILE_ID, FOLDER_ID, SKILL_ID, filesView, listView, row, section } from "../test/listView";
 import { ItemList } from "./ItemList";
 import { resetList, useList } from "./state";
@@ -16,8 +22,15 @@ import { resetList, useList } from "./state";
 const mocked = vi.mocked(api, true);
 const option = (name: string) => screen.getByRole("option", { name });
 
+function render(ui: ReactElement, options?: RenderOptions) {
+  const client = createQueryClient();
+  return renderPlain(ui, { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>, ...options });
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
+  clearCommands();
+  registerCommands(EDIT_COMMANDS);
   resetList();
   resetDetail();
   useMenu.setState({ menu: null });
@@ -355,6 +368,52 @@ describe("ItemList", () => {
       await userEvent.keyboard("rev");
 
       expect(useList.getState().selected).toBeNull();
+    });
+  });
+
+  describe("Enter", () => {
+    const detailLoaded = async () => {
+      await vi.waitFor(() => expect(mocked.itemDetail).toHaveBeenCalledWith(SKILL_ID));
+      await act(async () => {});
+    };
+
+    it("starts editing the selected row while the list has the focus", async () => {
+      resetList({ selected: SKILL_ID });
+      render(<ItemList view={listView()} />);
+      await userEvent.tab();
+
+      await vi.waitFor(async () => {
+        await userEvent.keyboard("{Enter}");
+        expect(mocked.itemDraft).toHaveBeenCalledWith(SKILL_ID);
+      });
+    });
+
+    it("does nothing for a row Rust blocks from editing", async () => {
+      mocked.itemDetail.mockResolvedValueOnce(itemDetail({ editBlocked: "Comes with the review-kit plugin; read-only" }));
+      resetList({ selected: SKILL_ID });
+      render(<ItemList view={listView()} />);
+      await userEvent.tab();
+      await detailLoaded();
+
+      await userEvent.keyboard("{Enter}");
+
+      expect(mocked.itemDraft).not.toHaveBeenCalled();
+    });
+
+    it("does nothing while the focus is elsewhere", async () => {
+      resetList({ selected: SKILL_ID });
+      render(
+        <>
+          <button type="button">Other</button>
+          <ItemList view={listView()} />
+        </>,
+      );
+      await detailLoaded();
+      screen.getByRole("button", { name: "Other" }).focus();
+
+      await userEvent.keyboard("{Enter}");
+
+      expect(mocked.itemDraft).not.toHaveBeenCalled();
     });
   });
 

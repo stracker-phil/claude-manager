@@ -91,7 +91,8 @@ is `coreTokens` in `settings.json` (default `DEFAULT_CORE_TOKENS`, 16 000; at mo
   (`store::open_environment`); before the first choice it is the Default profile with the most recent project.
   A profile folder that is gone falls back to the Default profile, keeping the project; a project folder that
   is gone leaves no project.
-- Opening another environment (`select_project`, `select_profile`, Open Project… ⌘O; `lifecycle::open`) saves
+- Opening another environment (`select_project`, `select_profile`, Open Project… ⌘O, File → Open Recent, Close
+  Project and Profile from `switching.rs`, which let the page ask about unsaved changes first; `lifecycle::open`) saves
   `environment.json`,
   puts the project (and a non-default profile) first in `recents.json`, re-arms the watcher, sets the writer's
   `WritePolicy` for every known profile, asks `claude mcp list` in the background unless its answer is kept and
@@ -137,7 +138,7 @@ them up. Reload also asks the login shell for `claude` again where that lookup r
 
 ## Commands
 
-`commands.rs` holds thin wrappers; `lifecycle.rs` does the work (`start` at launch, `open`, `reload`, `applied`
+`commands.rs` holds thin wrappers, `switching.rs` the menu bar's and palette's switches ([commands.md](commands.md)); `lifecycle.rs` does the work (`start` at launch, `open`, `reload`, `applied`
 after a reviewed change was written, [editing.md](editing.md)) and emits `environment_changed` (`EnvironmentChange`).
 
 | Tauri command | Does |

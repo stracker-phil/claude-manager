@@ -81,7 +81,7 @@ export function Shell({ status }: { status?: ReactNode }) {
             <div className="pane__strip detail-pane__strip" data-tauri-drag-region>
               <DetailStrip view={view} />
             </div>
-            <div className="pane__body scroller">
+            <div className="pane__body scroller detail-pane__body" tabIndex={-1}>
               <DetailPane view={view} />
             </div>
           </section>
