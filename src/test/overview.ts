@@ -71,12 +71,24 @@ export function previewBlock(patch: Partial<PreviewBlock> = {}): PreviewBlock {
     amount: "≈ 16k",
     link: null,
     lines: [],
+    content: [],
+    note: null,
     ...patch,
   };
 }
 
 export function previewLayer(patch: Partial<PreviewLayer> = {}): PreviewLayer {
-  return { key: "user", label: "User", icon: "user", amount: "2.4k", on: true, ...patch };
+  return {
+    key: "user",
+    label: "User",
+    icon: "user",
+    amount: "2.4k",
+    on: true,
+    turnedOff: false,
+    switched: false,
+    hint: "Preview the session without User",
+    ...patch,
+  };
 }
 
 /** The demo preview: the core block and the user CLAUDE.md with one import line, a User and a Project layer. */
@@ -104,6 +116,7 @@ export function sessionPreview(patch: Partial<SessionPreview> = {}): SessionPrev
     windows: [{ window: 200000, label: "200k", share: 0.092, percent: "9%" }],
     context: "9.2% of context",
     warning: false,
+    lead: "What a new session starts with, in order.",
     ...patch,
   };
 }

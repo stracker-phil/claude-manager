@@ -5,11 +5,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
-import { api } from "../api";
+import { api, type PreviewBlock, type PreviewSegment } from "../api";
 import { resetList, useList } from "../list/state";
 import { createQueryClient } from "../queries/queryClient";
 import { CLAUDE_MD_ID, listView } from "../test/listView";
-import { previewBlock, previewLayer, sessionPreview } from "../test/overview";
+import { link, previewBlock, previewLayer, sessionPreview } from "../test/overview";
+import { resetStore, useStore } from "../state/store";
 import { SessionPreviewView } from "./SessionPreviewView";
 import { resetPreview } from "./state";
 
@@ -24,10 +25,11 @@ function renderPreview(view = listView()) {
 }
 
 const layer = (name: RegExp) => screen.findByRole("button", { name });
-const turnAllOn = () => screen.getByText("Turn All On");
+const resetPreviewButton = () => screen.getByText("Reset Preview");
 
 beforeEach(() => {
   vi.clearAllMocks();
+  resetStore();
   mocked.sessionPreview.mockImplementation(async () => sessionPreview());
   resetList();
   resetPreview();
@@ -47,15 +49,23 @@ describe("SessionPreviewView", () => {
 
     expect(await screen.findByRole("heading", { name: "≈ 18.4k tokens" })).toBeInTheDocument();
     expect(screen.getByText("9% of 200k")).toBeInTheDocument();
-    expect(screen.queryByText(/with sources off/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/in this preview/)).not.toBeInTheDocument();
   });
 
-  it("shows the delta while sources are off", async () => {
+  it("shows the delta while the preview differs from the real session", async () => {
     mocked.sessionPreview.mockImplementation(async () => sessionPreview({ delta: "−2.4k", change: "≈ 18.4k → 16k" }));
 
     renderPreview();
 
-    expect(await screen.findByText(/−2\.4k with sources off/)).toBeInTheDocument();
+    expect(await screen.findByText(/−2\.4k in this preview/)).toBeInTheDocument();
+  });
+
+  it("shows the lead Rust provides", async () => {
+    mocked.sessionPreview.mockImplementation(async () => sessionPreview({ lead: "Switch a source off to compare." }));
+
+    renderPreview();
+
+    expect(await screen.findByText("Switch a source off to compare.")).toBeInTheDocument();
   });
 
   describe("blocks", () => {
@@ -78,13 +88,6 @@ describe("SessionPreviewView", () => {
       expect(blocks.queryByRole("button", { name: /Claude Code/ })).not.toBeInTheDocument();
     });
 
-    it("shows a file block's import lines with their cost", async () => {
-      renderPreview();
-
-      const blocks = await screen.findByRole("list", { name: "Blocks" });
-      expect(within(blocks).getByRole("button", { name: /docs\/style\.md/ })).toHaveTextContent("40");
-    });
-
     it("selects the block's row on click and disables a block whose row the list does not show", async () => {
       mocked.sessionPreview.mockImplementation(async () =>
         sessionPreview({
@@ -103,25 +106,115 @@ describe("SessionPreviewView", () => {
     });
   });
 
-  describe("layers", () => {
-    it("shows each source as a pressed switch with its amount", async () => {
+  describe("block text", () => {
+    const withContent = (patch: Partial<PreviewBlock>) =>
+      mocked.sessionPreview.mockImplementation(async () => sessionPreview({ blocks: [previewBlock({ key: "memory", title: "Memory", ...patch })] }));
+    const importedStyle: PreviewSegment = {
+      kind: "imported",
+      reference: "@docs/style.md",
+      path: "~/notes/docs/style.md",
+      amount: "120",
+      link: link("docs/style.md", "import:demo", { detail: "imported" }),
+      content: [{ kind: "text", text: "Keep headings short." }],
+    };
+
+    it("shows plain text, a dynamic value with its hint, and an imported file with its amount and own text", async () => {
+      withContent({
+        content: [
+          { kind: "text", text: "Run with " },
+          { kind: "dynamic", text: "$ARGUMENTS", command: false, hint: "Replaced by the arguments you pass" },
+          { kind: "text", text: " then:\n" },
+          importedStyle,
+        ],
+      });
+
       renderPreview();
 
-      expect(await layer(/User/)).toHaveAttribute("aria-pressed", "true");
+      expect(await screen.findByText(/Run with/)).toBeInTheDocument();
+      expect(screen.getByText("$ARGUMENTS")).toHaveAttribute("title", "Replaced by the arguments you pass");
+      const imported = screen.getByLabelText("Imported @docs/style.md");
+      expect(within(imported).getByRole("button", { name: /docs\/style\.md/ })).toHaveTextContent("120");
+      expect(within(imported).getByText("Keep headings short.")).toBeInTheDocument();
+    });
+
+    it("shows a shell command's output marker with its hint", async () => {
+      withContent({ content: [{ kind: "dynamic", text: "!`git status`", command: true, hint: "Runs the command first" }] });
+
+      renderPreview();
+
+      expect(await screen.findByText("!`git status`")).toHaveAttribute("title", "Runs the command first");
+    });
+
+    it("shows nested imports inside their parent", async () => {
+      withContent({ content: [{ ...importedStyle, content: [{ ...importedStyle, reference: "@docs/voice.md", content: [{ kind: "text", text: "Be kind." }] }] }] });
+
+      renderPreview();
+
+      const outer = await screen.findByLabelText("Imported @docs/style.md");
+      expect(within(within(outer).getByLabelText("Imported @docs/voice.md")).getByText("Be kind.")).toBeInTheDocument();
+    });
+
+    it("shows the note below the text", async () => {
+      withContent({ content: [{ kind: "text", text: "Line one" }], note: "12 lines left out" });
+
+      renderPreview();
+
+      expect(await screen.findByText("12 lines left out")).toBeInTheDocument();
+    });
+
+    it("hides the text and the note when the chevron is clicked, and shows them again on the second click", async () => {
+      withContent({ content: [{ kind: "text", text: "Line one" }], note: "12 lines left out" });
+      renderPreview();
+      await screen.findByText("Line one");
+
+      const chevron = screen.getByRole("button", { name: "Text of Memory" });
+      expect(chevron).toHaveAttribute("aria-expanded", "true");
+
+      await userEvent.click(chevron);
+      expect(screen.queryByText("Line one")).not.toBeInTheDocument();
+      expect(screen.queryByText("12 lines left out")).not.toBeInTheDocument();
+      expect(chevron).toHaveAttribute("aria-expanded", "false");
+
+      await userEvent.click(chevron);
+      expect(screen.getByText("Line one")).toBeInTheDocument();
+      expect(chevron).toHaveAttribute("aria-expanded", "true");
+    });
+
+    it("starts a block that was folded earlier folded", async () => {
+      withContent({ content: [{ kind: "text", text: "Line one" }] });
+      resetPreview({ folded: ["memory"] });
+
+      renderPreview();
+
+      expect(await screen.findByRole("button", { name: "Text of Memory" })).toHaveAttribute("aria-expanded", "false");
+      expect(screen.queryByText("Line one")).not.toBeInTheDocument();
+    });
+
+    it("keeps the chevron's slot but hides it for a block without text", async () => {
+      withContent({ content: [] });
+
+      renderPreview();
+
+      expect(await screen.findByLabelText("Text of Memory")).not.toBeVisible();
+    });
+  });
+
+  describe("layers", () => {
+    it("shows each source as a pressed switch with its amount and its hint as the title", async () => {
+      renderPreview();
+
+      const user = await layer(/User/);
+      expect(user).toHaveAttribute("aria-pressed", "true");
+      expect(user).toHaveAttribute("title", "Preview the session without User");
       expect(screen.getByRole("button", { name: /Project/ })).toHaveTextContent("60");
     });
 
-    it("previews the session without a source when its switch is clicked, and with it again on the second click", async () => {
-      mocked.sessionPreview.mockImplementation(async (off) => sessionPreview({ total: off.includes("user") ? "≈ 16k" : "≈ 18.4k" }));
+    it("asks Rust to include or leave out a source when its switch is clicked", async () => {
       renderPreview();
-      const user = await layer(/^User/);
 
-      await userEvent.click(user);
-      expect(await screen.findByRole("heading", { name: "≈ 16k tokens" })).toBeInTheDocument();
-      expect(mocked.sessionPreview).toHaveBeenLastCalledWith(["user"]);
+      await userEvent.click(await layer(/^User/));
 
-      await userEvent.click(user);
-      expect(await screen.findByRole("heading", { name: "≈ 18.4k tokens" })).toBeInTheDocument();
+      expect(mocked.runCommand).toHaveBeenCalledWith("preview:include:user");
     });
 
     it("shows a switched-off source as not pressed", async () => {
@@ -132,20 +225,55 @@ describe("SessionPreviewView", () => {
       expect(await layer(/User/)).toHaveAttribute("aria-pressed", "false");
     });
 
-    it("shows Turn All On only while a source is off, and it puts every source back", async () => {
-      mocked.sessionPreview.mockImplementation(async (off) =>
-        sessionPreview({ layers: [previewLayer({ on: !off.includes("user") })] }),
+    it("shows a turned-off plugin as not pressed, with the hint that turns it on", async () => {
+      mocked.sessionPreview.mockImplementation(async () =>
+        sessionPreview({ layers: [previewLayer({ key: "acme-tools", label: "acme-tools", on: false, turnedOff: true, hint: "Preview the session with acme-tools turned on" })] }),
       );
+
+      renderPreview();
+
+      const chip = await layer(/acme-tools/);
+      expect(chip).toHaveAttribute("aria-pressed", "false");
+      expect(chip).toHaveAttribute("title", "Preview the session with acme-tools turned on");
+    });
+
+    it("runs the same include command for a turned-off plugin", async () => {
+      mocked.sessionPreview.mockImplementation(async () => sessionPreview({ layers: [previewLayer({ key: "acme-tools", label: "acme-tools", on: false, turnedOff: true })] }));
+      renderPreview();
+
+      await userEvent.click(await layer(/acme-tools/));
+
+      expect(mocked.runCommand).toHaveBeenCalledWith("preview:include:acme-tools");
+    });
+
+    it("hides Reset Preview while no source is switched", async () => {
       renderPreview();
       await layer(/User/);
-      expect(turnAllOn()).not.toBeVisible();
 
-      await userEvent.click(screen.getByRole("button", { name: /User/ }));
-      await vi.waitFor(() => expect(turnAllOn()).toBeVisible());
+      expect(resetPreviewButton()).not.toBeVisible();
+    });
 
-      await userEvent.click(turnAllOn());
-      await vi.waitFor(() => expect(screen.getByRole("button", { name: /User/ })).toHaveAttribute("aria-pressed", "true"));
-      expect(turnAllOn()).not.toBeVisible();
+    it.each([
+      ["a normal source that is left out", previewLayer({ on: false, switched: true })],
+      ["a turned-off plugin that is turned on", previewLayer({ key: "acme-tools", label: "acme-tools", on: true, turnedOff: true, switched: true })],
+    ])("shows Reset Preview and runs preview:reset with %s", async (_name, switched) => {
+      mocked.sessionPreview.mockImplementation(async () => sessionPreview({ layers: [switched] }));
+      renderPreview();
+      await screen.findByRole("heading", { name: "≈ 18.4k tokens" });
+
+      expect(resetPreviewButton()).toBeVisible();
+      await userEvent.click(resetPreviewButton());
+
+      expect(mocked.runCommand).toHaveBeenCalledWith("preview:reset");
+    });
+
+    it("shows a toast when the command is refused", async () => {
+      mocked.runCommand.mockRejectedValueOnce({ kind: "io", message: "No window", code: null });
+      renderPreview();
+
+      await userEvent.click(await layer(/^User/));
+
+      await vi.waitFor(() => expect(useStore.getState().toasts).toMatchObject([{ kind: "error", message: "Could not change the session preview: No window" }]));
     });
   });
 });

@@ -1,16 +1,91 @@
-//! Tauri commands of the session preview.
+//! Tauri and bus commands of the session preview: read it, switch a source (`preview:include:<key>`), reset it.
+//! Every change goes through the bus, so the view, the Preview menu and the palette share one state.
 
-use tauri::AppHandle;
+use tauri::{AppHandle, Emitter, Manager};
 
-use super::{SessionPreview, build};
+use super::{PreviewState, PreviewSwitches, SessionPreview, build};
+use crate::bus::{Command, CommandBus};
 use crate::environment::commands::with_resolve_context;
+use crate::environment::{Environment, resolve};
 use crate::error::AppResult;
+use crate::events::PREVIEW_CHANGED_EVENT;
+use crate::menu;
+use crate::state::AppState;
 
-/// The open environment's session preview with the sources keyed in `off` switched off; nothing is written.
+pub const INCLUDE_PREFIX: &str = "preview:include:";
+pub const RESET_COMMAND: &str = "preview:reset";
+
+/// The open environment's session preview with the switches applied; nothing is written.
 #[tauri::command]
-pub async fn session_preview(app: AppHandle, off: Vec<String>) -> AppResult<SessionPreview> {
+pub async fn session_preview(app: AppHandle) -> AppResult<SessionPreview> {
+    let switches = app.state::<AppState>().preview.switches();
     with_resolve_context(app, move |paths, scan, context, _| {
-        build(scan, context, &off, paths.home())
+        build(scan, context, &switches, paths.home())
     })
     .await
+}
+
+/// What the preview leaves out and turns on.
+#[tauri::command]
+pub fn preview_switches(app: AppHandle) -> PreviewSwitches {
+    app.state::<AppState>().preview.switches()
+}
+
+/// Resolves the open environment and runs `change` on the preview's state with it; announces a change and shows
+/// the sources in the Preview menu.
+async fn switch(
+    app: &AppHandle,
+    change: impl FnOnce(&PreviewState, &Environment) -> AppResult<bool> + Send + 'static,
+) -> AppResult<()> {
+    let handle = app.clone();
+    let changed = with_resolve_context(app.clone(), move |_, scan, context, _| {
+        change(&handle.state::<AppState>().preview, &resolve(scan, context))
+    })
+    .await??;
+    if changed {
+        announce(app);
+    }
+    menu::show_preview_sources(app);
+    Ok(())
+}
+
+fn announce(app: &AppHandle) {
+    if let Err(e) = app.emit(PREVIEW_CHANGED_EVENT, ()) {
+        log::warn!("Couldn't announce {PREVIEW_CHANGED_EVENT}: {e}");
+    }
+    menu::refresh(app);
+}
+
+/// After the environment changed: the switches keep only what its layers show, and the Preview menu lists its
+/// sources. Runs as a spawned task, since the next read may scan.
+pub fn follow_environment(app: &AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        if let Err(e) = switch(&app, |preview, environment| Ok(preview.follow(environment))).await {
+            log::warn!("Couldn't list the session preview's sources: {e}");
+        }
+    });
+}
+
+pub fn register(bus: &mut CommandBus<AppHandle>) {
+    bus.add_family(
+        Command::new(INCLUDE_PREFIX, "Include Source")
+            .help("Put a source into the session preview or leave it out; a plugin that is turned off is turned on")
+            .hidden()
+            .family("<source>")
+            .run(|app, key| async move {
+                switch(&app, move |preview, environment| {
+                    preview.include(&key, environment)
+                })
+                .await
+            }),
+    );
+    bus.add(
+        Command::new(RESET_COMMAND, "Reset Preview")
+            .help("Put every source back into the session preview as the environment has it")
+            .enabled_when(|app: &AppHandle| !app.state::<AppState>().preview.switches().is_empty())
+            .run(|app| async move {
+                switch(&app, |preview, environment| Ok(preview.reset(environment))).await
+            }),
+    );
 }

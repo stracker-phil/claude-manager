@@ -33,7 +33,7 @@ shows them, the core share from Settings and what the profile's `.claude.json` k
   connector `claude mcp list` didn't report connected is `Unavailable` with a reason for its health (needs
   authentication, failed, pending, disabled, unknown). Their reason is `state_reason`; rows show them dimmed with
   no figure (`ItemState::is_off`), the detail's fact row says "Not loaded into context". `EnvItem::cost` keeps
-  what they would cost, for the session preview's "turn on" (step 26).
+  what they would cost, for the session preview's "turn on" ([overview.md](overview.md#the-session-preview-preview)).
 
 `EnvItem` is an item as rows need it (no body, no imports): identity, source with its label, name, slug, path,
 description, rule globs, `readOnly`, `notice`, `origin`, `modified`, `cost`, `state` (`active`, `shadowed`,

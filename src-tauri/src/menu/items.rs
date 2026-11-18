@@ -201,6 +201,10 @@ pub const GO_MENU: MenuDef = (
     ],
 );
 pub const LIST_MENU: MenuDef = ("List", &[&[FIND, EVERY_SESSION_ONLY, SORT_BY_COST]]);
+/// Puts every source back into the session preview as the environment has it.
+pub const RESET_PREVIEW: Item = plain("Reset Preview", crate::preview::commands::RESET_COMMAND);
+/// The session preview's sources (`menu::preview`, one "Include <source>" per source) above Reset Preview.
+pub const PREVIEW_MENU: MenuDef = ("Preview", &[&[RESET_PREVIEW]]);
 /// What the selected item or file offers: editing it, its file operations, then reading it.
 pub const ITEM_MENU: MenuDef = ("Item", &[ITEM_EDIT, ITEM_FILE_OPS, ITEM_VIEW, ITEM_FILE]);
 /// macOS's standard window items only.
@@ -214,6 +218,7 @@ pub const MENUS: &[MenuDef] = &[
     VIEW_MENU,
     GO_MENU,
     LIST_MENU,
+    PREVIEW_MENU,
     ITEM_MENU,
     WINDOW_MENU,
     HELP_MENU,
@@ -614,11 +619,21 @@ mod tests {
                 "View",
                 "Go",
                 "List",
+                "Preview",
                 "Item",
                 "Window",
                 "Help"
             ]
         );
+    }
+
+    #[test]
+    fn the_preview_menu_holds_reset_preview_without_a_key_between_list_and_item() {
+        let preview: Vec<(&str, &str, Option<&str>)> = menu_items()
+            .filter(|(menu, _)| *menu == "Preview")
+            .map(|(_, item)| (item.label, item.command, item.accelerator))
+            .collect();
+        assert_eq!(preview, [("Reset Preview", "preview:reset", None)]);
     }
 
     #[test]
@@ -661,6 +676,7 @@ mod tests {
                 ("List", "page:list.search"),
                 ("List", "page:list.everySessionOnly"),
                 ("List", "page:list.sortByCost"),
+                ("Preview", "preview:reset"),
                 ("Item", "page:item.edit"),
                 ("Item", "page:item.save"),
                 ("Item", "page:item.showChanges"),

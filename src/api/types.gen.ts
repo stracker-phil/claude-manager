@@ -840,7 +840,11 @@ menu: string, label: string, command: string,
 /**
  * The key the menu item has now, in the page's notation (`Mod+Ctrl+S`).
  */
-key: string | null, };
+key: string | null, 
+/**
+ * A check item's state: a source in the session preview.
+ */
+checked?: boolean, };
 
 /**
  * A menu item whose key the owner can change; keys in the page's notation (`Mod+Shift+K`).
@@ -1025,20 +1029,44 @@ link: Link | null,
 /**
  * A file's imports, or a listing's items.
  */
-lines: Array<PreviewLine>, };
+lines: Array<PreviewLine>, 
+/**
+ * The text the session gets: a file's with its imports in place, or the listing as the tool shows it.
+ */
+content: Array<PreviewSegment>, 
+/**
+ * What the text leaves out: `Only the first 200 lines load; 12 more are left out.`
+ */
+note: string | null, };
 
 /**
- * A source the preview can leave out.
+ * A source the preview can leave out, or a plugin that is turned off the preview can turn on.
  */
 export type PreviewLayer = { 
 /**
- * The source key (`user`, `plugin:review-kit@example-tools`), as the page sends it back to switch it off.
+ * The source key (`user`, `plugin:review-kit@example-tools`), as `preview:include:<key>` names it.
  */
 key: string, label: string, icon: Icon, 
 /**
- * What its items add to every session with every layer on: `2.4k`.
+ * What its items add to every session when it is on: `2.4k`.
  */
-amount: string, on: boolean, };
+amount: string, 
+/**
+ * In the preview.
+ */
+on: boolean, 
+/**
+ * A plugin that is turned off in the environment; on only while the preview turns it on.
+ */
+turnedOff: boolean, 
+/**
+ * Differs from how the environment has it: a source left out, or a plugin that is off turned on.
+ */
+switched: boolean, 
+/**
+ * What a click does.
+ */
+hint: string, };
 
 export type PreviewLine = { link: Link, 
 /**
@@ -1049,6 +1077,34 @@ amount: string,
  * Nesting below the block (imports of imports).
  */
 depth: number, };
+
+export type PreviewSegment = { "kind": "text", text: string, } | { "kind": "imported", 
+/**
+ * `@docs/architecture.md`, as written.
+ */
+reference: string, 
+/**
+ * Where the file is: `~/notes/style.md`.
+ */
+path: string, 
+/**
+ * `120`.
+ */
+amount: string, link: Link, content: Array<PreviewSegment>, } | { "kind": "dynamic", text: string, 
+/**
+ * A shell command (!`…`) rather than a placeholder.
+ */
+command: boolean, hint: string, };
+
+export type PreviewSwitches = { 
+/**
+ * Source keys left out of the preview.
+ */
+off: Array<string>, 
+/**
+ * Plugin keys turned on in the preview although the environment has them off.
+ */
+on: Array<string>, };
 
 /**
  * Something wrong with one file; the scan goes on without it.
@@ -1168,11 +1224,16 @@ lead: string | null, facts: Array<ScopeFact>, };
 
 export type SessionPreview = { 
 /**
- * What a new session starts with, in order, without the layers that are off.
+ * What the page is and how to use it.
+ */
+lead: string, 
+/**
+ * What a new session starts with, in order, as the layers are switched.
  */
 blocks: Array<PreviewBlock>, 
 /**
- * Every source with an item that loads, in source order; switched-off ones stay.
+ * Every source with an item that loads, and every plugin that is turned off, in source order; the order never
+ * follows the switches.
  */
 layers: Array<PreviewLayer>, 
 /**
@@ -1184,15 +1245,15 @@ tokens: number,
  */
 total: string, 
 /**
- * The environment's every-session tokens with every layer on.
+ * The environment's every-session tokens as it is.
  */
 actualTokens: number, 
 /**
- * `≈ 18k → 12k` while a layer is off.
+ * `≈ 18k → 12k` while a layer is switched.
  */
 change: string | null, 
 /**
- * `−6k` while a layer is off.
+ * `−6k`, `+2k` while a layer is switched.
  */
 delta: string | null, windows: Array<WindowShare>, 
 /**

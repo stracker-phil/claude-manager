@@ -22,7 +22,7 @@ import { useLaunchUnavailable } from "./useLaunch";
 import { useListView } from "./useListView";
 import { useMenuCommands } from "./useMenuCommands";
 import { useMenuShortcuts } from "./useMenuShortcuts";
-import { useOverview, useSessionPreview } from "./useOverview";
+import { useOverview, usePreviewSwitches, useSessionPreview } from "./useOverview";
 import { useSettings } from "./useSettings";
 import { useSelectionSummary, useStatusHints } from "./useStatusBar";
 
@@ -53,7 +53,8 @@ function renderReads() {
         list: useListView({ mode: "sources", group: null, search: "", everySessionOnly: false, sortByCost: false }, true).data,
         detail: useItemDetail(SKILL_ID).data,
         overview: useOverview().data,
-        preview: useSessionPreview([]).data,
+        preview: useSessionPreview().data,
+        previewSwitches: usePreviewSwitches().data,
         fileHistory: useFileHistory(SKILL_PATH).data,
         historyInfo: useHistoryInfo().data,
         launchUnavailable: useLaunchUnavailable().data,
@@ -77,6 +78,7 @@ beforeEach(() => {
   mocked.itemDetail.mockResolvedValue(itemDetail());
   mocked.getOverview.mockResolvedValue(overview());
   mocked.sessionPreview.mockImplementation(async () => sessionPreview());
+  mocked.previewSwitches.mockResolvedValue({ off: [], on: [] });
   mocked.menuCommands.mockResolvedValue([{ menu: "File", label: "Quit", command: "app:quit", key: "Mod+Q" }]);
   mocked.fileHistory.mockResolvedValue([]);
   mocked.historyInfo.mockResolvedValue(historyInfo({ entries: 0, text: "No changes kept" }));
@@ -206,6 +208,44 @@ describe("useEvents", () => {
 
     await waitFor(() => expect(result.current.overview?.everySession).toBe("≈ 20.0k"));
     await waitFor(() => expect(result.current.preview?.total).toBe("≈ 20.0k"));
+  });
+
+  it("reads the session preview, its switches and the palette's menu commands again on preview_changed", async () => {
+    const { result } = renderReads();
+    await waitFor(() => expect(result.current.preview?.total).toBe("≈ 18.4k"));
+    await waitFor(() => expect(result.current.previewSwitches).toEqual({ off: [], on: [] }));
+    await waitFor(() => expect(result.current.commands?.[0].checked).toBeUndefined());
+    mocked.sessionPreview.mockImplementation(async () => sessionPreview({ total: "≈ 16k" }));
+    mocked.previewSwitches.mockResolvedValue({ off: ["user"], on: [] });
+    mocked.menuCommands.mockResolvedValue([{ menu: "Preview", label: "Include User", command: "preview:include:user", key: null, checked: false }]);
+
+    await emit("preview_changed");
+
+    await waitFor(() => expect(result.current.preview?.total).toBe("≈ 16k"));
+    await waitFor(() => expect(result.current.previewSwitches).toEqual({ off: ["user"], on: [] }));
+    await waitFor(() => expect(result.current.commands?.[0].checked).toBe(false));
+  });
+
+  it("reads the preview's switches again on environment_changed", async () => {
+    const { result } = renderReads();
+    await waitFor(() => expect(result.current.previewSwitches).toEqual({ off: [], on: [] }));
+    mocked.previewSwitches.mockResolvedValue({ off: ["user"], on: [] });
+
+    await emit("environment_changed", "selection");
+
+    await waitFor(() => expect(result.current.previewSwitches).toEqual({ off: ["user"], on: [] }));
+  });
+
+  it("leaves the environment alone on preview_changed", async () => {
+    const { result } = renderReads();
+    await waitFor(() => expect(result.current.environment?.totals.label).toBe("≈ 18.4k"));
+    mocked.getEnvironment.mockResolvedValue(environment({ totals: { ...environment().totals, label: "≈ 20.0k" } }));
+    mocked.previewSwitches.mockResolvedValue({ off: ["user"], on: [] });
+
+    await emit("preview_changed");
+    await waitFor(() => expect(result.current.previewSwitches?.off).toEqual(["user"]));
+
+    expect(result.current.environment?.totals.label).toBe("≈ 18.4k");
   });
 
   it.each<[EventName, EventPayloads[EventName]]>([

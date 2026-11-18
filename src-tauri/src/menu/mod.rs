@@ -1,4 +1,4 @@
-//! The menu bar (App, File, Edit, View, Go, List, Item, Window, Help). Every custom item's id is the command it runs; `page:<id>`
+//! The menu bar (App, File, Edit, View, Go, List, Preview, Item, Window, Help). Every custom item's id is the command it runs; `page:<id>`
 //! items run the main window's own commands. The standard items (About, Services, Hide, the Edit items, Minimize,
 //! Enter Full Screen) are macOS's own. Plain-letter keys stay off the menu items, so they never take a typed
 //! letter from a text field (ADR 0033).
@@ -10,6 +10,7 @@ pub mod hints;
 mod items;
 pub mod keys;
 pub mod palette;
+mod preview;
 pub mod shortcuts;
 
 use std::sync::Mutex;
@@ -25,6 +26,7 @@ use crate::store::settings::Shortcuts;
 
 pub use build::build;
 pub use items::*;
+pub use preview::show_preview_sources;
 
 /// Whether the menu items' keys are off while Settings → Shortcuts records one.
 #[derive(Default)]

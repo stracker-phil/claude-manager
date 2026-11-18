@@ -40,6 +40,7 @@ import type {
   ProfileInfo,
   ProjectInfo,
   ReviewLayout,
+  PreviewSwitches,
   SessionPreview,
   Settings,
   SidebarSelection,
@@ -145,6 +146,8 @@ export type {
   PreviewBlock,
   PreviewLayer,
   PreviewLine,
+  PreviewSegment,
+  PreviewSwitches,
   ReviewLayout,
   RowTarget,
   SessionPreview,
@@ -178,6 +181,8 @@ export type EventPayloads = {
   settings_changed: null;
   /** Another profile or project opened, Claude Code's files changed, or a reload. */
   environment_changed: EnvironmentChange;
+  /** The session preview's switches changed (the view, the Preview menu or the palette). */
+  preview_changed: null;
   /** An applied change was recorded in the history, or the history was cleared. */
   history_changed: null;
   /** A change was applied but couldn't be kept in the history; what went wrong. */
@@ -254,8 +259,11 @@ export const api = {
   revealInFinder: (id: string) => invoke<void>("reveal_in_finder", { id }),
   /** The environment overview: totals, windows, model, "Worth a look", the breakdown and the donut. */
   getOverview: () => invoke<Overview>("get_overview"),
-  /** What a new session starts with, with the sources keyed in `off` switched off; nothing is written. */
-  sessionPreview: (off: string[]) => invoke<SessionPreview>("session_preview", { off }),
+  /** What a new session starts with, as the preview's switches are; nothing is written. Switching runs
+   *  `preview:include:<key>` and `preview:reset` on the bus. */
+  sessionPreview: () => invoke<SessionPreview>("session_preview"),
+  /** The sources the session preview leaves out and the plugins it turns on. */
+  previewSwitches: () => invoke<PreviewSwitches>("preview_switches"),
   /** Every item of the open environment for Go To, the ones opened last first. */
   goToItems: () => invoke<GoToItem[]>("go_to_items"),
   /** Remembers that an item was opened, so Go To lists it first. */

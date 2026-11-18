@@ -44,32 +44,65 @@ below. Each insight has a stable `key`, its `kind`, `tone`, `text` and the `link
 
 ## The session preview (`preview/`)
 
-`preview::build(&Scan, &ResolveContext, off, home) -> SessionPreview`. `off` holds source keys (`user`,
-`plugin:<id>`); the scan is resolved again without their items, so a same-named item of another source can win
-instead and the settings that remain decide the model, the output style and MCP approvals. Nothing is written.
+`preview::build(&Scan, &ResolveContext, &PreviewSwitches, home) -> SessionPreview`. `PreviewSwitches` holds
+`off` (source keys left out: `user`, `plugin:<id>`) and `on` (plugins that are turned off, turned on in the
+preview). The scan is resolved again without the items of the sources in `off` and with the plugins in `on`
+enabled (`adjusted`), so a same-named item of another source can win instead and the settings that remain decide
+the model, the output style and MCP approvals. A key no layer has is ignored. Nothing is written.
 
 - **Blocks** (`blocks.rs`), in session order: Claude Code core, the CLAUDE.md files that load every session (in
-  source order) with their loaded imports as lines, rules without `paths`, the memory index, Skills (skills and
-  commands), Agents and MCP tools as one listing each (one line per item), the output style. Each block has its
-  category, tokens and `amount`; a file's block links to its item, a listing's lines to theirs.
-- **Layers**: every source with an item that loads, in source order, with what its items add every session
-  with every layer on and whether it is `on`. A layer that is off stays in the list.
-- **Totals**: `tokens` and `total` of the preview, `actualTokens` with every layer on, and while a layer is off
-  `change` (`≈ 18k → 12k`) and `delta` (`−6k`); `windows` and `warning` of the preview.
+  source order), rules without `paths`, the memory index, Skills (skills and commands), Agents and MCP tools as
+  one listing each, the output style. Each block has its category, tokens and `amount`; a file's block links to
+  its item. `lines` keep a file's loaded imports and a listing's items as links (the CLI's `session` prints them).
+- **Text** (`content`, `text.rs`): the segments the block's text is made of, built from `Item.body` and
+  `Import.text`: `text`; `imported` (an `@path` that loaded, the first time the block references it: the
+  reference as written, the tildified path, its amount, a `Link` to the import's row and its own segments, so
+  imports nest); `dynamic` (`$ARGUMENTS`, `$0`–`$9`, `${…}` and !`command`, with `command` and the `hint` the
+  tooltip shows; never run). Fenced blocks are skipped; imports also skip code spans, as `scan::imports` does. A
+  reference that is missing, repeated or circular stays text. The memory index stops after
+  `MEMORY_INDEX_LINES` with a `note` on the lines left out. A listing's text is one line per item as the tool
+  lists it: `- name: description` (a command with its `/`).
+- **Layers** (`layers`): every source with an item that loads and every plugin that is turned off, in source
+  order (never reordered by the switches), with what its items add every session when on, `on`, `turnedOff`,
+  `switched` (differs from how the environment has it) and the `hint` a click follows. `lead` is the page's lead
+  text.
+- **Totals**: `tokens` and `total` of the preview, `actualTokens` of the environment as it is, and while a layer
+  is switched `change` (`≈ 18k → 12k`) and `delta` (`−6k`, `+33`); `windows` and `warning` of the preview.
+
+### The switches (`switches.rs`, `commands.rs`)
+
+`PreviewState` in `AppState` holds the switches and the layers the last resolve saw; it is the one state the view,
+the Preview menu and the palette share, transient and never saved. Its transitions take the resolved `Environment`
+and return whether the switches changed: `include(key)` (refused with `not_found` for a key no layer has),
+`reset` and `follow` (after an environment change); each prunes the switches and keeps the new layers.
+`PreviewSwitches::toggle(key, layers)` puts a plugin that is turned off into `on` and any other source into `off`
+(a second toggle takes it out); `keep_only` drops switches no layer can show. Every change runs on the bus:
+
+| Command | Does |
+|---|---|
+| `preview:include:<source key>` | Flips the source in the preview (hidden family; `not_found` for a key no layer has) |
+| `preview:reset` | Reset Preview: back to the environment as it is; on while something is switched |
+
+Both resolve the open environment, run the `PreviewState` transition, emit `preview_changed` when the switches
+changed, refresh the menu bar and show the sources in the Preview menu (`menu::show_preview_sources`).
+After every `environment_changed` (and at startup) `follow_environment` runs `follow`, so the menu lists the new
+environment's sources and stale switches go.
 
 ## Commands
 
 | Tauri command | Does |
 |---|---|
 | `get_overview` | The open environment's `Overview` |
-| `session_preview(off)` | The `SessionPreview` with the sources keyed in `off` switched off |
+| `session_preview` | The `SessionPreview` with the switches applied |
+| `preview_switches` | The `PreviewSwitches` |
 
 Both run on a blocking thread (`environment::commands::with_scan`, `with_resolve_context`).
 
 ## The page
 
-- `queries/useOverview.ts`: `useOverview` and `useSessionPreview(off)` (keeps the last answer while the next
-  loads); `useEvents.ts` makes both stale on `environment_changed` and `settings_changed`.
+- `queries/useOverview.ts`: `useOverview`, `useSessionPreview(enabled)` (keeps the last answer while the next
+  loads) and `usePreviewSwitches`; `useEvents.ts` makes them stale on `environment_changed` and
+  `settings_changed`, the preview's two also on `preview_changed`.
 - `sidebar/CostSummary.tsx`: the context panel at the bottom of the sidebar: the donut (`Donut.tsx`, inline SVG,
   one dash of the ring per segment, a 2px gap between segments) centered above its full-width legend, a "?" whose
   tooltip is the `context-used` glossary text, the window bars (`WindowBars.tsx`) and the model line. The center
@@ -83,7 +116,11 @@ Both run on a blocking thread (`environment::commands::with_scan`, `with_resolve
   `links.tsx` turns a `Link` into a row that selects its list row (`useLinkRow`, `LinkRow`, `linkKey`). Both pages
   start with `detail/DetailHead.tsx`.
 - `preview/SessionPreviewView.tsx`: the total with the window shares and the delta, the layer switches (state
-  by color; Turn All On keeps its slot) and the blocks. `preview/state.ts` (`usePreview`) holds the layers that are
-  off for the app's lifetime; nothing is saved.
-- `shell/EnvironmentTotal.tsx`: while a layer is off the status bar shows the preview's `change` and `delta`
-  instead of the total and its `context` share; the warning tone (`--warning-text`) follows the shown total.
+  by color, a plugin that is turned off dashed; Reset Preview keeps its slot; a click runs `preview:include:<key>`
+  or `preview:reset`) and the blocks, each with a fold chevron in a fixed slot and its text.
+  `preview/BlockText.tsx` renders the segments: monospaced, wrapped, an imported file as a box headed by its link
+  and amount, dynamic values outlined with their hint as the tooltip. `preview/state.ts` (`usePreview`) holds the
+  folded blocks.
+- `shell/EnvironmentTotal.tsx`: while `preview_switches` has a switch the status bar shows the preview's `change`
+  and `delta` instead of the total and its `context` share; the warning tone (`--warning-text`) follows the shown
+  total.

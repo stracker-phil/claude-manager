@@ -79,7 +79,7 @@ One line per module, added with the code.
 - `bus/`: the command bus (`CommandBus<H: Host>`, `Command`, families) and the app's own commands; `run_command`
   for the page ([commands.md](commands.md)).
 - `menu/`: the `MENUS` table (`items.rs`), building the bar (`build.rs`), updating it in place (`refresh`), key
-  notations (`keys.rs`), Settings → Shortcuts (`shortcuts.rs`), the status bar's key hints (`hints.rs`) and the palette's items (`palette.rs`).
+  notations (`keys.rs`), Settings → Shortcuts (`shortcuts.rs`), the status bar's key hints (`hints.rs`), the palette's items (`palette.rs`) and the Preview menu's sources (`preview.rs`).
 - `window/`: showing and hiding windows, ⌘W, `page:<id>` commands; `settings.rs` the Settings window;
   `navigation.rs` keeps webviews on app pages.
 - `status.rs`: Settings → Status (`app_status`); `folders.rs`: Open Log Folder and Show Data Folder.
@@ -109,8 +109,11 @@ One line per module, added with the code.
 - `overview/`: the environment overview for the Environment entry and the sidebar's donut: insights ("Worth a
   look", `insights.rs`, `imports.rs`), the breakdown by category and item, the donut's arcs and the context panel (`panel.rs`); `get_overview`
   ([overview.md](overview.md)).
-- `preview/`: the session preview: the blocks a new session starts with (`blocks.rs`) and the layers that resolve
-  the scan again without a source; `session_preview` ([overview.md](overview.md)).
+- `preview/`: the session preview: the blocks a new session starts with (`blocks.rs`), their text in segments
+  with imports in place and dynamic values marked (`text.rs`), the layers that resolve the scan again without a
+  source or with a plugin that is turned off, the switches shared by the view, the menu and the palette
+  (`switches.rs`, `PreviewState` in `AppState`), `session_preview`, `preview_switches` and the bus commands
+  `preview:include:<key>`, `preview:reset` (`commands.rs`) ([overview.md](overview.md)).
 - `navigation/`: Go To's items with the recently opened first (`go_to.rs`), the glossary (`glossary.rs`) and what the
   CLI names (`lookup.rs`: an item by type and name, a file's row, a filter's list query, `RowTarget`);
   `go_to_items`, `note_item_opened`, `glossary` ([navigation.md](navigation.md)).
@@ -150,7 +153,7 @@ One line per module, added with the code.
   the window bars, the model line and the category highlight.
 - `overview/`: the Environment entry's detail (`OverviewView.tsx`, `InsightList.tsx`, `Breakdown.tsx`,
   `WindowShares.tsx`) and `links.tsx` (rows that select their list row); `preview/`: the Session Preview entry's
-  detail (`SessionPreviewView.tsx`) and its switched-off layers (`state.ts`) ([overview.md](overview.md)).
+  detail (`SessionPreviewView.tsx`), a block's text (`BlockText.tsx`) and its folded blocks (`state.ts`) ([overview.md](overview.md)).
 - `list/`: the list pane: `state.ts` (the `useList` store: mode, sidebar selection, selected row, filter, sort,
   search, folded folders), `useUiStateSync.ts` (restores and saves `ui.json`), `rows.ts` (pure: folding, the
   rows ↑↓ move through, the selection after a mode switch, the query), `ItemList.tsx`, `ListRowView.tsx` (two-line

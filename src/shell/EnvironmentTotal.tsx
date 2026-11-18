@@ -1,24 +1,24 @@
-import { usePreview } from "../preview/state";
 import { useEnvironment } from "../queries/useEnvironment";
 import { useGlossary } from "../queries/useNavigation";
-import { useSessionPreview } from "../queries/useOverview";
+import { usePreviewSwitches, useSessionPreview } from "../queries/useOverview";
 
 /** The every-session cost with its share of the context window in the status bar (ADR 0038), or its change while
- *  the preview leaves sources out. */
+ *  the preview leaves sources out or turns plugins on. */
 export function EnvironmentTotal() {
   const { data: environment } = useEnvironment();
-  const off = usePreview((s) => s.off);
-  const { data: preview } = useSessionPreview(off, off.length > 0);
+  const { data: switches } = usePreviewSwitches();
+  const switched = !!switches && switches.off.length + switches.on.length > 0;
+  const { data: preview } = useSessionPreview(switched);
   const define = useGlossary();
   if (!environment) return null;
   const { totals, model } = environment;
-  const previewing = off.length > 0 && preview?.change ? preview : null;
+  const previewing = switched && preview?.change ? preview : null;
   const shown = previewing
     ? {
         label: `${previewing.change} tokens every session (${previewing.delta}) in preview`,
         windows: previewing.windows,
         warning: previewing.warning,
-        title: "Estimated tokens a new session would start with while the session preview leaves sources out",
+        title: "Estimated tokens a new session would start with as the session preview switches sources",
       }
     : {
         label: `${totals.label} tokens every session · ${totals.context}`,

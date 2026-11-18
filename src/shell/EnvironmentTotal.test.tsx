@@ -6,7 +6,6 @@ vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await impo
 
 import { api } from "../api";
 import { createQueryClient } from "../queries/queryClient";
-import { resetPreview } from "../preview/state";
 import { environment } from "../test/environment";
 import { sessionPreview } from "../test/overview";
 import { EnvironmentTotal } from "./EnvironmentTotal";
@@ -26,7 +25,7 @@ function renderTotal() {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  resetPreview();
+  mocked.previewSwitches.mockResolvedValue({ off: [], on: [] });
   mocked.getEnvironment.mockResolvedValue(environment());
 });
 
@@ -74,20 +73,22 @@ describe("EnvironmentTotal", () => {
         sessionPreview({ change: "≈ 18.4k → 12k", delta: "−6.4k", windows: [{ window: 200000, label: "200k", share: 0.06, percent: "6%" }], ...patch }),
       );
 
-    it("shows the change instead of the total, with the preview's shares in the tooltip", async () => {
+    it.each([
+      ["a source is left out", { off: ["user"], on: [] }],
+      ["a turned-off plugin is turned on", { off: [], on: ["acme-tools"] }],
+    ])("shows the change instead of the total while %s, with the preview's shares in the tooltip", async (_name, switches) => {
       previewing();
-      resetPreview({ off: ["user"] });
+      mocked.previewSwitches.mockResolvedValue(switches);
 
       renderTotal();
 
       const total = await screen.findByText(PREVIEW);
       expect(total).toHaveAttribute("title", expect.stringContaining("6% of a 200k window"));
-      expect(mocked.sessionPreview).toHaveBeenCalledWith(["user"]);
     });
 
     it("takes the warning tone from the preview", async () => {
       previewing({ warning: true });
-      resetPreview({ off: ["user"] });
+      mocked.previewSwitches.mockResolvedValue({ off: ["user"], on: [] });
 
       renderTotal();
 
@@ -96,7 +97,7 @@ describe("EnvironmentTotal", () => {
 
     it("leaves the context share out of the change", async () => {
       previewing();
-      resetPreview({ off: ["user"] });
+      mocked.previewSwitches.mockResolvedValue({ off: ["user"], on: [] });
 
       renderTotal();
 
@@ -105,19 +106,21 @@ describe("EnvironmentTotal", () => {
 
     it("keeps the total when the preview reports no change", async () => {
       previewing({ change: null, delta: null });
-      resetPreview({ off: ["user"] });
+      mocked.previewSwitches.mockResolvedValue({ off: ["user"], on: [] });
 
       renderTotal();
 
       expect(await screen.findByText(TOTAL)).toBeInTheDocument();
     });
 
-    it("keeps the total and asks for no preview while every source is on", async () => {
+    it("keeps the total and asks for no preview while nothing is switched", async () => {
       previewing();
+      mocked.previewSwitches.mockResolvedValue({ off: [], on: [] });
 
       renderTotal();
 
       expect(await screen.findByText(TOTAL)).toBeInTheDocument();
+      await vi.waitFor(() => expect(mocked.previewSwitches).toHaveBeenCalled());
       expect(mocked.sessionPreview).not.toHaveBeenCalled();
     });
   });

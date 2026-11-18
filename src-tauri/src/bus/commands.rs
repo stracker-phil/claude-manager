@@ -3,7 +3,7 @@
 use tauri::AppHandle;
 
 use super::{Command, CommandBus};
-use crate::{environment, folders, terminal, window};
+use crate::{environment, folders, preview, terminal, window};
 
 type Bus = CommandBus<AppHandle>;
 
@@ -50,6 +50,7 @@ pub fn register(bus: &mut Bus) {
     );
     bus.add(Command::new("app:quit", "Quit Claude Manager").run_now(|app: &AppHandle| app.exit(0)));
     environment::commands::register(bus);
+    preview::commands::register(bus);
     terminal::commands::register(bus);
 }
 
@@ -155,6 +156,28 @@ mod tests {
             assert!(info.hidden, "{id}");
         }
         assert_eq!(bus.family("page:").unwrap().arg, "<command>");
+    }
+
+    #[test]
+    fn preview_include_ids_resolve_to_the_hidden_source_family() {
+        let bus = registered();
+
+        let info = bus.info("preview:include:x").unwrap();
+
+        assert!(bus.knows("preview:include:plugin:review-kit@example-tools"));
+        assert_eq!(info.title, "Include Source");
+        assert!(info.hidden);
+        assert_eq!(bus.family("preview:include:").unwrap().arg, "<source>");
+    }
+
+    #[test]
+    fn reset_preview_is_a_visible_command_with_its_title() {
+        let bus = registered();
+
+        let info = bus.info("preview:reset").unwrap();
+
+        assert_eq!(info.title, "Reset Preview");
+        assert!(!info.hidden);
     }
 
     #[test]

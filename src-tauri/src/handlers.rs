@@ -79,6 +79,7 @@ pub fn handlers() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         history::clear_history,
         overview::get_overview,
         preview::session_preview,
+        preview::preview_switches,
         navigation::go_to_items,
         navigation::note_item_opened,
         navigation::glossary,

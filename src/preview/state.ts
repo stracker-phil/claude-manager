@@ -1,16 +1,16 @@
 import { create } from "zustand";
 
-/** The session preview's switched-off layers (source keys). Transient: nothing is written and nothing is saved. */
+/** The session preview's folded blocks (block keys). The switches live in Rust (`preview_switches`), shared with the
+ *  Preview menu and the palette. */
 interface PreviewState {
-  off: string[];
-  toggleLayer: (key: string) => void;
-  turnAllOn: () => void;
+  folded: string[];
+  toggleFolded: (key: string) => void;
 }
 
 export const usePreview = create<PreviewState>()((set) => ({
-  off: [],
-  toggleLayer: (key) => set((s) => ({ off: s.off.includes(key) ? s.off.filter((k) => k !== key) : [...s.off, key] })),
-  turnAllOn: () => set({ off: [] }),
+  folded: [],
+  toggleFolded: (key) =>
+    set((s) => ({ folded: s.folded.includes(key) ? s.folded.filter((k) => k !== key) : [...s.folded, key] })),
 }));
 
 const initialState = usePreview.getState();

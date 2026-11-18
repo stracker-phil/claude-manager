@@ -1,10 +1,11 @@
-//! The menu bar's items as the command palette lists them (ADR 0031).
+//! The menu bar's items as the command palette lists them (ADR 0031), the session preview's sources among them.
 
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 use ts_rs::TS;
 
 use super::keys::{binding, effective_accelerator};
+use super::preview::with_preview_sources;
 use super::{PALETTE, menu_items};
 use crate::bus::{self, CommandStatus};
 use crate::state::AppState;
@@ -20,6 +21,10 @@ pub struct MenuCommand {
     pub command: String,
     /// The key the menu item has now, in the page's notation (`Mod+Ctrl+S`).
     pub key: Option<String>,
+    /// A check item's state: a source in the session preview.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub checked: Option<bool>,
 }
 
 /// Every enabled item of the menus, in menu order, with the owner's keys; Command Palette… itself is left out.
@@ -31,6 +36,7 @@ pub fn listed(commands: &dyn CommandStatus, shortcuts: &Shortcuts) -> Vec<MenuCo
             label: item.label.to_string(),
             command: item.command.to_string(),
             key: binding(effective_accelerator(item, shortcuts).as_deref()),
+            checked: None,
         })
         .collect()
 }
@@ -38,8 +44,12 @@ pub fn listed(commands: &dyn CommandStatus, shortcuts: &Shortcuts) -> Vec<MenuCo
 #[tauri::command]
 pub fn menu_commands(app: AppHandle) -> Vec<MenuCommand> {
     let registry = app.state::<bus::Commands>();
-    let shortcuts = app.state::<AppState>().settings.get().shortcuts;
-    listed(&registry.available(&app), &shortcuts)
+    let state = app.state::<AppState>();
+    let shortcuts = state.settings.get().shortcuts;
+    with_preview_sources(
+        listed(&registry.available(&app), &shortcuts),
+        &state.preview.layers(),
+    )
 }
 
 #[cfg(test)]
@@ -76,6 +86,7 @@ mod tests {
         "page:view.files",
         "page:list.everySessionOnly",
         "page:list.sortByCost",
+        "preview:reset",
         "environment:reload",
         "page:palette.open",
         "page:palette.projects",
@@ -148,6 +159,7 @@ mod tests {
                 label: "Settings…".to_string(),
                 command: "app:settings".to_string(),
                 key: Some("Mod+,".to_string()),
+                checked: None,
             }
         );
     }
@@ -189,6 +201,7 @@ mod tests {
                 "page:list.search",
                 "page:list.everySessionOnly",
                 "page:list.sortByCost",
+                "preview:reset",
                 "page:item.edit",
                 "page:item.save",
                 "page:item.showChanges",
@@ -286,6 +299,7 @@ mod tests {
             ("page:view.files", Some("Mod+3")),
             ("page:list.everySessionOnly", Some("Mod+Alt+A")),
             ("page:list.sortByCost", None),
+            ("preview:reset", None),
             ("page:go.type.claude-md", Some("Mod+Alt+1")),
             ("page:go.type.memory", Some("Mod+Alt+2")),
             ("page:go.type.rule", Some("Mod+Alt+3")),
@@ -369,6 +383,7 @@ mod tests {
             label: "Toggle Sidebar".to_string(),
             command: "page:view.toggleSidebar".to_string(),
             key: Some("Mod+Ctrl+S".to_string()),
+            checked: None,
         };
         let without_key = MenuCommand {
             key: None,
@@ -388,5 +403,60 @@ mod tests {
             serde_json::to_value(&without_key).unwrap()["key"],
             serde_json::Value::Null
         );
+    }
+
+    #[test]
+    fn a_check_items_state_is_sent_as_checked_and_left_out_otherwise() {
+        let source = MenuCommand {
+            menu: "Preview".to_string(),
+            label: "Include User".to_string(),
+            command: "preview:include:user".to_string(),
+            key: None,
+            checked: Some(false),
+        };
+        let plain = MenuCommand {
+            checked: None,
+            ..source.clone()
+        };
+
+        assert_eq!(
+            serde_json::to_value(&source).unwrap(),
+            serde_json::json!({
+                "menu": "Preview",
+                "label": "Include User",
+                "command": "preview:include:user",
+                "key": null,
+                "checked": false,
+            })
+        );
+        assert!(
+            serde_json::to_value(&plain)
+                .unwrap()
+                .get("checked")
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn reset_preview_is_listed_under_preview_only_while_it_is_enabled() {
+        let listed_with = |disabled: &'static [&'static str]| {
+            listed(
+                &Status {
+                    known: ALL,
+                    disabled,
+                },
+                &Shortcuts::new(),
+            )
+        };
+
+        let enabled_listing = listed_with(&[]);
+        let disabled_listing = listed_with(&["preview:reset"]);
+
+        let reset = find(&enabled_listing, "preview:reset");
+        assert_eq!(
+            (reset.menu.as_str(), reset.label.as_str(), reset.checked),
+            ("Preview", "Reset Preview", None)
+        );
+        assert!(!commands(&disabled_listing).contains(&"preview:reset"));
     }
 }

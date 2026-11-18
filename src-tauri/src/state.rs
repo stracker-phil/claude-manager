@@ -11,6 +11,7 @@ use crate::environment::selection::{self, Selection};
 use crate::environment::session::EnvironmentState;
 use crate::history::History;
 use crate::launch::LaunchQueue;
+use crate::preview::PreviewState;
 use crate::store::open_environment::OpenEnvironmentStore;
 use crate::store::recent_items::RecentItemsStore;
 use crate::store::recents::RecentsStore;
@@ -38,6 +39,8 @@ pub struct AppState {
     pub editing: Editing,
     pub history: History,
     pub environment: EnvironmentState,
+    /// The session preview's switches, shared by the view, the Preview menu and the palette.
+    pub preview: PreviewState,
     pub mcp: Box<dyn McpList>,
     pub terminal: Box<dyn TerminalLauncher>,
     /// `CLAUDE_CONFIG_DIR` of the environment the app was started in; never in a made-up world.
@@ -80,6 +83,7 @@ impl AppState {
             editing: Editing::default(),
             history,
             environment: EnvironmentState::new(selection),
+            preview: PreviewState::default(),
             mcp: sources.mcp,
             terminal: sources.terminal,
         }

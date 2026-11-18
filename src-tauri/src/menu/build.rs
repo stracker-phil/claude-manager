@@ -4,8 +4,11 @@
 use tauri::menu::{AboutMetadata, IsMenuItem, Menu, MenuItemBuilder, Submenu, SubmenuBuilder};
 use tauri::{AppHandle, Manager, Wry};
 
-use super::items::{APP_MENU, EDIT_MENU, Item, MENUS, MenuDef, VIEW_MENU, WINDOW_MENU};
+use super::items::{
+    APP_MENU, EDIT_MENU, Item, MENUS, MenuDef, PREVIEW_MENU, VIEW_MENU, WINDOW_MENU,
+};
 use super::keys::effective_accelerator;
+use super::preview::{SUBMENU_ID, source_items};
 use super::{MenuKeys, shown_groups};
 use crate::bus::{self, CommandStatus};
 use crate::state::AppState;
@@ -109,11 +112,23 @@ fn submenu(ctx: &Ctx, (title, groups): MenuDef) -> tauri::Result<Submenu<Wry>> {
             .bring_all_to_front()
             .build();
     }
+    if title == PREVIEW_MENU.0 {
+        return preview_submenu(ctx);
+    }
     let builder = with_groups(ctx, builder, groups)?;
     if title == VIEW_MENU.0 {
         return builder.separator().fullscreen().build();
     }
     builder.build()
+}
+
+/// The session preview's sources, then Reset Preview; found again by its id to follow the preview.
+fn preview_submenu(ctx: &Ctx) -> tauri::Result<Submenu<Wry>> {
+    let mut builder = SubmenuBuilder::with_id(ctx.app, SUBMENU_ID, PREVIEW_MENU.0);
+    for item in source_items(ctx.app)? {
+        builder = builder.item(item.as_ref());
+    }
+    with_groups(ctx, builder.separator(), PREVIEW_MENU.1)?.build()
 }
 
 pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {

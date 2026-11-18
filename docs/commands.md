@@ -22,6 +22,8 @@ unknown (`not_found`) and disabled (`invalid`) ids. The app is the host (`bus::a
 | `app:quit` | Quits |
 | `project:open` | Open Project…: the folder panel, then opens the chosen project ([environment.md](environment.md)) |
 | `environment:reload` | Reload: scans the open environment again |
+| `preview:include:<source>` | Puts a source into the session preview or leaves it out; a plugin that is turned off is turned on (hidden family, [overview.md](overview.md#the-switches-switchesrs-commandsrs)) |
+| `preview:reset` | Reset Preview: the session preview as the environment is; on while something is switched |
 | `claude:launch` | Launch Claude Code (⇧⌘L, File menu): opens the chosen terminal in the project, on the open profile; off while `claude` isn't found ([launch.md](launch.md)) |
 
 Navigation is page commands too (`src/commands/navigationCommands.ts`, [navigation.md](navigation.md)): Go → Back
@@ -56,8 +58,12 @@ The page runs a bus command with `api.runCommand(id)` (`run_command`); menu clic
 ## The menu bar
 
 `src-tauri/src/menu/items.rs` holds `MENUS`: each menu's title and its groups of `Item { label, command,
-accelerator }`, in menu bar order (App, File, Edit, View, Go, List, Item, Window, Help); `build.rs` builds the bar from
+accelerator }`, in menu bar order (App, File, Edit, View, Go, List, Preview, Item, Window, Help); `build.rs` builds the bar from
 it, with macOS's standard items (About, Services, Hide, the editing items, Minimize, Enter Full Screen) around them.
+Preview is built with an id (`menu/preview.rs`): a disabled caption, one check item "Include <source>"
+(`preview:include:<key>`) per layer of the session preview, checked while it is in the preview, then Reset Preview.
+`show_preview_sources` keeps them in place after a switch or an environment change: the same sources only change
+their checks, other sources replace them. Their state is `AppState::preview`, never the page's.
 Edit and Window hold standard items only; View holds window appearance only. Only items of known commands show; the bus decides enabled states. Every key needs ⌘ or ⌃.
 
 `menu::install` builds the bar once. `menu::refresh` compares the keys and pause state the bar was built with:
@@ -82,7 +88,7 @@ commands carry no binding of their own, since the menu item holds the key.
 ## The palette
 
 `src/palette/`: `api.menuCommands()` lists the enabled menu items with their current keys (Command Palette…
-left out); a `page:` item runs the page command directly, any other runs on the bus. Settings pages follow as
+left out), the Preview menu's "Include <source>" items among them with `checked` (`with_preview_sources`); a `page:` item runs the page command directly, any other runs on the bus. Settings pages follow as
 `Settings: <page>`, found by their rows' titles too. Prefixes (`prefixes.ts`): `>` the menu commands, `@` Go To's
 items (`api.goToItems()`, recently opened first under Recently Opened), `:` the recent projects with the open one
 checked, No Project and Open Project. Without a prefix a query also finds items (at most `MIXED_ITEM_LIMIT`) and

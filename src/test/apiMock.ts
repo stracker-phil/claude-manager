@@ -84,6 +84,7 @@ export function createApiMock(): Api & { emit: <E extends EventName>(event: E, p
     itemDetail: vi.fn().mockImplementation(async (id: string) => itemDetail({ id })),
     getOverview: vi.fn().mockResolvedValue(overview()),
     sessionPreview: vi.fn().mockImplementation(async () => sessionPreview()),
+    previewSwitches: vi.fn().mockResolvedValue({ off: [], on: [] }),
     goToItems: vi.fn().mockResolvedValue([]),
     noteItemOpened: vi.fn().mockResolvedValue(undefined),
     glossary: vi.fn().mockResolvedValue([]),

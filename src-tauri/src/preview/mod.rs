@@ -1,10 +1,13 @@
 //! The session preview: the blocks a new session starts with, in the order Claude Code assembles them, each with
-//! its cost; and layers (one per source or plugin) the owner can switch off to see what the session would cost
-//! without them. Switching off writes nothing: the scan is resolved again without the layer's items, so a
-//! same-named item of another source can win instead. Pure: `build` takes the scan and what resolving needs.
+//! its text and cost; and layers (one per source or plugin) the owner can switch off, or for a plugin that is turned
+//! off, on, to see what the session would cost. Switching writes nothing: the scan is resolved again without the
+//! layer's items, or with the plugin enabled, so a same-named item of another source can win instead. Pure: `build`
+//! takes the scan and what resolving needs; `switches` holds what is switched, `commands` the commands.
 
 mod blocks;
 pub mod commands;
+mod switches;
+mod text;
 
 use std::path::Path;
 
@@ -17,24 +20,32 @@ use crate::list::{Icon, source_icon};
 use crate::scan::{Scan, Source};
 
 pub use blocks::{PreviewBlock, PreviewLine, blocks};
+pub use switches::{PreviewState, PreviewSwitches};
+pub use text::PreviewSegment;
+
+const LEAD: &str = "What a new session starts with, in order. Switch sources off, or turn on a plugin that is off, to \
+                    see what a session would start with; nothing is changed on disk.";
 
 #[derive(Serialize, TS, Debug, Clone, PartialEq)]
 #[ts(export, export_to = "src/api/types.gen.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct SessionPreview {
-    /// What a new session starts with, in order, without the layers that are off.
+    /// What the page is and how to use it.
+    pub lead: String,
+    /// What a new session starts with, in order, as the layers are switched.
     pub blocks: Vec<PreviewBlock>,
-    /// Every source with an item that loads, in source order; switched-off ones stay.
+    /// Every source with an item that loads, and every plugin that is turned off, in source order; the order never
+    /// follows the switches.
     pub layers: Vec<PreviewLayer>,
     /// The preview's every-session tokens.
     pub tokens: u32,
     /// `≈ 12k`.
     pub total: String,
-    /// The environment's every-session tokens with every layer on.
+    /// The environment's every-session tokens as it is.
     pub actual_tokens: u32,
-    /// `≈ 18k → 12k` while a layer is off.
+    /// `≈ 18k → 12k` while a layer is switched.
     pub change: Option<String>,
-    /// `−6k` while a layer is off.
+    /// `−6k`, `+2k` while a layer is switched.
     pub delta: Option<String>,
     pub windows: Vec<WindowShare>,
     /// The preview's share of the primary window: `2.1% of context`.
@@ -43,43 +54,58 @@ pub struct SessionPreview {
     pub warning: bool,
 }
 
-/// A source the preview can leave out.
+/// A source the preview can leave out, or a plugin that is turned off the preview can turn on.
 #[derive(Serialize, TS, Debug, Clone, PartialEq)]
 #[ts(export, export_to = "src/api/types.gen.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct PreviewLayer {
-    /// The source key (`user`, `plugin:review-kit@example-tools`), as the page sends it back to switch it off.
+    /// The source key (`user`, `plugin:review-kit@example-tools`), as `preview:include:<key>` names it.
     pub key: String,
     pub label: String,
     pub icon: Icon,
-    /// What its items add to every session with every layer on: `2.4k`.
+    /// What its items add to every session when it is on: `2.4k`.
     pub amount: String,
+    /// In the preview.
     pub on: bool,
+    /// A plugin that is turned off in the environment; on only while the preview turns it on.
+    pub turned_off: bool,
+    /// Differs from how the environment has it: a source left out, or a plugin that is off turned on.
+    pub switched: bool,
+    /// What a click does.
+    pub hint: String,
 }
 
-/// The preview of `scan` with the sources keyed in `off` left out; `home` shortens paths.
-pub fn build(scan: &Scan, context: &ResolveContext, off: &[String], home: &Path) -> SessionPreview {
+/// The preview of `scan` with `switches` applied; `home` shortens paths.
+pub fn build(
+    scan: &Scan,
+    context: &ResolveContext,
+    switches: &PreviewSwitches,
+    home: &Path,
+) -> SessionPreview {
     let full = resolve(scan, context);
-    let layers = layers(&full, off);
-    let any_off = layers.iter().any(|layer| !layer.on);
-    let partial = any_off.then(|| resolve(&without(scan, off), context));
+    let layers = layers(&full, switches);
+    let off = switched(&layers, false);
+    let on = switched(&layers, true);
+    let changed = !off.is_empty() || !on.is_empty();
+    let partial = changed.then(|| resolve(&adjusted(scan, &off, &on), context));
     let shown = partial.as_ref().unwrap_or(&full);
     let actual = full.totals.every_session;
     let tokens = shown.totals.every_session;
     SessionPreview {
+        lead: LEAD.into(),
         blocks: blocks(shown, scan, home),
         layers,
         tokens,
         total: shown.totals.label.clone(),
         actual_tokens: actual,
-        change: any_off.then(|| {
+        change: changed.then(|| {
             format!(
                 "{} → {}",
                 cost::format_tokens(actual),
                 cost::compact(tokens)
             )
         }),
-        delta: any_off.then(|| delta(actual, tokens)),
+        delta: changed.then(|| delta(actual, tokens)),
         windows: shown.totals.windows.clone(),
         context: shown.totals.context.clone(),
         warning: shown.totals.warning,
@@ -95,13 +121,22 @@ fn delta(from: u32, to: u32) -> String {
     }
 }
 
-fn layers(environment: &Environment, off: &[String]) -> Vec<PreviewLayer> {
-    let mut sources: Vec<&Source> = Vec::new();
-    for item in environment
-        .items
+/// The keys of the layers switched away from how the environment has them: sources left out (`turned_off` false)
+/// or plugins turned on (`turned_off` true).
+fn switched(layers: &[PreviewLayer], turned_off: bool) -> Vec<String> {
+    layers
         .iter()
-        .filter(|item| item.state == ItemState::Active)
-    {
+        .filter(|layer| layer.switched && layer.turned_off == turned_off)
+        .map(|layer| layer.key.clone())
+        .collect()
+}
+
+/// One layer per source with an active item or a plugin that is turned off, in source order.
+pub fn layers(environment: &Environment, switches: &PreviewSwitches) -> Vec<PreviewLayer> {
+    let counts =
+        |state: ItemState| state == ItemState::Active || state == ItemState::PluginDisabled;
+    let mut sources: Vec<&Source> = Vec::new();
+    for item in environment.items.iter().filter(|item| counts(item.state)) {
         if !sources.contains(&&item.source) {
             sources.push(&item.source);
         }
@@ -110,25 +145,53 @@ fn layers(environment: &Environment, off: &[String]) -> Vec<PreviewLayer> {
         .into_iter()
         .map(|source| {
             let key = source.key();
-            let tokens: u32 = environment
-                .items
-                .iter()
-                .filter(|item| item.state == ItemState::Active && item.source == *source)
+            let of_source = || {
+                environment
+                    .items
+                    .iter()
+                    .filter(|item| item.source == *source)
+            };
+            let turned_off = !of_source().any(|item| item.state == ItemState::Active);
+            let loaded = if turned_off {
+                ItemState::PluginDisabled
+            } else {
+                ItemState::Active
+            };
+            let tokens: u32 = of_source()
+                .filter(|item| item.state == loaded)
                 .map(|item| item.cost.every_session)
                 .sum();
+            let on = if turned_off {
+                switches.on.contains(&key)
+            } else {
+                !switches.off.contains(&key)
+            };
+            let label = source.label();
             PreviewLayer {
-                on: !off.contains(&key),
+                hint: hint(&label, on, turned_off),
                 key,
-                label: source.label(),
+                label,
                 icon: source_icon(source),
                 amount: cost::compact(tokens),
+                switched: on == turned_off,
+                on,
+                turned_off,
             }
         })
         .collect()
 }
 
-/// The scan without the items of the sources keyed in `off`.
-fn without(scan: &Scan, off: &[String]) -> Scan {
+fn hint(label: &str, on: bool, turned_off: bool) -> String {
+    match (turned_off, on) {
+        (false, true) => format!("Preview the session without {label}"),
+        (false, false) => format!("Put {label} back into the preview"),
+        (true, false) => format!("{label} is turned off; preview the session with it"),
+        (true, true) => format!("Leave {label} out again, as it is turned off"),
+    }
+}
+
+/// The scan without the items of the sources keyed in `off`, with the plugins keyed in `on` enabled.
+fn adjusted(scan: &Scan, off: &[String], on: &[String]) -> Scan {
     Scan {
         items: scan
             .items
@@ -138,7 +201,19 @@ fn without(scan: &Scan, off: &[String]) -> Scan {
             .collect(),
         problems: scan.problems.clone(),
         connectors_pending: scan.connectors_pending,
-        plugins: scan.plugins.clone(),
+        plugins: scan
+            .plugins
+            .iter()
+            .map(|plugin| {
+                let mut plugin = plugin.clone();
+                let key = Source::Plugin {
+                    id: plugin.id.clone(),
+                }
+                .key();
+                plugin.enabled |= on.contains(&key);
+                plugin
+            })
+            .collect(),
     }
 }
 
@@ -222,9 +297,15 @@ mod tests {
         with_body(item(source, ItemType::Rule, slug, slug), tokens)
     }
 
+    fn switched_off(off: &[&str]) -> PreviewSwitches {
+        PreviewSwitches {
+            off: off.iter().map(|key| key.to_string()).collect(),
+            on: Vec::new(),
+        }
+    }
+
     fn preview(scan: &Scan, off: &[&str]) -> SessionPreview {
-        let off: Vec<String> = off.iter().map(|key| key.to_string()).collect();
-        build(scan, &context(CORE), &off, Path::new(HOME))
+        build(scan, &context(CORE), &switched_off(off), Path::new(HOME))
     }
 
     fn block_keys(preview: &SessionPreview) -> Vec<&str> {
@@ -262,6 +343,8 @@ mod tests {
                 amount: "≈ 100".into(),
                 link: None,
                 lines: Vec::new(),
+                content: Vec::new(),
+                note: None,
             }]
         );
         assert_eq!(preview.layers, Vec::new());
@@ -373,6 +456,8 @@ mod tests {
                     },
                 }),
                 lines: Vec::new(),
+                content: vec![PreviewSegment::Text { text: prose(20) }],
+                note: None,
             }
         );
         assert_eq!(preview.blocks[2].subtitle, "User");
@@ -566,6 +651,9 @@ mod tests {
                     icon: Icon::User,
                     amount: "20".into(),
                     on: true,
+                    turned_off: false,
+                    switched: false,
+                    hint: "Preview the session without User".into(),
                 },
                 PreviewLayer {
                     key: "project".into(),
@@ -573,6 +661,9 @@ mod tests {
                     icon: Icon::Project,
                     amount: "10".into(),
                     on: true,
+                    turned_off: false,
+                    switched: false,
+                    hint: "Preview the session without Project".into(),
                 },
                 PreviewLayer {
                     key: "plugin:review-kit@example-tools".into(),
@@ -580,6 +671,9 @@ mod tests {
                     icon: Icon::Plugin,
                     amount: "5".into(),
                     on: true,
+                    turned_off: false,
+                    switched: false,
+                    hint: "Preview the session without review-kit".into(),
                 },
             ]
         );
@@ -739,10 +833,7 @@ mod tests {
             rule(Source::Project, "api", 30_000),
         ]);
         let context = context(70_000);
-        let build_off = |off: &[&str]| {
-            let off: Vec<String> = off.iter().map(|key| key.to_string()).collect();
-            build(&scan, &context, &off, Path::new(HOME))
-        };
+        let build_off = |off: &[&str]| build(&scan, &context, &switched_off(off), Path::new(HOME));
 
         let full = build_off(&[]);
         let trimmed = build_off(&["project"]);
@@ -760,10 +851,7 @@ mod tests {
             rule(Source::Project, "api", 30_000),
         ]);
         let context = context(70_000);
-        let build_off = |off: &[&str]| {
-            let off: Vec<String> = off.iter().map(|key| key.to_string()).collect();
-            build(&scan, &context, &off, Path::new(HOME))
-        };
+        let build_off = |off: &[&str]| build(&scan, &context, &switched_off(off), Path::new(HOME));
 
         let full = build_off(&[]);
         let trimmed = build_off(&["project"]);
@@ -792,6 +880,7 @@ mod tests {
                 "context",
                 "delta",
                 "layers",
+                "lead",
                 "tokens",
                 "total",
                 "warning",
@@ -809,6 +898,8 @@ mod tests {
                 "amount": "≈ 100",
                 "link": null,
                 "lines": [],
+                "content": [],
+                "note": null,
             })
         );
         assert_eq!(
@@ -819,7 +910,433 @@ mod tests {
                 "icon": "project",
                 "amount": "10",
                 "on": false,
+                "turnedOff": false,
+                "switched": true,
+                "hint": "Put Project back into the preview",
             })
+        );
+    }
+
+    #[test]
+    fn a_files_text_is_its_body_trimmed() {
+        let note = Item {
+            body: "\n  Use tabs.\n\n".into(),
+            ..claude_md(0)
+        };
+
+        let preview = preview(&scan_of(vec![note]), &[]);
+
+        assert_eq!(
+            preview.blocks[1].content,
+            vec![PreviewSegment::Text {
+                text: "Use tabs.".into()
+            }]
+        );
+        assert_eq!(preview.blocks[1].note, None);
+    }
+
+    #[test]
+    fn a_files_loaded_imports_stand_in_its_text_where_they_are_referenced() {
+        let note = Item {
+            body: "Style: @docs/a.md\nDone".into(),
+            imports: vec![
+                Import {
+                    reference: "docs/a.md".into(),
+                    path: PathBuf::from("/w/home/.claude/docs/a.md"),
+                    state: ImportState::Loaded,
+                    text: prose(5),
+                    imports: Vec::new(),
+                },
+                Import {
+                    reference: "docs/b.md".into(),
+                    path: PathBuf::from("/w/home/.claude/docs/b.md"),
+                    state: ImportState::Missing,
+                    text: String::new(),
+                    imports: Vec::new(),
+                },
+            ],
+            ..claude_md(0)
+        };
+
+        let preview = preview(&scan_of(vec![note]), &[]);
+
+        assert_eq!(
+            preview.blocks[1].content,
+            vec![
+                PreviewSegment::Text {
+                    text: "Style: ".into()
+                },
+                PreviewSegment::Imported {
+                    reference: "@docs/a.md".into(),
+                    path: "~/.claude/docs/a.md".into(),
+                    amount: "5".into(),
+                    link: Link {
+                        label: "docs/a.md".into(),
+                        detail: String::new(),
+                        places: Places {
+                            sources: Some("user".into()),
+                            types: Some("claude-md".into()),
+                            files: Some("user".into()),
+                            item: Some(format!("import:{CLAUDE_MD}:/w/home/.claude/docs/a.md")),
+                            file: Some("file:/w/home/.claude/docs/a.md".into()),
+                        },
+                    },
+                    content: vec![PreviewSegment::Text { text: prose(5) }],
+                },
+                PreviewSegment::Text {
+                    text: "Done".into()
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn the_memory_index_is_cut_after_200_lines_with_a_note_on_what_is_left_out() {
+        let index = |lines: usize| {
+            let body: Vec<String> = (1..=lines).map(|n| format!("- note {n}")).collect();
+            Item {
+                body: body.join("\n"),
+                ..item(
+                    Source::Memory,
+                    ItemType::MemoryNote,
+                    "MEMORY.md",
+                    "Memory index",
+                )
+            }
+        };
+        let kept = |lines: usize| {
+            (1..=lines)
+                .map(|n| format!("- note {n}"))
+                .collect::<Vec<_>>()
+                .join("\n")
+        };
+
+        for (lines, shown, note) in [
+            (5, 5, None),
+            (200, 200, None),
+            (
+                201,
+                200,
+                Some("Only the first 200 lines load; 1 more are left out."),
+            ),
+            (
+                230,
+                200,
+                Some("Only the first 200 lines load; 30 more are left out."),
+            ),
+        ] {
+            let preview = preview(&scan_of(vec![index(lines)]), &[]);
+
+            let block = &preview.blocks[1];
+            assert_eq!(block.key, "memory/memory/MEMORY.md", "{lines}");
+            assert_eq!(
+                block.content,
+                vec![PreviewSegment::Text { text: kept(shown) }],
+                "{lines}"
+            );
+            assert_eq!(block.note.as_deref(), note, "{lines}");
+        }
+    }
+
+    #[test]
+    fn a_long_file_other_than_the_memory_index_is_not_cut() {
+        let body: Vec<String> = (1..=250).map(|n| format!("Rule {n}.")).collect();
+        let long = Item {
+            body: body.join("\n"),
+            ..rule(Source::User, "long", 0)
+        };
+
+        let preview = preview(&scan_of(vec![long]), &[]);
+
+        assert_eq!(
+            preview.blocks[1].content,
+            vec![PreviewSegment::Text {
+                text: body.join("\n")
+            }]
+        );
+        assert_eq!(preview.blocks[1].note, None);
+    }
+
+    #[test]
+    fn a_listing_shows_one_line_per_item_as_the_tool_lists_it() {
+        let command = Item {
+            fields: vec![Field {
+                key: "description".into(),
+                value: json!("Daily"),
+            }],
+            ..with_description(
+                item(Source::User, ItemType::Command, "standup", "Standup"),
+                "Daily",
+            )
+        };
+        let scan = scan_of(vec![
+            with_description(
+                item(Source::User, ItemType::Skill, "release", "Release"),
+                "Drafts notes",
+            ),
+            command,
+            with_description(
+                item(Source::User, ItemType::Agent, "reviewer", "Reviewer"),
+                "Reviews code",
+            ),
+            with_description(
+                item(Source::User, ItemType::McpServer, "db", "db"),
+                "node tools/db.js",
+            ),
+        ]);
+
+        let preview = preview(&scan, &[]);
+
+        let listings: Vec<(&str, String, Option<&str>)> = preview.blocks[1..]
+            .iter()
+            .map(|block| {
+                let [PreviewSegment::Text { text }] = block.content.as_slice() else {
+                    panic!("{}: expected one text segment", block.key);
+                };
+                (block.key.as_str(), text.clone(), block.note.as_deref())
+            })
+            .collect();
+        assert_eq!(
+            listings,
+            [
+                (
+                    "skills",
+                    "- release: Drafts notes\n- /standup: Daily".to_string(),
+                    None
+                ),
+                ("agents", "- reviewer: Reviews code".to_string(), None),
+                ("mcp", "- db: node tools/db.js".to_string(), None),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_listed_item_without_a_description_is_just_its_name() {
+        let scan = scan_of(vec![item(Source::User, ItemType::Skill, "audit", "Audit")]);
+
+        let preview = preview(&scan, &[]);
+
+        assert_eq!(
+            preview.blocks[1].content,
+            vec![PreviewSegment::Text {
+                text: "- audit".into()
+            }]
+        );
+    }
+
+    const REVIEW_KIT: &str = "review-kit@example-tools";
+    const REVIEW_KIT_KEY: &str = "plugin:review-kit@example-tools";
+
+    fn review_kit_skill() -> Item {
+        with_description(
+            item(
+                Source::Plugin {
+                    id: REVIEW_KIT.into(),
+                },
+                ItemType::Skill,
+                "release",
+                "Release",
+            ),
+            &"p".repeat(25),
+        )
+    }
+
+    fn scan_with_plugin_off() -> Scan {
+        let mut scan = scan_of(vec![claude_md(20), review_kit_skill()]);
+        scan.plugins.push(crate::scan::PluginInfo {
+            id: REVIEW_KIT.into(),
+            name: "review-kit".into(),
+            root: "/w/home/.claude/plugins/review-kit".into(),
+            enabled: false,
+            version: None,
+            description: None,
+            marketplace: "example-tools".into(),
+            marketplace_source: None,
+            scope: None,
+            switches: Vec::new(),
+        });
+        scan
+    }
+
+    fn with_switches(scan: &Scan, off: &[&str], on: &[&str]) -> SessionPreview {
+        let keys = |keys: &[&str]| keys.iter().map(|key| key.to_string()).collect();
+        let switches = PreviewSwitches {
+            off: keys(off),
+            on: keys(on),
+        };
+        build(scan, &context(CORE), &switches, Path::new(HOME))
+    }
+
+    fn plugin_layer(preview: &SessionPreview) -> &PreviewLayer {
+        preview
+            .layers
+            .iter()
+            .find(|layer| layer.key == REVIEW_KIT_KEY)
+            .expect("the plugin that is turned off is a layer")
+    }
+
+    #[test]
+    fn a_plugin_that_is_turned_off_is_a_layer_that_stays_out_of_the_preview() {
+        let scan = scan_with_plugin_off();
+        let preview = with_switches(&scan, &[], &[]);
+        let turned_on = with_switches(&scan, &[], &[REVIEW_KIT_KEY]);
+        let items_cost = turned_on.tokens - preview.tokens;
+
+        assert!(items_cost > 0);
+        assert_eq!(
+            plugin_layer(&preview),
+            &PreviewLayer {
+                key: REVIEW_KIT_KEY.into(),
+                label: "review-kit".into(),
+                icon: Icon::Plugin,
+                amount: cost::compact(items_cost),
+                on: false,
+                turned_off: true,
+                switched: false,
+                hint: "review-kit is turned off; preview the session with it".into(),
+            }
+        );
+        assert_eq!(block_keys(&preview), ["core", CLAUDE_MD]);
+        assert_eq!((preview.tokens, preview.actual_tokens), (120, 120));
+        assert_eq!(
+            (preview.change.as_deref(), preview.delta.as_deref()),
+            (None, None)
+        );
+    }
+
+    #[test]
+    fn turning_a_plugin_on_adds_its_items_to_the_blocks_and_the_totals() {
+        let scan = scan_with_plugin_off();
+        let layer_amount = plugin_layer(&with_switches(&scan, &[], &[])).amount.clone();
+        let preview = with_switches(&scan, &[], &[REVIEW_KIT_KEY]);
+
+        let added = preview.tokens - 120;
+        assert_eq!(block_keys(&preview), ["core", CLAUDE_MD, "skills"]);
+        assert_eq!((preview.tokens, preview.actual_tokens), (120 + added, 120));
+        assert_eq!(layer_amount, cost::compact(added));
+        assert!(added > 0);
+        assert_eq!(preview.total, format!("≈ {}", cost::compact(120 + added)));
+        assert_eq!(
+            preview.change,
+            Some(format!("≈ 120 → {}", cost::compact(120 + added)))
+        );
+        assert_eq!(preview.delta, Some(format!("+{}", cost::compact(added))));
+        let layer = plugin_layer(&preview);
+        assert_eq!((layer.on, layer.turned_off), (true, true));
+        assert_eq!(
+            layer.hint,
+            "Leave review-kit out again, as it is turned off"
+        );
+    }
+
+    #[test]
+    fn switches_no_layer_can_show_change_nothing() {
+        let scan = scan_with_plugin_off();
+
+        for (off, on) in [
+            (vec!["gone"], vec!["gone"]),
+            (vec![REVIEW_KIT_KEY], vec!["user"]),
+            (vec![], vec!["plugin:gone@example-tools"]),
+        ] {
+            let preview = with_switches(&scan, &off, &on);
+
+            assert_eq!(
+                (preview.change.clone(), preview.delta.clone()),
+                (None, None),
+                "{off:?} {on:?}"
+            );
+            assert_eq!(preview.tokens, 120, "{off:?} {on:?}");
+            assert_eq!(block_keys(&preview), ["core", CLAUDE_MD], "{off:?} {on:?}");
+        }
+    }
+
+    #[test]
+    fn the_layers_keep_their_order_whatever_the_switches_are() {
+        let scan = scan_with_plugin_off();
+        let keys = |preview: &SessionPreview| -> Vec<String> {
+            preview
+                .layers
+                .iter()
+                .map(|layer| layer.key.clone())
+                .collect()
+        };
+
+        let plain = keys(&with_switches(&scan, &[], &[]));
+
+        assert_eq!(plain.len(), 2);
+        for (off, on) in [
+            (vec!["user"], vec![]),
+            (vec![], vec![REVIEW_KIT_KEY]),
+            (vec!["user"], vec![REVIEW_KIT_KEY]),
+        ] {
+            assert_eq!(
+                keys(&with_switches(&scan, &off, &on)),
+                plain,
+                "{off:?} {on:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_layer_is_switched_when_it_differs_from_the_environment() {
+        let scan = scan_with_plugin_off();
+        let switched = |off: &[&str], on: &[&str], key: &str| {
+            with_switches(&scan, off, on)
+                .layers
+                .iter()
+                .find(|layer| layer.key == key)
+                .map(|layer| layer.switched)
+                .unwrap()
+        };
+
+        for (off, on, key, expected) in [
+            (vec![], vec![], "user", false),
+            (vec!["user"], vec![], "user", true),
+            (vec!["user"], vec![], REVIEW_KIT_KEY, false),
+            (vec![], vec![], REVIEW_KIT_KEY, false),
+            (vec![], vec![REVIEW_KIT_KEY], REVIEW_KIT_KEY, true),
+            (vec![], vec![REVIEW_KIT_KEY], "user", false),
+        ] {
+            assert_eq!(switched(&off, &on, key), expected, "{off:?} {on:?} {key}");
+        }
+    }
+
+    #[test]
+    fn every_preview_carries_the_lead_text() {
+        let plain = preview(&scan_of(Vec::new()), &[]);
+        let switched = preview(&user_and_project(), &["project"]);
+        let turned_on = with_switches(&scan_with_plugin_off(), &[], &[REVIEW_KIT_KEY]);
+
+        assert!(!plain.lead.is_empty());
+        assert_eq!(switched.lead, plain.lead);
+        assert_eq!(turned_on.lead, plain.lead);
+    }
+
+    #[test]
+    fn a_layers_hint_names_what_a_click_does_in_all_four_states() {
+        let scan = scan_with_plugin_off();
+        let hint = |off: &[&str], on: &[&str], key: &str| {
+            let preview = with_switches(&scan, off, on);
+            preview
+                .layers
+                .iter()
+                .find(|layer| layer.key == key)
+                .map(|layer| layer.hint.clone())
+                .unwrap()
+        };
+
+        assert_eq!(hint(&[], &[], "user"), "Preview the session without User");
+        assert_eq!(
+            hint(&["user"], &[], "user"),
+            "Put User back into the preview"
+        );
+        assert_eq!(
+            hint(&[], &[], REVIEW_KIT_KEY),
+            "review-kit is turned off; preview the session with it"
+        );
+        assert_eq!(
+            hint(&[], &[REVIEW_KIT_KEY], REVIEW_KIT_KEY),
+            "Leave review-kit out again, as it is turned off"
         );
     }
 }

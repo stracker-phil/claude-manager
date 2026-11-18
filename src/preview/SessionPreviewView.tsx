@@ -1,24 +1,37 @@
-import type { ListView, PreviewBlock, PreviewLayer, SessionPreview } from "../api";
+import { useRef } from "react";
+import { ChevronRight } from "lucide-react";
+import { api, type ListView, type PreviewBlock, type PreviewLayer, type SessionPreview } from "../api";
 import { CategoryDot } from "../lib/categories";
 import { GlyphIcon } from "../lib/icons";
+import { useHeightGlide } from "../lib/motion";
 import { DetailHead } from "../detail/DetailHead";
-import { LinkRow, linkKey, useLinkRow, type RowOf } from "../overview/links";
+import { LinkRow, useLinkRow, type RowOf } from "../overview/links";
 import { useSessionPreview } from "../queries/useOverview";
+import { attempt } from "../state/attempt";
+import { BlockText } from "./BlockText";
 import { usePreview } from "./state";
 
-/** The blocks a new session starts with, and switches that preview it without a source. */
+/** The bus commands that switch the preview; the Preview menu and the palette run the same ones. */
+const INCLUDE_PREFIX = "preview:include:";
+const RESET = "preview:reset";
+
+const run = (command: string) => void attempt(api.runCommand(command), "Could not change the session preview");
+
+/** The blocks a new session starts with, and the switches that change which sources it has. */
 export function SessionPreviewView({ view }: { view: ListView | undefined }) {
-  const off = usePreview((s) => s.off);
-  const { data: preview } = useSessionPreview(off);
+  const { data: preview } = useSessionPreview();
   const rowOf = useLinkRow(view);
+  const folded = usePreview((s) => s.folded);
+  const blocks = useRef<HTMLOListElement>(null);
+  useHeightGlide(blocks, folded);
   if (!preview) return null;
   return (
     <article className="detail session-preview" aria-label="Session Preview">
       <PreviewHead preview={preview} />
       <Layers layers={preview.layers} />
-      <ol className="preview-blocks" aria-label="Blocks">
+      <ol ref={blocks} className="preview-blocks" aria-label="Blocks">
         {preview.blocks.map((block) => (
-          <Block key={block.key} block={block} rowOf={rowOf} />
+          <Block key={block.key} block={block} rowOf={rowOf} folded={folded.includes(block.key)} />
         ))}
       </ol>
     </article>
@@ -35,21 +48,16 @@ function PreviewHead({ preview }: { preview: SessionPreview }) {
     >
       <p className="detail-head__cost">
         {shares}
-        {preview.delta && <span className="preview-delta"> · {preview.delta} with sources off</span>}
+        {preview.delta && <span className="preview-delta"> · {preview.delta} in this preview</span>}
       </p>
-      <p className="detail-head__lead">
-        What a new session starts with, in order. Switch a source off to see the session without it; nothing is
-        changed on disk.
-      </p>
+      <p className="detail-head__lead">{preview.lead}</p>
     </DetailHead>
   );
 }
 
-/** One switch per source; state by color, so a switch keeps its size. Turn All On keeps its slot. */
+/** One switch per source; state by color, so a switch keeps its size. Reset Preview keeps its slot. */
 function Layers({ layers }: { layers: PreviewLayer[] }) {
-  const toggleLayer = usePreview((s) => s.toggleLayer);
-  const turnAllOn = usePreview((s) => s.turnAllOn);
-  const anyOff = layers.some((layer) => !layer.on);
+  const switched = layers.some((layer) => layer.switched);
   return (
     <section className="detail-section" aria-label="Sources">
       <div className="preview-layers__head">
@@ -57,12 +65,12 @@ function Layers({ layers }: { layers: PreviewLayer[] }) {
         <button
           type="button"
           className="link-btn preview-layers__all"
-          style={{ visibility: anyOff ? "visible" : "hidden" }}
-          aria-hidden={!anyOff}
-          tabIndex={anyOff ? 0 : -1}
-          onClick={turnAllOn}
+          style={{ visibility: switched ? "visible" : "hidden" }}
+          aria-hidden={!switched}
+          tabIndex={switched ? 0 : -1}
+          onClick={() => run(RESET)}
         >
-          Turn All On
+          Reset Preview
         </button>
       </div>
       <div className="preview-layers" role="group" aria-label="Sources in the preview">
@@ -70,10 +78,10 @@ function Layers({ layers }: { layers: PreviewLayer[] }) {
           <button
             key={layer.key}
             type="button"
-            className="layer-chip"
+            className={layer.turnedOff ? "layer-chip layer-chip--turned-off" : "layer-chip"}
             aria-pressed={layer.on}
-            title={layer.on ? `Preview the session without ${layer.label}` : `Put ${layer.label} back into the preview`}
-            onClick={() => toggleLayer(layer.key)}
+            title={layer.hint}
+            onClick={() => run(`${INCLUDE_PREFIX}${layer.key}`)}
           >
             <GlyphIcon icon={layer.icon} size={13} />
             <span className="layer-chip__label">{layer.label}</span>
@@ -85,10 +93,13 @@ function Layers({ layers }: { layers: PreviewLayer[] }) {
   );
 }
 
-function Block({ block, rowOf }: { block: PreviewBlock; rowOf: RowOf }) {
+function Block({ block, rowOf, folded }: { block: PreviewBlock; rowOf: RowOf; folded: boolean }) {
+  const toggleFolded = usePreview((s) => s.toggleFolded);
+  const foldable = block.content.length > 0;
   return (
     <li className="preview-block">
       <div className="preview-block__head">
+        <FoldButton title={block.title} folded={folded} foldable={foldable} onToggle={() => toggleFolded(block.key)} />
         {block.link ? (
           <div className="preview-block__name">
             <LinkRow link={block.link} row={rowOf(block.link)} hideDetail>
@@ -106,19 +117,33 @@ function Block({ block, rowOf }: { block: PreviewBlock; rowOf: RowOf }) {
       <p className="preview-block__subtitle" title={block.subtitle}>
         {block.subtitle}
       </p>
-      {block.lines.length > 0 && (
-        <div className="preview-block__lines">
-          {block.lines.map((line) => (
-            <LinkRow
-              key={linkKey(line.link)}
-              link={line.link}
-              row={rowOf(line.link)}
-              figure={line.amount}
-              depth={line.depth}
-            />
-          ))}
+      {foldable && !folded && (
+        <div className="preview-block__body">
+          <BlockText content={block.content} rowOf={rowOf} />
+          {block.note && <p className="preview-block__note">{block.note}</p>}
         </div>
       )}
     </li>
+  );
+}
+
+/** Folds a block's text; it keeps its slot in blocks without text, so the titles line up. */
+function FoldButton({ title, folded, foldable, onToggle }: {
+  title: string;
+  folded: boolean;
+  foldable: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className={folded ? "preview-block__fold" : "preview-block__fold preview-block__fold--open"}
+      style={{ visibility: foldable ? "visible" : "hidden" }}
+      aria-expanded={!folded}
+      aria-label={`Text of ${title}`}
+      onClick={onToggle}
+    >
+      <ChevronRight size={12} aria-hidden />
+    </button>
   );
 }

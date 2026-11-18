@@ -39,7 +39,12 @@ pub async fn list(
 /// `session`: the preview with every source on.
 pub async fn session(app: AppHandle) -> AppResult<SessionReport> {
     with_resolve_context(app, |paths, scan, context, _| {
-        SessionReport::new(&preview::build(scan, context, &[], paths.home()))
+        SessionReport::new(&preview::build(
+            scan,
+            context,
+            &preview::PreviewSwitches::default(),
+            paths.home(),
+        ))
     })
     .await
 }

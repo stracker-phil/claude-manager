@@ -68,6 +68,12 @@ describe("collectCommands", () => {
       expect(menuRows([item({ label: "Open Folder…" })])[0].label).toBe("Open Folder");
     });
 
+    it.each([true, false, undefined])("carries the item's checked state %s into its row", (checked) => {
+      const row = menuRows([item({ menu: "Preview", label: "Include User", command: "preview:include:user", checked })])[0];
+
+      expect(row.checked).toBe(checked);
+    });
+
     it("runs an item on the Rust bus by its command id", () => {
       menuRows([item()])[0].run();
 

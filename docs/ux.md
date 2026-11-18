@@ -120,8 +120,12 @@ Costs are estimates and show with ≈ where they appear as totals; no "~".
   context window, "Worth a look" (one tinted row per insight: tone icon, text, the rows it is about) and the
   breakdown, whose categories unfold into their items. A click on a row selects it in the list.
 - **Session Preview** (detail): the total with the window shares and the delta, the sources as switches (filled
-  when on, outlined when off, the same size; Turn All On keeps its slot), then the blocks in session order (a
-  category dot, title, amount, where it comes from, its imports or listed items).
+  when on, outlined when off, the same size; a plugin that is turned off dashed, off until the preview turns it on;
+  Reset Preview keeps its slot), then the blocks in session order (a fold chevron in a fixed slot, a category
+  dot, title, amount, where it comes from) with the text the session gets: monospaced and wrapped, an imported file
+  as a box in place of its `@path` (its link and amount on top), dynamic values outlined dashed in orange with what
+  Claude Code does with them as the tooltip, the memory index's left-out lines as a note. The Preview menu and the
+  palette switch the same sources ("Include <source>", Reset Preview).
 - **Status bar** ([ADR 0038](adr/0038-the-status-bar-shows-the-selection-and-key-hints.md), `shell/StatusBar.tsx`): on the left, one line about the shown
   row, else the sidebar's page or group, worded in Rust (`list::summary`): "Code reviewer · 29 tokens every session
   · +53 in its own context" (agents; "+x when used" for the others), "CLAUDE.md · 51 tokens (+31 imported) · every
@@ -313,8 +317,9 @@ Folder, Open Log Folder), Privacy & Data.
 
 ## Keys
 App actions are Rust commands; page keys live in the page registry, reached from menus as `page:<id>`. Menus
-in Mac order (App, File, Edit, View, Go, List, Item, Window, Help); View holds window appearance only, Go moves
-between modes and types, List holds the list toolbar's actions, Item the selected row's reading actions; Help holds Keyboard Shortcuts… (⇧⌘K, Settings → Shortcuts), Open Log Folder and Show Data Folder. Bare keys
+in Mac order (App, File, Edit, View, Go, List, Preview, Item, Window, Help); View holds window appearance only, Go moves
+between modes and types, List holds the list toolbar's actions, Preview the session preview's sources as check items
+and Reset Preview, Item the selected row's reading actions; Help holds Keyboard Shortcuts… (⇧⌘K, Settings → Shortcuts), Open Log Folder and Show Data Folder. Bare keys
 never fire in text fields (only ⌘/⌃ combinations and Esc); plain letters stay off menu items; one binding per
 command.
 

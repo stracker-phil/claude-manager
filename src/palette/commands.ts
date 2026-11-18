@@ -31,7 +31,13 @@ export const SETTINGS_SECTION = "Settings";
 
 /** A `page:<id>` item runs the page's command of that id here; any other item runs on the Rust bus. */
 function fromMenu(item: MenuCommand): PaletteCommand | null {
-  const base = { id: item.command, label: item.label.replace(/…$/, ""), section: item.menu, binding: item.key ?? undefined };
+  const base = {
+    id: item.command,
+    label: item.label.replace(/…$/, ""),
+    section: item.menu,
+    binding: item.key ?? undefined,
+    checked: item.checked,
+  };
   if (item.command.startsWith(PAGE_PREFIX)) {
     const command = getCommand(item.command.slice(PAGE_PREFIX.length));
     if (!command || !(command.when?.() ?? true)) return null;
