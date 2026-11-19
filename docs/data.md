@@ -74,7 +74,14 @@ project. `transcript::read`
 reads one log in full for the Sessions page: prompts (slash commands as `/name args`), answers, tool calls with
 what came back (cut at 600 characters), compactions, the last 2 000 entries; and what the first request carried
 by category (the instructions files, AutoMem as Memory, the skill and agent listings, MCP tool names and server
-instructions; the rest of the measured start is Claude Code's core). Each scan reads `observe`
+instructions; the rest of the measured start is Claude Code's core). `turns::turns` groups it into turns: a
+prompt, its steps (in-between answers and tool calls, MCP tools as `server › tool`), the closing answer and an
+activity line (files read and edited once each, commands, searches, web lookups, agents, MCP calls, other steps,
+and the time from the prompt to the last answer); a compaction ends a turn. `export::Export` shares a range of
+turns at a level with `redact::Redactor` applied (the home folder and its encoded form as `~`, `[email]`,
+`[secret]` for key prefixes, long mixed-case runs and `password=`-like values) as Markdown, HTML or the card
+(`card.rs`, 92 columns, at most 160 lines for an image); exports are written where the save panel says
+([ADR 0044](adr/0044-session-exports-are-written-where-the-owner-chooses.md)). Each scan reads `observe`
 once (`session.rs`); what the environment makes of it: [environment.md](environment.md#what-a-session-runs-with-measurers).
 
 ## Writing Claude Code's files: `edits::writer`

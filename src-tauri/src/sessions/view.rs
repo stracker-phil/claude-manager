@@ -5,8 +5,10 @@ use chrono::{DateTime, Datelike, Duration, Local};
 use serde::Serialize;
 use ts_rs::TS;
 
+use super::export::Heading;
 use super::log::SessionLog;
-use super::transcript::{Transcript, TranscriptEntry};
+use super::transcript::Transcript;
+use super::turns::{TurnBlock, turns};
 use crate::cost::{self, Budget, Category, Cost};
 use crate::environment::Measure;
 use crate::overview::{ContextPanel, DonutSegment, context_panel, donut_of};
@@ -61,7 +63,7 @@ pub struct SessionDetail {
     pub start: Vec<StartRow>,
     /// `≈ 31k`.
     pub start_total: String,
-    pub entries: Vec<TranscriptEntry>,
+    pub turns: Vec<TurnBlock>,
     /// `412 earlier entries are left out.`
     pub left_out: Option<String>,
     /// The sidebar's donut and panel while the session is selected.
@@ -262,13 +264,24 @@ pub fn session_detail(
         start_total: carried.map(cost::format_tokens).unwrap_or_default(),
         left_out: (transcript.left_out > 0)
             .then(|| format!("{} earlier entries are left out.", transcript.left_out)),
-        entries: transcript.entries,
+        turns: turns(transcript.entries),
         donut: if carried.is_some() {
             donut_of(&totals)
         } else {
             Vec::new()
         },
         panel: context_panel(&totals, &measure),
+    }
+}
+
+/// What an export shows above the turns: the title, and the day it started and its model.
+pub fn heading(log: &SessionLog) -> Heading {
+    let day = parse(log.started.as_deref())
+        .map(|started| started.format("%b %-d, %Y").to_string())
+        .unwrap_or_default();
+    Heading {
+        title: title(log),
+        meta: join_present([day, log.model.clone().unwrap_or_default()]),
     }
 }
 
@@ -297,7 +310,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::sessions::transcript::StartParts;
+    use crate::sessions::transcript::{StartParts, TranscriptEntry};
 
     const OPUS: &str = "claude-opus-5-5";
 
@@ -781,7 +794,20 @@ mod tests {
         let with_left_out = detail_of(&flaky(), long, false);
         let without = detail_of(&flaky(), short, false);
 
-        assert_eq!(with_left_out.entries, entries);
+        let expected = vec![
+            crate::sessions::turns::TurnBlock::Turn(crate::sessions::turns::Turn {
+                prompt: Some("Commit it.".into()),
+                time: "2026-11-16T09:50:00Z".into(),
+                activity: String::new(),
+                steps: Vec::new(),
+                answer: None,
+            }),
+            crate::sessions::turns::TurnBlock::Compaction {
+                amount: "236k".into(),
+            },
+        ];
+        assert_eq!(with_left_out.turns, expected);
+        assert_eq!(without.turns, expected);
         assert_eq!(
             with_left_out.left_out.as_deref(),
             Some("412 earlier entries are left out.")
@@ -821,7 +847,6 @@ mod tests {
             keys,
             [
                 "donut",
-                "entries",
                 "facts",
                 "id",
                 "leftOut",
@@ -829,6 +854,7 @@ mod tests {
                 "start",
                 "startTotal",
                 "title",
+                "turns",
                 "when"
             ]
         );
@@ -841,5 +867,51 @@ mod tests {
             json!({ "category": "core", "label": "Claude Code core", "amount": "≈ 27k" })
         );
         assert_eq!(value["leftOut"], serde_json::Value::Null);
+    }
+
+    #[test]
+    fn the_heading_of_an_export_is_the_title_and_the_start_day_with_the_model() {
+        assert_eq!(
+            heading(&flaky()),
+            Heading {
+                title: "Fix the flaky sync test".into(),
+                meta: "Nov 16, 2026 · claude-opus-5-5".into(),
+            }
+        );
+    }
+
+    #[test]
+    fn the_heading_drops_the_parts_the_log_does_not_have() {
+        let no_model = SessionLog {
+            model: None,
+            ..flaky()
+        };
+        let no_start = SessionLog {
+            started: None,
+            ..flaky()
+        };
+        let garbled_start = SessionLog {
+            started: Some("last Tuesday".into()),
+            ..flaky()
+        };
+        let neither = SessionLog {
+            title: None,
+            first_prompt: Some("Rename the export command.\nKeep the shortcut.".into()),
+            started: None,
+            model: None,
+            ..flaky()
+        };
+
+        assert_eq!(heading(&no_model).meta, "Nov 16, 2026");
+        assert_eq!(heading(&no_start).meta, OPUS);
+        assert_eq!(heading(&garbled_start).meta, OPUS);
+        assert_eq!(
+            heading(&neither),
+            Heading {
+                title: "Rename the export command.".into(),
+                meta: String::new(),
+            }
+        );
+        assert_eq!(heading(&SessionLog::default()).title, "Untitled session");
     }
 }

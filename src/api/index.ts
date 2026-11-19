@@ -41,6 +41,8 @@ import type {
   ProjectInfo,
   ReviewLayout,
   PreviewSwitches,
+  ExportPreview,
+  ExportRequest,
   SessionDetail,
   SessionList,
   SessionPreview,
@@ -161,6 +163,13 @@ export type {
   SessionRow,
   StartRow,
   TranscriptEntry,
+  DetailLevel,
+  ExportFormat,
+  ExportPreview,
+  ExportRequest,
+  Redaction,
+  Turn,
+  TurnBlock,
   ScopeFact,
   ScopeSummary,
   Settings,
@@ -282,6 +291,10 @@ export const api = {
   sessionDetail: (id: string) => invoke<SessionDetail>("session_detail_view", { id }),
   /** Starts Claude Code on a past session (`claude --resume`); its outcome also arrives as `claude_launched`. */
   resumeSession: (id: string) => invoke<string>("resume_session", { id }),
+  /** What exporting a past session would save: the Markdown, or the console card the other formats look like. */
+  sessionExportPreview: (request: ExportRequest) => invoke<ExportPreview>("session_export_preview", { request }),
+  /** Asks where to save the export and writes it there; the path it went to, `null` when the panel was cancelled. */
+  saveSessionExport: (request: ExportRequest) => invoke<string | null>("save_session_export", { request }),
   /** The sources the session preview leaves out and the plugins it turns on. */
   previewSwitches: () => invoke<PreviewSwitches>("preview_switches"),
   /** Every item of the open environment for Go To, the ones opened last first. */

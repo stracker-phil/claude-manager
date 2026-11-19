@@ -132,9 +132,17 @@ Costs are estimates and show with ≈ where they appear as totals; no "~".
   While a past session is selected the context panel shows that session (its measured start as the donut, its
   model and window); anything else, Preview included, shows the environment's.
 - **Session** (detail of a past session): kind "Session", the title and when; Resume in Claude Code (`claude
-  --resume`); a facts table (Model, Context, Prompts, Compactions, Branch, Kept until); "Session start" with the
-  measured start by category; "Conversation": prompts as tinted bubbles on the right, answers as text, each tool call
-  one muted line (name, what it was asked; a click shows what came back), compactions as a divider.
+  --resume`) and Export…; a facts table (Model, Context, Prompts, Compactions, Branch, Kept until); "Session start"
+  with the measured start by category; "Conversation" as turns with a Story / Steps / Full switch: prompts as
+  tinted bubbles on the right, then one muted activity line ("Read 6 files · edited 2 files · ran 3 commands ·
+  4 min 12 s"), then Claude's closing answer as text. Story folds the steps behind the activity line (a click
+  unfolds that turn); Steps shows Claude's in-between text muted and each tool call as one line (MCP as
+  `server › tool`); Full adds a click on a tool call that shows what came back. Compactions are a divider.
+- **Export Session** (sheet): Format (Markdown, HTML, SVG, PNG), Detail (Story, Steps, Full; starts at the
+  reader's), Turns (first and last, and a checkbox per turn in the range), Leave out (home folder as `~`, email
+  addresses and tokens, tool results; all on). The preview on the right shows exactly what is saved: the Markdown
+  as text, the other formats as the console card, with a note when an image can't take the range. Footer: the
+  file name, Cancel, Copy (Markdown only; keeps its slot) and Save… (the save panel).
 - **Preview** (detail of Sessions → Preview): the total with the window shares and the delta, the sources as switches (filled
   when on, outlined when off, the same size; a plugin that is turned off dashed, off until the preview turns it on;
   Reset Preview keeps its slot), then the blocks in session order (a fold chevron in a fixed slot, a category

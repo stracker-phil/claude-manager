@@ -205,6 +205,8 @@ issues: string,
  */
 tone: Severity | null, };
 
+export type DetailLevel = "story" | "steps" | "full";
+
 /**
  * One side of a side-by-side row.
  */
@@ -359,6 +361,36 @@ connectorsPending: boolean, };
 export type EnvironmentChange = "selection" | "files" | "reload" | "applied" | "connectors";
 
 export type ErrorKind = "io" | "invalid" | "not_found" | "conflict" | "read_only" | "internal";
+
+export type ExportFormat = "markdown" | "html" | "svg" | "png";
+
+export type ExportPreview = { 
+/**
+ * The Markdown exactly as it is saved; empty for the other formats.
+ */
+text: string, 
+/**
+ * The console card the other formats look like, as SVG; empty for Markdown.
+ */
+card: string, 
+/**
+ * The card shows only the first lines of the range, or an image can't take the range.
+ */
+note: string | null, 
+/**
+ * Saving would be refused: the range is too long for an image.
+ */
+refused: boolean, fileName: string, };
+
+export type ExportRequest = { id: string, format: ExportFormat, level: DetailLevel, 
+/**
+ * The first and last block of the session detail's `turns` to share, both included.
+ */
+first: number, last: number, 
+/**
+ * Blocks inside the range that are left out.
+ */
+hidden: Array<number>, redaction: Redaction, };
 
 /**
  * One frontmatter field as written in the file.
@@ -1240,6 +1272,20 @@ export type PropertyGroup = { title: string, rows: Array<Property>, };
 
 export type PropertyValue = { "kind": "text", text: string, } | { "kind": "code", text: string, } | { "kind": "list", items: Array<string>, code: boolean, } | { "kind": "pairs", pairs: Array<Pair>, } | { "kind": "flag", on: boolean, } | { "kind": "swatch", name: string, swatch: string | null, };
 
+export type Redaction = { 
+/**
+ * The home folder's path is written as `~`.
+ */
+home: boolean, 
+/**
+ * What tool calls returned is left out, even at the Full level.
+ */
+results: boolean, 
+/**
+ * Email addresses and token-like strings are masked.
+ */
+secrets: boolean, };
+
 /**
  * How the review shows a change.
  */
@@ -1298,7 +1344,7 @@ start: Array<StartRow>,
 /**
  * `≈ 31k`.
  */
-startTotal: string, entries: Array<TranscriptEntry>, 
+startTotal: string, turns: Array<TurnBlock>, 
 /**
  * `412 earlier entries are left out.`
  */
@@ -1523,7 +1569,11 @@ export type TranscriptEntry = { "kind": "prompt", text: string,
 /**
  * RFC 3339.
  */
-time: string, } | { "kind": "answer", text: string, } | { "kind": "tool", 
+time: string, } | { "kind": "answer", text: string, 
+/**
+ * RFC 3339; empty when the log doesn't say.
+ */
+time: string, } | { "kind": "tool", 
 /**
  * `Read`, `Bash`.
  */
@@ -1566,6 +1616,34 @@ places: Array<PlaceInfo>, place: PlaceRef | null, check: OperationCheck, };
  * What the page asks for: the operation on the row `id`, to `place` (Duplicate, Move) as `name`.
  */
 export type TransferRequest = { operation: Operation, id: string, place: PlaceRef | null, name: string, };
+
+export type Turn = { 
+/**
+ * `None` for what Claude did before the first prompt the transcript shows (a continued session).
+ */
+prompt: string | null, 
+/**
+ * RFC 3339; empty without a prompt.
+ */
+time: string, 
+/**
+ * `Read 6 files · edited 3 files · ran 4 commands · 1 min 40 s`; empty when there's nothing to sum up.
+ */
+activity: string, 
+/**
+ * In-between answers and tool calls, in order; never a prompt or a compaction.
+ */
+steps: Array<TranscriptEntry>, 
+/**
+ * The answer the turn ends with; `None` when it ended in a tool call.
+ */
+answer: string | null, };
+
+export type TurnBlock = { "kind": "turn" } & Turn | { "kind": "compaction", 
+/**
+ * The context it held then: `236k`.
+ */
+amount: string, };
 
 export type TypeChoice = { type: ItemType, label: string, };
 

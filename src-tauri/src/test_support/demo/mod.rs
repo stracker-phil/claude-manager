@@ -241,6 +241,7 @@ mod tests {
 
     use crate::cost::{Budget, Category, ContentKind, estimate};
     use crate::sessions::transcript::{self, TranscriptEntry};
+    use crate::sessions::turns::TurnBlock;
     use crate::sessions::view::{session_detail, session_list};
     use crate::sessions::{LISTED_LOGS, LogCache, find_log, read_log, session_id, session_logs};
     use crate::test_support::temp_config_dir;
@@ -497,14 +498,17 @@ mod tests {
             Local::now(),
         );
 
-        assert!(detail.entries.contains(&TranscriptEntry::Compaction {
+        assert!(detail.turns.contains(&TurnBlock::Compaction {
             amount: "236k".into()
         }));
-        assert!(detail.entries.contains(&TranscriptEntry::Tool {
-            name: "Grep".into(),
-            summary: "setTimeout".into(),
-            result: "src/sync/queue.ts:42: setTimeout(flush, 50)".into()
-        }));
+        assert!(detail.turns.iter().any(|block| matches!(
+            block,
+            TurnBlock::Turn(turn) if turn.steps.contains(&TranscriptEntry::Tool {
+                name: "Grep".into(),
+                summary: "setTimeout".into(),
+                result: "src/sync/queue.ts:42: setTimeout(flush, 50)".into()
+            })
+        )));
         assert_eq!(detail.panel.bars[0].label, "1M context");
         assert_eq!(
             detail.panel.window_note,

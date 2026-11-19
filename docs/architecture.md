@@ -118,8 +118,10 @@ One line per module, added with the code.
   `preview:include:<key>`, `preview:reset` (`commands.rs`) ([overview.md](overview.md)).
 - `sessions/`: Claude Code's session logs, read-only ([data.md](data.md#session-logs-sessions)): `log.rs` (a log's
   summary), `LogCache` and `observe` (`mod.rs`, what the environment measures with), `transcript.rs` (a log read in
-  full: the conversation and the measured start by category), `view.rs` (the Sessions list and a past session's
-  detail with its donut and panel) and `commands.rs` (`session_list_view`, `session_detail_view`,
+  full: the conversation and the measured start by category), `turns.rs` (the conversation as turns with an
+  activity line each), `view.rs` (the Sessions list and a past session's detail with its donut and panel),
+  `export/` (a range of turns shared as Markdown, HTML, SVG or PNG, redacted; [ADR 0044](adr/0044-session-exports-are-written-where-the-owner-chooses.md)) and `commands.rs`
+  (`session_list_view`, `session_detail_view`, `session_export_preview`, `save_session_export`,
   `resume_session`).
 - `navigation/`: Go To's items with the recently opened first (`go_to.rs`), the glossary (`glossary.rs`) and what the
   CLI names (`lookup.rs`: an item by type and name, a file's row, a filter's list query, `RowTarget`);

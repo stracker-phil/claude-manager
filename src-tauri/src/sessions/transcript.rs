@@ -25,6 +25,8 @@ pub enum TranscriptEntry {
     },
     Answer {
         text: String,
+        /// RFC 3339; empty when the log doesn't say.
+        time: String,
     },
     Tool {
         /// `Read`, `Bash`.
@@ -158,6 +160,7 @@ impl Reader {
             return;
         };
         let entries = &mut self.transcript.entries;
+        let time = text(entry, "timestamp").unwrap_or_default();
         for part in parts {
             match text(part, "type") {
                 Some("text") => {
@@ -165,6 +168,7 @@ impl Reader {
                     if !answer.is_empty() {
                         entries.push(TranscriptEntry::Answer {
                             text: answer.into(),
+                            time: time.into(),
                         });
                     }
                 }
@@ -356,6 +360,12 @@ mod tests {
         assistant(json!([{ "type": "text", "text": text }]))
     }
 
+    fn says_at(minute: u32, text: &str) -> String {
+        let mut value: Value = serde_json::from_str(&says(text)).unwrap();
+        value["timestamp"] = json!(at(minute));
+        value.to_string()
+    }
+
     fn calls(id: &str, name: &str, input: Value) -> String {
         assistant(json!([{ "type": "tool_use", "id": id, "name": name, "input": input }]))
     }
@@ -425,7 +435,27 @@ mod tests {
                     result: "src/sync/queue.ts:42: setTimeout(flush, 50)".into()
                 },
                 TranscriptEntry::Answer {
-                    text: "The test waits a fixed 50 ms.".into()
+                    text: "The test waits a fixed 50 ms.".into(),
+                    time: String::new()
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn an_answer_carries_the_timestamp_of_its_log_entry() {
+        let found = entries(&[says_at(7, "Done."), says("No time.")]);
+
+        assert_eq!(
+            found,
+            vec![
+                TranscriptEntry::Answer {
+                    text: "Done.".into(),
+                    time: at(7)
+                },
+                TranscriptEntry::Answer {
+                    text: "No time.".into(),
+                    time: String::new()
                 },
             ]
         );
@@ -444,7 +474,7 @@ mod tests {
             serde_json::to_value(&found).unwrap(),
             json!([
                 { "kind": "prompt", "text": "Hi", "time": at(1) },
-                { "kind": "answer", "text": "Hello." },
+                { "kind": "answer", "text": "Hello.", "time": "" },
                 { "kind": "tool", "name": "Read", "summary": "README.md", "result": "" },
                 { "kind": "compaction", "amount": "236k" },
             ])
@@ -569,7 +599,8 @@ mod tests {
         assert_eq!(
             found,
             vec![TranscriptEntry::Answer {
-                text: "Done.".into()
+                text: "Done.".into(),
+                time: String::new()
             }]
         );
     }

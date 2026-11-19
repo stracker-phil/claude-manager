@@ -1,12 +1,12 @@
 import { vi } from "vitest";
-import type { Api, AppStatus, EventName, EventPayloads, Operation, PaneLayout, PaneWidths, Settings, TerminalInfo, UiState } from "../api";
+import type { Api, AppStatus, EventName, ExportRequest, EventPayloads, Operation, PaneLayout, PaneWidths, Settings, TerminalInfo, UiState } from "../api";
 import { editForm, fileDiff, noErrors, planView } from "./editing";
 import { environment } from "./environment";
 import { itemDetail } from "./itemDetail";
 import { listView } from "./listView";
 import { landing, landingRow, newFileForm, newItemForm, operationCheck, transferForm } from "./operations";
 import { overview, sessionPreview } from "./overview";
-import { sessionDetail, sessionList } from "./sessions";
+import { EXPORT_PATH, exportPreview, sessionDetail, sessionList } from "./sessions";
 
 type Handler = (payload: unknown) => void;
 
@@ -90,6 +90,8 @@ export function createApiMock(): Api & { emit: <E extends EventName>(event: E, p
     sessionList: vi.fn().mockImplementation(async () => sessionList()),
     sessionDetail: vi.fn().mockImplementation(async (id: string) => sessionDetail({ id })),
     resumeSession: vi.fn().mockResolvedValue("claude --resume"),
+    sessionExportPreview: vi.fn().mockImplementation(async (request: ExportRequest) => exportPreview(request)),
+    saveSessionExport: vi.fn().mockResolvedValue(EXPORT_PATH),
     previewSwitches: vi.fn().mockResolvedValue({ off: [], on: [] }),
     goToItems: vi.fn().mockResolvedValue([]),
     noteItemOpened: vi.fn().mockResolvedValue(undefined),

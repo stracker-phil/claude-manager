@@ -84,6 +84,8 @@ pub fn handlers() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         sessions::commands::session_list_view,
         sessions::commands::session_detail_view,
         sessions::commands::resume_session,
+        sessions::commands::session_export_preview,
+        sessions::commands::save_session_export,
         preview::preview_switches,
         navigation::go_to_items,
         navigation::note_item_opened,

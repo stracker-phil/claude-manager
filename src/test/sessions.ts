@@ -1,4 +1,4 @@
-import type { SessionDetail, SessionList, SessionRow, TranscriptEntry } from "../api";
+import type { ExportPreview, ExportRequest, SessionDetail, SessionList, SessionRow, TranscriptEntry, Turn, TurnBlock } from "../api";
 
 export const SESSION_ID = "session-notes-1";
 export const OLDER_SESSION_ID = "session-notes-2";
@@ -19,10 +19,41 @@ export function sessionList(patch: Partial<SessionList> = {}): SessionList {
   };
 }
 
-export const promptEntry = (text: string, time = "14:05"): TranscriptEntry => ({ kind: "prompt", text, time });
-export const answerEntry = (text: string): TranscriptEntry => ({ kind: "answer", text });
+/** An in-between answer, a step of a turn. */
+export const answerEntry = (text: string, time = "2026-03-03T14:06:00Z"): TranscriptEntry => ({ kind: "answer", text, time });
 export const toolEntry = (name: string, summary: string, result: string): TranscriptEntry => ({ kind: "tool", name, summary, result });
-export const compactionEntry = (amount: string): TranscriptEntry => ({ kind: "compaction", amount });
+
+/** A turn with a prompt and a closing answer, no steps; override what a test needs. */
+export function turn(patch: Partial<Turn> = {}): TurnBlock {
+  return {
+    kind: "turn",
+    prompt: "Shorten the release notes.",
+    time: "2026-03-03T14:05:00Z",
+    activity: "",
+    steps: [],
+    answer: "I shortened them to three bullets.",
+    ...patch,
+  };
+}
+
+export const compaction = (amount: string): TurnBlock => ({ kind: "compaction", amount });
+
+const EXTENSIONS: Record<ExportRequest["format"], string> = { markdown: "md", html: "html", svg: "svg", png: "png" };
+
+/** What Rust answers an export request with: the Markdown for Markdown, a card for the other formats. */
+export function exportPreview(request: ExportRequest, patch: Partial<ExportPreview> = {}): ExportPreview {
+  const markdown = request.format === "markdown";
+  return {
+    text: markdown ? "# Tidy the release notes\n\nShorten the release notes." : "",
+    card: markdown ? "" : '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>',
+    note: null,
+    refused: false,
+    fileName: `tidy-the-release-notes.${EXTENSIONS[request.format]}`,
+    ...patch,
+  };
+}
+
+export const EXPORT_PATH = "/Users/alex/Desktop/tidy-the-release-notes.md";
 
 /** A past session whose donut and panel differ from the demo environment's (14k core instead of 16k). */
 export function sessionDetail(patch: Partial<SessionDetail> = {}): SessionDetail {
@@ -39,10 +70,7 @@ export function sessionDetail(patch: Partial<SessionDetail> = {}): SessionDetail
       { category: "contextFiles", label: "Context files", amount: "1.9k" },
     ],
     startTotal: "≈ 15.9k",
-    entries: [
-      promptEntry("Shorten the release notes."),
-      answerEntry("I shortened them to three bullets."),
-    ],
+    turns: [turn()],
     leftOut: null,
     donut: [
       { category: "core", label: "Claude Code", amount: "14k", percent: "88%", start: 0, sweep: 0.88 },
