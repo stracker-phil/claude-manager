@@ -55,3 +55,4 @@ Why Claude Manager is built the way it is. One record per decision, in Nygard fo
 | [0043](0043-session-logs-measure-what-sessions-really-use.md) | Session logs measure what sessions really use | Accepted (2026-11-18) |
 | [0044](0044-session-exports-are-written-where-the-owner-chooses.md) | Session exports are written where the owner chooses | Accepted (2026-11-19) |
 | [0045](0045-exported-pages-fold-long-text-and-color-code-when-written.md) | Exported pages fold long text and color code when they are written | Accepted (2026-11-20) |
+| [0046](0046-exported-folds-close-again-and-tables-render.md) | Exported folds close again, and tables render as tables | Accepted (2026-11-20) |

@@ -576,6 +576,16 @@ mod tests {
     }
 
     #[test]
+    fn a_paste_closed_with_the_id_repeated_is_one_line_and_the_text_after_it_stays() {
+        let (svg, total) = card_of(turn(
+            "Look:\n<pasted_content id=\"6aab\">\nl1\nl2\n</pasted_content id=\"6aab\">\nThanks",
+        ));
+
+        assert_eq!(body(&svg), ["Look:", "[Pasted text · 2 lines]", "Thanks"]);
+        assert_eq!(total, 3);
+    }
+
+    #[test]
     fn a_long_prompt_shows_its_first_10_rows_and_counts_the_rest() {
         let (svg, total) = card_of(turn(&numbered("p", 1..=12).join("\n")));
 

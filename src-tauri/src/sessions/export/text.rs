@@ -3,7 +3,8 @@
 use std::ops::Range;
 
 const PASTE_OPEN: &str = "<pasted_content";
-const PASTE_CLOSE: &str = "</pasted_content>";
+/// The closing tag repeats the paste's id: `</pasted_content id="…">`.
+const PASTE_CLOSE: &str = "</pasted_content";
 
 #[derive(Debug, PartialEq)]
 pub enum Piece<'a> {
@@ -11,7 +12,7 @@ pub enum Piece<'a> {
     Pasted(&'a str),
 }
 
-/// `prompt` split at the `<pasted_content …>…</pasted_content>` parts that wrap pasted text. Each paste stands on
+/// `prompt` split at the `<pasted_content …>…</pasted_content …>` parts that wrap pasted text. Each paste stands on
 /// its own, so the text facing it loses its blank edge; a tag that isn't closed stays text.
 pub fn pieces(prompt: &str) -> Vec<Piece<'_>> {
     let mut pieces = Vec::new();
@@ -53,10 +54,11 @@ fn next_paste(text: &str) -> Option<(&str, &str, &str)> {
     let tag = &text[start..];
     let content = &tag[tag.find('>')? + 1..];
     let end = content.find(PASTE_CLOSE)?;
+    let close = &content[end..];
     Some((
         &text[..start],
         &content[..end],
-        &content[end + PASTE_CLOSE.len()..],
+        &close[close.find('>')? + 1..],
     ))
 }
 
@@ -205,6 +207,31 @@ mod tests {
 
         assert_eq!(pieces(&unclosed), [Piece::Text(unclosed.as_str())]);
         assert_eq!(pieces(no_end_of_tag), [Piece::Text(no_end_of_tag)]);
+    }
+
+    #[test]
+    fn a_closing_tag_that_repeats_the_id_closes_the_paste() {
+        let prompt = format!("Look:\n{OPEN}\nl1\nl2\n</pasted_content id=\"6aab\">\nThanks");
+
+        assert_eq!(
+            pieces(&prompt),
+            [
+                Piece::Text("Look:"),
+                Piece::Pasted("l1\nl2"),
+                Piece::Text("Thanks")
+            ]
+        );
+        assert_eq!(
+            plain_prompt(&prompt),
+            "Look:\n[Pasted text · 2 lines]\nThanks"
+        );
+    }
+
+    #[test]
+    fn a_closing_tag_without_its_end_does_not_close_the_paste() {
+        let prompt = format!("{OPEN}x</pasted_content id=\"6aab\"");
+
+        assert_eq!(pieces(&prompt), [Piece::Text(prompt.as_str())]);
     }
 
     #[test]

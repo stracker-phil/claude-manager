@@ -3,6 +3,7 @@
 mod highlight;
 mod lines;
 mod style;
+mod table;
 
 use super::text::{ANSWER_FOLD, PROMPT_FOLD, RESULT_FOLD};
 use super::{Heading, escape};
@@ -239,18 +240,69 @@ mod tests {
 
         assert!(
             page.contains(&format!(
-                "{}<details class=\"fold\"><summary>Show more · 2 lines</summary>p11\np12</details>",
-                numbered("p", 1..=10)
+                "{}{}",
+                numbered("p", 1..=10),
+                fold_of("p11\np12", "2 lines")
             )),
             "{page}"
         );
+    }
+
+    fn fold_of(hidden: &str, count: &str) -> String {
+        format!(
+            "<div class=\"fold\"><div class=\"folded\">{hidden}</div><label><input type=\"checkbox\">\
+             <span class=\"more\">Show more · {count}</span><span class=\"less\">Show less</span></label></div>"
+        )
     }
 
     #[test]
     fn a_prompt_of_10_rows_is_not_folded() {
         let page = page_of(turn(&numbered("p", 1..=10)));
 
-        assert!(!page.contains("<details"));
+        assert!(!page.contains("class=\"fold\""));
+    }
+
+    #[test]
+    fn a_paste_closed_with_the_id_repeated_is_still_a_paste_and_the_text_after_it_stays() {
+        let page = page_of(turn(
+            "Look:\n<pasted_content id=\"6aab\">\nl1\nl2\n</pasted_content id=\"6aab\">\nThanks",
+        ));
+
+        assert!(
+            page.contains(
+                "<div class=\"text\">Look:<details class=\"paste\"><summary>Pasted text · 2 lines</summary>\
+                 <div class=\"pasted\">l1\nl2</div></details>Thanks</div>"
+            ),
+            "{page}"
+        );
+        assert!(!page.contains("pasted_content"));
+    }
+
+    #[test]
+    fn an_answer_table_is_rendered_as_a_table() {
+        let page = page_of(Turn {
+            answer: Some("Results:\n| Test | Status |\n|---|:-:|\n| sync | **ok** |".into()),
+            ..turn("Go.")
+        });
+
+        assert!(
+            page.contains(
+                "Results:<table class=\"md\"><thead><tr><th>Test</th><th class=\"center\">Status</th></tr></thead>\
+                 <tbody><tr><td>sync</td><td class=\"center\"><strong>ok</strong></td></tr></tbody></table>"
+            ),
+            "{page}"
+        );
+    }
+
+    #[test]
+    fn a_table_typed_in_a_prompt_stays_text() {
+        let page = page_of(turn("| a |\n|---|\n| 1 |"));
+
+        assert!(
+            page.contains("<div class=\"text\">| a |\n|---|\n| 1 |</div>"),
+            "{page}"
+        );
+        assert!(!page.contains("<table"));
     }
 
     #[test]
@@ -263,9 +315,9 @@ mod tests {
 
         assert!(
             page.contains(&format!(
-                "<div class=\"text\">{}<details class=\"fold\"><summary>Show more · 40 lines</summary>{}</details>{}</div>",
+                "<div class=\"text\">{}{}{}</div>",
                 numbered("a", 1..=30),
-                numbered("a", 31..=70),
+                fold_of(&numbered("a", 31..=70), "40 lines"),
                 numbered("a", 71..=100)
             )),
             "{page}"
@@ -280,7 +332,7 @@ mod tests {
         });
 
         assert!(
-            page.contains("<summary>Show more · 10 lines</summary>"),
+            page.contains("<span class=\"more\">Show more · 10 lines</span>"),
             "{page}"
         );
     }
@@ -294,9 +346,9 @@ mod tests {
 
         assert!(
             page.contains(&format!(
-                "<div class=\"result\">{}<details class=\"fold\"><summary>Show more · 5 lines</summary>{}</details>{}</div>",
+                "<div class=\"result\">{}{}{}</div>",
                 numbered("r", 1..=10),
-                numbered("r", 11..=15),
+                fold_of(&numbered("r", 11..=15), "5 lines"),
                 numbered("r", 16..=20)
             )),
             "{page}"

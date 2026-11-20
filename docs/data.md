@@ -81,9 +81,10 @@ and the time from the prompt to the last answer); a compaction ends a turn. `exp
 turns at a level with `redact::Redactor` applied (the home folder and its encoded form as `~`, `[email]`,
 `[secret]` for key prefixes, long mixed-case runs and `password=`-like values) as Markdown, HTML or the card
 (`card.rs`, 92 columns, at most 160 lines for an image). `text.rs` folds long prompts, answers and results and
-counts a paste as one row; the HTML page opens them in place, marks up Claude's Markdown and colors code blocks with
-`syntect` (`html/lines.rs`, `html/highlight.rs`;
-[ADR 0045](adr/0045-exported-pages-fold-long-text-and-color-code-when-written.md)); exports are written where the save panel says
+counts a paste as one row; the HTML page opens and closes them in place, marks up Claude's Markdown (tables
+included) and colors code blocks with `syntect` (`html/lines.rs`, `html/table.rs`, `html/highlight.rs`;
+[ADR 0045](adr/0045-exported-pages-fold-long-text-and-color-code-when-written.md),
+[ADR 0046](adr/0046-exported-folds-close-again-and-tables-render.md)); exports are written where the save panel says
 ([ADR 0044](adr/0044-session-exports-are-written-where-the-owner-chooses.md)). Each scan reads `observe`
 once (`session.rs`); what the environment makes of it: [environment.md](environment.md#what-a-session-runs-with-measurers).
 

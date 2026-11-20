@@ -3,13 +3,19 @@
 
 use super::escape;
 use super::highlight::highlight;
+use super::table::{table_html, table_rows};
 use crate::sessions::export::text::{Fold, Piece, lines_label, paste_label, pieces};
 
 #[derive(Debug, PartialEq)]
 pub enum Line {
     Text(String),
     Code(String),
-    Pasted { label: String, lines: Vec<Line> },
+    Pasted {
+        label: String,
+        lines: Vec<Line>,
+    },
+    /// A whole Markdown table: it folds as one line.
+    Table(String),
 }
 
 /// Claude writes Markdown; the owner's prompts are shown as typed, only their code blocks colored.
@@ -34,46 +40,38 @@ pub fn prompt_lines(prompt: &str) -> Vec<Line> {
     lines
 }
 
-struct OpenBlock<'a> {
-    fence: String,
-    language: String,
-    code: Vec<&'a str>,
-}
-
 pub fn text_lines(text: &str, inline: Inline) -> Vec<Line> {
+    let source: Vec<&str> = text.split('\n').collect();
     let mut lines = Vec::new();
-    let mut block: Option<OpenBlock> = None;
-    for line in text.split('\n') {
-        if let Some(open) = &mut block {
-            if closes(line, &open.fence) {
-                lines.extend(
-                    highlight(&open.code, &open.language)
-                        .into_iter()
-                        .map(Line::Code),
-                );
-                block = None;
-            } else {
-                open.code.push(line);
-            }
-        } else if let Some((fence, language)) = opening(line) {
-            block = Some(OpenBlock {
-                fence,
-                language,
-                code: Vec::new(),
-            });
+    let mut at = 0;
+    while at < source.len() {
+        let line = source[at];
+        if let Some((fence, language)) = opening(line) {
+            let code = &source[at + 1..];
+            let end = code
+                .iter()
+                .position(|line| closes(line, &fence))
+                .unwrap_or(code.len());
+            lines.extend(
+                highlight(&code[..end], &language)
+                    .into_iter()
+                    .map(Line::Code),
+            );
+            at += 1 + end + 1;
+        } else if let Some(rows) = if inline == Inline::Markdown {
+            table_rows(&source[at..])
+        } else {
+            None
+        } {
+            lines.push(Line::Table(table_html(&source[at..at + rows])));
+            at += rows;
         } else {
             lines.push(Line::Text(match inline {
                 Inline::Markdown => markdown_line(line),
                 Inline::Plain => escape(line),
             }));
+            at += 1;
         }
-    }
-    if let Some(open) = block {
-        lines.extend(
-            highlight(&open.code, &open.language)
-                .into_iter()
-                .map(Line::Code),
-        );
     }
     lines
 }
@@ -97,15 +95,16 @@ fn closes(line: &str, fence: &str) -> bool {
     trimmed.len() >= fence.len() && trimmed.chars().all(|c| c == sign)
 }
 
-/// `lines` with the part `fold` hides behind a summary that opens it in place.
+/// `lines` with the part `fold` hides behind a checkbox toggle; the page has no scripts.
 pub fn folded(lines: &[Line], fold: Fold) -> String {
     match fold.hidden(lines.len()) {
         None => html(lines),
         Some(hidden) => format!(
-            "{}<details class=\"fold\"><summary>Show more · {}</summary>{}</details>{}",
+            "{}<div class=\"fold\"><div class=\"folded\">{}</div><label><input type=\"checkbox\">\
+             <span class=\"more\">Show more · {}</span><span class=\"less\">Show less</span></label></div>{}",
             html(&lines[..hidden.start]),
-            lines_label(hidden.len()),
             html(&lines[hidden.clone()]),
+            lines_label(hidden.len()),
             html(&lines[hidden.end..]),
         ),
     }
@@ -125,6 +124,7 @@ fn html(lines: &[Line]) -> String {
             Line::Text(_) => text_html(group),
             Line::Code(_) => code_html(group),
             Line::Pasted { label, lines } => paste_html(label, lines),
+            Line::Table(table) => table.clone(),
         })
         .collect()
 }
@@ -178,7 +178,7 @@ enum Span<'a> {
     Code(&'a str),
 }
 
-fn inline_html(line: &str) -> String {
+pub(super) fn inline_html(line: &str) -> String {
     let spans = code_spans(line);
     let markers = bold_markers(&spans);
     let mut html = String::new();
@@ -522,21 +522,22 @@ mod tests {
         assert_eq!(folded(&lines, PROMPT_FOLD), numbered(1..=10));
     }
 
+    fn fold_of(hidden: &str, count: &str) -> String {
+        format!(
+            "<div class=\"fold\"><div class=\"folded\">{hidden}</div><label><input type=\"checkbox\">\
+             <span class=\"more\">Show more · {count}</span><span class=\"less\">Show less</span></label></div>"
+        )
+    }
+
     #[test]
     fn a_prompt_folds_everything_after_its_tenth_row() {
         assert_eq!(
             folded(&text_rows(12), PROMPT_FOLD),
-            format!(
-                "{}<details class=\"fold\"><summary>Show more · 2 lines</summary>r11\nr12</details>",
-                numbered(1..=10)
-            )
+            format!("{}{}", numbered(1..=10), fold_of("r11\nr12", "2 lines"))
         );
         assert_eq!(
             folded(&text_rows(11), PROMPT_FOLD),
-            format!(
-                "{}<details class=\"fold\"><summary>Show more · 1 line</summary>r11</details>",
-                numbered(1..=10)
-            )
+            format!("{}{}", numbered(1..=10), fold_of("r11", "1 line"))
         );
     }
 
@@ -546,9 +547,9 @@ mod tests {
         assert_eq!(
             folded(&text_rows(100), ANSWER_FOLD),
             format!(
-                "{}<details class=\"fold\"><summary>Show more · 40 lines</summary>{}</details>{}",
+                "{}{}{}",
                 numbered(1..=30),
-                numbered(31..=70),
+                fold_of(&numbered(31..=70), "40 lines"),
                 numbered(71..=100)
             )
         );
@@ -559,11 +560,103 @@ mod tests {
         assert_eq!(
             folded(&text_rows(20), RESULT_FOLD),
             format!(
-                "{}<details class=\"fold\"><summary>Show more · 5 lines</summary>{}</details>{}",
+                "{}{}{}",
                 numbered(1..=10),
-                numbered(11..=15),
+                fold_of(&numbered(11..=15), "5 lines"),
                 numbered(16..=20)
             )
+        );
+    }
+
+    const TABLE: &str = "| Name | Qty |\n|:--|--:|\n| `a|b` | **2** |";
+
+    #[test]
+    fn a_header_a_delimiter_row_and_rows_become_one_table() {
+        let lines = text_lines(TABLE, Inline::Markdown);
+
+        assert_eq!(lines.len(), 1);
+        assert!(matches!(lines[0], Line::Table(_)));
+        assert_eq!(
+            html(&lines),
+            "<table class=\"md\"><thead><tr><th>Name</th><th class=\"right\">Qty</th></tr></thead>\
+             <tbody><tr><td><code>a|b</code></td><td class=\"right\"><strong>2</strong></td></tr></tbody></table>"
+        );
+    }
+
+    #[test]
+    fn the_delimiter_row_sets_each_columns_alignment() {
+        assert_eq!(
+            markdown("| a | b | c | d |\n|---|:-:|--:|:--|\n| 1 | 2 | 3 | 4 |"),
+            "<table class=\"md\"><thead><tr><th>a</th><th class=\"center\">b</th><th class=\"right\">c</th><th>d</th></tr></thead>\
+             <tbody><tr><td>1</td><td class=\"center\">2</td><td class=\"right\">3</td><td>4</td></tr></tbody></table>"
+        );
+    }
+
+    #[test]
+    fn an_escaped_bar_is_a_literal_bar_in_a_cell() {
+        assert_eq!(
+            markdown("| a \\| b | c |\n|---|---|\n| 1 | 2 |"),
+            "<table class=\"md\"><thead><tr><th>a | b</th><th>c</th></tr></thead>\
+             <tbody><tr><td>1</td><td>2</td></tr></tbody></table>"
+        );
+    }
+
+    #[test]
+    fn table_cells_are_escaped() {
+        assert_eq!(
+            markdown("| <b> & |\n|---|"),
+            "<table class=\"md\"><thead><tr><th>&lt;b&gt; &amp;</th></tr></thead><tbody></tbody></table>"
+        );
+    }
+
+    #[test]
+    fn rows_after_the_table_and_text_around_it_stay_outside() {
+        assert_eq!(
+            markdown("intro\n| h |\n|---|\n| 1 |\nafter"),
+            "intro<table class=\"md\"><thead><tr><th>h</th></tr></thead>\
+             <tbody><tr><td>1</td></tr></tbody></table>after"
+        );
+    }
+
+    #[test]
+    fn lines_without_a_valid_delimiter_row_stay_text() {
+        for text in [
+            "| a |\n| b |",
+            "| a |\n|---|x|",
+            "| a |",
+            "a\n|---|\n| 1 |",
+            "| a |\n---",
+        ] {
+            assert_eq!(markdown(text), text, "{text}");
+        }
+    }
+
+    #[test]
+    fn prompts_never_get_tables() {
+        assert_eq!(plain(TABLE), TABLE);
+        assert!(
+            text_lines(TABLE, Inline::Plain)
+                .iter()
+                .all(|line| matches!(line, Line::Text(_)))
+        );
+        assert!(
+            prompt_lines(TABLE)
+                .iter()
+                .all(|line| matches!(line, Line::Text(_)))
+        );
+    }
+
+    #[test]
+    fn a_table_counts_as_one_line_when_folding() {
+        let mut lines = text_lines("| h |\n|---|\n| 1 |\n| 2 |\n| 3 |", Inline::Markdown);
+        lines.extend(text_rows(9));
+
+        assert_eq!(lines.len(), 10);
+        assert!(!folded(&lines, PROMPT_FOLD).contains("class=\"fold\""));
+
+        lines.push(Line::Text("last".into()));
+        assert!(
+            folded(&lines, PROMPT_FOLD).contains("<span class=\"more\">Show more · 1 line</span>")
         );
     }
 }

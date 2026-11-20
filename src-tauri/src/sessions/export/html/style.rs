@@ -45,8 +45,18 @@ pre.code { margin: 6px 0; padding: 8px 10px; border-radius: 6px; background: var
 summary { list-style: none; cursor: pointer; color: var(--muted); font-weight: 400; }
 summary::-webkit-details-marker { display: none; }
 summary:hover { color: var(--text); }
-details.fold > summary { margin: 4px 0; text-decoration: underline dotted; }
-details.fold[open] > summary { display: none; }
+.fold > .folded, .fold .less, .fold:has(input:checked) .more { display: none; }
+.fold:has(input:checked) > .folded { display: block; }
+.fold:has(input:checked) .less { display: inline; }
+.fold > label { display: inline-block; margin: 4px 0; cursor: pointer; color: var(--muted); font-weight: 400;
+  text-decoration: underline dotted; }
+.fold > label:hover, .fold > label:has(input:focus-visible) { color: var(--text); }
+.fold input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+table.md { margin: 6px 0; border-collapse: collapse; white-space: normal; }
+table.md th, table.md td { padding: 3px 10px; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+table.md th { font-weight: 600; background: var(--result); }
+table.md .center { text-align: center; }
+table.md .right { text-align: right; }
 details.paste { margin: 4px 0; }
 details.paste > summary { display: inline-block; padding: 0 8px; border: 1px solid var(--line); border-radius: 4px; }
 details.paste > summary::before { content: "▸ "; }
