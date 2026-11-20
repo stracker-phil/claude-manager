@@ -2,6 +2,7 @@
 //! Claude wrote them.
 
 use super::Heading;
+use super::text::{Piece, paste_label, pieces};
 use crate::sessions::transcript::TranscriptEntry;
 use crate::sessions::turns::{Turn, TurnBlock};
 
@@ -28,7 +29,7 @@ pub fn render(heading: &Heading, blocks: &[TurnBlock]) -> String {
 fn turn_parts(turn: &Turn) -> Vec<String> {
     let mut parts = Vec::new();
     if let Some(prompt) = &turn.prompt {
-        parts.push(quoted(&format!("**❯** {prompt}")));
+        parts.push(quoted(&format!("**❯** {}", with_folded_pastes(prompt))));
     }
     if !turn.activity.is_empty() {
         parts.push(format!("*{}*", turn.activity));
@@ -40,6 +41,22 @@ fn turn_parts(turn: &Turn) -> Vec<String> {
         parts.push(answer.clone());
     }
     parts
+}
+
+/// Each paste as a closed `<details>` that names it and holds it fenced.
+fn with_folded_pastes(prompt: &str) -> String {
+    pieces(prompt)
+        .into_iter()
+        .map(|piece| match piece {
+            Piece::Text(text) => text.to_string(),
+            Piece::Pasted(pasted) => format!(
+                "<details><summary>{}</summary>\n\n{}\n\n</details>",
+                paste_label(pasted),
+                fenced(pasted)
+            ),
+        })
+        .collect::<Vec<_>>()
+        .join("\n\n")
 }
 
 fn quoted(text: &str) -> String {
@@ -210,6 +227,33 @@ mod tests {
         assert!(
             fenced.ends_with("- **Bash** `cat notes.md`\n  ````\n  ```\n  code\n  ```\n  ````\n"),
             "{fenced}"
+        );
+    }
+
+    #[test]
+    fn a_paste_in_a_prompt_is_a_closed_details_block_with_its_text_fenced_inside_the_quote() {
+        let text = render_turn(turn(
+            "Look:\n<pasted_content id=\"1\">\nl1\nl2\n</pasted_content>\nThanks",
+        ));
+
+        assert!(
+            text.ends_with(
+                "> **❯** Look:\n>\n> <details><summary>Pasted text · 2 lines</summary>\n>\n\
+                 > ```\n> l1\n> l2\n> ```\n>\n> </details>\n>\n> Thanks\n"
+            ),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn a_paste_holding_a_code_fence_gets_a_longer_fence() {
+        let text = render_turn(turn(
+            "<pasted_content id=\"1\">\n```\nx\n```\n</pasted_content>",
+        ));
+
+        assert!(
+            text.ends_with("> ````\n> ```\n> x\n> ```\n> ````\n>\n> </details>\n"),
+            "{text}"
         );
     }
 

@@ -7,6 +7,7 @@ mod file;
 mod html;
 mod markdown;
 pub mod redact;
+mod text;
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -253,6 +254,14 @@ fn shared_turn(turn: &Turn, request: &ExportRequest, redactor: &Redactor) -> Tur
     }
 }
 
+/// `text` safe inside HTML and SVG text and attributes.
+fn escape(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+}
+
 const MAX_SLUG_WORDS: usize = 8;
 
 /// `Fix the flaky sync test!` reads `fix-the-flaky-sync-test`; `session` when nothing is left.
@@ -330,16 +339,25 @@ mod tests {
     }
 
     /// One answer of `lines` lines, which a card shows as exactly that many lines.
+    /// Turns of at most 60 answer rows (so none folds), `lines` card lines in all counting the blank line
+    /// between turns; each row is named by its position, from 0.
     fn long_session(lines: usize) -> Vec<TurnBlock> {
-        let answer = (0..lines)
-            .map(|index| format!("line {index}"))
-            .collect::<Vec<_>>()
-            .join("\n");
-        vec![TurnBlock::Turn(Turn {
-            prompt: None,
-            answer: Some(answer),
-            ..turn("")
-        })]
+        let mut blocks = Vec::new();
+        let mut position = 0;
+        while position < lines {
+            let rows = (lines - position).min(60);
+            let answer = (position..position + rows)
+                .map(|index| format!("line {index}"))
+                .collect::<Vec<_>>()
+                .join("\n");
+            blocks.push(TurnBlock::Turn(Turn {
+                prompt: None,
+                answer: Some(answer),
+                ..turn("")
+            }));
+            position += rows + 1;
+        }
+        blocks
     }
 
     fn plain() -> Redaction {

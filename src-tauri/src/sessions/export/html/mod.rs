@@ -1,42 +1,14 @@
 //! A shared session as one self-contained HTML page in a console look: inline CSS, no scripts, light and dark.
 
-use super::Heading;
+mod highlight;
+mod lines;
+mod style;
+
+use super::text::{ANSWER_FOLD, PROMPT_FOLD, RESULT_FOLD};
+use super::{Heading, escape};
 use crate::sessions::transcript::TranscriptEntry;
 use crate::sessions::turns::{Turn, TurnBlock};
-
-/// The page's look. Its own palette: the file is read outside the app.
-const STYLE: &str = r#"
-:root { color-scheme: light dark; --bg: #f4f4f2; --card: #ffffff; --bar: #e9e9e6; --text: #1f2328; --muted: #6e7781;
-  --prompt: #0a7d5a; --mark: #b35900; --line: #d8d8d4; --result: #f2f2ef; }
-@media (prefers-color-scheme: dark) {
-  :root { --bg: #111214; --card: #1b1d21; --bar: #24272c; --text: #e6e6e3; --muted: #8b929b;
-    --prompt: #4fd1a5; --mark: #f0a35c; --line: #2f333a; --result: #15171a; }
-}
-* { box-sizing: border-box; }
-body { margin: 0; padding: 32px 16px; background: var(--bg); color: var(--text);
-  font: 13px/1.55 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
-.console { max-width: 920px; margin: 0 auto; border: 1px solid var(--line); border-radius: 10px; background: var(--card);
-  overflow: hidden; box-shadow: 0 8px 30px rgb(0 0 0 / 0.12); }
-.bar { display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: var(--bar);
-  border-bottom: 1px solid var(--line); }
-.dot { width: 11px; height: 11px; border-radius: 50%; background: var(--line); }
-.title { margin-left: 8px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.meta { margin-left: auto; color: var(--muted); white-space: nowrap; }
-.screen { padding: 18px 20px 22px; }
-.turn + .turn, .compaction + .turn, .turn + .compaction { margin-top: 18px; }
-.row { display: flex; gap: 10px; }
-.row + .row { margin-top: 6px; }
-.mark { flex: none; width: 1ch; }
-.text { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.prompt .mark, .prompt .text { color: var(--prompt); font-weight: 600; }
-.answer .mark, .tool .mark { color: var(--mark); }
-.activity, .aside { color: var(--muted); }
-.tool b { font-weight: 600; }
-.result { margin: 4px 0 0 calc(1ch + 10px); padding: 8px 10px; border-radius: 6px; background: var(--result);
-  color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
-.compaction { display: flex; align-items: center; gap: 10px; color: var(--muted); }
-.compaction::before, .compaction::after { content: ""; flex: 1; border-top: 1px dashed var(--line); }
-"#;
+use lines::{Inline, Line, folded, prompt_lines, text_lines};
 
 pub fn render(heading: &Heading, blocks: &[TurnBlock]) -> String {
     let mut screen = String::new();
@@ -50,10 +22,11 @@ pub fn render(heading: &Heading, blocks: &[TurnBlock]) -> String {
     format!(
         "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n\
          <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>{title}</title>\n\
-         <style>{STYLE}</style>\n</head>\n<body>\n<main class=\"console\">\n\
+         <style>{}</style>\n</head>\n<body>\n<main class=\"console\">\n\
          <header class=\"bar\"><span class=\"dot\"></span><span class=\"dot\"></span><span class=\"dot\"></span>\
          <span class=\"title\">{title}</span><span class=\"meta\">{}</span></header>\n\
          <div class=\"screen\">\n{screen}</div>\n</main>\n</body>\n</html>\n",
+        style::STYLE,
         escape(&heading.meta)
     )
 }
@@ -61,7 +34,11 @@ pub fn render(heading: &Heading, blocks: &[TurnBlock]) -> String {
 fn turn_html(turn: &Turn) -> String {
     let mut rows = String::new();
     if let Some(prompt) = &turn.prompt {
-        rows.push_str(&row("prompt", "❯", &escape(prompt)));
+        rows.push_str(&row(
+            "prompt",
+            "❯",
+            &folded(&prompt_lines(prompt), PROMPT_FOLD),
+        ));
     }
     if !turn.activity.is_empty() {
         rows.push_str(&row("activity", "⎿", &escape(&turn.activity)));
@@ -70,7 +47,7 @@ fn turn_html(turn: &Turn) -> String {
         rows.push_str(&step_html(step));
     }
     if let Some(answer) = &turn.answer {
-        rows.push_str(&row("answer", "⏺", &escape(answer)));
+        rows.push_str(&row("answer", "⏺", &claude_text(answer)));
     }
     format!("<section class=\"turn\">\n{rows}</section>\n")
 }
@@ -81,21 +58,34 @@ fn step_html(step: &TranscriptEntry) -> String {
             name,
             summary,
             result,
-        } => {
-            let call = if summary.is_empty() {
-                format!("<b>{}</b>", escape(name))
-            } else {
-                format!("<b>{}</b>({})", escape(name), escape(summary))
-            };
-            let mut html = row("tool", "⏺", &call);
-            if !result.is_empty() {
-                html.push_str(&format!("<div class=\"result\">{}</div>\n", escape(result)));
-            }
-            html
-        }
-        TranscriptEntry::Answer { text, .. } => row("aside", "⏺", &escape(text)),
+        } => tool_html(name, summary, result),
+        TranscriptEntry::Answer { text, .. } => row("aside", "⏺", &claude_text(text)),
         TranscriptEntry::Prompt { .. } | TranscriptEntry::Compaction { .. } => String::new(),
     }
+}
+
+fn tool_html(name: &str, summary: &str, result: &str) -> String {
+    let call = if summary.is_empty() {
+        format!("<b>{}</b>", escape(name))
+    } else {
+        format!("<b>{}</b>({})", escape(name), escape(summary))
+    };
+    let mut html = row("tool", "⏺", &call);
+    if !result.is_empty() {
+        let lines: Vec<Line> = result
+            .split('\n')
+            .map(|line| Line::Text(escape(line)))
+            .collect();
+        html.push_str(&format!(
+            "<div class=\"result\">{}</div>\n",
+            folded(&lines, RESULT_FOLD)
+        ));
+    }
+    html
+}
+
+fn claude_text(text: &str) -> String {
+    folded(&text_lines(text, Inline::Markdown), ANSWER_FOLD)
 }
 
 fn compaction_html(amount: &str) -> String {
@@ -111,20 +101,6 @@ fn row(class: &str, mark: &str, html: &str) -> String {
     format!(
         "<div class=\"row {class}\"><span class=\"mark\">{mark}</span><div class=\"text\">{html}</div></div>\n"
     )
-}
-
-fn escape(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    for c in text.chars() {
-        match c {
-            '&' => out.push_str("&amp;"),
-            '<' => out.push_str("&lt;"),
-            '>' => out.push_str("&gt;"),
-            '"' => out.push_str("&quot;"),
-            _ => out.push(c),
-        }
-    }
-    out
 }
 
 #[cfg(test)]
@@ -231,6 +207,151 @@ mod tests {
             ..turn("Go.")
         });
 
+        assert!(!page.contains("<script"));
+    }
+
+    fn numbered(prefix: &str, range: std::ops::RangeInclusive<usize>) -> String {
+        range
+            .map(|n| format!("{prefix}{n}"))
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    #[test]
+    fn a_paste_in_a_prompt_collapses_into_a_summary_that_opens_to_it() {
+        let page = page_of(turn(
+            "Look:\n<pasted_content id=\"1\">\nl1\nl2\nl3\n</pasted_content>",
+        ));
+
+        assert!(
+            page.contains(
+                "<div class=\"text\">Look:<details class=\"paste\"><summary>Pasted text · 3 lines</summary>\
+                 <div class=\"pasted\">l1\nl2\nl3</div></details></div>"
+            ),
+            "{page}"
+        );
+        assert!(!page.contains("pasted_content"));
+    }
+
+    #[test]
+    fn a_prompt_of_12_rows_shows_10_and_folds_2() {
+        let page = page_of(turn(&numbered("p", 1..=12)));
+
+        assert!(
+            page.contains(&format!(
+                "{}<details class=\"fold\"><summary>Show more · 2 lines</summary>p11\np12</details>",
+                numbered("p", 1..=10)
+            )),
+            "{page}"
+        );
+    }
+
+    #[test]
+    fn a_prompt_of_10_rows_is_not_folded() {
+        let page = page_of(turn(&numbered("p", 1..=10)));
+
+        assert!(!page.contains("<details"));
+    }
+
+    #[test]
+    fn a_long_answer_keeps_its_first_30_and_last_30_rows_in_view() {
+        let page = page_of(Turn {
+            prompt: None,
+            answer: Some(numbered("a", 1..=100)),
+            ..turn("")
+        });
+
+        assert!(
+            page.contains(&format!(
+                "<div class=\"text\">{}<details class=\"fold\"><summary>Show more · 40 lines</summary>{}</details>{}</div>",
+                numbered("a", 1..=30),
+                numbered("a", 31..=70),
+                numbered("a", 71..=100)
+            )),
+            "{page}"
+        );
+    }
+
+    #[test]
+    fn a_long_aside_folds_like_an_answer() {
+        let page = page_of(Turn {
+            steps: vec![aside(&numbered("a", 1..=70))],
+            ..turn("Go.")
+        });
+
+        assert!(
+            page.contains("<summary>Show more · 10 lines</summary>"),
+            "{page}"
+        );
+    }
+
+    #[test]
+    fn a_long_tool_result_keeps_its_first_10_and_last_5_rows_in_view() {
+        let page = page_of(Turn {
+            steps: vec![tool("Bash", "seq 20", &numbered("r", 1..=20))],
+            ..turn("Go.")
+        });
+
+        assert!(
+            page.contains(&format!(
+                "<div class=\"result\">{}<details class=\"fold\"><summary>Show more · 5 lines</summary>{}</details>{}</div>",
+                numbered("r", 1..=10),
+                numbered("r", 11..=15),
+                numbered("r", 16..=20)
+            )),
+            "{page}"
+        );
+    }
+
+    #[test]
+    fn answers_and_asides_mark_up_inline_code_and_bold() {
+        let page = page_of(Turn {
+            steps: vec![aside("Use `ls` first")],
+            answer: Some("Run `cargo test` and **check** it".into()),
+            ..turn("Go.")
+        });
+
+        assert!(
+            page.contains("<div class=\"text\">Run <code>cargo test</code> and <strong>check</strong> it</div>"),
+            "{page}"
+        );
+        assert!(
+            page.contains("<div class=\"text\">Use <code>ls</code> first</div>"),
+            "{page}"
+        );
+    }
+
+    #[test]
+    fn a_prompt_keeps_its_backticks_and_stars() {
+        let page = page_of(turn("Run `cargo test` and **check** it"));
+
+        assert!(
+            page.contains("<div class=\"text\">Run `cargo test` and **check** it</div>"),
+            "{page}"
+        );
+        assert!(!page.contains("<code>") && !page.contains("<strong>"));
+    }
+
+    #[test]
+    fn a_code_block_in_a_prompt_is_highlighted_without_its_fences() {
+        let page = page_of(turn("Try:\n```rust\nfn main() {}\n```"));
+
+        assert!(
+            page.contains("<div class=\"text\">Try:<pre class=\"code\">"),
+            "{page}"
+        );
+        assert!(page.contains("<span class=\"hl-keyword\">"), "{page}");
+        assert!(!page.contains("```"));
+    }
+
+    #[test]
+    fn a_code_block_in_an_answer_cannot_bring_a_script() {
+        let page = page_of(Turn {
+            answer: Some("```html\n<script>alert(1)</script>\n```".into()),
+            ..turn("Go.")
+        });
+
+        assert!(page.contains("<pre class=\"code\">"), "{page}");
         assert!(!page.contains("<script"));
     }
 }

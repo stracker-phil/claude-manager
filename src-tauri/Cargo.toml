@@ -43,6 +43,7 @@ objc2-app-kit = { version = "0.3", default-features = false, features = ["std", 
 objc2-web-kit = { version = "0.3", default-features = false, features = ["std", "objc2-app-kit", "block2", "WKWebView", "WKSnapshotConfiguration"] }
 block2 = "0.6"
 resvg = { version = "0.50.0", default-features = false, features = ["text", "system-fonts", "memmap-fonts"] }
+syntect = { version = "5", default-features = false, features = ["default-syntaxes", "regex-fancy"] }
 
 [features]
 # Exposes test helpers to integration tests in tests/.

@@ -4,7 +4,8 @@ use std::sync::{Arc, OnceLock};
 
 use resvg::{tiny_skia, usvg};
 
-use super::Heading;
+use super::text::{ANSWER_FOLD, plain_folded, plain_prompt};
+use super::{Heading, escape};
 use crate::error::{AppError, AppResult};
 use crate::sessions::transcript::TranscriptEntry;
 use crate::sessions::turns::{Turn, TurnBlock};
@@ -217,7 +218,12 @@ fn compaction_line(amount: &str) -> Line {
 
 fn turn_lines(turn: &Turn, lines: &mut Vec<Line>) {
     if let Some(prompt) = &turn.prompt {
-        push(lines, ("❯", Tone::Prompt), prompt, Tone::Prompt);
+        push(
+            lines,
+            ("❯", Tone::Prompt),
+            &plain_prompt(prompt),
+            Tone::Prompt,
+        );
     }
     if !turn.activity.is_empty() {
         push(
@@ -234,14 +240,22 @@ fn turn_lines(turn: &Turn, lines: &mut Vec<Line>) {
                 summary,
                 result,
             } => tool_lines(name, summary, result, lines),
-            TranscriptEntry::Answer { text, .. } => {
-                push(lines, (ANSWER_MARK, Tone::Muted), text, Tone::Muted)
-            }
+            TranscriptEntry::Answer { text, .. } => push(
+                lines,
+                (ANSWER_MARK, Tone::Muted),
+                &plain_folded(text, ANSWER_FOLD),
+                Tone::Muted,
+            ),
             _ => {}
         }
     }
     if let Some(answer) = &turn.answer {
-        push(lines, (ANSWER_MARK, Tone::Accent), answer, Tone::Plain);
+        push(
+            lines,
+            (ANSWER_MARK, Tone::Accent),
+            &plain_folded(answer, ANSWER_FOLD),
+            Tone::Plain,
+        );
     }
 }
 
@@ -343,13 +357,6 @@ fn clipped(text: &str, columns: usize) -> String {
     }
     let kept: String = text.chars().take(columns.saturating_sub(1)).collect();
     format!("{kept}…")
-}
-
-fn escape(text: &str) -> String {
-    text.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
 }
 
 #[cfg(test)]
@@ -552,6 +559,61 @@ mod tests {
 
         assert!(svg.contains("class=\"title\">A &amp; B</text>"));
         assert_eq!(body(&svg), ["&lt;b&gt;&quot;x&quot; &amp; y&lt;/b&gt;"]);
+    }
+
+    fn numbered(prefix: &str, range: std::ops::RangeInclusive<usize>) -> Vec<String> {
+        range.map(|n| format!("{prefix}{n}")).collect()
+    }
+
+    #[test]
+    fn a_paste_in_a_prompt_is_one_line_naming_it() {
+        let (svg, total) = card_of(turn(
+            "Look:\n<pasted_content id=\"1\">\nl1\nl2\nl3\n</pasted_content>",
+        ));
+
+        assert_eq!(body(&svg), ["Look:", "[Pasted text · 3 lines]"]);
+        assert_eq!(total, 2);
+    }
+
+    #[test]
+    fn a_long_prompt_shows_its_first_10_rows_and_counts_the_rest() {
+        let (svg, total) = card_of(turn(&numbered("p", 1..=12).join("\n")));
+
+        let mut expected = numbered("p", 1..=10);
+        expected.push("⋯ 2 more lines".into());
+        assert_eq!(body(&svg), expected);
+        assert_eq!(total, 11);
+    }
+
+    #[test]
+    fn a_long_answer_keeps_30_rows_at_each_end_around_a_count_of_the_rest() {
+        let (svg, total) = card_of(answer_of(&numbered("a", 1..=100).join("\n")));
+
+        let mut expected = numbered("a", 1..=30);
+        expected.push("⋯ 40 more lines".into());
+        expected.extend(numbered("a", 71..=100));
+        assert_eq!(body(&svg), expected);
+        assert_eq!(total, 61);
+    }
+
+    #[test]
+    fn a_long_aside_is_folded_like_an_answer() {
+        let (svg, total) = card_of(Turn {
+            prompt: None,
+            steps: vec![aside(&numbered("a", 1..=70).join("\n"))],
+            ..turn("")
+        });
+
+        assert!(body(&svg).contains(&"⋯ 10 more lines".to_string()));
+        assert_eq!(total, 61);
+    }
+
+    #[test]
+    fn an_answer_under_70_rows_is_shown_whole() {
+        let (svg, total) = card_of(answer_of(&numbered("a", 1..=69).join("\n")));
+
+        assert_eq!(body(&svg), numbered("a", 1..=69));
+        assert_eq!(total, 69);
     }
 
     #[test]
