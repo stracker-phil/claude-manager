@@ -141,7 +141,7 @@ One line per module, added with the code.
   (`store.rs`), a file's history and Show Changes (`view.rs`), Revert as a plan (`revert.rs`), the Tauri commands
   ([history.md](history.md)).
 - `connectors/`: `McpList` and `ClaudeCli` (`claude mcp list`, with a timeout, as in a fresh terminal),
-  `listing.rs` parses its output, `locate.rs` finds `claude` through a login shell once; `terminal/`: `TerminalLauncher`, `SystemTerminal` and its `.command` script, the terminal apps, `claude:launch`
+  `listing.rs` parses its output, `locate.rs` finds `claude` through a login shell once, `run.rs` runs both in a process group with a timeout and an output cap; `terminal/`: `TerminalLauncher`, `SystemTerminal` and its `.command` script, the terminal apps, `claude:launch`
   ([launch.md](launch.md)).
 - `state.rs`: `AppState` and `Sources` (real or faked outside sources, picked in `lib.rs` `sources`).
 - `error.rs`, `events.rs`, `lock.rs`.

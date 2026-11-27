@@ -3,7 +3,8 @@
 //! shows its Connectors as pending until the background ask stores one. Reload forgets everything.
 
 use std::collections::HashSet;
-use std::sync::Mutex;
+use std::fmt;
+use std::sync::{Arc, Mutex};
 
 use super::recent::Recent;
 use super::selection::Selection;
@@ -13,16 +14,41 @@ use crate::lock::MutexExt;
 /// How many selections keep their answer; switching back to one of them shows its Connectors at once.
 pub const KEPT_LISTINGS: usize = 8;
 
-/// A claim to ask `claude mcp list` for one selection; an answer to a claim made before Reload isn't kept.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// A claim to ask `claude mcp list` for one selection; an answer to a claim made before Reload isn't kept. A claim
+/// dropped unanswered (its thread didn't start or panicked) lets the selection be asked for again.
 pub struct ListingClaim {
     pub selection: Selection,
     epoch: u64,
+    inner: Arc<Mutex<Inner>>,
+}
+
+impl Drop for ListingClaim {
+    fn drop(&mut self) {
+        let mut inner = self.inner.lock_unpoisoned();
+        if inner.epoch == self.epoch {
+            inner.asking.remove(&self.selection);
+        }
+    }
+}
+
+impl PartialEq for ListingClaim {
+    fn eq(&self, other: &Self) -> bool {
+        self.selection == other.selection && self.epoch == other.epoch
+    }
+}
+
+impl fmt::Debug for ListingClaim {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ListingClaim")
+            .field("selection", &self.selection)
+            .field("epoch", &self.epoch)
+            .finish()
+    }
 }
 
 #[derive(Default)]
 pub struct Listings {
-    inner: Mutex<Inner>,
+    inner: Arc<Mutex<Inner>>,
 }
 
 struct Inner {
@@ -58,6 +84,7 @@ impl Listings {
         Some(ListingClaim {
             selection: selection.clone(),
             epoch: inner.epoch,
+            inner: Arc::clone(&self.inner),
         })
     }
 
@@ -69,7 +96,7 @@ impl Listings {
             return false;
         }
         inner.asking.remove(&claim.selection);
-        inner.kept.keep(claim.selection, listing);
+        inner.kept.keep(claim.selection.clone(), listing);
         true
     }
 
@@ -110,9 +137,33 @@ mod tests {
         let second = listings.claim(&acme);
         let other = listings.claim(&selection("northwind-notes"));
 
-        assert_eq!(first.map(|claim| claim.selection), Some(acme));
+        assert_eq!(first.map(|claim| claim.selection.clone()), Some(acme));
         assert_eq!(second, None);
         assert!(other.is_some());
+    }
+
+    #[test]
+    fn a_claim_dropped_without_an_answer_lets_its_selection_be_claimed_again() {
+        let listings = Listings::default();
+        let acme = selection("acme-api");
+
+        drop(listings.claim(&acme).unwrap());
+
+        assert!(listings.claim(&acme).is_some());
+        assert_eq!(listings.get(&acme), None);
+    }
+
+    #[test]
+    fn a_claim_dropped_after_a_reload_leaves_the_new_claim_alone() {
+        let listings = Listings::default();
+        let acme = selection("acme-api");
+        let stale = listings.claim(&acme).unwrap();
+        listings.clear();
+        let _fresh = listings.claim(&acme).unwrap();
+
+        drop(stale);
+
+        assert_eq!(listings.claim(&acme), None);
     }
 
     #[test]

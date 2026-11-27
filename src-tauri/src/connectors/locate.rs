@@ -2,7 +2,7 @@
 //! thread and the answer is kept until Reload.
 
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Command;
 use std::sync::{Condvar, LazyLock, Mutex, PoisonError};
 use std::thread;
 use std::time::Duration;
@@ -46,12 +46,25 @@ pub fn arm(fixed: Option<PathBuf>) {
     }
     *lookup = Lookup::Asking;
     drop(lookup);
+    let answer = Answer(None);
     let spawned = thread::Builder::new()
         .name("find claude".into())
-        .spawn(|| finish(ask_login_shell()));
+        .spawn(move || {
+            let mut answer = answer;
+            answer.0 = ask_login_shell();
+        });
     if let Err(e) = spawned {
         log::warn!("Couldn't start looking for claude: {e}");
-        finish(None);
+    }
+}
+
+/// The lookup's answer, given when dropped: also when asking panicked or its thread didn't start, so
+/// `found_waiting` never waits for an answer that can't come.
+struct Answer(Option<PathBuf>);
+
+impl Drop for Answer {
+    fn drop(&mut self) {
+        finish(self.0.take());
     }
 }
 
@@ -93,14 +106,9 @@ pub fn found_waiting() -> Option<PathBuf> {
 
 /// The last line `command -v claude` prints in a login shell, when it is an absolute path to a file.
 fn ask_login_shell() -> Option<PathBuf> {
-    let child = Command::new(LOGIN_SHELL)
-        .args(["-l", "-c", LOOKUP])
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .ok()?;
-    let output = super::run_with_timeout(child, LOOKUP_TIMEOUT).ok()?;
+    let mut shell = Command::new(LOGIN_SHELL);
+    shell.args(["-l", "-c", LOOKUP]);
+    let output = super::run_with_timeout(shell, LOOKUP_TIMEOUT).ok()?;
     located_in(&output)
 }
 

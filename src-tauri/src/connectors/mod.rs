@@ -4,12 +4,11 @@
 
 pub mod listing;
 pub mod locate;
+mod run;
 
-use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
-use std::thread;
-use std::time::{Duration, Instant};
+use std::process::Command;
+use std::time::Duration;
 
 use crate::claude_paths::Profile;
 use crate::error::{AppError, AppResult};
@@ -31,7 +30,6 @@ const PATH_ABSOLUTE: &[&str] = &[
 ];
 /// `claude mcp list` health-checks every server, which can take a while; after this it is stopped.
 const LIST_TIMEOUT: Duration = Duration::from_secs(90);
-const POLL_INTERVAL: Duration = Duration::from_millis(50);
 
 /// The text `claude mcp list` prints for `profile`, run in `project` (or the home folder).
 pub trait McpList: Send + Sync {
@@ -154,12 +152,7 @@ impl McpList for ClaudeCli {
                 command.env("LOGNAME", user);
             }
         }
-        let child = command
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()?;
-        run_with_timeout(child, self.timeout)
+        run_with_timeout(command, self.timeout)
     }
 }
 
@@ -184,45 +177,22 @@ fn is_trusted(profile: &Profile, project: &Path) -> bool {
     })
 }
 
-/// Waits for `child` at most `timeout`, reading its output meanwhile so a full pipe can't block it; kills it
-/// when the time is up.
-fn run_with_timeout(mut child: Child, timeout: Duration) -> AppResult<String> {
-    let stdout = read_in_background(child.stdout.take());
-    let stderr = read_in_background(child.stderr.take());
-    let deadline = Instant::now() + timeout;
-    let status = loop {
-        if let Some(status) = child.try_wait()? {
-            break status;
-        }
-        if Instant::now() >= deadline {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err(AppError::Io(format!(
-                "`claude mcp list` didn't answer within {} seconds",
-                timeout.as_secs()
-            )));
-        }
-        thread::sleep(POLL_INTERVAL);
-    };
-    let stdout = stdout.join().unwrap_or_default();
-    if !status.success() {
-        let stderr = stderr.join().unwrap_or_default();
+/// Runs `command` for at most `timeout` (`run::capture`); its stdout when it succeeded.
+fn run_with_timeout(command: Command, timeout: Duration) -> AppResult<String> {
+    let ran = run::capture(command, timeout)?;
+    if ran.timed_out {
         return Err(AppError::Io(format!(
-            "`claude mcp list` failed: {}",
-            stderr.trim()
+            "`claude mcp list` didn't answer within {} seconds",
+            timeout.as_secs()
         )));
     }
-    Ok(stdout)
-}
-
-fn read_in_background(pipe: Option<impl Read + Send + 'static>) -> thread::JoinHandle<String> {
-    thread::spawn(move || {
-        let mut bytes = Vec::new();
-        if let Some(mut pipe) = pipe {
-            let _ = pipe.read_to_end(&mut bytes);
-        }
-        String::from_utf8_lossy(&bytes).into_owned()
-    })
+    if !ran.ok() {
+        return Err(AppError::Io(format!(
+            "`claude mcp list` failed: {}",
+            ran.stderr.trim()
+        )));
+    }
+    Ok(ran.stdout)
 }
 
 #[cfg(test)]
