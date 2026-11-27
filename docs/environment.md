@@ -142,7 +142,8 @@ Connectors at once. File changes drop the scan but keep the answers; Reload (⌘
 ## The watcher (`watcher.rs`)
 
 `EnvWatch` watches the profile, project and managed folders recursively (FSEvents through `notify`) and, after
-`DEBOUNCE` (300 ms) of quiet, drops the scan and emits `environment_changed` (`files`). `WatchPlan::is_relevant`
+`DEBOUNCE` (300 ms) of quiet or `MAX_WAIT` (2 s) into a burst that keeps going, drops the scan and emits
+`environment_changed` (`files`). `WatchPlan::is_relevant`
 keeps it from firing on Claude Code's busy files: in the profile only `CLAUDE.md`, `settings.json`, the item
 folders, `plugins/`, `remote-settings.json`, `policy-limits.json` and the project's memory folder; in the
 project `.claude/`, `.mcp.json` and CLAUDE.md files outside hidden, dependency and build folders

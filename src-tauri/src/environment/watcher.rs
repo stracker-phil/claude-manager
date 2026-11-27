@@ -8,7 +8,7 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 use std::sync::mpsc::{self, Receiver};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
 
@@ -16,6 +16,8 @@ use crate::scan::{SKIPPED_FOLDERS, Scan, Target, installed_plugins};
 
 /// Editors and Claude Code write a file in several steps; one report covers them all.
 pub const DEBOUNCE: Duration = Duration::from_millis(300);
+/// The longest a burst waits for its changes to settle: a file rewritten faster than `DEBOUNCE` still reports.
+pub const MAX_WAIT: Duration = Duration::from_secs(2);
 
 /// What a profile holds that the scan reads; everything else in it (transcripts, caches) is ignored.
 const PROFILE_ENTRIES: &[&str] = &[
@@ -194,7 +196,8 @@ pub struct EnvWatch {
 }
 
 impl EnvWatch {
-    /// Calls `on_change` once the plan's folders have been quiet for `DEBOUNCE` after a relevant change.
+    /// Calls `on_change` once the plan's folders have been quiet for `DEBOUNCE` after a relevant change, or
+    /// `MAX_WAIT` after it.
     pub fn start(plan: WatchPlan, on_change: impl Fn() + Send + 'static) -> notify::Result<Self> {
         let (tx, rx) = mpsc::channel::<()>();
         let roots = plan.roots();
@@ -210,16 +213,17 @@ impl EnvWatch {
             watcher.watch(root, RecursiveMode::Recursive)?;
         }
         // Ends when the watcher, and with it the sender, is dropped.
-        thread::spawn(move || debounce(&rx, DEBOUNCE, on_change));
+        thread::spawn(move || debounce(&rx, DEBOUNCE, MAX_WAIT, on_change));
         Ok(Self { _watcher: watcher })
     }
 }
 
-/// Calls `on_change` once per burst of signals on `rx`: after the first, when none came for `quiet`. Returns
-/// when every sender is gone.
-pub fn debounce(rx: &Receiver<()>, quiet: Duration, on_change: impl Fn()) {
+/// Calls `on_change` once per burst of signals on `rx`: after the first, when none came for `quiet` or `max_wait`
+/// has passed. Returns when every sender is gone.
+pub fn debounce(rx: &Receiver<()>, quiet: Duration, max_wait: Duration, on_change: impl Fn()) {
     while rx.recv().is_ok() {
-        while rx.recv_timeout(quiet).is_ok() {}
+        let started = Instant::now();
+        while started.elapsed() < max_wait && rx.recv_timeout(quiet).is_ok() {}
         on_change();
     }
 }
@@ -557,7 +561,7 @@ mod tests {
         drop(tx);
         let reports = Cell::new(0);
 
-        debounce(&rx, Duration::from_millis(20), || {
+        debounce(&rx, Duration::from_millis(20), MAX_WAIT, || {
             reports.set(reports.get() + 1);
         });
 
@@ -576,7 +580,7 @@ mod tests {
         });
         let reports = Cell::new(0);
 
-        debounce(&rx, Duration::from_millis(40), || {
+        debounce(&rx, Duration::from_millis(40), MAX_WAIT, || {
             reports.set(reports.get() + 1);
         });
         sender.join().unwrap();
@@ -585,12 +589,34 @@ mod tests {
     }
 
     #[test]
+    fn signals_closer_than_the_quiet_time_still_report_after_the_maximum_wait() {
+        let (tx, rx) = mpsc::channel();
+        let sender = thread::spawn(move || {
+            for _ in 0..50 {
+                tx.send(()).unwrap();
+                thread::sleep(Duration::from_millis(10));
+            }
+        });
+        let reports = Cell::new(0);
+
+        debounce(
+            &rx,
+            Duration::from_millis(100),
+            Duration::from_millis(150),
+            || reports.set(reports.get() + 1),
+        );
+        sender.join().unwrap();
+
+        assert!(reports.get() >= 2, "{} reports", reports.get());
+    }
+
+    #[test]
     fn without_signals_nothing_is_reported() {
         let (tx, rx) = mpsc::channel::<()>();
         drop(tx);
         let reports = Cell::new(0);
 
-        debounce(&rx, Duration::from_millis(20), || {
+        debounce(&rx, Duration::from_millis(20), MAX_WAIT, || {
             reports.set(reports.get() + 1);
         });
 
