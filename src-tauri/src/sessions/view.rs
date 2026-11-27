@@ -16,12 +16,14 @@ use crate::scan::ItemType;
 
 /// How long Claude Code keeps a session log without `cleanupPeriodDays`.
 pub const DEFAULT_KEPT_DAYS: i64 = 30;
+/// A century: a larger `cleanupPeriodDays` means "never", and dates can't be counted that far.
+const MAX_KEPT_DAYS: f64 = 36_500.0;
 
 /// How long Claude Code keeps session logs: `cleanupPeriodDays` (whole days, at least one), else the default.
 pub fn kept_days(cleanup_period_days: Option<f64>) -> i64 {
     cleanup_period_days
         .filter(|days| *days >= 1.0)
-        .map_or(DEFAULT_KEPT_DAYS, |days| days as i64)
+        .map_or(DEFAULT_KEPT_DAYS, |days| days.min(MAX_KEPT_DAYS) as i64)
 }
 
 #[derive(Serialize, TS, Debug, Clone, PartialEq)]
@@ -826,9 +828,35 @@ mod tests {
             (Some(-3.0), 30),
             (Some(f64::NAN), 30),
             (None, 30),
+            (Some(36_500.0), 36_500),
+            (Some(99_999_999.0), 36_500),
+            (Some(f64::INFINITY), 36_500),
         ] {
             assert_eq!(super::kept_days(setting), expected, "{setting:?}");
         }
+    }
+
+    #[test]
+    fn a_huge_cleanup_period_keeps_logs_for_a_century_without_failing() {
+        let log = SessionLog {
+            ended: stamp(local(2026, 11, 16, 10, 0)),
+            ..flaky()
+        };
+
+        let detail = session_detail(
+            "2a3b4c5d",
+            &log,
+            Transcript::default(),
+            false,
+            super::kept_days(Some(99_999_999.0)),
+            &budget(),
+            now(),
+        );
+
+        assert_eq!(
+            facts(&detail).last().copied(),
+            Some(("Kept until", "Oct 23"))
+        );
     }
 
     #[test]

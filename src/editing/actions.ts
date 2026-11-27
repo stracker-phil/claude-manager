@@ -5,8 +5,10 @@ import { isDirty, useEditor } from "./state";
 
 const toast = (kind: "error" | "success", message: string) => useStore.getState().toast(kind, message);
 
-/** Edit (⌘E): opens the editor on the row `id`; a row that can't be edited says why. */
+/** Edit (⌘E): opens the editor on the row `id`; a row that can't be edited says why. Unsaved changes stay: opening
+ *  would replace them, also when the request comes from outside (`claude-manager item --edit`). */
 export async function startEditing(id: string) {
+  if (isDirty(useEditor.getState())) return;
   try {
     useEditor.getState().open(await api.itemDraft(id));
   } catch (e) {

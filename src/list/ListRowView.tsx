@@ -1,4 +1,4 @@
-import { useEffect, useRef, type MouseEvent } from "react";
+import { memo, useEffect, useRef, type MouseEvent } from "react";
 import { ChevronRight } from "lucide-react";
 import type { ListRow } from "../api";
 import { GlyphIcon } from "../lib/icons";
@@ -10,8 +10,9 @@ const twoLines = (row: ListRow) => row.kind === "item" || row.kind === "file";
 
 /** One row: icon, name with the muted detail, the second line, and the figure with "+x when used" below it while
  *  selected. A file shows its load dot in the chevron's slot; a folder row folds what is below it; a right-click
- *  opens the row's menu. Outside the highlighted category it fades. */
-export function ListRowView({ row, selected, folded, faded, onSelect, onToggleFold, onContextMenu }: {
+ *  opens the row's menu. Outside the highlighted category it fades. Memoized: moving the selection renders the two
+ *  rows it touches, not the whole list. */
+export const ListRowView = memo(function ListRowView({ row, selected, folded, faded, onSelect, onToggleFold, onContextMenu }: {
   row: ListRow;
   selected: boolean;
   folded: boolean;
@@ -71,4 +72,4 @@ export function ListRowView({ row, selected, folded, faded, onSelect, onToggleFo
       </span>
     </div>
   );
-}
+});

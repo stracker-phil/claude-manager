@@ -9,6 +9,9 @@ use serde::Serialize;
 
 use super::protocol::{ACK, CLIENT_TIMEOUT, IpcMessage, IpcReply, IpcRequest};
 
+/// A request is answered once its work is done; a forwarded message is acknowledged at once (`CLIENT_TIMEOUT`).
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(120);
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Forward {
     Delivered,
@@ -60,7 +63,7 @@ pub fn request(socket: &Path, message: IpcMessage) -> io::Result<Option<IpcReply
         id: uuid::Uuid::new_v4().to_string(),
         message,
     };
-    let Some(answer) = send_line(socket, &request, CLIENT_TIMEOUT)? else {
+    let Some(answer) = send_line(socket, &request, REQUEST_TIMEOUT)? else {
         return Ok(None);
     };
     match serde_json::from_str::<IpcReply>(&answer) {

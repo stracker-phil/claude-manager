@@ -6,6 +6,7 @@ use serde_json::Value;
 use super::properties::{
     Property, PropertyGroup, PropertyValue, compact, generic, label_for, masked_pairs,
 };
+use super::secrets::{masked_args, masked_url};
 use super::settings::hook_action;
 
 /// Keys `server_rows` shows itself; the others follow under their own labels.
@@ -49,14 +50,19 @@ pub fn server_rows(config: &Value) -> Vec<Property> {
         ));
     }
     if let Some(args) = map.get("args").and_then(Value::as_array) {
+        let values: Vec<String> = args.iter().map(compact).collect();
         rows.push(Property::new(
             "args",
             "Arguments",
-            PropertyValue::code_list(args.iter().map(compact).collect()),
+            PropertyValue::code_list(masked_args(&values)),
         ));
     }
     if let Some(url) = text("url") {
-        rows.push(Property::new("url", "URL", PropertyValue::code(url)));
+        rows.push(Property::new(
+            "url",
+            "URL",
+            PropertyValue::code(masked_url(url)),
+        ));
     }
     for (key, label) in [("env", "Variables"), ("headers", "Headers")] {
         if let Some(value) = map.get(key) {
@@ -103,18 +109,21 @@ fn transport(config: &Value) -> String {
 /// A server's URL, or its command line.
 pub fn target_of(config: &Value) -> String {
     if let Some(url) = config.get("url").and_then(Value::as_str) {
-        return url.to_string();
+        return masked_url(url);
     }
     let command = config.get("command").and_then(Value::as_str);
-    let args = config
+    let args: Vec<String> = config
         .get("args")
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
-        .filter_map(Value::as_str);
+        .filter_map(Value::as_str)
+        .map(str::to_string)
+        .collect();
     command
+        .map(str::to_string)
         .into_iter()
-        .chain(args)
+        .chain(masked_args(&args))
         .collect::<Vec<_>>()
         .join(" ")
 }
@@ -407,6 +416,49 @@ mod tests {
         ] {
             assert_eq!(target_of(&config), expected, "{config}");
         }
+    }
+
+    #[test]
+    fn a_server_masks_secrets_in_its_arguments_and_url() {
+        let stdio = json!({
+            "command": "npx",
+            "args": ["-y", "pkg", "--api-key=abc", "--token", "xyz"],
+        });
+        let http = json!({ "url": "https://admin:hunter2@example.com/mcp?token=abc&page=2" });
+
+        assert_eq!(
+            server_rows(&stdio)[2],
+            row(
+                "args",
+                "Arguments",
+                list(
+                    &["-y", "pkg", &format!("--api-key={MASK}"), "--token", MASK],
+                    true
+                )
+            )
+        );
+        assert_eq!(
+            server_rows(&http)[1],
+            row(
+                "url",
+                "URL",
+                PropertyValue::code(format!(
+                    "https://admin:{MASK}@example.com/mcp?token={MASK}&page=2"
+                ))
+            )
+        );
+    }
+
+    #[test]
+    fn a_servers_target_masks_secrets() {
+        assert_eq!(
+            target_of(&json!({ "url": "https://example.com/mcp?api_key=abc" })),
+            format!("https://example.com/mcp?api_key={MASK}")
+        );
+        assert_eq!(
+            target_of(&json!({ "command": "npx", "args": ["pkg", "--token=abc"] })),
+            format!("npx pkg --token={MASK}")
+        );
     }
 
     #[test]

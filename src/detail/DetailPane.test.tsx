@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -13,7 +13,7 @@ import { useSessions } from "../sessions/state";
 import { glossaryEntry } from "../test/goTo";
 import { heading, itemDetail, paragraph } from "../test/itemDetail";
 import { CLAUDE_MD_ID, FILE_ID, IMPORT_ID, SKILL_ID, SKILL_PATH, filesView, listView, row, section } from "../test/listView";
-import { SESSION_ID } from "../test/sessions";
+import { SESSION_ID, sessionDetail, toolEntry, turn } from "../test/sessions";
 import { DetailPane } from "./DetailPane";
 import { resetDetail } from "./state";
 
@@ -201,6 +201,49 @@ describe("DetailPane", () => {
 
       expect(await screen.findByRole("heading", { name: "Release Notes" })).toBeInTheDocument();
       expect(screen.queryByRole("article", { name: "Environment" })).not.toBeInTheDocument();
+    });
+  });
+
+  describe("switching between past sessions", () => {
+    const ACTIVITY = "Read 1 file";
+    const SECOND_ID = "session-notes-2";
+
+    beforeEach(() => {
+      mocked.sessionDetail.mockImplementation(async (id: string) =>
+        sessionDetail({
+          id,
+          title: id === SESSION_ID ? "Tidy the release notes" : "Fix the broken link check",
+          turns: [turn({ activity: ACTIVITY, steps: [toolEntry("Read", "docs/style.md", "# Style")] })],
+        }),
+      );
+      resetList({ sidebar: { kind: "sessionPreview" } });
+      useSessions.setState({ session: SESSION_ID, level: "story" });
+    });
+
+    const switchTo = async (title: string) => {
+      act(() => useSessions.getState().select(SECOND_ID));
+      await screen.findByRole("heading", { name: title });
+    };
+
+    it("shows a turn folded again at the same position when the other session is shown", async () => {
+      renderPane();
+      await userEvent.click(await screen.findByRole("button", { name: ACTIVITY }));
+      expect(screen.getByRole("button", { name: ACTIVITY })).toHaveAttribute("aria-expanded", "true");
+
+      await switchTo("Fix the broken link check");
+
+      expect(screen.getByRole("button", { name: ACTIVITY })).toHaveAttribute("aria-expanded", "false");
+    });
+
+    it("shows a tool step closed at the same position when the other session is shown", async () => {
+      useSessions.setState({ level: "full" });
+      renderPane();
+      await userEvent.click(await screen.findByRole("button", { name: /^Read\s*docs\/style\.md/ }));
+      expect(screen.getByRole("button", { name: /^Read\s*docs\/style\.md/ })).toHaveAttribute("aria-expanded", "true");
+
+      await switchTo("Fix the broken link check");
+
+      expect(screen.getByRole("button", { name: /^Read\s*docs\/style\.md/ })).toHaveAttribute("aria-expanded", "false");
     });
   });
 

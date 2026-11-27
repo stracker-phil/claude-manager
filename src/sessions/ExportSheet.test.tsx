@@ -214,6 +214,26 @@ describe("ExportSheet", () => {
     });
   });
 
+  describe("while the preview of a changed request loads", () => {
+    it("disables Copy and Save… until the new preview arrives", async () => {
+      await renderSheet();
+      let arrive: (preview: ReturnType<typeof exportPreview>) => void = () => {};
+      mocked.sessionExportPreview.mockImplementationOnce(() => new Promise((resolve) => (arrive = resolve)));
+
+      await userEvent.click(group("Detail").getByRole("button", { name: "Steps" }));
+
+      await waitFor(() => expect(sheet().getByRole("button", { name: "Copy" })).toBeDisabled());
+      expect(sheet().getByRole("button", { name: "Save…" })).toBeDisabled();
+      expect(sheet().getByText(/# Tidy the release notes/)).toBeInTheDocument();
+
+      arrive(exportPreview({ ...REQUEST, level: "steps" }, { text: "# Tidy the release notes\n\nWith steps." }));
+
+      await sheet().findByText(/With steps\./);
+      expect(sheet().getByRole("button", { name: "Copy" })).toBeEnabled();
+      expect(sheet().getByRole("button", { name: "Save…" })).toBeEnabled();
+    });
+  });
+
   describe("copying", () => {
     it("writes the Markdown to the clipboard and says so in a toast", async () => {
       mocked.sessionExportPreview.mockImplementation(async (request: ExportRequest) =>

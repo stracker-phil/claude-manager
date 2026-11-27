@@ -314,6 +314,9 @@ fn push(lines: &mut Vec<Line>, mark: (&'static str, Tone), text: &str, tone: Ton
     }
 }
 
+/// A deeper indent is cut here: one as wide as the card would leave no room for the words.
+const MAX_INDENT: usize = COLUMNS / 2;
+
 /// Each line of `text` broken at spaces to fit `COLUMNS`; a word longer than a line is split.
 fn wrapped(text: &str) -> Vec<String> {
     let mut rows = Vec::new();
@@ -323,7 +326,11 @@ fn wrapped(text: &str) -> Vec<String> {
             rows.push(String::new());
             continue;
         }
-        let indent: String = source.chars().take_while(|c| *c == ' ').collect();
+        let indent: String = source
+            .chars()
+            .take_while(|c| *c == ' ')
+            .take(MAX_INDENT)
+            .collect();
         let mut row = indent.clone();
         for word in source.split(' ').filter(|word| !word.is_empty()) {
             let mut word: Vec<char> = word.chars().collect();
@@ -332,7 +339,9 @@ fn wrapped(text: &str) -> Vec<String> {
                 rows.push(std::mem::replace(&mut row, indent.clone()));
             }
             while indent.len() + word.len() > COLUMNS {
-                let room = COLUMNS - row.chars().count();
+                let free = COLUMNS.saturating_sub(row.chars().count());
+                // At least one character per row, so the word always gets shorter.
+                let room = free.clamp(1, word.len());
                 row.extend(word.drain(..room));
                 rows.push(std::mem::replace(&mut row, indent.clone()));
             }
@@ -402,6 +411,38 @@ mod tests {
 
         assert_eq!(body(&svg), ["a".repeat(92), "a".repeat(92), "a".repeat(16)]);
         assert_eq!(total, 3);
+    }
+
+    #[test]
+    fn a_line_indented_as_wide_as_the_card_still_wraps_into_rows_that_fit() {
+        for indent in [92, 100, 200] {
+            for word in ["wordy".to_string(), "abcdefghij".repeat(10)] {
+                let rows = wrapped(&format!("{}{word}", " ".repeat(indent)));
+
+                for row in &rows {
+                    assert!(row.chars().count() <= COLUMNS, "{indent} {word}: {row:?}");
+                }
+                let letters: String = rows.concat().chars().filter(|c| *c != ' ').collect();
+                assert_eq!(letters, word, "{indent}");
+            }
+        }
+    }
+
+    #[test]
+    fn an_indented_line_wraps_with_its_indent_on_every_row() {
+        let words = vec!["abcdefghij"; 20].join(" ");
+        let eight = vec!["abcdefghij"; 8].join(" ");
+        let four = vec!["abcdefghij"; 4].join(" ");
+
+        assert_eq!(
+            wrapped(&format!("  {words}")),
+            [
+                format!("  {eight}"),
+                format!("  {eight}"),
+                format!("  {four}")
+            ]
+        );
+        assert_eq!(wrapped("    indented text"), ["    indented text"]);
     }
 
     #[test]

@@ -91,8 +91,10 @@ walker (`code_free_lines`: lines outside fences with their byte offsets, code sp
 span opened by n backticks closes only at n backticks) and
 `at_references` are shared with the validation's broken-reference check (`edits::draft::lint::references`).
 `resolve` follows them relative to the importing file (`~/` from the home folder), at most `MAX_IMPORT_HOPS`
-(5) deep, skipping circles; missing, unreadable and too-deep imports become `BrokenImport` problems of the
-item, on the importing file.
+(4) deep, skipping circles; missing, unreadable and too-deep imports become `BrokenImport` problems of the
+item, on the importing file. Files in a cloned project name what is read, so every read of the scan goes through
+`files::read_file`: regular files only (a link to a device or a pipe is unreadable) up to `MAX_FILE_BYTES`
+(16 MB), and one file's imports stop after `MAX_IMPORTS_PER_FILE` (500) reads.
 
 ## `claude mcp list`
 

@@ -12,7 +12,9 @@ use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::thread;
 use std::time::SystemTime;
 
 use crate::claude_paths::Profile;
@@ -33,6 +35,8 @@ const PROJECT_LOGS: usize = 5;
 const MIN_MEASURED_CORE: u32 = 2_000;
 /// How many past sessions the Sessions page lists.
 pub const LISTED_LOGS: usize = 200;
+/// Each worker holds one log's text (up to `WHOLE_LOG_BYTES`) while it summarizes it.
+const MAX_SUMMARY_WORKERS: usize = 8;
 
 /// What the latest session logs say about the sessions of an environment.
 #[derive(Debug, Clone, PartialEq)]
@@ -75,6 +79,32 @@ impl LogCache {
             .lock_unpoisoned()
             .insert(path.to_path_buf(), (modified, len, log.clone()));
         Some(log)
+    }
+
+    /// The summary of each of `paths`, in their order. Logs not summarized yet are megabytes each, so they are
+    /// read side by side.
+    pub fn summaries(&self, paths: &[PathBuf]) -> Vec<Option<Arc<SessionLog>>> {
+        let next = AtomicUsize::new(0);
+        let found: Mutex<Vec<Option<Arc<SessionLog>>>> = Mutex::new(vec![None; paths.len()]);
+        let workers = thread::available_parallelism()
+            .map_or(1, usize::from)
+            .min(MAX_SUMMARY_WORKERS)
+            .min(paths.len());
+        thread::scope(|scope| {
+            for _ in 0..workers {
+                scope.spawn(|| {
+                    loop {
+                        let index = next.fetch_add(1, Ordering::Relaxed);
+                        let Some(path) = paths.get(index) else {
+                            break;
+                        };
+                        let summary = self.summary(path);
+                        found.lock_unpoisoned()[index] = summary;
+                    }
+                });
+            }
+        });
+        found.into_inner().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// What the logs of `profile` say about its sessions in `project`, or in any folder without one.
@@ -693,6 +723,36 @@ mod tests {
         let missing = LogCache::default().summary(&world.profile.projects_dir().join("gone.jsonl"));
 
         assert_eq!(missing, None);
+    }
+
+    #[test]
+    fn summaries_come_back_one_per_path_in_order_with_none_for_a_missing_log() {
+        let world = world();
+        let cache = LogCache::default();
+        let first = world.add_log(&world.project, "first", &log_text(OPUS, 20_000, None), 5);
+        let gone = world.profile.projects_dir().join("gone.jsonl");
+        let second = world.add_log(
+            &world.project,
+            "second",
+            &log_text(OPUS, 20_000, Some(90_000)),
+            6,
+        );
+        let paths = [first, gone, second];
+
+        let found = cache.summaries(&paths);
+
+        assert_eq!(found.len(), 3);
+        assert_eq!(found[1], None);
+        for (path, summary) in paths.iter().zip(&found) {
+            assert_eq!(*summary, cache.summary(path), "{}", path.display());
+        }
+        assert_eq!(found[0].as_ref().unwrap().peak_tokens, 20_000);
+        assert_eq!(found[2].as_ref().unwrap().peak_tokens, 90_000);
+    }
+
+    #[test]
+    fn no_paths_have_no_summaries() {
+        assert_eq!(LogCache::default().summaries(&[]), Vec::new());
     }
 
     #[test]

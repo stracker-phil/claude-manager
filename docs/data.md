@@ -116,7 +116,10 @@ profile's plugins and synced skills are read-only.
 
 - `connectors::McpList`: the text of `claude mcp list` for a profile and project. `ClaudeCli` finds the
   installed `claude` (fixed places, else a login shell's answer, `connectors/locate.rs`) and runs it as in a fresh
-  terminal with the profile's `CLAUDE_CONFIG_DIR`, stopping it after 90 seconds ([adapting.md](adapting.md)); the
+  terminal with the profile's `CLAUDE_CONFIG_DIR`, stopping it after 90 seconds ([adapting.md](adapting.md)).
+  Listing starts the servers it checks, so it runs in the project only when the profile's `.claude.json` says
+  the owner accepted Claude Code's trust dialog for it or a folder above it (`is_trusted`), else in the home
+  folder, where a project's own `.mcp.json` isn't read; the
   stand-in (`test_support::fakes::StandInMcpList`) prints the demo world's connectors in the same format, the
   claude.ai ones connected, needing sign-in, failed and pending.
 - `terminal::TerminalLauncher`: starts a session for a `LaunchRequest` and says when none can start.

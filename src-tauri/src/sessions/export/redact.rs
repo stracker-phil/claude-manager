@@ -6,17 +6,28 @@ const EMAIL_MASK: &str = "[email]";
 const SECRET_MASK: &str = "[secret]";
 
 /// Prefixes API keys and tokens of common services start with.
-const KEY_PREFIXES: [&str; 10] = [
+const KEY_PREFIXES: &[&str] = &[
     "sk-",
     "sk_",
+    "pk_live_",
+    "rk_live_",
     "ghp_",
     "gho_",
+    "ghs_",
+    "ghu_",
+    "ghr_",
     "github_pat_",
     "glpat-",
+    "npm_",
+    "xoxa-",
     "xoxb-",
     "xoxp-",
+    "xapp-",
     "AKIA",
+    "ASIA",
     "AIza",
+    // A JSON Web Token: the Base64 of `{"`.
+    "eyJ",
 ];
 /// `name=value` pairs whose value is masked, matched in lowercase.
 const SECRET_NAMES: [&str; 5] = ["token", "secret", "password", "passwd", "api"];
@@ -208,6 +219,33 @@ mod tests {
                 "risk-assessment-of-the-whole-thing",
                 "risk-assessment-of-the-whole-thing",
             ),
+        ] {
+            assert_eq!(secrets().apply(input), expected, "{input}");
+        }
+    }
+
+    #[test]
+    fn every_known_key_prefix_masks_a_long_enough_run_and_spares_a_short_word() {
+        for prefix in KEY_PREFIXES {
+            let long = format!("{prefix}{}", "abcdefghijklmnop");
+            let short = format!("{prefix}ab");
+
+            assert_eq!(
+                secrets().apply(&format!("key {long}.")),
+                "key [secret].",
+                "{long}"
+            );
+            assert_eq!(secrets().apply(&short), short, "{short}");
+        }
+        for (input, expected) in [
+            ("ghs_abcdefghijklmnop", "[secret]"),
+            ("npm_abcdefghijklmnop", "[secret]"),
+            ("xapp-abcdefghijklmnop", "[secret]"),
+            ("pk_live_abcdefghijklmnop", "[secret]"),
+            ("eyJhbGciOiJIUzI1NiJ9.e30.abc", "[secret]"),
+            ("npm_install", "npm_install"),
+            ("ASIAN", "ASIAN"),
+            ("eyJhbGci", "eyJhbGci"),
         ] {
             assert_eq!(secrets().apply(input), expected, "{input}");
         }

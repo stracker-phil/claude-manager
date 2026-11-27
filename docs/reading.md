@@ -57,7 +57,8 @@ events, the Environment and Plugins rows and a few keys under Other. An MCP serv
 arguments or URL, variables and headers, and the status `claude mcp list` reported; a hook as its event and
 matcher, then each command or prompt with its timeout. Values of environment variables and headers whose name
 contains `key`, `token`, `secret`, `password`, `passwd`, `credential`, `auth`, `cookie` or `session` show as
-`MASK` (`••••••`); Show Source shows the file as it is.
+`MASK` (`••••••`), as do a password or a secret-named query parameter in a server's URL and the value of a
+secret-named option among its arguments (`detail/secrets.rs`); Show Source shows the file as it is.
 
 ## Commands
 

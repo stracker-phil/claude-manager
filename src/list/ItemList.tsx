@@ -62,10 +62,13 @@ export function ItemList({ view }: { view: ListView | undefined }) {
   useListGlide(list);
 
   // A right-click selects what it opens the menu for, as Finder does; a folder only folds, so it stays unselected.
-  const openRowMenu = (row: ListRow, e: MouseEvent) => {
-    if (row.kind !== "folder") select(row);
-    openContextMenu(e, [...rowMenu(row), ...operationEntries(row)], row.name);
-  };
+  const openRowMenu = useCallback(
+    (row: ListRow, e: MouseEvent) => {
+      if (row.kind !== "folder") select(row);
+      openContextMenu(e, [...rowMenu(row), ...operationEntries(row)], row.name);
+    },
+    [select],
+  );
 
   // Another mode or group is another list: it starts at the top, then the selected row scrolls into view.
   useLayoutEffect(() => {

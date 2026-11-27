@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use ts_rs::TS;
 
+use crate::scan::frontmatter::{is_one_entry, split_list};
 use crate::scan::schema::{FieldKind, FieldSpec};
 
 /// A field's value in the editor; an empty one leaves the field out of the file.
@@ -75,7 +76,7 @@ impl DraftValue {
     }
 
     /// The value to write; `previous` (the value in the file) decides between a comma-separated string and a
-    /// YAML list, keeping the file's style, unless an entry has a comma of its own. `None` for an empty value.
+    /// YAML list, keeping the file's style, unless an entry would split as text (`is_one_entry`). `None` for an empty value.
     pub fn to_yaml(&self, spec: &FieldSpec, previous: Option<&Value>) -> Option<Value> {
         if self.is_empty() {
             return None;
@@ -84,7 +85,7 @@ impl DraftValue {
             Self::Text { text } => Value::String(text),
             Self::Flag { on } => Value::Bool(on.unwrap_or_default()),
             Self::List { items } => {
-                let as_list = items.iter().any(|item| item.contains(','))
+                let as_list = items.iter().any(|item| !is_one_entry(item))
                     || match previous {
                         Some(Value::Array(_)) => true,
                         Some(Value::String(_)) => false,
@@ -109,12 +110,7 @@ fn list_items(value: Option<&Value>) -> Vec<String> {
                 other => other.to_string(),
             })
             .collect(),
-        Some(Value::String(text)) => text
-            .split(',')
-            .map(str::trim)
-            .filter(|part| !part.is_empty())
-            .map(String::from)
-            .collect(),
+        Some(Value::String(text)) => split_list(text),
         None | Some(Value::Null) => Vec::new(),
         Some(other) => vec![other.to_string()],
     }
@@ -292,7 +288,7 @@ mod tests {
     fn an_entry_with_a_comma_makes_the_value_a_list_whatever_the_file_used() {
         let tools = spec(ItemType::Agent, "tools");
         let paths = spec(ItemType::Rule, "paths");
-        let entries = items(&["src/**", "src/{a,b}/**"]);
+        let entries = items(&["src/**", "src/a, src/b"]);
 
         for (spec, previous) in [
             (paths, Some(json!("src/**"))),
@@ -301,11 +297,38 @@ mod tests {
         ] {
             assert_eq!(
                 entries.to_yaml(spec, previous.as_ref()),
-                Some(json!(["src/**", "src/{a,b}/**"])),
+                Some(json!(["src/**", "src/a, src/b"])),
                 "{} after {previous:?}",
                 spec.key
             );
         }
+    }
+
+    #[test]
+    fn a_string_list_with_a_brace_glob_opens_as_one_item_and_survives_adding_another() {
+        let paths = spec(ItemType::Rule, "paths");
+        let previous = json!("src/**/*.{ts,tsx}");
+
+        let opened = DraftValue::of(paths, Some(&previous));
+        assert_eq!(opened, items(&["src/**/*.{ts,tsx}"]));
+
+        let edited = items(&["src/**/*.{ts,tsx}", "docs/**"]);
+        let written = edited.to_yaml(paths, Some(&previous)).unwrap();
+        assert_eq!(written, json!("src/**/*.{ts,tsx}, docs/**"));
+        assert_eq!(
+            split_list(written.as_str().unwrap()),
+            ["src/**/*.{ts,tsx}", "docs/**"]
+        );
+    }
+
+    #[test]
+    fn a_brace_glob_alone_is_no_reason_for_a_yaml_list() {
+        let paths = spec(ItemType::Rule, "paths");
+
+        assert_eq!(
+            items(&["src/**/*.{ts,tsx}"]).to_yaml(paths, Some(&json!("x"))),
+            Some(json!("src/**/*.{ts,tsx}"))
+        );
     }
 
     #[test]

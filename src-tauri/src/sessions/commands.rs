@@ -28,11 +28,12 @@ pub async fn session_list_view(app: AppHandle) -> AppResult<SessionList> {
     with_resolve_context(app, move |paths, scan, _, selection| {
         let logs = &handle.state::<AppState>().environment.logs;
         let profile = selection.profile(paths);
-        let summaries: Vec<(String, _)> =
-            super::session_logs(&profile, selection.project.as_deref(), LISTED_LOGS)
-                .into_iter()
-                .filter_map(|path| Some((super::session_id(&path)?, logs.summary(&path)?)))
-                .collect();
+        let log_paths = super::session_logs(&profile, selection.project.as_deref(), LISTED_LOGS);
+        let summaries: Vec<(String, _)> = log_paths
+            .iter()
+            .zip(logs.summaries(&log_paths))
+            .filter_map(|(path, log)| Some((super::session_id(path)?, log?)))
+            .collect();
         let borrowed: Vec<(String, &SessionLog)> = summaries
             .iter()
             .map(|(id, log)| (id.clone(), log.as_ref()))

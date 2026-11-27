@@ -690,18 +690,18 @@ mod tests {
     }
 
     #[test]
-    fn a_glob_with_a_comma_is_added_to_comma_separated_paths_as_a_block_list() {
+    fn an_entry_with_a_top_level_comma_is_added_to_comma_separated_paths_as_a_block_list() {
         let original = "---\npaths: src/**, docs/**\n---\nR\n";
 
         let out = edited(
             RULE,
             original,
-            &[("paths", list(&["src/**", "docs/**", "src/{a,b}/**"]))],
+            &[("paths", list(&["src/**", "docs/**", "src/a, src/b"]))],
         );
 
         assert_eq!(
             value_in(&out, ItemType::Rule, "paths"),
-            Some(json!(["src/**", "docs/**", "src/{a,b}/**"]))
+            Some(json!(["src/**", "docs/**", "src/a, src/b"]))
         );
         assert!(out.ends_with("---\nR\n"), "{out}");
     }

@@ -4,6 +4,7 @@
 //! matter; Claude Code's own busy files (session transcripts, `.claude.json`) don't.
 
 use std::ffi::OsStr;
+use std::fs;
 use std::path::{Component, Path, PathBuf};
 use std::sync::mpsc::{self, Receiver};
 use std::thread;
@@ -36,6 +37,13 @@ const MCP_JSON: &str = ".mcp.json";
 /// The folders of one environment and which changes in them matter.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WatchPlan {
+    folders: Folders,
+    /// The folders with their links resolved, when that differs: changes are reported by real path.
+    real: Option<Folders>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Folders {
     profile: PathBuf,
     memory: Option<PathBuf>,
     project: Option<PathBuf>,
@@ -56,7 +64,7 @@ impl WatchPlan {
             .map(|plugin| plugin.root)
             .filter(|root| !root.starts_with(profile))
             .collect();
-        Self {
+        let folders = Folders {
             plugins,
             profile: profile.to_path_buf(),
             memory: project
@@ -64,19 +72,22 @@ impl WatchPlan {
                 .map(|root| target.profile.memory_dir(root)),
             project,
             managed: target.paths.managed().dir().to_path_buf(),
-        }
+        };
+        let real = Some(folders.resolved()).filter(|real| *real != folders);
+        Self { folders, real }
     }
 
     /// The folders to watch, recursively; the ones that don't exist are left out.
     pub fn roots(&self) -> Vec<PathBuf> {
+        let folders = &self.folders;
         [
-            Some(&self.profile),
-            self.project.as_ref(),
-            Some(&self.managed),
+            Some(&folders.profile),
+            folders.project.as_ref(),
+            Some(&folders.managed),
         ]
         .into_iter()
         .flatten()
-        .chain(&self.plugins)
+        .chain(&folders.plugins)
         .filter(|dir| dir.is_dir())
         .cloned()
         .collect()
@@ -84,6 +95,29 @@ impl WatchPlan {
 
     /// Whether a change of `path` can change the environment.
     pub fn is_relevant(&self, path: &Path) -> bool {
+        self.folders.hold(path) || self.real.as_ref().is_some_and(|real| real.hold(path))
+    }
+}
+
+impl Folders {
+    /// Each folder with its links resolved; one that doesn't exist stays as it is.
+    fn resolved(&self) -> Self {
+        let canonical = |path: &PathBuf| fs::canonicalize(path).unwrap_or_else(|_| path.clone());
+        Self {
+            profile: canonical(&self.profile),
+            memory: self.memory.as_ref().map(canonical),
+            project: self.project.as_ref().map(canonical),
+            managed: canonical(&self.managed),
+            plugins: self.plugins.iter().map(canonical).collect(),
+        }
+    }
+
+    /// Whether a change of `path`, somewhere in these folders, can change the environment.
+    fn hold(&self, path: &Path) -> bool {
+        // The open folder itself was moved, renamed or deleted.
+        if path == self.profile || self.project.as_deref() == Some(path) {
+            return true;
+        }
         if path.starts_with(&self.managed) {
             return true;
         }
@@ -98,7 +132,9 @@ impl WatchPlan {
             return true;
         }
         if let Ok(inside) = path.strip_prefix(&self.profile) {
-            return first_name(inside).is_some_and(|name| PROFILE_ENTRIES.contains(&name));
+            // Marketplaces below `plugins/` are git checkouts that Claude Code fetches on its own.
+            return first_name(inside).is_some_and(|name| PROFILE_ENTRIES.contains(&name))
+                && plugin_path_matters(inside);
         }
         self.project
             .as_ref()
@@ -239,10 +275,62 @@ mod tests {
             "/w/home/.claude/history.jsonl",
             "/w/home/.claude/todos/a.json",
             "/w/home/.claude/settings.json.tmp",
-            "/w/home/.claude",
             "/w/home/.claude.json",
         ] {
             assert!(!plan.is_relevant(Path::new(path)), "{path}");
+        }
+    }
+
+    #[test]
+    fn the_profile_and_project_folders_themselves_are_relevant_when_moved_or_deleted() {
+        let plan = plan(Some("/w/projects/app"));
+
+        for path in ["/w/home/.claude", "/w/projects/app"] {
+            assert!(plan.is_relevant(Path::new(path)), "{path}");
+        }
+    }
+
+    #[test]
+    fn marketplace_checkouts_below_plugins_are_not_relevant_but_the_plugin_files_are() {
+        let plan = plan(None);
+        let marketplace = "/w/home/.claude/plugins/marketplaces/example-tools";
+
+        assert!(!plan.is_relevant(Path::new(&format!("{marketplace}/.git/index"))));
+        assert!(!plan.is_relevant(Path::new(&format!("{marketplace}/.git/refs/heads/main"))));
+        for folder in SKIPPED_FOLDERS {
+            let path = format!("{marketplace}/{folder}/x.js");
+            assert!(!plan.is_relevant(Path::new(&path)), "{path}");
+        }
+        for path in [
+            "/w/home/.claude/plugins/installed_plugins.json",
+            "/w/home/.claude/plugins/cache/review-kit/.claude-plugin/plugin.json",
+            "/w/home/.claude/plugins/marketplaces/example-tools/.claude-plugin/marketplace.json",
+        ] {
+            assert!(plan.is_relevant(Path::new(path)), "{path}");
+        }
+    }
+
+    #[test]
+    fn a_project_opened_through_a_link_is_watched_under_its_real_path_too() {
+        let dir = temp_config_dir();
+        let real = dir.path().join("real-app");
+        let link = dir.path().join("linked-app");
+        fs::create_dir_all(&real).unwrap();
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+        let canonical = fs::canonicalize(&real).unwrap();
+        let paths = ClaudePaths::in_world(dir.path());
+        let plan = WatchPlan::new(&target(&paths, Some(&link.to_string_lossy())));
+
+        for (path, relevant) in [
+            (canonical.join("CLAUDE.md"), true),
+            (canonical.join(".claude/settings.json"), true),
+            (canonical.clone(), true),
+            (link.join("CLAUDE.md"), true),
+            (link.clone(), true),
+            (canonical.join("src/main.rs"), false),
+            (link.join("src/main.rs"), false),
+        ] {
+            assert_eq!(plan.is_relevant(&path), relevant, "{}", path.display());
         }
     }
 

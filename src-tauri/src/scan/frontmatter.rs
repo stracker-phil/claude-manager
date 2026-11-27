@@ -141,14 +141,45 @@ pub fn list(fields: &[Field], key: &str) -> Vec<String> {
             .map(scalar_text)
             .filter(|text| !text.is_empty())
             .collect(),
-        Some(Value::String(text)) => text
-            .split(',')
-            .map(str::trim)
-            .filter(|part| !part.is_empty())
-            .map(String::from)
-            .collect(),
+        Some(Value::String(text)) => split_list(text),
         _ => Vec::new(),
     }
+}
+
+/// Whether `entry` survives being written into comma-separated text: it has no comma `split_list` splits at.
+pub fn is_one_entry(entry: &str) -> bool {
+    top_level_parts(entry).len() == 1
+}
+
+/// The entries of comma-separated `text`, trimmed, empty ones dropped. A comma inside braces or parentheses
+/// belongs to its entry: `src/**/*.{ts,tsx}` is one glob and `Bash(git add, git commit)` one tool.
+pub fn split_list(text: &str) -> Vec<String> {
+    top_level_parts(text)
+        .into_iter()
+        .map(str::trim)
+        .filter(|entry| !entry.is_empty())
+        .map(String::from)
+        .collect()
+}
+
+/// `text` cut at each comma outside braces and parentheses.
+fn top_level_parts(text: &str) -> Vec<&str> {
+    let mut entries = Vec::new();
+    let mut depth = 0usize;
+    let mut start = 0;
+    for (index, c) in text.char_indices() {
+        match c {
+            '{' | '(' => depth += 1,
+            '}' | ')' => depth = depth.saturating_sub(1),
+            ',' if depth == 0 => {
+                entries.push(&text[start..index]);
+                start = index + 1;
+            }
+            _ => {}
+        }
+    }
+    entries.push(&text[start..]);
+    entries
 }
 
 /// A boolean field; `true` or `"true"` count.
@@ -342,6 +373,48 @@ mod tests {
             ("missing", vec![]),
         ] {
             assert_eq!(list(&fields, key), expected, "{key}");
+        }
+    }
+
+    #[test]
+    fn a_list_field_given_as_text_keeps_commas_inside_braces_and_parentheses() {
+        let fields =
+            fields_of("a: 'src/**/*.{ts,tsx}, docs/**'\nb: 'Bash(git add, git commit), Read'");
+
+        assert_eq!(list(&fields, "a"), ["src/**/*.{ts,tsx}", "docs/**"]);
+        assert_eq!(list(&fields, "b"), ["Bash(git add, git commit)", "Read"]);
+    }
+
+    #[test]
+    fn comma_separated_text_splits_into_trimmed_entries_without_empty_ones() {
+        for (input, expected) in [
+            ("a, b ,c", vec!["a", "b", "c"]),
+            (" a ,, b, ", vec!["a", "b"]),
+            ("single", vec!["single"]),
+            ("", vec![]),
+            (" , ", vec![]),
+            ("a), b", vec!["a)", "b"]),
+            ("}}, a", vec!["}}", "a"]),
+            ("a(b, c", vec!["a(b, c"]),
+        ] {
+            assert_eq!(split_list(input), expected, "{input:?}");
+        }
+    }
+
+    #[test]
+    fn an_entry_is_one_entry_unless_writing_it_as_text_would_split_it() {
+        for (entry, expected) in [
+            ("src/**/*.{ts,tsx}", true),
+            ("Bash(git add, git commit)", true),
+            ("Read", true),
+            ("a, b", false),
+            ("", true),
+            ("Read,", false),
+            (", a", false),
+            (" , ", false),
+            ("{a,b", true),
+        ] {
+            assert_eq!(is_one_entry(entry), expected, "{entry:?}");
         }
     }
 

@@ -1,4 +1,4 @@
-import { useEffect, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { History, ListStart } from "lucide-react";
 import { useSessionList } from "../queries/useSessions";
 import { useSessions } from "./state";
@@ -80,8 +80,13 @@ function Row({ icon, title, description, amount, selected, onSelect }: {
   selected: boolean;
   onSelect: () => void;
 }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (selected) ref.current?.scrollIntoView?.({ block: "nearest" });
+  }, [selected]);
   return (
     <div
+      ref={ref}
       role="option"
       aria-selected={selected}
       aria-label={title}

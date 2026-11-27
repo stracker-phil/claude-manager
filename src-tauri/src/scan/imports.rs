@@ -1,15 +1,19 @@
 //! `@path` imports of CLAUDE.md files, rules and memory notes, resolved the way Claude Code follows them: relative
 //! to the importing file, `~/` from the home folder, at most four hops deep, never in a circle.
 
-use std::fs;
 use std::io;
 use std::path::{Component, Path, PathBuf};
 
 use super::Scan;
+use super::files::read_file;
 use super::item::{Import, ImportState, Problem, ProblemKind};
 
 /// Claude Code follows imports this many hops deep.
 pub const MAX_IMPORT_HOPS: usize = 4;
+
+/// Files read below one starting file. Files that import each other multiply with every hop; past this the rest
+/// is left unread.
+const MAX_IMPORTS_PER_FILE: usize = 500;
 
 const STOP_CHARS: &[char] = &['`', '"', '\'', '<', '>', '(', ')'];
 const TRAILING_PUNCTUATION: &[char] = &['.', ',', ';', ':', '!', '?'];
@@ -131,6 +135,7 @@ pub(super) fn resolve(
         item,
         scan,
         chain: vec![normalize(file)],
+        reads_left: MAX_IMPORTS_PER_FILE,
     };
     resolver.imports_of(file, text, 0)
 }
@@ -141,6 +146,7 @@ struct Resolver<'a> {
     scan: &'a mut Scan,
     /// The files from the start down to the one being read, so a circle is noticed.
     chain: Vec<PathBuf>,
+    reads_left: usize,
 }
 
 impl Resolver<'_> {
@@ -174,7 +180,18 @@ impl Resolver<'_> {
             );
             return import;
         }
-        match fs::read(&import.path) {
+        if self.reads_left == 0 {
+            import.state = ImportState::Unreadable;
+            self.broken(
+                file,
+                format!(
+                    "`@{reference}` isn't loaded: more than {MAX_IMPORTS_PER_FILE} imports below one file"
+                ),
+            );
+            return import;
+        }
+        self.reads_left -= 1;
+        match read_file(&import.path) {
             Ok(bytes) => {
                 import.text = String::from_utf8_lossy(&bytes).into_owned();
                 self.chain.push(import.path.clone());
@@ -229,6 +246,8 @@ fn normalize(path: &Path) -> PathBuf {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
 
     fn write(root: &Path, relative: &str, text: &str) -> PathBuf {
@@ -460,6 +479,62 @@ mod tests {
                 message: "`@docs/gone.md` points to a file that doesn't exist".into(),
                 item: Some("item-1".into()),
             }]
+        );
+    }
+
+    fn states(imports: &[Import], into: &mut Vec<ImportState>) {
+        for import in imports {
+            into.push(import.state);
+            states(&import.imports, into);
+        }
+    }
+
+    #[test]
+    fn an_import_of_a_device_is_unreadable_without_hanging() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let file = write(root, "CLAUDE.md", "Read @/dev/zero");
+
+        let (imports, problems) = resolved(root, &file);
+
+        assert_eq!(imports.len(), 1);
+        assert_eq!(imports[0].state, ImportState::Unreadable);
+        assert_eq!(imports[0].text, "");
+        assert_eq!(
+            problems,
+            vec![Problem {
+                path: Some(file),
+                kind: ProblemKind::BrokenImport,
+                message: "`@/dev/zero` can't be read: it isn't a regular file".into(),
+                item: Some("item-1".into()),
+            }]
+        );
+    }
+
+    #[test]
+    fn files_importing_each_other_stop_at_the_read_limit_with_a_broken_import_problem() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let count = 8;
+        for index in 0..count {
+            let others: Vec<String> = (0..count)
+                .filter(|other| *other != index)
+                .map(|other| format!("@m{other}.md"))
+                .collect();
+            write(root, &format!("m{index}.md"), &others.join("\n"));
+        }
+
+        let (imports, problems) = resolved(root, &root.join("m0.md"));
+
+        let mut all = Vec::new();
+        states(&imports, &mut all);
+        let loaded = all.iter().filter(|s| **s == ImportState::Loaded).count();
+        assert!(loaded <= MAX_IMPORTS_PER_FILE, "{loaded}");
+        assert!(all.contains(&ImportState::Unreadable));
+        assert!(
+            problems.iter().any(|p| p.kind == ProblemKind::BrokenImport
+                && p.message.contains("more than 500 imports")),
+            "{problems:?}"
         );
     }
 

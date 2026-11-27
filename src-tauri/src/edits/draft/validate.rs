@@ -8,6 +8,7 @@ use ts_rs::TS;
 use super::fields::DraftValue;
 use super::{BODY_FIELD, TEXT_FIELD};
 use crate::scan::ItemType;
+use crate::scan::frontmatter::is_one_entry;
 use crate::scan::schema::{FieldKind, FieldSpec};
 
 /// The types whose `name` Claude Code takes as a slug.
@@ -74,8 +75,8 @@ fn text_error(item_type: ItemType, spec: &FieldSpec, text: &str) -> Option<Strin
 }
 
 fn list_error(spec: &FieldSpec, items: &[String]) -> Option<String> {
-    if spec.kind == FieldKind::Csv && items.iter().any(|item| item.contains(',')) {
-        return Some("An entry can't contain a comma".into());
+    if spec.kind == FieldKind::Csv && items.iter().any(|item| !is_one_entry(item)) {
+        return Some("An entry can't contain a comma outside braces and parentheses".into());
     }
     if items.iter().any(|item| item.contains('\n')) {
         return Some("An entry is one line".into());
@@ -280,16 +281,27 @@ mod tests {
     fn a_comma_separated_entry_cannot_hold_a_comma_but_a_yaml_list_entry_can() {
         assert_eq!(
             check(ItemType::Agent, "tools", &items(&["Read, Grep"])),
-            error("tools", "An entry can't contain a comma")
+            error(
+                "tools",
+                "An entry can't contain a comma outside braces and parentheses"
+            )
         );
         assert_eq!(
             check(ItemType::Agent, "tools", &items(&["Read", "Grep"])),
             None
         );
-        assert_eq!(
-            check(ItemType::Rule, "paths", &items(&["src/{a,b}/**"])),
-            None
-        );
+        assert_eq!(check(ItemType::Rule, "paths", &items(&["a, b"])), None);
+    }
+
+    #[test]
+    fn a_comma_separated_entry_may_hold_commas_inside_braces_and_parentheses() {
+        for entry in ["Bash(git add, git commit)", "src/{a,b}/**"] {
+            assert_eq!(
+                check(ItemType::Agent, "tools", &items(&[entry])),
+                None,
+                "{entry}"
+            );
+        }
     }
 
     #[test]

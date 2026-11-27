@@ -61,7 +61,17 @@ pub fn install(app: &AppHandle) -> tauri::Result<()> {
 
 /// Shows the current state in the menu bar: new keys build it again, anything else sets each item's enabled
 /// state in place, as a rebuild makes macOS redraw every menu title.
+/// Queued on the main thread (`refresh_now`).
 pub fn refresh(app: &AppHandle) {
+    let handle = app.clone();
+    if let Err(e) = app.run_on_main_thread(move || refresh_now(&handle)) {
+        log::warn!("Couldn't queue the menu bar's update: {e}");
+    }
+}
+
+/// On the main thread only: every menu change waits for that thread, and holding `MenuKeys::built` meanwhile on
+/// another one deadlocks with a command there that refreshes too.
+fn refresh_now(app: &AppHandle) {
     let keys = app.state::<MenuKeys>();
     let mut built = keys.built.lock_unpoisoned();
     let now = built_with(app, &keys);

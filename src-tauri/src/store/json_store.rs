@@ -86,11 +86,15 @@ where
 impl<T: Serialize + Clone> Inner<T> {
     /// Applies `f` to a copy, saves the copy and only then swaps it in. A panic inside `f`
     /// happens before the swap, so the value behind a poisoned lock is intact.
+    /// An unchanged value isn't saved: the save syncs to the disk, and some callers run on the main thread.
     fn update<R>(&self, f: impl FnOnce(&mut T) -> R) -> AppResult<R> {
         let _gate = self.gate.lock_unpoisoned();
         let mut next = self.value.read_unpoisoned().clone();
+        let before = serde_json::to_vec(&next).ok();
         let result = f(&mut next);
-        if let Some(file) = &self.file {
+        if let Some(file) = &self.file
+            && (before.is_none() || serde_json::to_vec(&next).ok() != before)
+        {
             file.save(&next)?;
         }
         *self.value.write_unpoisoned() = next;
@@ -146,6 +150,25 @@ mod tests {
         fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o700)).unwrap();
         assert!(result.is_err());
         assert_eq!(items(&store), vec!["kept"]);
+    }
+
+    #[test]
+    fn an_update_that_changes_nothing_does_not_write_the_file() {
+        let dir = temp_config_dir();
+        let path = dir.path().join("list.json");
+        let store = JsonStore::<Vec<String>>::open(path.clone());
+        store.update(|list| list.push("a".into())).unwrap();
+        fs::remove_file(&path).unwrap();
+
+        let len = store.update(|list| list.len()).unwrap();
+
+        assert_eq!(len, 1);
+        assert!(!path.exists());
+
+        store.update(|list| list.push("b".into())).unwrap();
+
+        assert!(path.exists());
+        assert_eq!(items(&JsonStore::<Vec<String>>::open(path)), vec!["a", "b"]);
     }
 
     #[tokio::test]

@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 
 use crate::claude_paths::Profile;
 use crate::error::{AppError, AppResult};
+use crate::scan::json_quietly;
 use crate::terminal::script::is_inherited;
 
 /// Where `claude` is installed, in order, home-relative first; an app started from the Dock has no shell `PATH`.
@@ -123,9 +124,11 @@ impl McpList for ClaudeCli {
     fn list(&self, profile: &Profile, project: Option<&Path>) -> AppResult<String> {
         let program = self.program()?;
         let mut command = Command::new(&program);
-        command
-            .args(["mcp", "list"])
-            .current_dir(project.unwrap_or(&self.home));
+        // Listing checks each server, which starts the commands the folder's own `.mcp.json` names.
+        let folder = project
+            .filter(|project| is_trusted(profile, project))
+            .unwrap_or(&self.home);
+        command.args(["mcp", "list"]).current_dir(folder);
         for (name, _) in std::env::vars_os() {
             if name.to_str().is_some_and(is_inherited) {
                 command.env_remove(name);
@@ -158,6 +161,27 @@ impl McpList for ClaudeCli {
             .spawn()?;
         run_with_timeout(child, self.timeout)
     }
+}
+
+/// Whether the owner accepted Claude Code's trust dialog for `project` or a folder above it, as the profile's
+/// `.claude.json` records it. Claude Code asks before it runs anything a folder brings; so does this app.
+fn is_trusted(profile: &Profile, project: &Path) -> bool {
+    let Some(global) = json_quietly(&profile.global_config()) else {
+        return false;
+    };
+    let Some(projects) = global
+        .get("projects")
+        .and_then(|projects| projects.as_object())
+    else {
+        return false;
+    };
+    project.ancestors().any(|folder| {
+        projects
+            .get(folder.to_string_lossy().as_ref())
+            .and_then(|state| state.get("hasTrustDialogAccepted"))
+            .and_then(serde_json::Value::as_bool)
+            .unwrap_or(false)
+    })
 }
 
 /// Waits for `child` at most `timeout`, reading its output meanwhile so a full pipe can't block it; kills it
@@ -330,6 +354,84 @@ mod tests {
         for dir in ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"] {
             assert!(dirs.contains(&PathBuf::from(dir)), "{dir}");
         }
+    }
+
+    /// Where `claude mcp list` ran for `project`, given the profile's `.claude.json` text (`None`: no file).
+    fn folder_listed_in(
+        global_config: Option<&str>,
+        project_rel: &str,
+        trusted_rel: &str,
+    ) -> (PathBuf, PathBuf, PathBuf) {
+        let home = home_with_claude("pwd -P");
+        let project = home.path().join(project_rel);
+        fs::create_dir_all(&project).unwrap();
+        if let Some(text) = global_config {
+            let text = text.replace(
+                "{trusted}",
+                &home.path().join(trusted_rel).to_string_lossy(),
+            );
+            fs::write(home.path().join(".claude.json"), text).unwrap();
+        }
+        let profile = ClaudePaths::real(home.path()).default_profile();
+
+        let output = ClaudeCli::new(home.path())
+            .list(&profile, Some(&project))
+            .unwrap();
+
+        (
+            PathBuf::from(output.trim_end()),
+            fs::canonicalize(&project).unwrap(),
+            fs::canonicalize(home.path()).unwrap(),
+        )
+    }
+
+    const TRUSTED: &str = r#"{ "projects": { "{trusted}": { "hasTrustDialogAccepted": true } } }"#;
+
+    #[test]
+    fn a_trusted_project_is_listed_in_its_own_folder() {
+        let (ran_in, project, _) = folder_listed_in(Some(TRUSTED), "work/app", "work/app");
+
+        assert_eq!(ran_in, project);
+    }
+
+    #[test]
+    fn a_folder_inside_a_trusted_parent_is_listed_in_its_own_folder() {
+        let (ran_in, project, _) = folder_listed_in(Some(TRUSTED), "work/app", "work");
+
+        assert_eq!(ran_in, project);
+    }
+
+    #[test]
+    fn an_untrusted_or_unknown_project_is_listed_in_the_home_folder() {
+        for (name, config) in [
+            ("no .claude.json", None),
+            (
+                "trust refused",
+                Some(r#"{ "projects": { "{trusted}": { "hasTrustDialogAccepted": false } } }"#),
+            ),
+            (
+                "no trust flag",
+                Some(r#"{ "projects": { "{trusted}": { "allowedTools": [] } } }"#),
+            ),
+            (
+                "another folder trusted",
+                Some(
+                    r#"{ "projects": { "/elsewhere.example": { "hasTrustDialogAccepted": true } } }"#,
+                ),
+            ),
+            ("no projects", Some(r#"{ "numStartups": 3 }"#)),
+        ] {
+            let (ran_in, _, home) = folder_listed_in(config, "work/app", "work/app");
+
+            assert_eq!(ran_in, home, "{name}");
+        }
+    }
+
+    #[test]
+    fn an_invalid_claude_json_lists_in_the_home_folder() {
+        let (ran_in, _, home) = folder_listed_in(Some("{ not json"), "work/app", "work/app");
+
+        assert_eq!(ran_in, home);
     }
 
     #[test]

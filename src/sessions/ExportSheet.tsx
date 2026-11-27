@@ -46,7 +46,8 @@ export function ExportSheet({ id, turns, onClose }: { id: string; turns: TurnBlo
     hidden: [],
     redaction: { home: true, secrets: true, results: true },
   }));
-  const { data: preview } = useSessionExport(request);
+  // While the next preview loads the last one stays on screen, but it isn't what the form asks for any more.
+  const { data: preview, isPlaceholderData: outdated } = useSessionExport(request);
   const change = (part: Partial<ExportRequest>) => setRequest((was) => ({ ...was, ...part }));
 
   const copy = () => {
@@ -119,12 +120,12 @@ export function ExportSheet({ id, turns, onClose }: { id: string; turns: TurnBlo
           type="button"
           className="btn"
           onClick={copy}
-          disabled={request.format !== "markdown" || !preview}
+          disabled={request.format !== "markdown" || !preview || outdated}
           title="Copy the Markdown"
         >
           Copy
         </button>
-        <button type="button" className="btn btn-primary" onClick={() => void save()} disabled={!preview || preview.refused}>
+        <button type="button" className="btn btn-primary" onClick={() => void save()} disabled={!preview || preview.refused || outdated}>
           Save…
         </button>
       </div>

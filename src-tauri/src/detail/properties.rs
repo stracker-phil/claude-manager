@@ -5,6 +5,7 @@ use serde::Serialize;
 use serde_json::Value;
 use ts_rs::TS;
 
+use crate::scan::frontmatter::split_list;
 use crate::scan::names::humanize;
 use crate::scan::schema::{FieldKind, schema};
 use crate::scan::{Field, ItemType};
@@ -213,12 +214,7 @@ fn flag(value: &Value) -> PropertyValue {
 fn list_items(value: &Value) -> Vec<String> {
     match value {
         Value::Array(items) => items.iter().map(compact).collect(),
-        Value::String(text) => text
-            .split(',')
-            .map(str::trim)
-            .filter(|item| !item.is_empty())
-            .map(String::from)
-            .collect(),
+        Value::String(text) => split_list(text),
         Value::Null => Vec::new(),
         other => vec![compact(other)],
     }

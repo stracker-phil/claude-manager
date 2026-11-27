@@ -131,7 +131,7 @@ fn with_new_block(
     if block.is_empty() {
         return Ok(format!("{}{body}", &original[..bom]));
     }
-    let newline = if crlf { "\r\n" } else { "\n" };
+    let newline = newline(crlf);
     let gap = if body.is_empty() || body.starts_with(['\n', '\r']) {
         ""
     } else {
@@ -141,6 +141,10 @@ fn with_new_block(
         "{}---{newline}{block}---{newline}{gap}{body}",
         &original[..bom]
     ))
+}
+
+fn newline(crlf: bool) -> &'static str {
+    if crlf { "\r\n" } else { "\n" }
 }
 
 /// A file with frontmatter, its block replaced by `new_block`; with the block `removed`, the body without the
@@ -158,10 +162,16 @@ fn with_block(
         let bom = &original[..bom_len(original)];
         return format!("{bom}{}", without_leading_blank_lines(&body));
     }
+    let closing_line = &original[sections.block.end..sections.body];
+    // A file that ends at its closing fence has no line break there for a new body to follow.
+    let line_break = if closing_line.ends_with('\n') || body.is_empty() {
+        ""
+    } else {
+        newline(crlf)
+    };
     format!(
-        "{}{new_block}{}{body}",
-        &original[..sections.block.start],
-        &original[sections.block.end..sections.body]
+        "{}{new_block}{closing_line}{line_break}{body}",
+        &original[..sections.block.start]
     )
 }
 
@@ -225,4 +235,53 @@ fn reads_back(
     let unknown_match = unknown_fields(kind, composed) == unknown_fields(kind, original);
     let body_match = body::shown(&parsed.body) == body::shown(draft_body);
     fields_match && unknown_match && body_match
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SKILL: EditKind = EditKind::Markdown(ItemType::Skill);
+
+    fn composed_with_body(original: &str, body: &str) -> AppResult<String> {
+        let Draft::Markdown { fields, .. } = draft_of(SKILL, original) else {
+            panic!("not a Markdown draft");
+        };
+        compose(
+            SKILL,
+            original,
+            &Draft::Markdown {
+                fields,
+                body: body.into(),
+            },
+        )
+    }
+
+    #[test]
+    fn a_body_added_to_a_file_that_ends_at_its_closing_fence_starts_on_a_new_line() {
+        for (original, expected) in [
+            (
+                "---\nname: x\ndescription: y\n---",
+                "---\nname: x\ndescription: y\n---\nHello\n",
+            ),
+            (
+                "---\r\nname: x\r\ndescription: y\r\n---",
+                "---\r\nname: x\r\ndescription: y\r\n---\r\nHello\r\n",
+            ),
+        ] {
+            assert_eq!(
+                composed_with_body(original, "Hello").unwrap(),
+                expected,
+                "{original:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_body_added_after_a_fence_that_ends_in_a_newline_follows_it_directly() {
+        assert_eq!(
+            composed_with_body("---\nname: x\ndescription: y\n---\n", "Hello").unwrap(),
+            "---\nname: x\ndescription: y\n---\nHello\n"
+        );
+    }
 }

@@ -12,6 +12,7 @@ pub mod links;
 mod markdown;
 pub mod properties;
 mod reasons;
+mod secrets;
 mod setting_keys;
 mod settings;
 
