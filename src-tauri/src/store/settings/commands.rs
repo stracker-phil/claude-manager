@@ -3,7 +3,8 @@
 
 use tauri::{AppHandle, Emitter, State};
 
-use super::{Appearance, Settings};
+use super::{Appearance, Settings, SettingsStore};
+use crate::commands::blocking;
 use crate::error::AppResult;
 use crate::events::SETTINGS_CHANGED_EVENT;
 use crate::menu;
@@ -27,82 +28,80 @@ pub fn get_settings(state: State<'_, AppState>) -> Settings {
 }
 
 #[tauri::command]
-pub fn set_appearance(app: AppHandle, state: State<'_, AppState>, appearance: Appearance) {
-    announce(&app, state.settings.set_appearance(appearance));
+pub async fn set_appearance(app: AppHandle, appearance: Appearance) -> AppResult<()> {
+    blocking(app, move |app, state| {
+        announce(app, state.settings.set_appearance(appearance));
+        Ok(())
+    })
+    .await
 }
 
 #[tauri::command]
-pub fn set_shortcut(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    command: String,
-    key: Option<String>,
-) -> AppResult<()> {
+pub async fn set_shortcut(app: AppHandle, command: String, key: Option<String>) -> AppResult<()> {
     let key = menu::shortcuts::checked(&command, key)?;
-    announce(&app, state.settings.set_shortcut(&command, key)?);
-    Ok(())
+    save(app, move |settings| settings.set_shortcut(&command, key)).await
 }
 
 /// Gives `command` `key` and leaves `from` without one.
 #[tauri::command]
-pub fn reassign_shortcut(
+pub async fn reassign_shortcut(
     app: AppHandle,
-    state: State<'_, AppState>,
     command: String,
     key: String,
     from: String,
 ) -> AppResult<()> {
     let key = menu::shortcuts::checked_key(&command, key)?;
-    announce(
-        &app,
-        state.settings.reassign_shortcut(&command, &key, &from)?,
-    );
-    Ok(())
+    save(app, move |settings| {
+        settings.reassign_shortcut(&command, &key, &from)
+    })
+    .await
 }
 
 /// Back to the default key; `from`, when the default is its key now, is left without one in the same step.
 #[tauri::command]
-pub fn reset_shortcut(
+pub async fn reset_shortcut(
     app: AppHandle,
-    state: State<'_, AppState>,
     command: String,
     from: Option<String>,
 ) -> AppResult<()> {
-    announce(
-        &app,
-        state.settings.reset_shortcut(&command, from.as_deref())?,
-    );
-    Ok(())
+    save(app, move |settings| {
+        settings.reset_shortcut(&command, from.as_deref())
+    })
+    .await
 }
 
 /// Claude Code's own share of every session, in tokens.
 #[tauri::command]
-pub fn set_core_tokens(app: AppHandle, state: State<'_, AppState>, tokens: u32) -> AppResult<()> {
-    announce(&app, state.settings.set_core_tokens(tokens)?);
-    Ok(())
+pub async fn set_core_tokens(app: AppHandle, tokens: u32) -> AppResult<()> {
+    save(app, move |settings| settings.set_core_tokens(tokens)).await
 }
 
 /// The every-session total above which the status bar and the overview warn.
 #[tauri::command]
-pub fn set_warn_above(app: AppHandle, state: State<'_, AppState>, tokens: u32) -> AppResult<()> {
-    announce(&app, state.settings.set_warn_above(tokens)?);
-    Ok(())
+pub async fn set_warn_above(app: AppHandle, tokens: u32) -> AppResult<()> {
+    save(app, move |settings| settings.set_warn_above(tokens)).await
 }
 
 /// The window a session gets when the session logs don't show it.
 #[tauri::command]
-pub fn set_context_window(app: AppHandle, state: State<'_, AppState>, size: u32) -> AppResult<()> {
-    announce(&app, state.settings.set_context_window(size)?);
-    Ok(())
+pub async fn set_context_window(app: AppHandle, size: u32) -> AppResult<()> {
+    save(app, move |settings| settings.set_context_window(size)).await
 }
 
 /// The terminal app Launch Claude Code opens.
 #[tauri::command]
-pub fn set_terminal(
+pub async fn set_terminal(app: AppHandle, terminal: TerminalApp) -> AppResult<()> {
+    save(app, move |settings| settings.set_terminal(terminal)).await
+}
+
+/// Runs `change` on a blocking thread (it saves and syncs `settings.json`) and announces it.
+async fn save(
     app: AppHandle,
-    state: State<'_, AppState>,
-    terminal: TerminalApp,
+    change: impl FnOnce(&SettingsStore) -> AppResult<bool> + Send + 'static,
 ) -> AppResult<()> {
-    announce(&app, state.settings.set_terminal(terminal)?);
-    Ok(())
+    blocking(app, move |app, state| {
+        announce(app, change(&state.settings)?);
+        Ok(())
+    })
+    .await
 }

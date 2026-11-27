@@ -1,8 +1,9 @@
 //! Tauri commands of navigation: Go To's items, noting an opened item, the glossary.
 
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Manager};
 
 use super::{GLOSSARY, GlossaryEntry, GoToItem, items_for};
+use crate::commands::blocking;
 use crate::environment::commands::with_scan;
 use crate::error::AppResult;
 use crate::state::AppState;
@@ -23,12 +24,15 @@ pub async fn go_to_items(app: AppHandle) -> AppResult<Vec<GoToItem>> {
 
 /// Remembers that the item `id` was opened in the open environment, so Go To lists it first.
 #[tauri::command]
-pub fn note_item_opened(state: State<'_, AppState>, id: String) -> AppResult<()> {
-    let selection = state.environment.selection();
-    state
-        .recent_items
-        .touch(&selection.profile, selection.project.as_deref(), &id)
-        .map(|_| ())
+pub async fn note_item_opened(app: AppHandle, id: String) -> AppResult<()> {
+    blocking(app, move |_, state| {
+        let selection = state.environment.selection();
+        state
+            .recent_items
+            .touch(&selection.profile, selection.project.as_deref(), &id)
+            .map(|_| ())
+    })
+    .await
 }
 
 /// Every term the labels explain in their tooltips.

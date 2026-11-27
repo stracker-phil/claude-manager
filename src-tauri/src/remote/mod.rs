@@ -55,7 +55,7 @@ pub async fn handle(app: AppHandle, message: IpcMessage) -> HandlerResult {
             version: app.package_info().version.to_string(),
             window_visible: window::main_visible(&app),
         }),
-        IpcMessage::Open { project, profile } => json(places::open(&app, project, profile)?),
+        IpcMessage::Open { project, profile } => json(places::open(&app, project, profile).await?),
         IpcMessage::List { mode, filter } => json(views::list(app, mode, filter).await?),
         IpcMessage::Item {
             item_type,

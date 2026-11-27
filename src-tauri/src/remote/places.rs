@@ -20,7 +20,7 @@ use crate::window;
 
 /// `open`: the folder `project` in the profile folder `profile`, each `None` keeping the open one; refused while
 /// the window has unsaved changes.
-pub fn open(
+pub async fn open(
     app: &AppHandle,
     project: Option<PathBuf>,
     profile: Option<PathBuf>,
@@ -36,7 +36,7 @@ pub fn open(
             "The window has unsaved changes; save or discard them first".into(),
         ));
     }
-    select_environment(app.clone(), profile, project)?;
+    select_environment(app.clone(), profile, project).await?;
     window::show_main(app);
     let now = state.environment.selection();
     Ok(OpenReport {

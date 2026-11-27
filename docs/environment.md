@@ -109,7 +109,9 @@ The threshold is `warnAbove` (`set_warn_above`), the fallback window `contextWin
   `environment.json`,
   puts the project (and a non-default profile) first in `recents.json`, re-arms the watcher, sets the writer's
   `WritePolicy` for every known profile, asks `claude mcp list` in the background unless its answer is kept and
-  emits `environment_changed` (`selection`).
+  emits `environment_changed` (`selection`). The Tauri commands do this on a blocking thread
+  (`commands::blocking`), as do the commands that save the settings, `ui.json` and `recent-items.json`: a save
+  syncs to the disk and never holds the main thread.
 
 ## The open environment (`session.rs`)
 

@@ -1,11 +1,22 @@
 //! Tauri commands of the app core; feature modules keep theirs in their own `commands.rs`.
 
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 
 use crate::error::{AppError, AppResult};
 use crate::launch::LaunchEvent;
 use crate::state::AppState;
+
+/// Runs `work` with the app's state on a blocking thread: a command that saves (and syncs) a file or walks folders
+/// never holds the main thread or an async worker.
+pub async fn blocking<R: Send + 'static>(
+    app: AppHandle,
+    work: impl FnOnce(&AppHandle, &AppState) -> AppResult<R> + Send + 'static,
+) -> AppResult<R> {
+    tauri::async_runtime::spawn_blocking(move || work(&app, &app.state::<AppState>()))
+        .await
+        .map_err(|e| AppError::Internal(format!("The command failed: {e}")))?
+}
 
 /// Opens an https link in the default browser; the webview itself never navigates away (ADR 0018).
 #[tauri::command]

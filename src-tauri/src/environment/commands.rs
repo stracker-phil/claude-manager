@@ -13,6 +13,7 @@ use super::switching;
 use super::{Environment, ResolveContext, resolve};
 use crate::bus::{Command, CommandBus};
 use crate::claude_paths::{ClaudePaths, DEMO_PROJECTS_DIR};
+use crate::commands::blocking;
 use crate::error::{AppError, AppResult};
 use crate::menu;
 use crate::scan::Scan;
@@ -74,31 +75,40 @@ pub async fn get_environment(app: AppHandle) -> AppResult<Environment> {
 
 /// Opens the project folder at `path` in the open profile; `None` closes the project.
 #[tauri::command]
-pub fn select_project(app: AppHandle, path: Option<PathBuf>) -> AppResult<()> {
-    let project = path.as_deref().map(existing_folder).transpose()?;
-    let profile = app.state::<AppState>().environment.selection().profile;
-    lifecycle::open(&app, Selection { profile, project })
+pub async fn select_project(app: AppHandle, path: Option<PathBuf>) -> AppResult<()> {
+    blocking(app, move |app, state| {
+        let project = path.as_deref().map(existing_folder).transpose()?;
+        let profile = state.environment.selection().profile;
+        lifecycle::open(app, Selection { profile, project })
+    })
+    .await
 }
 
 /// Opens the profile in the folder at `path`, keeping the open project.
 #[tauri::command]
-pub fn select_profile(app: AppHandle, path: PathBuf) -> AppResult<()> {
-    let profile = existing_folder(&path)?;
-    let project = app.state::<AppState>().environment.selection().project;
-    lifecycle::open(&app, Selection { profile, project })
+pub async fn select_profile(app: AppHandle, path: PathBuf) -> AppResult<()> {
+    blocking(app, move |app, state| {
+        let profile = existing_folder(&path)?;
+        let project = state.environment.selection().project;
+        lifecycle::open(app, Selection { profile, project })
+    })
+    .await
 }
 
 /// Opens the profile in the folder `profile` with the project folder `project` (`None`: no project) at once,
 /// to show what an operation put elsewhere.
 #[tauri::command]
-pub fn select_environment(
+pub async fn select_environment(
     app: AppHandle,
     profile: PathBuf,
     project: Option<PathBuf>,
 ) -> AppResult<()> {
-    let profile = existing_folder(&profile)?;
-    let project = project.as_deref().map(existing_folder).transpose()?;
-    lifecycle::open(&app, Selection { profile, project })
+    blocking(app, move |app, _| {
+        let profile = existing_folder(&profile)?;
+        let project = project.as_deref().map(existing_folder).transpose()?;
+        lifecycle::open(app, Selection { profile, project })
+    })
+    .await
 }
 
 /// Every profile, the Default one first.
@@ -149,12 +159,14 @@ fn add_profile_dir(app: &AppHandle, dir: &Path) -> AppResult<()> {
 
 /// Takes the added or recently opened profile at `path` off the list; an open profile stays open.
 #[tauri::command]
-pub fn remove_profile_dir(app: AppHandle, path: PathBuf) -> AppResult<()> {
-    let state = app.state::<AppState>();
-    let removed = state.settings.remove_profile_dir(&path)?;
-    let forgotten = state.recents.forget_profile(&path)?;
-    profiles_changed(&app, removed || forgotten);
-    Ok(())
+pub async fn remove_profile_dir(app: AppHandle, path: PathBuf) -> AppResult<()> {
+    blocking(app, move |app, state| {
+        let removed = state.settings.remove_profile_dir(&path)?;
+        let forgotten = state.recents.forget_profile(&path)?;
+        profiles_changed(app, removed || forgotten);
+        Ok(())
+    })
+    .await
 }
 
 /// The writer's read-only places follow the profiles, and every window hears `settings_changed`.
@@ -207,7 +219,7 @@ async fn choose_project(app: AppHandle) -> AppResult<()> {
     let path = path
         .into_path()
         .map_err(|e| AppError::Io(format!("The chosen folder is not a file path: {e}")))?;
-    select_project(app, Some(path))
+    select_project(app, Some(path)).await
 }
 
 pub fn register(bus: &mut CommandBus<AppHandle>) {
