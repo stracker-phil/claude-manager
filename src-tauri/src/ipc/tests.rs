@@ -2,6 +2,7 @@ use std::io::{self, BufRead, BufReader};
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::UnixListener;
 use std::path::Path;
+use std::time::Duration;
 
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::sync::mpsc;
@@ -698,4 +699,44 @@ fn socket_is_private_to_the_user() {
     let _listener = bind(&socket).unwrap();
     let mode = std::fs::metadata(&socket).unwrap().permissions().mode() & 0o777;
     assert_eq!(mode, 0o600);
+}
+
+#[tokio::test]
+async fn a_connection_past_the_cap_is_closed_at_once_and_service_resumes_when_others_leave() {
+    // Mirrors the private `MAX_CONNECTIONS` in `server.rs`.
+    const CAP: usize = 32;
+    let dir = temp_config_dir();
+    let socket = dir.path().join("cm.sock");
+    serve_answering(&socket);
+
+    let mut idle = Vec::new();
+    for _ in 0..CAP {
+        idle.push(tokio::net::UnixStream::connect(&socket).await.unwrap());
+    }
+
+    let mut extra = tokio::net::UnixStream::connect(&socket).await.unwrap();
+    let mut buf = [0u8; 16];
+    let read = tokio::time::timeout(Duration::from_secs(2), extra.read(&mut buf)).await;
+    assert!(
+        matches!(read, Ok(Ok(0))),
+        "expected EOF on the extra connection, got {read:?}"
+    );
+
+    drop(idle);
+    drop(extra);
+
+    let answered = tokio::time::timeout(Duration::from_secs(3), async {
+        loop {
+            if let Ok(Some(reply)) = ask(&socket, activate()).await {
+                return reply;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("no reply after the idle connections were dropped");
+    assert_eq!(
+        answered.into_result(),
+        Ok(serde_json::json!({ "handled": "Activate" }))
+    );
 }

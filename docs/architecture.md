@@ -37,7 +37,10 @@ These rules hold everywhere in the code. Keep them when you change things.
 
 - One process holds the window(s); the same binary is the CLI. The first process binds `claude-manager.sock` and
   holds `claude-manager.lock` in the config dir; a second one hands its request over and exits
-  ([ADR 0009](adr/0009-the-cli-asks-the-running-app.md)).
+  ([ADR 0009](adr/0009-the-cli-asks-the-running-app.md)). A launch that cannot take the lock at all fails instead of
+  running unlocked beside the owner. The socket serves at most 32 connections at once and logs a malformed
+  message by its error class only, a peer's error text sanitized.
+- The log folder (`log_dir`) is made private (0700) at start, before the log plugin opens its file.
 - Windows are declared `visible: false` and shown by Rust, so `--hidden` never flashes them. Closing hides;
   only Quit ends the app.
 - Launch requests are queued in Rust and pulled by the page (`take_launch_events`), so is the row `claude-manager

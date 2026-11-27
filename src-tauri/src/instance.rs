@@ -14,17 +14,14 @@ const LOCK_POLL: Duration = Duration::from_millis(200);
 const LOCK_POLLS: u32 = 25;
 
 /// Exits when a running instance takes the message; otherwise returns the instance lock, held for the
-/// app's lifetime so two launches that both find no listener can't both start. `None` when the lock
-/// cannot be taken at all.
-pub fn forward_or_lock(config_dir: &Path, socket: &Path, message: &IpcMessage) -> Option<File> {
+/// app's lifetime so two launches that both find no listener can't both start. Exits when the lock
+/// cannot be taken at all: without it a second process could open and repair the data beside the owner.
+pub fn forward_or_lock(config_dir: &Path, socket: &Path, message: &IpcMessage) -> File {
     forward(socket, message);
     match lock_instance(config_dir) {
-        Ok(Some(lock)) => Some(lock),
+        Ok(Some(lock)) => lock,
         Ok(None) => forward_to_starting_instance(socket, message),
-        Err(e) => {
-            eprintln!("Cannot lock the Claude Manager instance: {e}");
-            None
-        }
+        Err(e) => fail(&format!("Cannot lock the Claude Manager instance: {e}")),
     }
 }
 

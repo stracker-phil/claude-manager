@@ -85,6 +85,11 @@ pub(crate) fn config_dir() -> PathBuf {
         .join(IDENTIFIER)
 }
 
+/// Where the log plugin writes, as Tauri's `app_log_dir` names it on macOS.
+pub fn log_dir() -> PathBuf {
+    home_dir().join("Library/Logs").join(IDENTIFIER)
+}
+
 /// The real terminal launcher; its scripts wait in a private folder in the temporary directory.
 fn system_terminal(home: &Path) -> terminal::SystemTerminal {
     let scripts = std::env::temp_dir().join(IDENTIFIER).join("launch");
@@ -180,6 +185,10 @@ pub fn run() {
 
     let (message, log_level, hidden) = dispatch(&socket);
     let _instance_lock = instance::forward_or_lock(&config_dir, &socket, &message);
+    // Before the log plugin creates it with default modes.
+    if let Err(e) = create_private_dir(&log_dir()) {
+        eprintln!("Cannot create {}: {e}", log_dir().display());
+    }
     #[cfg(debug_assertions)]
     if !dev::real_claude() {
         test_support::demo::seed_first_run(&config_dir);
@@ -232,6 +241,17 @@ mod tests {
     #[test]
     fn identifier_matches_the_tauri_config() {
         assert_eq!(this_build()["identifier"], serde_json::json!(IDENTIFIER));
+    }
+
+    #[test]
+    fn log_dir_is_the_library_logs_folder_of_this_builds_identifier() {
+        let identifier = this_build()["identifier"].as_str().unwrap().to_string();
+
+        assert!(
+            log_dir().ends_with(Path::new("Library/Logs").join(identifier)),
+            "{:?}",
+            log_dir()
+        );
     }
 
     #[test]
