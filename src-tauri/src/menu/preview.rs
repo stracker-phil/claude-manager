@@ -2,8 +2,6 @@
 //! it is in the preview, above Reset Preview. They follow the preview's state in place (`show_preview_sources`);
 //! the palette lists the same items (`with_preview_sources`).
 
-use std::sync::Mutex;
-
 use tauri::menu::{
     CheckMenuItem, CheckMenuItemBuilder, IsMenuItem, MenuItemBuilder, MenuItemKind, Submenu,
 };
@@ -11,13 +9,9 @@ use tauri::{AppHandle, Manager, Wry};
 
 use super::items::{MENUS, PREVIEW_MENU};
 use super::palette::MenuCommand;
-use crate::lock::MutexExt;
 use crate::preview::PreviewLayer;
 use crate::preview::commands::INCLUDE_PREFIX;
 use crate::state::AppState;
-
-/// One update at a time: two at once would remove the same items.
-static UPDATING: Mutex<()> = Mutex::new(());
 
 pub const SUBMENU_ID: &str = "menu:preview";
 const CAPTION_ID: &str = "menu:preview:caption";
@@ -50,14 +44,20 @@ pub fn source_items(app: &AppHandle) -> tauri::Result<Vec<Box<dyn IsMenuItem<Wry
 }
 
 /// Shows the preview's sources in the Preview menu: the same sources only change their checks, others replace them.
+/// On the main thread, one update after the other, with no lock held (as `lists::show`).
 pub fn show_preview_sources(app: &AppHandle) {
-    if let Err(e) = update_sources(app) {
-        log::warn!("Couldn't update the Preview menu: {e}");
+    let handle = app.clone();
+    let queued = app.run_on_main_thread(move || {
+        if let Err(e) = update_sources(&handle) {
+            log::warn!("Couldn't update the Preview menu: {e}");
+        }
+    });
+    if let Err(e) = queued {
+        log::warn!("Couldn't queue the Preview menu's update: {e}");
     }
 }
 
 fn update_sources(app: &AppHandle) -> tauri::Result<()> {
-    let _updating = UPDATING.lock_unpoisoned();
     let Some(MenuItemKind::Submenu(submenu)) = app.menu().and_then(|menu| menu.get(SUBMENU_ID))
     else {
         return Ok(());

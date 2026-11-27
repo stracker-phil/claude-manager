@@ -95,8 +95,6 @@ pub struct ListEntry {
 #[derive(Default)]
 pub struct MenuLists {
     entries: Mutex<HashMap<&'static str, Vec<ListEntry>>>,
-    /// One update at a time: two at once would remove the same items.
-    updating: Mutex<()>,
 }
 
 impl MenuLists {
@@ -151,16 +149,21 @@ pub fn submenu(app: &AppHandle, list: &MenuList) -> tauri::Result<Submenu<Wry>> 
     builder.build()
 }
 
-/// Keeps `entries` for `list` and shows them in its submenu.
-pub fn show(app: &AppHandle, list: &MenuList, entries: Vec<ListEntry>) {
-    let lists = app.state::<MenuLists>();
-    let _updating = lists.updating.lock_unpoisoned();
-    lists
+/// Keeps `entries` for `list` and shows them in its submenu. The submenu changes on the main thread, one update
+/// after the other, with no lock held: from another thread every menu call waits for the main thread.
+pub fn show(app: &AppHandle, list: &'static MenuList, entries: Vec<ListEntry>) {
+    app.state::<MenuLists>()
         .entries
         .lock_unpoisoned()
         .insert(list.id, entries.clone());
-    if let Err(e) = update(app, list, &entries) {
-        log::warn!("Couldn't update the {} menu: {e}", list.title);
+    let handle = app.clone();
+    let queued = app.run_on_main_thread(move || {
+        if let Err(e) = update(&handle, list, &entries) {
+            log::warn!("Couldn't update the {} menu: {e}", list.title);
+        }
+    });
+    if let Err(e) = queued {
+        log::warn!("Couldn't queue the {} menu's update: {e}", list.title);
     }
 }
 

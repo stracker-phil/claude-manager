@@ -75,13 +75,14 @@ Profile (after Close Project, in a group of its own, every profile with the open
 Location (after Files, in a group of their own: the sidebar's groups of Sources and Files mode,
 `page:go.source.<key>` / `page:go.location.<key>`) are `menu/lists.rs`'s `LISTS`: each a submenu after a fixed
 item, built from `MenuLists` (managed state) and kept in place by `lists::show` (the same commands only take new
-labels and checks, other entries replace them; an empty list shows a disabled line). `menu/follow.rs`
+labels and checks, other entries replace them; an empty list shows a disabled line; the change is queued on the
+main thread with no lock held, since a menu call from another thread waits for it). `menu/follow.rs`
 `follow_environment` computes their entries after every environment change (`lifecycle::announce`, `start`) and
 profile change, then refreshes the enabled states.
 Preview is built with an id (`menu/preview.rs`): a disabled caption, one check item "Include <source>"
 (`preview:include:<key>`) per layer of the session preview, checked while it is in the preview, then Reset Preview.
 `show_preview_sources` keeps them in place after a switch or an environment change: the same sources only change
-their checks, other sources replace them. Their state is `AppState::preview`, never the page's.
+their checks, other sources replace them, on the main thread like `lists::show`. Their state is `AppState::preview`, never the page's.
 Edit and Window hold standard items only; View holds the panes (Toggle Sidebar, Focus Previous / Next Pane), Reload
 and the palette. Only items of known commands show; the bus decides enabled states. Every key needs ⌘ or ⌃.
 
