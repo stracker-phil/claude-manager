@@ -58,7 +58,9 @@ arguments or URL, variables and headers, and the status `claude mcp list` report
 matcher, then each command or prompt with its timeout. Values of environment variables and headers whose name
 contains `key`, `token`, `secret`, `password`, `passwd`, `credential`, `auth`, `cookie` or `session` show as
 `MASK` (`••••••`), as do a password or a secret-named query parameter in a server's URL and the value of a
-secret-named option among its arguments (`detail/secrets.rs`); Show Source shows the file as it is.
+secret-named option among its arguments (`detail/secrets.rs`). The list row's second line masks the same way
+(`detail::config::target_of`), and so does a connector's command line or URL from `claude mcp list`, in its row
+and its detail (`scan/sources/connectors.rs`); Show Source shows the file as it is.
 
 ## Commands
 

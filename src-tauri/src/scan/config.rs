@@ -150,23 +150,9 @@ pub(super) fn mcp_servers(
     }
 }
 
-/// A server's URL, or its command line.
+/// A server's URL, or its command line, with secrets masked as the detail shows them.
 fn server_target(config: &Value) -> String {
-    if let Some(url) = config.get("url").and_then(Value::as_str) {
-        return url.to_string();
-    }
-    let command = config.get("command").and_then(Value::as_str);
-    let args = config
-        .get("args")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str);
-    command
-        .into_iter()
-        .chain(args)
-        .collect::<Vec<_>>()
-        .join(" ")
+    crate::detail::config::target_of(config)
 }
 
 /// The state `.claude.json` keeps for `project`, keyed by its path.

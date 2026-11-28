@@ -4,7 +4,7 @@
 
 mod blocks;
 pub mod commands;
-mod config;
+pub(crate) mod config;
 pub mod facts;
 pub mod file;
 pub mod item;
@@ -12,7 +12,7 @@ pub mod links;
 mod markdown;
 pub mod properties;
 mod reasons;
-mod secrets;
+pub(crate) mod secrets;
 mod setting_keys;
 mod settings;
 

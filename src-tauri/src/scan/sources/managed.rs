@@ -60,6 +60,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::detail::properties::MASK;
     use crate::scan::item::ItemType;
     use crate::scan::sources::test_world::{World, of_type, path_text, slugs};
 
@@ -112,6 +113,32 @@ mod tests {
         assert_eq!(servers[0].description, "audit-mcp --strict");
         assert_eq!(servers[0].source, Source::Managed);
         assert!(servers[0].read_only);
+    }
+
+    #[test]
+    fn a_servers_row_masks_the_secrets_in_its_url_or_arguments() {
+        let world = World::new();
+        world.write_json(
+            "managed/managed-mcp.json",
+            &json!({ "mcpServers": {
+                "audit": { "command": "audit-mcp", "args": ["--token", "abc", "--strict"] },
+                "remote": { "url": "https://admin:hunter2@mcp.example.com/mcp?api_key=abc" },
+            } }),
+        );
+
+        let found = scan(&world.target(None));
+
+        let descriptions: Vec<String> = of_type(&found, ItemType::McpServer)
+            .iter()
+            .map(|server| server.description.clone())
+            .collect();
+        assert_eq!(
+            descriptions,
+            vec![
+                format!("audit-mcp --token {MASK} --strict"),
+                format!("https://admin:{MASK}@mcp.example.com/mcp?api_key={MASK}"),
+            ]
+        );
     }
 
     #[test]

@@ -8,6 +8,7 @@ use std::collections::HashSet;
 use serde_json::json;
 
 use crate::connectors::listing::{ListedServer, Transport, parse_mcp_list};
+use crate::detail::secrets::masked_args;
 use crate::error::AppResult;
 use crate::scan::files::json_quietly;
 use crate::scan::item::{Item, ItemType, Problem, ProblemKind, Source};
@@ -90,10 +91,11 @@ fn connector(server: ListedServer) -> Item {
     } else {
         "url"
     };
-    item.description = server.target.clone();
+    let target = masked_target(&server.target);
+    item.description = target.clone();
     item.config = Some(json!({
         "transport": server.transport,
-        target_key: server.target,
+        target_key: target,
         "health": server.health,
         "status": server.status,
         "issue": server.issue,
@@ -101,9 +103,17 @@ fn connector(server: ListedServer) -> Item {
     item
 }
 
+/// The command line or URL `claude mcp list` printed, with passwords, tokens and keys masked as the detail masks a
+/// configured server's.
+fn masked_target(target: &str) -> String {
+    let words: Vec<String> = target.split_whitespace().map(str::to_string).collect();
+    masked_args(&words).join(" ")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::detail::properties::MASK;
     use crate::error::AppError;
     use crate::scan::sources::test_world::{World, slugs};
 
@@ -248,5 +258,22 @@ mod tests {
                 "issue": "spawn ENOENT",
             }))
         );
+    }
+
+    #[test]
+    fn secrets_in_a_connectors_url_or_command_line_are_masked_in_its_row_and_config() {
+        let output = "remote: https://admin:hunter2@mcp.example.com/mcp?token=abc (HTTP) - ✓ Connected\n\
+                      local: npx tool-mcp --api-key sk-demo-123 --mode fast - ✓ Connected\n";
+
+        let found = scan(Ok(output.into()), &[]);
+
+        let remote = &found.items[0];
+        let url = format!("https://admin:{MASK}@mcp.example.com/mcp?token={MASK}");
+        assert_eq!(remote.description, url);
+        assert_eq!(remote.config.as_ref().unwrap()["url"], json!(url));
+        let local = &found.items[1];
+        let command = format!("npx tool-mcp --api-key {MASK} --mode fast");
+        assert_eq!(local.description, command);
+        assert_eq!(local.config.as_ref().unwrap()["command"], json!(command));
     }
 }
