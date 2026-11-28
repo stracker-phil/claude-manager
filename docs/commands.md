@@ -78,7 +78,8 @@ item, built from `MenuLists` (managed state) and kept in place by `lists::show` 
 labels and checks, other entries replace them; an empty list shows a disabled line; the change is queued on the
 main thread with no lock held, since a menu call from another thread waits for it). `menu/follow.rs`
 `follow_environment` computes their entries after every environment change (`lifecycle::announce`, `start`) and
-profile change, then refreshes the enabled states.
+profile change, then refreshes the enabled states; sources read from a scan of an environment that is no longer open
+are dropped (the session preview's switches do the same, `preview::commands::switch`).
 Preview is built with an id (`menu/preview.rs`): a disabled caption, one check item "Include <source>"
 (`preview:include:<key>`) per layer of the session preview, checked while it is in the preview, then Reset Preview.
 `show_preview_sources` keeps them in place after a switch or an environment change: the same sources only change

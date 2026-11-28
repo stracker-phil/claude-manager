@@ -90,7 +90,8 @@ pub fn follow_environment(app: &AppHandle) {
     });
 }
 
-/// Go → Source and Location, from the open environment's sidebar.
+/// Go → Source and Location, from the open environment's sidebar; not when another environment opened while this
+/// one was scanned (its own `follow_environment` shows its lists).
 async fn show_sources(app: &AppHandle) {
     let groups = with_scan(app.clone(), |paths, environment, scan, selection| {
         let sidebar = |mode| {
@@ -101,13 +102,15 @@ async fn show_sources(app: &AppHandle) {
             view_for(paths, selection, &environment, scan, &query).sidebar
         };
         (
+            selection.clone(),
             source_entries(&sidebar(SidebarMode::Sources)),
             location_entries(&sidebar(SidebarMode::Files)),
         )
     })
     .await;
     match groups {
-        Ok((sources, locations)) => {
+        Ok((selection, _, _)) if selection != app.state::<AppState>().environment.selection() => {}
+        Ok((_, sources, locations)) => {
             lists::show(app, &SOURCE, sources);
             lists::show(app, &LOCATION, locations);
         }

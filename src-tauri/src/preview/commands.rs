@@ -32,14 +32,19 @@ pub fn preview_switches(app: AppHandle) -> PreviewSwitches {
 }
 
 /// Resolves the open environment and runs `change` on the preview's state with it; announces a change and shows
-/// the sources in the Preview menu.
+/// the sources in the Preview menu. Nothing changes when another environment opened while this one was scanned:
+/// its own `follow_environment` follows.
 async fn switch(
     app: &AppHandle,
     change: impl FnOnce(&PreviewState, &Environment) -> AppResult<bool> + Send + 'static,
 ) -> AppResult<()> {
     let handle = app.clone();
-    let changed = with_resolve_context(app.clone(), move |_, scan, context, _| {
-        change(&handle.state::<AppState>().preview, &resolve(scan, context))
+    let changed = with_resolve_context(app.clone(), move |_, scan, context, selection| {
+        let state = handle.state::<AppState>();
+        if *selection != state.environment.selection() {
+            return Ok(false);
+        }
+        change(&state.preview, &resolve(scan, context))
     })
     .await??;
     if changed {
