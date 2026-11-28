@@ -40,7 +40,12 @@ pub fn apply_recorded(app: &AppHandle, plan: &Plan) -> AppResult<()> {
     match recorded {
         Ok(_) => announce_changed(app),
         Err(e) => {
-            log::error!("Recording “{}” in the history failed: {e}", plan.summary);
+            // By kind: the summary names items and the error their files.
+            log::error!(
+                "Recording a change to {} files in the history failed: {:?}",
+                changes.len(),
+                e.kind()
+            );
             let message = format!(
                 "The change was applied, but it couldn't be kept in the history, so it can't be reverted: {e}"
             );
