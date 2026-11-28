@@ -84,8 +84,9 @@ impl JsonFile {
         self.path.with_file_name(name)
     }
 
-    /// Writes a 0600 temp file, syncs it and renames it over the target, so a crash leaves
-    /// either the old or the new file, never half of one.
+    /// Writes a new 0600 temp file with a random name, syncs it and renames it over the target, so a
+    /// crash leaves either the old or the new file, never half of one, and nothing planted at a
+    /// predictable name is written through.
     pub fn save<T: Serialize>(&self, value: &T) -> AppResult<()> {
         if self.poisoned.load(Ordering::Relaxed) {
             return Err(AppError::Io(format!(
@@ -97,7 +98,7 @@ impl JsonFile {
             create_private_dir(dir)?;
         }
         let json = serde_json::to_vec_pretty(value).map_err(std::io::Error::other)?;
-        let tmp = self.sibling("tmp");
+        let tmp = self.sibling(&format!("{}.tmp", uuid::Uuid::new_v4().simple()));
         let written = write_synced(&tmp, &json).and_then(|()| fs::rename(&tmp, &self.path));
         if written.is_err() {
             let _ = fs::remove_file(&tmp);
@@ -110,8 +111,7 @@ impl JsonFile {
 fn write_synced(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let mut file = fs::OpenOptions::new()
         .write(true)
-        .create(true)
-        .truncate(true)
+        .create_new(true)
         .mode(0o600)
         .open(path)?;
     file.write_all(bytes)?;
@@ -288,8 +288,25 @@ mod tests {
         let file = JsonFile::new(dir.path().join("doc.json"));
         file.save(&Doc::default()).unwrap();
 
-        assert!(dir.path().join("doc.json").exists());
-        assert!(!dir.path().join("doc.json.tmp").exists());
+        let names: Vec<String> = fs::read_dir(dir.path())
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(names, vec!["doc.json"]);
+    }
+
+    #[test]
+    fn save_never_writes_through_a_link_planted_at_the_old_temp_name() {
+        let dir = temp_config_dir();
+        let victim = dir.path().join("victim.txt");
+        fs::write(&victim, "keep").unwrap();
+        std::os::unix::fs::symlink(&victim, dir.path().join("doc.json.tmp")).unwrap();
+        let file = JsonFile::new(dir.path().join("doc.json"));
+
+        file.save(&doc("saved")).unwrap();
+
+        assert_eq!(fs::read_to_string(&victim).unwrap(), "keep");
+        assert_eq!(file.load::<Doc>(), doc("saved"));
     }
 
     #[test]
