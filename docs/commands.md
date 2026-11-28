@@ -104,7 +104,9 @@ menu can't take it.
 `src/commands/registry.ts` holds each window's page commands (`id`, `title`, optional `defaultBinding` and
 `when`). `useShortcuts` routes keydowns (bare keys never fire in text fields); `useShortcutOverrides` applies the
 settings' `shortcuts`. A menu item `page:<id>` runs the main window's command `<id>` through `page_command`; such
-commands carry no binding of their own, since the menu item holds the key.
+commands carry no binding of their own, since the menu item holds the key. While a sheet, the palette or a menu is
+open (`layerIsOpen`) a `page_command` runs nothing, so a menu key never reaches the window behind it; only Rust's
+questions about unsaved changes (`ASKS_OVER_LAYERS` in `editCommands.ts`) still ask (`commands/index.ts`).
 
 ## The palette
 

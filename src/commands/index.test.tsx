@@ -66,6 +66,36 @@ describe("useMainCommands", () => {
       expect(state().sidebarHidden).toBe(false);
     });
 
+    it("runs nothing behind an open sheet, palette or menu", async () => {
+      await renderMainCommands();
+      for (const role of ["dialog", "alertdialog", "menu"]) {
+        const layer = document.createElement("div");
+        layer.setAttribute("role", role);
+        document.body.append(layer);
+
+        await emit("view.toggleSidebar");
+
+        expect(state().sidebarHidden, role).toBe(false);
+        layer.remove();
+      }
+      await emit("view.toggleSidebar");
+      expect(state().sidebarHidden).toBe(true);
+    });
+
+    it("still asks Rust's questions over an open sheet", async () => {
+      await renderMainCommands();
+      const run = vi.fn();
+      registerCommands([{ id: "editor.confirmClose", title: "Close Window", run }]);
+      const sheet = document.createElement("div");
+      sheet.setAttribute("role", "dialog");
+      document.body.append(sheet);
+
+      await emit("editor.confirmClose");
+
+      expect(run).toHaveBeenCalled();
+      sheet.remove();
+    });
+
     it("stops listening once the window's commands unmount", async () => {
       const { unmount } = await renderMainCommands();
 

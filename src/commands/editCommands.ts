@@ -5,6 +5,9 @@ import type { PageCommand } from "./registry";
 
 const editingSelected = () => isEditing(useEditor.getState(), selectedRow()?.id);
 
+/** The questions Rust asks; they run over an open sheet too. */
+export const ASKS_OVER_LAYERS = new Set(["editor.confirmClose", "editor.confirmOpenProject", "editor.confirmSwitch"]);
+
 /** The Item menu's editing commands (their keys are menu accelerators), and the questions Rust asks the page
  *  before the window closes or another environment opens with unsaved changes. */
 export const EDIT_COMMANDS: PageCommand[] = [
