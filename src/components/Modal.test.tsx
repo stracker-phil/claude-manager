@@ -1,8 +1,29 @@
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
+import { resetStore, useStore } from "../state/store";
+import { useMenu } from "./menu/state";
 import { Modal } from "./Modal";
+
+function Stacked() {
+  const [outer, setOuter] = useState(true);
+  const [inner, setInner] = useState(true);
+  return (
+    <>
+      {outer && (
+        <Modal labelledBy="outer" onClose={() => setOuter(false)}>
+          <h2 id="outer">Review</h2>
+        </Modal>
+      )}
+      {inner && (
+        <Modal role="alertdialog" labelledBy="inner" onClose={() => setInner(false)}>
+          <h2 id="inner">Discard changes?</h2>
+        </Modal>
+      )}
+    </>
+  );
+}
 
 function Host() {
   const [open, setOpen] = useState(false);
@@ -22,7 +43,41 @@ function Host() {
   );
 }
 
+beforeEach(() => {
+  resetStore();
+  useMenu.getState().closeMenu();
+});
+
 describe("Modal", () => {
+  it("closes only the topmost of two open sheets on Escape", async () => {
+    render(<Stacked />);
+
+    await userEvent.keyboard("{Escape}");
+
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Review" })).toBeInTheDocument();
+
+    await userEvent.keyboard("{Escape}");
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("leaves Escape to the palette or a menu open over it", async () => {
+    render(<Host />);
+    await userEvent.click(screen.getByRole("button", { name: "Open" }));
+
+    act(() => useStore.getState().setPaletteOpen(true));
+    await userEvent.keyboard("{Escape}");
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+
+    act(() => {
+      useStore.getState().setPaletteOpen(false);
+      useMenu.getState().openMenu([{ text: "Copy" }], { x: 0, y: 0 });
+    });
+    await userEvent.keyboard("{Escape}");
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+  });
+
   it("focuses its first control when it opens", async () => {
     render(<Host />);
 

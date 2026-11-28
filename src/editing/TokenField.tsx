@@ -19,6 +19,7 @@ export function TokenField({ items, onChange, label, commaSeparated, invalid }: 
     setText("");
   };
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing) return;
     if (e.key === "Enter" || (commaSeparated && e.key === ",")) {
       e.preventDefault();
       add();

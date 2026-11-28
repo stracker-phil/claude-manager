@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Info } from "lucide-react";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -369,6 +369,17 @@ describe("CommandPalette", () => {
       expect(mocked.runCommand).toHaveBeenCalledWith("window:close");
       expect(useStore.getState().paletteOpen).toBe(false);
       expect(dialogShown()).toBe(false);
+    });
+
+    it("leaves Enter and Escape to an input method that is still composing", async () => {
+      await openPalette();
+      await userEvent.keyboard("{ArrowDown}");
+
+      fireEvent.keyDown(field(), { key: "Enter", isComposing: true });
+      fireEvent.keyDown(field(), { key: "Escape", isComposing: true });
+
+      expect(mocked.runCommand).not.toHaveBeenCalled();
+      expect(dialogShown()).toBe(true);
     });
 
     it("runs a registered page command from its menu item", async () => {

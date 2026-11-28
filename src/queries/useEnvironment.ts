@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
+import { QUIET } from "./queryClient";
 
 export const ENVIRONMENT_KEY = ["environment"] as const;
 export const PROFILES_KEY = ["profiles"] as const;
@@ -24,5 +25,5 @@ export function useRecentProjects() {
 
 /** Every profile for Settings → Profiles, with where it was found; read again on both events. */
 export function useProfileEntries() {
-  return useQuery({ queryKey: PROFILE_ENTRIES_KEY, queryFn: api.profileEntries });
+  return useQuery({ queryKey: PROFILE_ENTRIES_KEY, queryFn: api.profileEntries, meta: QUIET });
 }

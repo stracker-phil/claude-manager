@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
@@ -20,6 +20,16 @@ describe("TokenField", () => {
 
     expect(tokens()).toEqual(["Remove Read"]);
     expect(field()).toHaveValue("");
+  });
+
+  it("leaves Enter to an input method that is still composing", async () => {
+    render(<Harness commaSeparated={false} />);
+    await userEvent.type(field(), "Read");
+
+    fireEvent.keyDown(field(), { key: "Enter", isComposing: true });
+
+    expect(screen.queryAllByRole("button")).toEqual([]);
+    expect(field()).toHaveValue("Read");
   });
 
   it("adds what was typed when the field loses focus", async () => {

@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -334,6 +334,15 @@ describe("SettingsApp", () => {
         await userEvent.type(search(), "about{Enter}");
 
         expect(heading("About")).toBeInTheDocument();
+      });
+
+      it("leaves Enter to an input method that is still composing", async () => {
+        await renderSettings();
+        await userEvent.type(search(), "about");
+
+        fireEvent.keyDown(search(), { key: "Enter", isComposing: true });
+
+        expect(screen.queryByRole("heading", { name: "About" })).toBeNull();
       });
 
       it("opens the first hit's row on Enter", async () => {

@@ -207,8 +207,10 @@ One line per module, added with the code.
 - `queries/`: TanStack Query reads (`useEnvironment`, `useProfiles`, `useRecentProjects`, `useGoToItems`,
   `useGlossary`, `useListView`, `useSelectionSummary`, `useStatusHints`,
   `useItemDetail`, `useOverview`, `useSessionPreview`, `useFileHistory`, `useHistoryInfo`, settings, menus) and
-  `useEvents` (which event makes which read stale).
-- `components/`: `TooltipHost`, `Toasts`, `Modal`, `ConfirmSheet`; `menu/` the in-page menu (`openMenu`,
+  `useEvents` (which event makes which read stale); `queryClient.ts` shows a failed read as an error toast unless
+  its query is `QUIET` (the item detail, Status, Shortcuts, Profiles and a file's history show the failure themselves).
+- `components/`: `TooltipHost`, `Toasts`, `Modal` (Escape closes only the topmost open sheet, and none while the
+  palette or a menu is over it), `ConfirmSheet`; text fields leave ↵ to an input method that is still composing; `menu/` the in-page menu (`openMenu`,
   `openContextMenu`, `MenuHost`, `MenuPanel`, `placement.ts`, the `useMenu` store).
 - `lib/`: `icons.tsx` (the lucide icon for each `Icon` Rust names, item types tinted with `--type-*`), `categories.tsx`
   (each cost category's `--chart-*` token), `theme.ts` (the content's and the chrome's scheme from the appearance), `motion.ts` (glides and presence), `focus.ts`, `rank.ts`

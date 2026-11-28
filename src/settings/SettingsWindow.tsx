@@ -41,7 +41,7 @@ function SettingsNav({ current, onOpen }: { current: string; onOpen: (id: string
   const searching = query.trim() !== "";
   const results = searching ? searchSettings(query) : [];
   const onSearchKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter" && results[0]) onOpen(targetOf(results[0]));
+    if (e.key === "Enter" && !e.nativeEvent.isComposing && results[0]) onOpen(targetOf(results[0]));
     // A first Escape clears the search; with nothing to clear it closes Settings.
     if (e.key === "Escape" && query) {
       e.stopPropagation();

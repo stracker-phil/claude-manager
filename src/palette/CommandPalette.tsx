@@ -115,6 +115,8 @@ function Palette({ start }: { start: string }) {
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
+    // An input method's keys (↵ picks its candidate) belong to it until the text is composed.
+    if (e.nativeEvent.isComposing) return;
     const handled = () => {
       e.preventDefault();
       e.stopPropagation();
