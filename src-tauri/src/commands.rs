@@ -29,9 +29,14 @@ pub fn open_url(app: AppHandle, url: String) -> AppResult<()> {
         .map_err(|e| AppError::Io(e.to_string()))
 }
 
-/// Only https links with a host leave the app.
+/// Only https links with a host leave the app, and without credentials, which the browser would send on.
 pub fn is_web_url(url: &str) -> bool {
-    url::Url::parse(url).is_ok_and(|url| url.scheme() == "https" && url.host().is_some())
+    url::Url::parse(url).is_ok_and(|url| {
+        url.scheme() == "https"
+            && url.host().is_some()
+            && url.username().is_empty()
+            && url.password().is_none()
+    })
 }
 
 /// The page listens: it takes what waited for it.
@@ -108,6 +113,9 @@ mod tests {
             "/relative/path",
             "",
             "https://",
+            "https://admin:hunter2@example.com/",
+            "https://admin@example.com/",
+            "https://:hunter2@example.com/",
         ] {
             assert!(!is_web_url(url), "{url}");
         }

@@ -226,7 +226,8 @@ One line per module, added with the code.
   `<style>` element CodeMirror's style-mod adds to the document (constructed sheets only for shadow roots), so
   the source editor's base rules ship as `src/styles/codemirror.css`; the blocked element leaves one CSP report
   in the console.
-- `window/navigation.rs` keeps every webview on the app's own pages; web links go through `open_url`.
+- `window/navigation.rs` keeps every webview on the app's own pages; web links go through `open_url`,
+  which opens https links with a host and without credentials only (`commands::is_web_url`).
 - The bundle is signed with the hardened runtime (`scripts/sign-app.sh`).
 
 ## Platform
