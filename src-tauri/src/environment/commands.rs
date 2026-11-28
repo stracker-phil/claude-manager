@@ -163,6 +163,7 @@ pub async fn remove_profile_dir(app: AppHandle, path: PathBuf) -> AppResult<()> 
     blocking(app, move |app, state| {
         let removed = state.settings.remove_profile_dir(&path)?;
         let forgotten = state.recents.forget_profile(&path)?;
+        state.recent_items.forget_profile(&path)?;
         profiles_changed(app, removed || forgotten);
         Ok(())
     })

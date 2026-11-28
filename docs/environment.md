@@ -168,7 +168,7 @@ after a reviewed change was written, [editing.md](editing.md)) and emits `enviro
 | `list_profiles` | Every profile |
 | `profile_entries` | Every profile for Settings → Profiles, with where it was found |
 | `choose_profile_dir` | Add Folder…: the folder panel; the chosen folder is added to `extraProfileDirs`, `settings_changed` |
-| `remove_profile_dir(path)` | Takes an added or recently opened profile off both lists, `settings_changed` |
+| `remove_profile_dir(path)` | Takes an added or recently opened profile off both lists and forgets its recently opened items (`recent-items.json`), `settings_changed` |
 | `recent_projects` | Recent projects that still exist, then the profile's from `.claude.json` |
 | `reload_environment` | Scans again |
 | `list_view(query)` | The sidebar's groups and the list's sections |

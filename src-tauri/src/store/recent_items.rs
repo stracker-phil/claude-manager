@@ -130,6 +130,17 @@ impl RecentItemsStore {
             *recent != before
         })
     }
+
+    /// Drops the items of every environment in `profile`, once it is taken off the list; whether any were kept.
+    pub fn forget_profile(&self, profile: &Path) -> AppResult<bool> {
+        self.store.update(|recent| {
+            let before = recent.environments.len();
+            recent
+                .environments
+                .retain(|environment| environment.profile != profile);
+            recent.environments.len() != before
+        })
+    }
 }
 
 #[cfg(test)]
@@ -186,6 +197,29 @@ mod tests {
         assert_eq!(
             store.get().items(profile(), project()),
             strings(&["a", "b"])
+        );
+    }
+
+    #[test]
+    fn forgetting_a_profile_drops_its_environments_and_keeps_the_others() {
+        let dir = temp_config_dir();
+        let store = RecentItemsStore::open(dir.path());
+        let other = Path::new("/demo/other-profile");
+        store.touch(profile(), project(), "a").unwrap();
+        store.touch(profile(), None, "b").unwrap();
+        store.touch(other, project(), "c").unwrap();
+
+        assert_eq!(store.forget_profile(profile()), Ok(true));
+        assert_eq!(store.forget_profile(profile()), Ok(false));
+
+        assert_eq!(store.get().items(profile(), project()), &[] as &[String]);
+        assert_eq!(store.get().items(profile(), None), &[] as &[String]);
+        assert_eq!(store.get().items(other, project()), strings(&["c"]));
+        assert_eq!(
+            RecentItemsStore::open(dir.path())
+                .get()
+                .items(other, project()),
+            strings(&["c"])
         );
     }
 
