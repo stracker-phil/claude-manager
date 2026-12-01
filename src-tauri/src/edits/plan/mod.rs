@@ -15,7 +15,7 @@ use ts_rs::TS;
 use crate::edits::writer::{FileChange, FileWriter, Fingerprint};
 use crate::error::AppResult;
 
-pub use cost::{CostChange, cost_change, removal_cost};
+pub use cost::{CostChange, cost_change, removal_cost, removal_cost_of_all};
 use diff::{FileDiff, file_diff};
 
 /// A change held until it is applied.

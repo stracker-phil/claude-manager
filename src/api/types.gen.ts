@@ -839,6 +839,10 @@ newFile?: boolean,
  */
 removable?: boolean, 
 /**
+ * The plugin the row's item comes from (Uninstall Plugin…): `name@marketplace`.
+ */
+plugin?: string, 
+/**
  * The item that wins over a shadowed one (Go to Winning Item).
  */
 winner?: RowTarget, 
@@ -1471,7 +1475,11 @@ countLabel: string, tooltip: string | null,
 /**
  * Nothing in it loads: a plugin that is turned off (its count slot says `off`).
  */
-dimmed?: boolean, };
+dimmed?: boolean, 
+/**
+ * The plugin it lists (Uninstall Plugin…): `name@marketplace`.
+ */
+plugin?: string, };
 
 /**
  * What the sidebar lists items by.

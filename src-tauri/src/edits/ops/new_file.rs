@@ -111,9 +111,16 @@ fn owned_folder(context: &OpsContext, row: &str) -> AppResult<PathBuf> {
         bases.push(detail.paths.project(project).dot_claude());
         bases.push(profile.memory_dir(project));
     }
-    let owned = bases
+    // The policy lets a plugin uninstall write into the plugin cache; nothing new goes there.
+    let read_only = detail
+        .paths
+        .read_only_roots(std::slice::from_ref(&profile))
         .iter()
-        .any(|base| folder.starts_with(base) && (folder == *base || is_known(detail, &folder)));
+        .any(|root| folder.starts_with(root));
+    let owned = !read_only
+        && bases
+            .iter()
+            .any(|base| folder.starts_with(base) && (folder == *base || is_known(detail, &folder)));
     if !owned || !folder.is_dir() {
         return Err(AppError::ReadOnly(format!(
             "{} isn't a folder of yours that Files mode lists",

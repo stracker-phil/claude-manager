@@ -31,6 +31,27 @@ pub fn removal_cost(item: &Item, listed: &EnvItem, context: &CostContext) -> Cos
     change_between(item_cost(item, context), Cost::default(), listed)
 }
 
+/// The cost of `items` now and once they are all gone; counted when any of them loads.
+pub fn removal_cost_of_all(items: &[(&Item, &EnvItem)], context: &CostContext) -> CostChange {
+    let counted = items
+        .iter()
+        .any(|(_, listed)| listed.state == ItemState::Active);
+    let before = items
+        .iter()
+        .filter(|(_, listed)| !counted || listed.state == ItemState::Active)
+        .map(|(item, _)| item_cost(item, context))
+        .fold(Cost::default(), |sum, cost| Cost {
+            every_session: sum.every_session + cost.every_session,
+            when_used: sum.when_used + cost.when_used,
+        });
+    CostChange {
+        before,
+        after: Cost::default(),
+        counted,
+        text: describe(before, Cost::default()),
+    }
+}
+
 fn change_between(before: Cost, after: Cost, listed: &EnvItem) -> CostChange {
     CostChange {
         before,
@@ -217,6 +238,68 @@ mod tests {
             let change = cost_change(&item, &listed(&item, state), &text, &CostContext::default());
             assert_eq!(change.counted, counted, "{state:?}");
         }
+    }
+
+    #[test]
+    fn removing_several_items_sums_what_loads_and_counts_when_any_is_active() {
+        let small = agent(&listing(10), &prose(10));
+        let large = agent(&listing(20), &prose(5));
+        let context = CostContext::default();
+        let (small_active, large_active) = (
+            listed(&small, ItemState::Active),
+            listed(&large, ItemState::Active),
+        );
+        let large_shadowed = listed(&large, ItemState::Shadowed);
+
+        let both = removal_cost_of_all(
+            &[(&small, &small_active), (&large, &large_active)],
+            &context,
+        );
+        let one_loads = removal_cost_of_all(
+            &[(&small, &small_active), (&large, &large_shadowed)],
+            &context,
+        );
+
+        assert_eq!(
+            both.before,
+            Cost {
+                every_session: 30,
+                when_used: 15
+            }
+        );
+        assert_eq!(both.after, Cost::default());
+        assert!(both.counted);
+        assert_eq!(
+            one_loads.before,
+            Cost {
+                every_session: 10,
+                when_used: 10
+            }
+        );
+        assert!(one_loads.counted);
+    }
+
+    #[test]
+    fn removing_items_that_all_stay_off_sums_every_one_and_is_not_counted() {
+        let small = agent(&listing(10), &prose(10));
+        let large = agent(&listing(20), &prose(5));
+        let shadowed = listed(&small, ItemState::Shadowed);
+        let waiting = listed(&large, ItemState::NeedsApproval);
+
+        let change = removal_cost_of_all(
+            &[(&small, &shadowed), (&large, &waiting)],
+            &CostContext::default(),
+        );
+
+        assert_eq!(
+            change.before,
+            Cost {
+                every_session: 30,
+                when_used: 15
+            }
+        );
+        assert_eq!(change.after, Cost::default());
+        assert!(!change.counted);
     }
 
     #[test]

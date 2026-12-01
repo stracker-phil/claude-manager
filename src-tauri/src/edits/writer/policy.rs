@@ -10,13 +10,20 @@ use crate::error::{AppError, AppResult};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WritePolicy {
     RefuseAll,
-    ReadOnlyRoots(Vec<PathBuf>),
+    ReadOnlyRoots {
+        roots: Vec<PathBuf>,
+        /// Files and folders inside `roots` that stay writable.
+        writable: Vec<PathBuf>,
+    },
 }
 
 impl WritePolicy {
     /// Writes anywhere except inside `read_only_roots`.
     pub fn new(read_only_roots: Vec<PathBuf>) -> Self {
-        Self::ReadOnlyRoots(read_only_roots)
+        Self::ReadOnlyRoots {
+            roots: read_only_roots,
+            writable: Vec::new(),
+        }
     }
 
     /// Refuses every write.
@@ -24,27 +31,33 @@ impl WritePolicy {
         Self::RefuseAll
     }
 
-    /// The managed settings and the plugins of `profiles` are read-only; everything is when `paths` is.
+    /// The managed settings and the plugins of `profiles` are read-only, except what a plugin uninstall writes
+    /// (ADR 0048); everything is when `paths` is.
     pub fn for_paths(paths: &ClaudePaths, profiles: &[Profile]) -> Self {
         if paths.read_only() {
             Self::refuse_all()
         } else {
-            Self::new(paths.read_only_roots(profiles))
+            Self::ReadOnlyRoots {
+                roots: paths.read_only_roots(profiles),
+                writable: paths.plugin_install_paths(profiles),
+            }
         }
     }
 
     pub fn check(&self, path: &Path) -> AppResult<()> {
         plain(path)?;
-        let roots = match self {
+        let (roots, writable) = match self {
             Self::RefuseAll => {
                 return Err(AppError::ReadOnly(
                     "The real Claude Code files are read-only in this build".into(),
                 ));
             }
-            Self::ReadOnlyRoots(roots) => roots,
+            Self::ReadOnlyRoots { roots, writable } => (roots, writable),
         };
-        let resolved = resolved(path);
-        if roots.iter().any(|root| is_within(root, path, &resolved)) {
+        let real = resolved(path);
+        if !is_excepted(writable, path, &real)
+            && roots.iter().any(|root| is_within(root, path, &real))
+        {
             return Err(AppError::ReadOnly(format!(
                 "{} is in a read-only location",
                 path.display()
@@ -70,6 +83,13 @@ fn is_within(root: &Path, path: &Path, resolved: &Path) -> bool {
     path.starts_with(root)
         || resolved.starts_with(root)
         || resolved.starts_with(resolved_root(root))
+}
+
+/// Whether `path` lies inside one of the `writable` exceptions, `real` (its symlink-resolved form) included.
+fn is_excepted(writable: &[PathBuf], path: &Path, real: &Path) -> bool {
+    writable
+        .iter()
+        .any(|allowed| path.starts_with(allowed) && real.starts_with(resolved(allowed)))
 }
 
 fn resolved_root(root: &Path) -> PathBuf {
@@ -234,8 +254,11 @@ mod tests {
 
         for path in [
             paths.managed().settings(),
-            paths.default_profile().plugins_dir().join("cache/x.md"),
-            work.plugins_dir().join("installed_plugins.json"),
+            paths
+                .default_profile()
+                .plugins_dir()
+                .join("marketplaces/x.md"),
+            work.plugins_dir().join("known_marketplaces.json"),
             paths
                 .default_profile()
                 .synced_skills_dir()
@@ -255,6 +278,56 @@ mod tests {
             paths.default_profile().skills_dir().join("a/SKILL.md"),
         ] {
             assert_eq!(kind(&policy, &path), None, "{}", path.display());
+        }
+    }
+
+    #[test]
+    fn uninstall_writes_are_allowed_inside_the_read_only_plugins_folder() {
+        let dir = temp_config_dir();
+        let paths = ClaudePaths::in_world(dir.path());
+        let profile = paths.default_profile();
+        let policy = WritePolicy::for_paths(&paths, &[profile.clone()]);
+
+        for path in [
+            profile.installed_plugins(),
+            profile.plugin_cache().join("market/tool/1.0.0/file.md"),
+            profile.plugin_cache(),
+        ] {
+            assert_eq!(kind(&policy, &path), None, "{}", path.display());
+        }
+        for path in [
+            profile.known_marketplaces(),
+            profile.plugins_dir().join("marketplaces/x/file"),
+            profile.plugins_dir().join("installed_plugins.json.bak"),
+        ] {
+            assert_eq!(
+                kind(&policy, &path),
+                Some(ErrorKind::ReadOnly),
+                "{}",
+                path.display()
+            );
+        }
+    }
+
+    #[test]
+    fn a_link_in_the_plugin_cache_into_the_marketplaces_is_refused() {
+        let dir = temp_config_dir();
+        let paths = ClaudePaths::in_world(dir.path());
+        let profile = paths.default_profile();
+        let marketplaces = profile.plugins_dir().join("marketplaces");
+        fs::create_dir_all(&marketplaces).unwrap();
+        fs::create_dir_all(profile.plugin_cache()).unwrap();
+        let link = profile.plugin_cache().join("shortcut");
+        symlink(&marketplaces, &link).unwrap();
+        let policy = WritePolicy::for_paths(&paths, &[profile]);
+
+        for path in [link.join("x/file"), link.join("new.md")] {
+            assert_eq!(
+                kind(&policy, &path),
+                Some(ErrorKind::ReadOnly),
+                "{}",
+                path.display()
+            );
         }
     }
 

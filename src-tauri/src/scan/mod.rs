@@ -35,7 +35,7 @@ pub use loaded::{MEMORY_INDEX_BYTES, memory_head, without_block_comments};
 pub use reparse::reparse;
 pub use sources::memory::MEMORY_INDEX_LINES;
 pub use sources::plugin_info::{PluginInfo, PluginSwitch};
-pub use sources::plugins::{InstalledPlugin, installed as installed_plugins};
+pub use sources::plugins::{InstalledPlugin, install_for, installed as installed_plugins};
 pub use sources::project::SKIPPED_FOLDERS;
 pub use types::{TYPES, TypeInfo, type_info, type_named};
 

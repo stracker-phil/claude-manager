@@ -119,6 +119,15 @@ impl ClaudePaths {
             )
             .collect()
     }
+
+    /// What uninstalling a plugin writes inside the read-only roots: each profile's install list and the plugin
+    /// copies Claude Code keeps in its cache.
+    pub fn plugin_install_paths(&self, profiles: &[Profile]) -> Vec<PathBuf> {
+        profiles
+            .iter()
+            .flat_map(|profile| [profile.installed_plugins(), profile.plugin_cache()])
+            .collect()
+    }
 }
 
 /// The debug build's demo world inside its data folder.
@@ -478,5 +487,24 @@ mod tests {
             ]
         );
         assert_eq!(paths.read_only_roots(&[]), vec![p("/w/managed")]);
+    }
+
+    #[test]
+    fn plugin_install_paths_are_each_profiles_install_list_and_plugin_cache() {
+        let paths = ClaudePaths::in_world(Path::new("/w"));
+        let work = paths.profile(Path::new("/w/home/.claude-work"));
+        let profiles = [paths.default_profile(), work.clone()];
+
+        assert_eq!(
+            paths.plugin_install_paths(&profiles),
+            vec![
+                p("/w/home/.claude/plugins/installed_plugins.json"),
+                p("/w/home/.claude/plugins/cache"),
+                p("/w/home/.claude-work/plugins/installed_plugins.json"),
+                p("/w/home/.claude-work/plugins/cache"),
+            ]
+        );
+        assert_eq!(work.plugin_cache(), p("/w/home/.claude-work/plugins/cache"));
+        assert_eq!(paths.plugin_install_paths(&[]), Vec::<PathBuf>::new());
     }
 }

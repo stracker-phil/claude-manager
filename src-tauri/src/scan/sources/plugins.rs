@@ -78,7 +78,7 @@ pub fn installed(scan: &mut Scan, target: &Target) -> Vec<InstalledPlugin> {
     plugins
         .iter()
         .filter_map(|(id, installs)| {
-            let install = install_for(installs, project)?;
+            let (_, install) = install_for(installs, project)?;
             let root = PathBuf::from(install.get("installPath")?.as_str()?);
             let switches: Vec<PluginSwitch> = settings
                 .iter()
@@ -103,11 +103,18 @@ pub fn installed(scan: &mut Scan, target: &Target) -> Vec<InstalledPlugin> {
         .collect()
 }
 
-/// The install for `project`, else the one made for no project.
-fn install_for<'a>(installs: &'a Value, project: Option<&Path>) -> Option<&'a Map<String, Value>> {
-    let installs: Vec<&Map<String, Value>> = match installs {
-        Value::Array(list) => list.iter().filter_map(Value::as_object).collect(),
-        Value::Object(single) => vec![single],
+/// The install for `project`, else the one made for no project, with its position when `installs` is a list.
+pub fn install_for<'a>(
+    installs: &'a Value,
+    project: Option<&Path>,
+) -> Option<(Option<usize>, &'a Map<String, Value>)> {
+    let installs: Vec<(Option<usize>, &Map<String, Value>)> = match installs {
+        Value::Array(list) => list
+            .iter()
+            .enumerate()
+            .filter_map(|(index, install)| Some((Some(index), install.as_object()?)))
+            .collect(),
+        Value::Object(single) => vec![(None, single)],
         _ => Vec::new(),
     };
     let project_of = |install: &Map<String, Value>| {
@@ -118,11 +125,11 @@ fn install_for<'a>(installs: &'a Value, project: Option<&Path>) -> Option<&'a Ma
     };
     installs
         .iter()
-        .find(|install| project_of(install).as_deref() == project)
+        .find(|(_, install)| project_of(install).as_deref() == project)
         .or_else(|| {
             installs
                 .iter()
-                .find(|install| project_of(install).is_none())
+                .find(|(_, install)| project_of(install).is_none())
         })
         .copied()
 }
@@ -475,6 +482,48 @@ mod tests {
                 "{project:?}"
             );
         }
+    }
+
+    #[test]
+    fn the_install_for_a_project_is_chosen_with_its_position_in_the_list() {
+        let installs = json!([
+            { "scope": "user", "installPath": "/w/user" },
+            { "scope": "project", "projectPath": "/w/other", "installPath": "/w/theirs" },
+            { "scope": "project", "projectPath": "/w/app", "installPath": "/w/mine" }
+        ]);
+
+        for (project, expected) in [
+            (Some("/w/app"), Some((Some(2), "/w/mine"))),
+            (Some("/w/other"), Some((Some(1), "/w/theirs"))),
+            (Some("/w/unknown"), Some((Some(0), "/w/user"))),
+            (None, Some((Some(0), "/w/user"))),
+        ] {
+            let chosen = install_for(&installs, project.map(Path::new)).map(|(index, install)| {
+                (index, install["installPath"].as_str().unwrap().to_string())
+            });
+
+            assert_eq!(
+                chosen,
+                expected.map(|(index, path)| (index, path.to_string())),
+                "{project:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_single_object_install_has_no_position_and_other_shapes_have_no_install() {
+        let single = json!({ "installPath": "/w/one" });
+        let only_other_project = json!([
+            { "projectPath": "/w/other", "installPath": "/w/theirs" }
+        ]);
+
+        let (index, install) = install_for(&single, Some(Path::new("/w/app"))).unwrap();
+
+        assert_eq!(index, None);
+        assert_eq!(install["installPath"], "/w/one");
+        assert!(install_for(&only_other_project, Some(Path::new("/w/app"))).is_none());
+        assert!(install_for(&json!("nope"), None).is_none());
+        assert!(install_for(&json!([]), None).is_none());
     }
 
     #[test]

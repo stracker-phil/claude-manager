@@ -534,6 +534,10 @@ mod tests {
             self.with(|context| remove::plan(context, id))
         }
 
+        pub(super) fn plan_plugin_removal(&self, id: &str) -> AppResult<Plan> {
+            self.with(|context| remove::plugin::plan(context, id))
+        }
+
         fn apply(&self, planned: AppResult<(Plan, Landing)>) -> Landing {
             let (plan, landing) = planned.expect("a plan");
             plan.apply(&self.writer).expect("applied");

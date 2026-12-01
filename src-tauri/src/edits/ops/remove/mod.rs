@@ -3,6 +3,7 @@
 //! removed, so Revert brings it back.
 
 mod json_entry;
+pub mod plugin;
 
 use std::fs;
 use std::path::Path;

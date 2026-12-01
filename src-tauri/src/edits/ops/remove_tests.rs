@@ -2,7 +2,7 @@ use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::remove;
 use super::tests::{Lab, Project, folder_row, lab, lab_in, read, snapshot, write};
@@ -14,6 +14,7 @@ use crate::environment::profiles;
 use crate::error::{AppResult, ErrorKind};
 use crate::list::file_id;
 use crate::scan::{ItemType, Source};
+use crate::test_support::demo::{DEV_PLUGIN_ID, PLUGIN_ID};
 
 const EDIT_GROUP: &str =
     r#"{ "matcher": "Edit", "hooks": [{ "type": "command", "command": "echo edited" }] }"#;
@@ -560,4 +561,211 @@ fn applying_a_nested_rule_removal_leaves_no_empty_folder_behind() {
 
     assert_eq!(lab.everything(), expected);
     assert_eq!(read(&bin.path().join("deep.md")), "# Deep\n\n- Be deep.\n");
+}
+
+// Plugins
+
+fn json_of(path: &Path) -> Value {
+    serde_json::from_str(&read(path)).unwrap()
+}
+
+/// The new text of the file `path` that `plan` writes.
+fn written_text(plan: &Plan, path: &Path) -> String {
+    plan.files
+        .iter()
+        .find_map(|file| match &file.change {
+            FileChange::Write {
+                path: target,
+                content,
+                ..
+            } if target == path => Some(content.clone()),
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("{} isn't written", path.display()))
+}
+
+fn written_paths(plan: &Plan) -> Vec<PathBuf> {
+    changes(plan)
+        .into_iter()
+        .filter_map(|change| match change {
+            FileChange::Write { path, .. } => Some(path),
+            _ => None,
+        })
+        .collect()
+}
+
+fn trashed_paths(plan: &Plan) -> Vec<PathBuf> {
+    changes(plan)
+        .into_iter()
+        .filter_map(|change| match change {
+            FileChange::Trash { path, .. } => Some(path),
+            _ => None,
+        })
+        .collect()
+}
+
+fn installed_note(lab: &Lab, plan: &Plan) -> String {
+    let installed = lab.world.default_profile().installed_plugins();
+    plan.files
+        .iter()
+        .find(|file| file.change.path() == installed)
+        .and_then(|file| file.diff.note.clone())
+        .unwrap_or_default()
+}
+
+#[test]
+fn uninstalling_a_plugin_cuts_its_install_and_its_switch_and_trashes_its_folder() {
+    let lab = lab();
+    let installed = lab.world.default_profile().installed_plugins();
+    let settings = lab.profile_dir().join("settings.json");
+    let folder = lab.world.plugin_dir();
+
+    let plan = lab.plan_plugin_removal(PLUGIN_ID).unwrap();
+
+    assert_eq!(plan.summary, "Uninstall plugin review-kit");
+    let mut installed_after = json_of(&installed);
+    installed_after["plugins"]
+        .as_object_mut()
+        .unwrap()
+        .shift_remove(PLUGIN_ID);
+    assert_eq!(
+        serde_json::from_str::<Value>(&written_text(&plan, &installed)).unwrap(),
+        installed_after
+    );
+    assert!(installed_after["plugins"][DEV_PLUGIN_ID].is_array());
+    assert_eq!(
+        serde_json::from_str::<Value>(&written_text(&plan, &settings)).unwrap(),
+        serde_json::from_str::<Value>(&without(&read(&settings), &["enabledPlugins", PLUGIN_ID]))
+            .unwrap()
+    );
+    assert_eq!(written_paths(&plan), vec![installed, settings]);
+    assert_eq!(trashed_paths(&plan), vec![folder]);
+}
+
+#[test]
+fn uninstalling_a_plugin_leaves_every_other_byte_of_the_install_list_alone() {
+    let lab = lab();
+    let installed = lab.world.default_profile().installed_plugins();
+    let before = read(&installed);
+
+    let plan = lab.plan_plugin_removal(PLUGIN_ID).unwrap();
+
+    let after = written_text(&plan, &installed);
+    let before_lines: Vec<&str> = before.lines().collect();
+    let after_lines: Vec<&str> = after.lines().collect();
+    assert!(after_lines.len() < before_lines.len());
+    assert!(after_lines.iter().all(|line| before_lines.contains(line)));
+    assert!(after.contains(DEV_PLUGIN_ID));
+    assert!(!after.contains(PLUGIN_ID));
+}
+
+#[test]
+fn uninstalling_a_plugin_takes_its_whole_cost_away() {
+    let lab = lab();
+
+    let cost = lab
+        .plan_plugin_removal(PLUGIN_ID)
+        .unwrap()
+        .cost
+        .expect("a cost");
+
+    assert_eq!(cost.after, Cost::default());
+    assert_ne!(cost.before, Cost::default());
+    assert!(cost.counted);
+}
+
+#[test]
+fn another_settings_file_that_names_the_plugin_keeps_it_and_the_review_says_so() {
+    let lab = lab_in(Project::Northwind);
+    let project_settings = lab.world.northwind().join(".claude/settings.json");
+    write(
+        &project_settings,
+        &format!("{{\n  \"enabledPlugins\": {{ \"{PLUGIN_ID}\": true }}\n}}\n"),
+    );
+    let user_settings = lab.profile_dir().join("settings.json");
+
+    let plan = lab.plan_plugin_removal(PLUGIN_ID).unwrap();
+
+    let paths = written_paths(&plan);
+    assert!(paths.contains(&user_settings));
+    assert!(!paths.contains(&project_settings));
+    assert!(installed_note(&lab, &plan).contains("Project settings still name it"));
+}
+
+#[test]
+fn a_plugin_installed_outside_the_profile_keeps_its_files_and_the_review_says_where() {
+    let lab = lab();
+
+    let plan = lab.plan_plugin_removal(DEV_PLUGIN_ID).unwrap();
+
+    assert_eq!(plan.summary, "Uninstall plugin lint-helpers");
+    assert_eq!(trashed_paths(&plan), Vec::<PathBuf>::new());
+    assert!(installed_note(&lab, &plan).contains(&format!(
+        "The plugin's files stay in {}",
+        lab.display(&lab.world.dev_plugin_dir())
+    )));
+    assert!(lab.world.dev_plugin_dir().exists());
+}
+
+#[test]
+fn only_the_chosen_install_of_a_plugin_is_cut_and_a_shared_folder_stays() {
+    let lab = lab();
+    let installed = lab.world.default_profile().installed_plugins();
+    let folder = lab.world.plugin_dir().to_string_lossy().into_owned();
+    let user_install = json!({ "scope": "user", "installPath": folder });
+    let other_project = json!({
+        "scope": "project",
+        "projectPath": lab.world.acme().to_string_lossy(),
+        "installPath": folder
+    });
+    let mut list = json_of(&installed);
+    list["plugins"][PLUGIN_ID] = json!([user_install, other_project.clone()]);
+    write(&installed, &list.to_string());
+
+    let plan = lab.plan_plugin_removal(PLUGIN_ID).unwrap();
+
+    let after: Value = serde_json::from_str(&written_text(&plan, &installed)).unwrap();
+    assert_eq!(after["plugins"][PLUGIN_ID], json!([other_project]));
+    assert!(after["plugins"][DEV_PLUGIN_ID].is_array());
+    assert_eq!(trashed_paths(&plan), Vec::<PathBuf>::new());
+    assert!(installed_note(&lab, &plan).contains("The plugin's files stay in"));
+}
+
+#[test]
+fn a_plugin_that_is_not_installed_is_invalid() {
+    let lab = lab();
+    let before = lab.everything();
+
+    let err = lab.plan_plugin_removal("ghost@example-tools").unwrap_err();
+
+    assert_eq!(err.kind(), ErrorKind::Invalid);
+    assert_eq!(lab.everything(), before);
+}
+
+#[test]
+fn applying_a_plugin_uninstall_trashes_its_folder_and_drops_it_from_the_install_list() {
+    let lab = lab();
+    let bin = tempfile::tempdir().unwrap();
+    let writer = writer_into(&lab, bin.path());
+    let installed = lab.world.default_profile().installed_plugins();
+    let folder = lab.world.plugin_dir();
+    let files = snapshot(&folder);
+    let plan = lab
+        .with_paths(lab.world.paths(), &writer, |context| {
+            remove::plugin::plan(context, PLUGIN_ID)
+        })
+        .unwrap();
+
+    plan.apply(&writer).unwrap();
+
+    assert!(!folder.exists());
+    assert_eq!(snapshot(&bin.path().join("1.2.0")), files);
+    let after = json_of(&installed);
+    assert!(after["plugins"].get(PLUGIN_ID).is_none());
+    assert!(after["plugins"][DEV_PLUGIN_ID].is_array());
+    assert!(
+        json_of(&lab.profile_dir().join("settings.json"))["enabledPlugins"]
+            .get(PLUGIN_ID)
+            .is_none()
+    );
 }

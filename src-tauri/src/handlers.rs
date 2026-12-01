@@ -73,6 +73,7 @@ pub fn handlers() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         ops::check_transfer,
         ops::plan_transfer,
         ops::plan_removal,
+        ops::plan_plugin_removal,
         ops::apply_removal,
         ops::apply_operation,
         ops::landing_row,

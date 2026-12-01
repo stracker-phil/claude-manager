@@ -87,6 +87,11 @@ impl Profile {
     }
 
     /// The marketplaces plugins were installed from, with where each one comes from.
+    /// Claude Code's copies of the installed plugins, by marketplace, name and version.
+    pub fn plugin_cache(&self) -> PathBuf {
+        self.plugins_dir().join("cache")
+    }
+
     pub fn known_marketplaces(&self) -> PathBuf {
         self.plugins_dir().join("known_marketplaces.json")
     }

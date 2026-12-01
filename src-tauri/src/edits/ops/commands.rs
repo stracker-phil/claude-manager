@@ -164,6 +164,15 @@ pub async fn plan_removal(app: AppHandle, id: String) -> AppResult<PlanView> {
     held_with(app, move |context| Ok((remove::plan(context, &id)?, None))).await
 }
 
+/// The plan that uninstalls the plugin `plugin_id` from the open profile, held for the review.
+#[tauri::command]
+pub async fn plan_plugin_removal(app: AppHandle, plugin_id: String) -> AppResult<PlanView> {
+    held_with(app, move |context| {
+        Ok((remove::plugin::plan(context, &plugin_id)?, None))
+    })
+    .await
+}
+
 /// Applies the removal plan `id` and records it in the history; returns the toast message.
 #[tauri::command]
 pub async fn apply_removal(app: AppHandle, id: String) -> AppResult<String> {
