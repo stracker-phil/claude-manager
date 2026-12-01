@@ -32,9 +32,26 @@ impl Snapshot {
             }
         }
         Self {
-            files: changes.iter().map(|change| capture(change)).collect(),
+            files: changes.iter().flat_map(|change| captures(change)).collect(),
             made_folders,
         }
+    }
+}
+
+/// A trashed folder is recorded as the removal of each file in it, so Revert restores them from the history even
+/// after the Trash is emptied.
+fn captures(change: &FileChange) -> Vec<Captured> {
+    match change {
+        FileChange::Trash { files, .. } => files
+            .iter()
+            .map(|(path, expected)| {
+                capture(&FileChange::Delete {
+                    path: path.clone(),
+                    expected: expected.clone(),
+                })
+            })
+            .collect(),
+        other => vec![capture(other)],
     }
 }
 
@@ -99,7 +116,7 @@ fn capture(change: &FileChange) -> Captured {
                 before,
             }
         }
-        FileChange::RemoveDir { path } => Captured {
+        FileChange::RemoveDir { path } | FileChange::Trash { path, .. } => Captured {
             record: record(ChangeKind::RemoveDir, path),
             before: None,
         },
@@ -366,6 +383,57 @@ mod tests {
             }
         );
         assert_eq!(snapshot.files[0].before, None);
+    }
+
+    #[test]
+    fn a_trashed_folder_is_recorded_as_one_removal_per_file_with_bytes_and_permissions() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = temp_config_dir();
+        let folder = root.path().join("skills/release-notes");
+        let skill = folder.join("SKILL.md");
+        let script = folder.join("scripts/collect.sh");
+        put(&skill, b"Write release notes.\n");
+        put(&script, b"echo notes\n");
+        fs::set_permissions(&skill, fs::Permissions::from_mode(0o644)).unwrap();
+        fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+        let snapshot = take(&FileChange::Trash {
+            path: folder,
+            files: vec![
+                (skill.clone(), fingerprint("Write release notes.\n")),
+                (script.clone(), fingerprint("echo notes\n")),
+            ],
+        });
+        let records: Vec<&FileRecord> = snapshot.files.iter().map(|c| &c.record).collect();
+        assert_eq!(
+            records,
+            vec![
+                &FileRecord {
+                    kind: ChangeKind::Delete,
+                    path: skill,
+                    from: None,
+                    before: Some(ContentHash::of(b"Write release notes.\n")),
+                    after: None,
+                    mode: Some(0o644),
+                },
+                &FileRecord {
+                    kind: ChangeKind::Delete,
+                    path: script,
+                    from: None,
+                    before: Some(ContentHash::of(b"echo notes\n")),
+                    after: None,
+                    mode: Some(0o755),
+                },
+            ]
+        );
+        assert_eq!(
+            snapshot.files[0].before.as_deref(),
+            Some(&b"Write release notes.\n"[..])
+        );
+        assert_eq!(
+            snapshot.files[1].before.as_deref(),
+            Some(&b"echo notes\n"[..])
+        );
+        assert!(snapshot.made_folders.is_empty());
     }
 
     #[test]

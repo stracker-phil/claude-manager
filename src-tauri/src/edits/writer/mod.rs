@@ -6,6 +6,7 @@
 mod fingerprint;
 mod folders;
 mod policy;
+mod trash;
 
 use std::collections::HashMap;
 use std::fs::{self, OpenOptions};
@@ -17,6 +18,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 pub use fingerprint::Fingerprint;
 pub use policy::{WritePolicy, plain, resolved};
+pub use trash::TrashBin;
 
 use crate::error::{AppError, AppResult};
 use crate::lock::{MutexExt, RwLockExt};
@@ -38,6 +40,12 @@ pub enum FileChange {
     Delete {
         path: PathBuf,
         expected: Fingerprint,
+    },
+    /// Moves the file or folder `path` to the trash bin. Every file in it must still hold the content it was
+    /// planned against, and a folder must hold no file the plan doesn't name (Finder's `.DS_Store` aside).
+    Trash {
+        path: PathBuf,
+        files: Vec<(PathBuf, Fingerprint)>,
     },
     /// Moves a file (creating the target's folders); refused when the target exists.
     Rename {
@@ -72,6 +80,7 @@ impl FileChange {
             FileChange::Create { path, .. }
             | FileChange::Write { path, .. }
             | FileChange::Delete { path, .. }
+            | FileChange::Trash { path, .. }
             | FileChange::RemoveDir { path } => vec![path],
             FileChange::Rename { from, to, .. }
             | FileChange::Copy { from, to, .. }
@@ -93,6 +102,7 @@ impl FileChange {
             FileChange::Create { path, .. }
             | FileChange::Write { path, .. }
             | FileChange::Delete { path, .. }
+            | FileChange::Trash { path, .. }
             | FileChange::RemoveDir { path } => path,
             FileChange::Rename { to, .. }
             | FileChange::Copy { to, .. }
@@ -107,7 +117,10 @@ impl FileChange {
             FileChange::Copy { to, .. }
             | FileChange::Rename { to, .. }
             | FileChange::Restore { to, .. } => to,
-            FileChange::Write { .. } | FileChange::Delete { .. } | FileChange::RemoveDir { .. } => {
+            FileChange::Write { .. }
+            | FileChange::Delete { .. }
+            | FileChange::Trash { .. }
+            | FileChange::RemoveDir { .. } => {
                 return Vec::new();
             }
         };
@@ -122,13 +135,20 @@ impl FileChange {
 pub struct FileWriter {
     policy: RwLock<WritePolicy>,
     gates: Mutex<HashMap<PathBuf, Arc<Mutex<()>>>>,
+    trash: TrashBin,
 }
 
 impl FileWriter {
+    /// A writer that trashes into `TrashBin::for_build`.
     pub fn new(policy: WritePolicy) -> Self {
+        Self::with_trash(policy, TrashBin::for_build())
+    }
+
+    pub fn with_trash(policy: WritePolicy, trash: TrashBin) -> Self {
         Self {
             policy: RwLock::new(policy),
             gates: Mutex::default(),
+            trash,
         }
     }
 
@@ -153,6 +173,7 @@ impl FileWriter {
                 ensure_unchanged(&target, expected).map(drop)
             }
             FileChange::Delete { path, expected } => ensure_unchanged(path, expected).map(drop),
+            FileChange::Trash { path, files } => ensure_trashable(path, files),
             FileChange::Rename { from, to, expected }
             | FileChange::Copy { from, to, expected }
             | FileChange::Restore {
@@ -190,6 +211,10 @@ impl FileWriter {
                 content,
             } => write(path, expected, content),
             FileChange::Delete { path, expected } => delete(path, expected),
+            FileChange::Trash { path, files } => {
+                ensure_trashable(path, files)?;
+                self.trash.take(path).map_err(io_error(path))
+            }
             FileChange::Rename { from, to, expected } => rename(from, to, expected),
             FileChange::Copy { from, to, expected } => folders::copy(from, to, expected, None),
             FileChange::Restore {
@@ -299,6 +324,29 @@ fn write(path: &Path, expected: &Fingerprint, content: &str) -> AppResult<()> {
 fn delete(path: &Path, expected: &Fingerprint) -> AppResult<()> {
     ensure_unchanged(path, expected)?;
     fs::remove_file(path).map_err(io_error(path))
+}
+
+/// Every file named still holds its planned content, and a folder holds no file besides them.
+fn ensure_trashable(path: &Path, files: &[(PathBuf, Fingerprint)]) -> AppResult<()> {
+    for (file, expected) in files {
+        ensure_unchanged(file, expected)?;
+    }
+    let meta = fs::symlink_metadata(path).map_err(io_error(path))?;
+    if !meta.is_dir() {
+        return Ok(());
+    }
+    let mut found = Vec::new();
+    folders::files_in(path, &mut found).map_err(io_error(path))?;
+    if let Some(added) = found
+        .iter()
+        .find(|path| !files.iter().any(|(file, _)| file == *path))
+    {
+        return Err(AppError::Conflict(format!(
+            "{} was added since the change was planned",
+            name_of(added)
+        )));
+    }
+    Ok(())
 }
 
 fn rename(from: &Path, to: &Path, expected: &Fingerprint) -> AppResult<()> {
@@ -1343,5 +1391,232 @@ mod tests {
 
         assert_eq!(restore.written(), [to.as_path()]);
         assert_eq!(restore.path(), to);
+    }
+
+    fn bin_writer(bin: &Path) -> FileWriter {
+        FileWriter::with_trash(
+            WritePolicy::new(Vec::new()),
+            TrashBin::Folder(bin.to_path_buf()),
+        )
+    }
+
+    fn trash_change(path: &Path, files: &[(&Path, &str)]) -> FileChange {
+        FileChange::Trash {
+            path: path.to_path_buf(),
+            files: files
+                .iter()
+                .map(|(file, content)| (file.to_path_buf(), fp(content)))
+                .collect(),
+        }
+    }
+
+    fn skill_folder(root: &Path) -> (PathBuf, PathBuf, PathBuf) {
+        let folder = root.join("skills/release-notes");
+        let skill = folder.join("SKILL.md");
+        let script = folder.join("scripts/collect.sh");
+        fs::create_dir_all(script.parent().unwrap()).unwrap();
+        fs::write(&skill, "Write release notes.\n").unwrap();
+        fs::write(&script, "echo notes\n").unwrap();
+        (folder, skill, script)
+    }
+
+    #[test]
+    fn trashing_a_file_moves_it_into_the_bin_with_its_bytes() {
+        let dir = temp_config_dir();
+        let bin = dir.path().join("bin");
+        let path = dir.path().join("note.md");
+        fs::write(&path, "body").unwrap();
+
+        bin_writer(&bin)
+            .apply(&trash_change(&path, &[(&path, "body")]))
+            .unwrap();
+
+        assert!(!path.exists());
+        assert_eq!(names_in(&bin), ["note.md"]);
+        assert_eq!(fs::read_to_string(bin.join("note.md")).unwrap(), "body");
+    }
+
+    #[test]
+    fn trashing_a_folder_moves_the_whole_folder_as_one_item() {
+        let dir = temp_config_dir();
+        let bin = dir.path().join("bin");
+        let (folder, skill, script) = skill_folder(dir.path());
+
+        bin_writer(&bin)
+            .apply(&trash_change(
+                &folder,
+                &[(&skill, "Write release notes.\n"), (&script, "echo notes\n")],
+            ))
+            .unwrap();
+
+        assert!(!folder.exists());
+        assert_eq!(names_in(&bin), ["release-notes"]);
+        assert_eq!(
+            fs::read_to_string(bin.join("release-notes/SKILL.md")).unwrap(),
+            "Write release notes.\n"
+        );
+        assert_eq!(
+            fs::read_to_string(bin.join("release-notes/scripts/collect.sh")).unwrap(),
+            "echo notes\n"
+        );
+    }
+
+    #[test]
+    fn trashing_a_second_item_with_the_same_name_keeps_both_in_the_bin() {
+        let dir = temp_config_dir();
+        let bin = dir.path().join("bin");
+        let writer = bin_writer(&bin);
+        let first = dir.path().join("one/note.md");
+        let second = dir.path().join("two/note.md");
+        fs::create_dir_all(first.parent().unwrap()).unwrap();
+        fs::create_dir_all(second.parent().unwrap()).unwrap();
+        fs::write(&first, "first").unwrap();
+        fs::write(&second, "second").unwrap();
+
+        writer
+            .apply(&trash_change(&first, &[(&first, "first")]))
+            .unwrap();
+        writer
+            .apply(&trash_change(&second, &[(&second, "second")]))
+            .unwrap();
+
+        let mut contents: Vec<String> = names_in(&bin)
+            .iter()
+            .map(|name| fs::read_to_string(bin.join(name)).unwrap())
+            .collect();
+        contents.sort();
+        assert_eq!(contents, ["first", "second"]);
+        assert!(!first.exists());
+        assert!(!second.exists());
+    }
+
+    #[test]
+    fn trashing_a_file_that_changed_since_planning_conflicts_and_moves_nothing() {
+        let dir = temp_config_dir();
+        let bin = dir.path().join("bin");
+        let (folder, skill, script) = skill_folder(dir.path());
+        let change = trash_change(
+            &folder,
+            &[(&skill, "planned against"), (&script, "echo notes\n")],
+        );
+        let writer = bin_writer(&bin);
+
+        let prechecked = writer.precheck(&change);
+        let applied = writer.apply(&change);
+
+        assert_eq!(kind(prechecked), ErrorKind::Conflict);
+        assert_eq!(kind(applied), ErrorKind::Conflict);
+        assert_eq!(
+            fs::read_to_string(&skill).unwrap(),
+            "Write release notes.\n"
+        );
+        assert!(script.exists());
+        assert!(!bin.exists());
+    }
+
+    #[test]
+    fn trashing_a_file_that_was_deleted_since_planning_conflicts() {
+        let dir = temp_config_dir();
+        let bin = dir.path().join("bin");
+        let path = dir.path().join("note.md");
+
+        let result = bin_writer(&bin).apply(&trash_change(&path, &[(&path, "body")]));
+
+        assert_eq!(kind(result), ErrorKind::Conflict);
+        assert!(!bin.exists());
+    }
+
+    #[test]
+    fn trashing_a_folder_that_got_a_new_file_since_planning_conflicts_and_moves_nothing() {
+        let dir = temp_config_dir();
+        let bin = dir.path().join("bin");
+        let (folder, skill, script) = skill_folder(dir.path());
+        let change = trash_change(
+            &folder,
+            &[(&skill, "Write release notes.\n"), (&script, "echo notes\n")],
+        );
+        fs::write(folder.join("scripts/added.sh"), "echo added\n").unwrap();
+        let writer = bin_writer(&bin);
+
+        let prechecked = writer.precheck(&change);
+        let applied = writer.apply(&change);
+
+        assert_eq!(kind(prechecked), ErrorKind::Conflict);
+        assert_eq!(kind(applied), ErrorKind::Conflict);
+        assert!(folder.join("scripts/added.sh").exists());
+        assert!(skill.exists());
+        assert!(!bin.exists());
+    }
+
+    #[test]
+    fn a_finder_file_in_a_trashed_folder_does_not_block_the_move() {
+        let dir = temp_config_dir();
+        let bin = dir.path().join("bin");
+        let (folder, skill, script) = skill_folder(dir.path());
+        fs::write(folder.join(FINDER_FILE), [0u8, 1]).unwrap();
+        fs::write(folder.join("scripts").join(FINDER_FILE), [0u8, 1]).unwrap();
+        let change = trash_change(
+            &folder,
+            &[(&skill, "Write release notes.\n"), (&script, "echo notes\n")],
+        );
+        let writer = bin_writer(&bin);
+
+        writer.precheck(&change).unwrap();
+        writer.apply(&change).unwrap();
+
+        assert!(!folder.exists());
+        assert_eq!(names_in(&bin), ["release-notes"]);
+    }
+
+    #[test]
+    fn trashing_inside_a_read_only_place_is_refused_and_moves_nothing() {
+        let dir = temp_config_dir();
+        let bin = dir.path().join("bin");
+        let managed = dir.path().join("plugins");
+        let path = managed.join("note.md");
+        fs::create_dir_all(&managed).unwrap();
+        fs::write(&path, "body").unwrap();
+        let writer = FileWriter::with_trash(
+            WritePolicy::new(vec![managed]),
+            TrashBin::Folder(bin.clone()),
+        );
+        let change = trash_change(&path, &[(&path, "body")]);
+
+        let prechecked = writer.precheck(&change);
+        let applied = writer.apply(&change);
+
+        assert_eq!(kind(prechecked), ErrorKind::ReadOnly);
+        assert_eq!(kind(applied), ErrorKind::ReadOnly);
+        assert_eq!(fs::read_to_string(&path).unwrap(), "body");
+        assert!(!bin.exists());
+    }
+
+    #[test]
+    fn precheck_of_a_trash_that_would_go_through_moves_nothing() {
+        let dir = temp_config_dir();
+        let bin = dir.path().join("bin");
+        let (folder, skill, script) = skill_folder(dir.path());
+
+        bin_writer(&bin)
+            .precheck(&trash_change(
+                &folder,
+                &[(&skill, "Write release notes.\n"), (&script, "echo notes\n")],
+            ))
+            .unwrap();
+
+        assert!(skill.exists());
+        assert!(script.exists());
+        assert!(!bin.exists());
+    }
+
+    #[test]
+    fn a_trash_names_the_item_it_removes_as_what_it_writes() {
+        let path = PathBuf::from("/w/skills/release-notes");
+        let file = PathBuf::from("/w/skills/release-notes/SKILL.md");
+
+        let trash = trash_change(&path, &[(&file, "x")]);
+
+        assert_eq!(trash.written(), [path.as_path()]);
+        assert_eq!(trash.path(), path);
     }
 }

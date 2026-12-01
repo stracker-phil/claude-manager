@@ -219,7 +219,7 @@ mod tests {
     use std::path::PathBuf;
 
     use super::*;
-    use crate::edits::writer::{FileWriter, WritePolicy};
+    use crate::edits::writer::{FileWriter, TrashBin, WritePolicy};
     use crate::error::ErrorKind;
     use crate::history::snapshot::Snapshot;
     use crate::test_support::demo::{DemoWorld, seed};
@@ -239,17 +239,24 @@ mod tests {
         world: DemoWorld,
         history: History,
         writer: FileWriter,
+        _bin: tempfile::TempDir,
     }
 
     fn lab() -> Lab {
         let dir = temp_config_dir();
         let world = seed(dir.path()).unwrap();
         let history = History::open(dir.path());
+        let bin = temp_config_dir();
+        let writer = FileWriter::with_trash(
+            WritePolicy::new(Vec::new()),
+            TrashBin::Folder(bin.path().to_path_buf()),
+        );
         Lab {
             _dir: dir,
             world,
             history,
-            writer: FileWriter::new(WritePolicy::new(Vec::new())),
+            writer,
+            _bin: bin,
         }
     }
 
@@ -588,6 +595,40 @@ mod tests {
         let folder = lab.profile().join("skills/release-notes");
         let before = lab.tree();
         let entry = lab.apply(&deleting_folder(&folder));
+        assert!(!folder.exists());
+
+        let reverting = lab.revert_plan(&entry).unwrap();
+        lab.apply(&reverting);
+
+        assert!(
+            reverting
+                .changes()
+                .iter()
+                .all(|change| matches!(change, FileChange::Restore { .. }))
+        );
+        assert_eq!(lab.tree(), before);
+    }
+
+    #[test]
+    fn reverting_a_folder_moved_to_the_trash_restores_its_files_with_bytes_and_modes() {
+        let lab = lab();
+        let folder = lab.profile().join("skills/release-notes");
+        let before = lab.tree();
+        let files: Vec<(PathBuf, Vec<u8>)> = tree(&folder)
+            .into_iter()
+            .filter_map(|(path, (content, _))| content.map(|bytes| (path, bytes)))
+            .collect();
+        let trashing = plan_of(
+            "Delete release-notes",
+            vec![PlannedFile::trash(
+                &folder,
+                &files,
+                "~/.claude/skills/release-notes".into(),
+                "",
+                "Moved to the Trash".into(),
+            )],
+        );
+        let entry = lab.apply(&trashing);
         assert!(!folder.exists());
 
         let reverting = lab.revert_plan(&entry).unwrap();

@@ -6,7 +6,7 @@ use std::sync::Mutex;
 use crate::claude_paths::{ClaudePaths, Profile};
 use crate::connectors::McpList;
 use crate::edits::Editing;
-use crate::edits::writer::{FileWriter, WritePolicy};
+use crate::edits::writer::{FileWriter, TrashBin, WritePolicy};
 use crate::environment::profiles::ProfileSources;
 use crate::environment::selection::{self, Selection};
 use crate::environment::session::EnvironmentState;
@@ -60,6 +60,15 @@ fn launch_profile(paths: &ClaudePaths) -> Option<PathBuf> {
     (dir.is_absolute() && dir.is_dir()).then_some(dir)
 }
 
+/// The debug build keeps removed files in its own data folder, never in the owner's Trash (ADR 0047).
+fn trash_bin(config_dir: &Path) -> TrashBin {
+    if cfg!(debug_assertions) {
+        TrashBin::Folder(config_dir.join("Trash"))
+    } else {
+        TrashBin::System
+    }
+}
+
 impl AppState {
     /// The stores saved in `config_dir`, on `sources`; the history pruned.
     pub fn open(config_dir: &Path, sources: Sources) -> Self {
@@ -82,7 +91,7 @@ impl AppState {
             ui: UiStore::open(config_dir),
             open_environment,
             claude: sources.claude,
-            writer: FileWriter::new(policy),
+            writer: FileWriter::with_trash(policy, trash_bin(config_dir)),
             editing: Editing::default(),
             history,
             environment: EnvironmentState::new(selection),

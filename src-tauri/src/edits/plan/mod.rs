@@ -105,6 +105,28 @@ impl PlannedFile {
         }
     }
 
+    /// Moves `path` (a file, or a folder holding `files` with their bytes) to the Trash. The review shows
+    /// `shown_text`, the item's own file, as removed, with `note`.
+    pub fn trash(
+        path: &Path,
+        files: &[(PathBuf, Vec<u8>)],
+        display_path: String,
+        shown_text: &str,
+        note: String,
+    ) -> Self {
+        Self {
+            change: FileChange::Trash {
+                path: path.to_path_buf(),
+                files: files
+                    .iter()
+                    .map(|(file, bytes)| (file.clone(), Fingerprint::of(bytes)))
+                    .collect(),
+            },
+            diff: noted(file_diff(path, display_path, shown_text, ""), note),
+            shown: true,
+        }
+    }
+
     /// Removes the folder `path` when the plan left it empty; not listed in the review.
     pub fn remove_dir(path: &Path) -> Self {
         Self {

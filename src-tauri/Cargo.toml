@@ -36,9 +36,9 @@ notify = "8"
 pulldown-cmark = { version = "0.13.6", default-features = false }
 sha2 = "0.10"
 tempfile = { version = "3", optional = true }
-# Native calls of the debug build's `dev snapshot` (src/dev/snapshot.rs); Tauri already builds these crates.
+# Native calls of the debug build's `dev snapshot` (src/dev/snapshot.rs) and the Trash (src/edits/writer/trash.rs); Tauri already builds these crates.
 objc2 = "0.6"
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSAffineTransform", "NSData", "NSDictionary", "NSError", "NSGeometry", "NSString"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSAffineTransform", "NSData", "NSDictionary", "NSError", "NSFileManager", "NSGeometry", "NSString", "NSURL"] }
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "objc2-core-foundation", "NSAffineTransform", "NSBezierPath", "NSBitmapImageRep", "NSButton", "NSControl", "NSGraphics", "NSGraphicsContext", "NSImage", "NSImageRep", "NSResponder", "NSView", "NSWindow"] }
 objc2-web-kit = { version = "0.3", default-features = false, features = ["std", "objc2-app-kit", "block2", "WKWebView", "WKSnapshotConfiguration"] }
 block2 = "0.6"

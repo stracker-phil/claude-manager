@@ -1,10 +1,10 @@
 //! The writer's changes that move whole folders along: copying a file (a skill's other files, or content the
-//! history kept) and removing a folder a move left empty.
+//! history kept), listing a folder's files and removing a folder a move left empty.
 
 use std::fs;
 use std::io;
 use std::os::unix::fs::PermissionsExt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use super::{FINDER_FILE, Fingerprint, create_with, io_error, name_of};
 use crate::error::{AppError, AppResult};
@@ -41,6 +41,23 @@ pub(super) fn copy(
             .mode(),
     } & 0o777;
     create_with(to, &content, Some(mode))
+}
+
+/// Every file and link below `dir` (links not followed), Finder's file left out.
+pub(super) fn files_in(dir: &Path, into: &mut Vec<PathBuf>) -> io::Result<()> {
+    for entry in fs::read_dir(dir)? {
+        let entry = entry?;
+        if entry.file_name() == FINDER_FILE {
+            continue;
+        }
+        let path = entry.path();
+        if entry.file_type()?.is_dir() {
+            files_in(&path, into)?;
+        } else {
+            into.push(path);
+        }
+    }
+    Ok(())
 }
 
 /// Removes `path` when it is a folder (not a link to one) holding nothing but Finder's file.

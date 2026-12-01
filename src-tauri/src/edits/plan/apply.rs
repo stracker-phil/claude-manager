@@ -102,6 +102,7 @@ fn done_text(change: &FileChange) -> String {
         FileChange::Create { path, .. } => format!("created {}", path.display()),
         FileChange::Write { path, .. } => format!("saved {}", path.display()),
         FileChange::Delete { path, .. } => format!("removed {}", path.display()),
+        FileChange::Trash { path, .. } => format!("moved {} to the Trash", path.display()),
         FileChange::Rename { from, to, .. } => {
             format!("moved {} to {}", from.display(), to.display())
         }
