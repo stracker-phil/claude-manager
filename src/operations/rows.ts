@@ -3,7 +3,7 @@ import { OPERATION_COMMANDS, operationCommandId } from "../commands/operationCom
 import type { MenuEntry } from "../components/menu";
 import { openNewFile, openTransfer } from "./actions";
 import { offers, takesNewFile } from "./offers";
-import { openRemoval, removable } from "./removal";
+import { openPluginRemoval, openRemoval, removable, uninstallable } from "./removal";
 
 /** The menu's item operations, each in its slot; one Rust doesn't offer on the row stays, turned off. */
 const MENU_OPERATIONS: Operation[] = ["duplicate", "move", "rename", "convert"];
@@ -19,9 +19,11 @@ export function operationEntries(row: ListRow): MenuEntry[] {
         run: () => void openTransfer(operation, row.id),
       }))
     : [];
-  const remove: MenuEntry[] = row.operations?.length
-    ? [{ text: titleOf("item.remove"), enabled: removable(row), danger: true, run: () => void openRemoval(row.id) }]
-    : [];
+  const remove: MenuEntry[] = !row.operations?.length
+    ? []
+    : uninstallable(row)
+      ? [{ text: titleOf("plugin.uninstall"), danger: true, run: () => void openPluginRemoval(row.plugin) }]
+      : [{ text: titleOf("item.remove"), enabled: removable(row), danger: true, run: () => void openRemoval(row.id) }];
   const newFile: MenuEntry[] = takesNewFile(row) ? [{ text: titleOf("file.new"), run: () => void openNewFile(row.id) }] : [];
   const entries = [...transfers, ...remove, ...newFile];
   return entries.length > 0 ? ["separator", ...entries] : [];

@@ -108,6 +108,13 @@ pub fn item_groups(
                     Some(source_note(source, environment)).filter(|note| !note.is_empty()),
                     &|item| item.source == *source,
                 );
+                let shown = SidebarGroup {
+                    plugin: match source {
+                        Source::Plugin { id } => Some(id.clone()),
+                        _ => None,
+                    },
+                    ..shown
+                };
                 if plugin_is_off(environment, source) {
                     switched_off(shown)
                 } else {
@@ -246,6 +253,7 @@ fn counted(
         },
         tooltip,
         dimmed: false,
+        plugin: None,
         tokens: tally.cost,
     }
 }

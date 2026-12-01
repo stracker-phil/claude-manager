@@ -48,6 +48,25 @@ describe("operationEntries", () => {
     expect(mocked.planRemoval).toHaveBeenCalledWith(SKILL_ID);
   });
 
+  describe("a row from a plugin", () => {
+    const pluginSkill = () => ({ ...skill(), plugin: "review-kit@example-tools" });
+
+    it("gets Uninstall Plugin… in place of Remove…", () => {
+      expect(labels(operationEntries(pluginSkill()))).toEqual(["-", "Duplicate", "Move…", "Rename…", "Convert to Skill", "Uninstall Plugin…"]);
+    });
+
+    it("offers Uninstall Plugin… as a danger entry, even when the row isn't removable", () => {
+      expect(entryNamed(operationEntries(pluginSkill()), "Uninstall Plugin…")).toMatchObject({ danger: true });
+    });
+
+    it("Uninstall Plugin… asks Rust for the removal plan of the row's plugin", () => {
+      entryNamed(operationEntries(pluginSkill()), "Uninstall Plugin…").run!();
+
+      expect(mocked.planPluginRemoval).toHaveBeenCalledWith("review-kit@example-tools");
+      expect(mocked.planRemoval).not.toHaveBeenCalled();
+    });
+  });
+
   it("gives a folder New File only where Rust offers it", () => {
     expect(operationEntries({ ...folder(), newFile: false })).toEqual([]);
 

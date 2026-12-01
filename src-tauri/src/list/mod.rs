@@ -101,6 +101,10 @@ pub struct SidebarGroup {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     #[ts(as = "Option<bool>", optional)]
     pub dimmed: bool,
+    /// The plugin it lists (Uninstall Plugin…): `name@marketplace`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub plugin: Option<String>,
     /// The every-session cost of its matching rows, for the status bar's summary.
     #[serde(skip)]
     #[ts(skip)]
@@ -220,6 +224,10 @@ pub struct ListRow {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     #[ts(as = "Option<bool>", optional)]
     pub removable: bool,
+    /// The plugin the row's item comes from (Uninstall Plugin…): `name@marketplace`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub plugin: Option<String>,
     /// The item that wins over a shadowed one (Go to Winning Item).
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
@@ -2275,6 +2283,7 @@ mod tests {
                 count_label: "8".into(),
                 tooltip: None,
                 dimmed: false,
+                plugin: None,
                 tokens: 375,
             }
         );

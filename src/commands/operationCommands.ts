@@ -2,7 +2,7 @@ import type { Operation } from "../api";
 import { selectedRow } from "../detail/actions";
 import { openNewFile, openNewItem, openTransfer } from "../operations/actions";
 import { offers, takesNewFile } from "../operations/offers";
-import { openRemoval, removable, useRemoval } from "../operations/removal";
+import { openPluginRemoval, openRemoval, removable, uninstallable, useRemoval } from "../operations/removal";
 import { useOperations } from "../operations/state";
 import type { PageCommand } from "./registry";
 
@@ -36,4 +36,5 @@ export const OPERATION_COMMANDS: PageCommand[] = [
   transfer("rename", "Rename…"),
   transfer("convert", "Convert to Skill"),
   { id: "item.remove", title: "Remove…", when: () => noSheet() && removable(), run: () => openRemoval() },
+  { id: "plugin.uninstall", title: "Uninstall Plugin…", when: () => noSheet() && uninstallable(), run: () => openPluginRemoval() },
 ];

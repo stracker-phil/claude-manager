@@ -157,6 +157,45 @@ describe("operation commands", () => {
     });
   });
 
+  describe("plugin.uninstall", () => {
+    const pluginSkill = () => ({ ...skill(), plugin: "review-kit@example-tools" });
+
+    it("is off without a selected row", () => {
+      expect(enabled("plugin.uninstall")).toBe(false);
+    });
+
+    it("is on for a row that comes from a plugin and off for one that doesn't", () => {
+      select(pluginSkill());
+      expect(enabled("plugin.uninstall")).toBe(true);
+
+      select(skill());
+      expect(enabled("plugin.uninstall")).toBe(false);
+    });
+
+    it("asks Rust for the removal plan of the selected row's plugin", () => {
+      select(pluginSkill());
+
+      runPageCommand("plugin.uninstall");
+
+      expect(mocked.planPluginRemoval).toHaveBeenCalledWith("review-kit@example-tools");
+    });
+
+    it("is off while a removal review is open", () => {
+      select(pluginSkill());
+      useRemoval.setState({ review: planView() });
+
+      expect(enabled("plugin.uninstall")).toBe(false);
+      expect(runPageCommand("plugin.uninstall")).toBe(false);
+    });
+
+    it("is off while a sheet is open", () => {
+      select(pluginSkill());
+      useOperations.getState().open({ kind: "newFile", form: { row: FOLDER_ID, folder: "", displayFolder: "", check: newItemForm().check }, request: { row: FOLDER_ID, name: "" } }, newItemForm().check);
+
+      expect(enabled("plugin.uninstall")).toBe(false);
+    });
+  });
+
   describe("file.new", () => {
     it("is off for a row Rust doesn't offer it on", () => {
       select({ ...file(), newFile: false }, "files");

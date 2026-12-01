@@ -174,6 +174,7 @@ mod tests {
             count_label: "1".to_string(),
             tooltip: None,
             dimmed: false,
+            plugin: None,
             tokens: 0,
         }
     }

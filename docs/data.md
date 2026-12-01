@@ -111,7 +111,9 @@ whole change would go through now (policy, fingerprints, targets still free), al
 [editing.md](editing.md). Changes to one file
 run one at a time. `WritePolicy` refuses relative paths and `..` (`invalid`), paths inside the managed folder,
 a profile's plugins or its synced skills (`read_only`, also through symlinks), and every write while a debug build
-reads the real files (`WritePolicy::for_paths`). `set_policy` follows the open environment: every discovered
+reads the real files (`WritePolicy::for_paths`). Inside `plugins/`, the install list and `plugins/cache` stay
+writable for Uninstall Plugin… (`ClaudePaths::plugin_install_paths`,
+[ADR 0048](adr/0048-uninstalling-a-plugin-is-a-plan.md)), unless a link leads out of them. `set_policy` follows the open environment: every discovered
 profile's plugins and synced skills are read-only.
 
 ## Outside programs

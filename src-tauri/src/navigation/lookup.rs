@@ -263,6 +263,7 @@ mod tests {
             load: None,
             new_file: false,
             removable: false,
+            plugin: None,
             winner: None,
             depth: 0,
             figure: figure.into(),

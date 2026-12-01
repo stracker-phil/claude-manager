@@ -102,6 +102,22 @@ parsed file minus the entry (`internal` otherwise). An entry that no longer matc
 `conflict`. The cost change goes to zero. `apply_removal(id)` applies and records it like any plan and returns
 the toast; the page lets go of the selection.
 
+## Uninstall Plugin (`ops/remove/plugin.rs`)
+
+Item → Uninstall Plugin…, a plugin item's right-click menu (in place of Remove…) and a plugin's sidebar group's
+right-click menu offer it (`ListRow.plugin`, `SidebarGroup.plugin`). `plan_plugin_removal(plugin_id)` plans,
+`apply_removal(id)` applies ([ADR 0048](adr/0048-uninstalling-a-plugin-is-a-plan.md)):
+
+| File | Plan |
+|---|---|
+| `plugins/installed_plugins.json` | a `Write` without the install that applies (`scan::install_for`): the whole `plugins.<id>` member, or its array element when other installs remain |
+| the scope's settings file (user, project or local) | a `Write` without `enabledPlugins.<id>`, when it names the plugin; other settings files keep it ("Project settings still name it") |
+| the install folder | one `Trash`, only inside the profile's `plugins/cache` and used by no other install, then the cache folders it empties; otherwise "The plugin's files stay in …" |
+
+The cost change sums the plugin's listed items (`removal_cost_of_all`). After applying, a selected plugin group
+gives way to All Items. The writer's policy allows `installed_plugins.json` and `plugins/cache` inside the
+otherwise read-only `plugins/` (`ClaudePaths::plugin_install_paths`).
+
 ## Applying and landing
 
 `apply_operation(id)` applies the plan and returns its `Landing { path, profile, project, label, inCurrent,

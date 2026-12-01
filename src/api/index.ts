@@ -329,6 +329,8 @@ export const api = {
   planTransfer: (request: TransferRequest) => invoke<PlanView>("plan_transfer", { request }),
   /** Plans removing the row's item (to the Trash, or its entry cut out of a JSON file); `read_only` or `invalid` with the reason when it can't go. */
   planRemoval: (id: string) => invoke<PlanView>("plan_removal", { id }),
+  /** Plans uninstalling the plugin `name@marketplace` from the open profile. */
+  planPluginRemoval: (pluginId: string) => invoke<PlanView>("plan_plugin_removal", { pluginId }),
   /** Applies a reviewed removal by id; the toast it shows. */
   applyRemoval: (id: string) => invoke<string>("apply_removal", { id }),
   /** Applies an operation's reviewed plan by id; where its result shows. */

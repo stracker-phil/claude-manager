@@ -54,7 +54,7 @@ them in the page ([reading.md](reading.md)).
 The file operations are page commands too (`src/commands/operationCommands.ts`,
 [file-operations.md](file-operations.md)): File → New Item… (⌘N) and New File… (⌥⌘N, in Files mode with a row that
 has a path); Item → Duplicate (⌘D), Move…, Rename… (with an item or file row selected), Convert to Skill (a
-command row) and Remove… (a row Rust marks `removable`; no key, so ⌘⌫ keeps deleting text in fields). Rust says why one can't be done when it runs (a toast); a row's right-click menu offers them below
+command row) and Remove… (a row Rust marks `removable`; no key, so ⌘⌫ keeps deleting text in fields), Uninstall Plugin… (a plugin's item row; a plugin's sidebar group also offers it on right-click). Rust says why one can't be done when it runs (a toast); a row's right-click menu offers them below
 its reading actions, and a folder row's offers New File….
 
 Editing is page commands in the Item menu too (`src/commands/editCommands.ts`, [editing.md](editing.md)): Edit

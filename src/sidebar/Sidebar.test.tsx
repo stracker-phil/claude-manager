@@ -1,12 +1,14 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api, type ListView } from "../api";
+import { MenuHost } from "../components/menu";
 import { resetList, useList } from "../list/state";
+import { applyRemoval, useRemoval } from "../operations/removal";
 import { createQueryClient } from "../queries/queryClient";
 import { glossaryEntry } from "../test/goTo";
 import { listView } from "../test/listView";
@@ -115,6 +117,60 @@ describe("Sidebar", () => {
       renderSidebar();
 
       expect(group("User")).not.toHaveClass("sidebar-row--dimmed");
+    });
+  });
+
+  describe("right-clicking a group", () => {
+    const PLUGIN = "review-kit@example-tools";
+    const GROUP = "plugin:review-kit";
+    const withPlugin = () =>
+      listView({
+        sidebar: [
+          { title: null, groups: listView().sidebar[0].groups.slice(0, 1) },
+          { title: "Plugins", groups: [{ key: GROUP, label: "review-kit", icon: "plugin", count: 2, countLabel: "2", tooltip: "On", plugin: PLUGIN }] },
+        ],
+      });
+    const renderWithMenu = (view: ListView) => {
+      renderSidebar(view);
+      render(<MenuHost />);
+    };
+
+    it("opens a menu with Uninstall Plugin… on a plugin group", () => {
+      renderWithMenu(withPlugin());
+
+      fireEvent.contextMenu(group("review-kit"));
+
+      expect(screen.getByRole("menu", { name: "review-kit" })).toBeInTheDocument();
+      expect(screen.getByRole("menuitem", { name: "Uninstall Plugin…" })).toBeInTheDocument();
+    });
+
+    it("asks Rust for the removal plan of the group's plugin when Uninstall Plugin… is chosen", async () => {
+      renderWithMenu(withPlugin());
+      fireEvent.contextMenu(group("review-kit"));
+
+      await userEvent.click(screen.getByRole("menuitem", { name: "Uninstall Plugin…" }));
+
+      expect(mocked.planPluginRemoval).toHaveBeenCalledWith(PLUGIN);
+    });
+
+    it("replaces the group with All Items once the uninstall is applied", async () => {
+      resetList({ mode: "sources", sidebar: { kind: "group", key: GROUP } });
+      useRemoval.setState({ review: null, busy: false, emptiedGroup: null });
+      renderWithMenu(withPlugin());
+      fireEvent.contextMenu(group("review-kit"));
+      await userEvent.click(screen.getByRole("menuitem", { name: "Uninstall Plugin…" }));
+
+      await act(() => applyRemoval());
+
+      expect(useList.getState().sidebar).toEqual({ kind: "all" });
+    });
+
+    it("opens no menu on a group without a plugin", () => {
+      renderWithMenu(withPlugin());
+
+      fireEvent.contextMenu(group("User"));
+
+      expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     });
   });
 

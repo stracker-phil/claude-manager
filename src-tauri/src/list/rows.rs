@@ -105,6 +105,10 @@ impl<'a> RowContext<'a> {
             places: item_places(item),
             operations: offered(Some(item.item_type)),
             removable: !item.read_only,
+            plugin: match &item.source {
+                Source::Plugin { id } => Some(id.clone()),
+                _ => None,
+            },
             category: cost::category_of(item.item_type),
             ..ListRow::default()
         }

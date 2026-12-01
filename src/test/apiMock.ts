@@ -116,6 +116,7 @@ export function createApiMock(): Api & { emit: <E extends EventName>(event: E, p
     planTransfer: vi.fn().mockImplementation(async () => planView()),
     applyOperation: vi.fn().mockImplementation(async () => landing()),
     planRemoval: vi.fn().mockImplementation(async () => planView()),
+    planPluginRemoval: vi.fn().mockImplementation(async () => planView()),
     applyRemoval: vi.fn().mockImplementation(async () => "Move Skill Release notes to the Trash"),
     landingRow: vi.fn().mockImplementation(async () => landingRow()),
     fileHistory: vi.fn().mockResolvedValue([]),

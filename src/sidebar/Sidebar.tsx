@@ -1,8 +1,10 @@
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { History, LayoutDashboard } from "lucide-react";
 import type { ListView, SidebarGroup, SidebarMode, SidebarSelection } from "../api";
+import { openContextMenu } from "../components/menu";
 import { GlyphIcon } from "../lib/icons";
 import { useList } from "../list/state";
+import { openPluginRemoval } from "../operations/removal";
 import { groupTerm, tooltip } from "../navigation/glossary";
 import { useGlossary } from "../queries/useNavigation";
 
@@ -16,7 +18,7 @@ function sameSelection(a: SidebarSelection, b: SidebarSelection): boolean {
   return a.kind === b.kind && (a.kind !== "group" || (b.kind === "group" && a.key === b.key));
 }
 
-function SidebarRow({ selection, icon, label, count, tooltip, dimmed }: {
+function SidebarRow({ selection, icon, label, count, tooltip, dimmed, onContextMenu }: {
   selection: SidebarSelection;
   icon: ReactNode;
   label: string;
@@ -24,6 +26,7 @@ function SidebarRow({ selection, icon, label, count, tooltip, dimmed }: {
   tooltip?: string | null;
   /** Nothing in it loads (a plugin that is off). */
   dimmed?: boolean;
+  onContextMenu?: (e: MouseEvent) => void;
 }) {
   const selected = useList((s) => sameSelection(s.sidebar, selection));
   const selectSidebar = useList((s) => s.selectSidebar);
@@ -34,6 +37,7 @@ function SidebarRow({ selection, icon, label, count, tooltip, dimmed }: {
       aria-current={selected || undefined}
       title={tooltip ?? undefined}
       onClick={() => selectSidebar(selection)}
+      onContextMenu={onContextMenu}
     >
       <span className="sidebar-row__icon">{icon}</span>
       <span className="sidebar-row__label">{label}</span>
@@ -64,6 +68,12 @@ function AllRow({ group }: { group: SidebarGroup }) {
   );
 }
 
+/** A plugin group's menu: uninstalling the plugin. */
+function openPluginMenu(e: MouseEvent, group: SidebarGroup) {
+  const plugin = group.plugin;
+  openContextMenu(e, [{ text: "Uninstall Plugin…", danger: true, run: () => void openPluginRemoval(plugin, group.key) }], group.label);
+}
+
 function GroupRow({ group }: { group: SidebarGroup }) {
   const mode = useList((s) => s.mode);
   const define = useGlossary();
@@ -76,6 +86,7 @@ function GroupRow({ group }: { group: SidebarGroup }) {
       count={group.countLabel}
       tooltip={tooltip(group.tooltip, term && define(term))}
       dimmed={group.dimmed}
+      onContextMenu={group.plugin ? (e) => openPluginMenu(e, group) : undefined}
     />
   );
 }
