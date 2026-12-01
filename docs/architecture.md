@@ -134,7 +134,7 @@ One line per module, added with the code.
   (`budget.rs`).
 - `edits/writer/`: `FileWriter`, the one write path into Claude Code's files, with `Fingerprint` conflicts and
   `WritePolicy` for read-only places.
-- `edits/ops/`: New Item (templates per type), New File, Duplicate, Move, Rename and Convert to Skill as plans;
+- `edits/ops/`: New Item (templates per type), New File, Duplicate, Move, Rename, Convert to Skill and Remove as plans;
   the places items may go (`places.rs`), the item an operation starts from (`source.rs`), names (`names.rs`), the
   Tauri commands ([file-operations.md](file-operations.md)).
 - `edits/`: what a row edits (`target.rs`), drafts and composing a file's new text with the frontmatter changed in

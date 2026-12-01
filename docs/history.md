@@ -7,12 +7,13 @@ it, and Revert plans the inverse of a change, reviewed and applied like any othe
 
 ## Recording (`history::apply_recorded`)
 
-`apply_plan` and `apply_operation` both apply through `history::apply_recorded`:
+`apply_plan`, `apply_operation` and `apply_removal` all apply through `history::apply_recorded`:
 
 1. `Snapshot::take(plan.changes())` (`snapshot.rs`) reads, before anything is written, the bytes of every file the
    plan writes over, removes or moves, and keeps them only when they still match the `Fingerprint` the plan was
    made from (applying it would conflict otherwise). It notes the permission bits of files removed or moved and the
-   folders the plan will make for new files.
+   folders the plan will make for new files. A `Trash` is recorded as a `delete` of each file it moves, so Revert
+   restores them from the history even after the Trash is emptied ([ADR 0047](adr/0047-removed-items-go-to-the-trash.md)).
 2. `Plan::apply` writes through `FileWriter` as before; a refused or failed apply records nothing.
 3. `History::record` keeps the entry and announces `history_changed`. When recording fails the plan stays applied:
    the failure is logged and `history_failed` carries the message to the page, which shows it as a toast.

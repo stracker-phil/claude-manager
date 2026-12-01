@@ -4,8 +4,10 @@ vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await impo
 
 import { api, type ListRow, type Operation } from "../api";
 import { resetList } from "../list/state";
+import { useRemoval } from "../operations/removal";
 import { resetOperations, useOperations } from "../operations/state";
 import { resetStore } from "../state/store";
+import { planView } from "../test/editing";
 import { FILE_ID, FOLDER_ID, SKILL_ID, row } from "../test/listView";
 import { newItemForm } from "../test/operations";
 import { OPERATION_COMMANDS } from "./operationCommands";
@@ -31,6 +33,7 @@ beforeEach(() => {
   resetStore();
   resetList();
   resetOperations();
+  useRemoval.setState({ review: null, busy: false });
 });
 
 describe("operation commands", () => {
@@ -102,6 +105,55 @@ describe("operation commands", () => {
       runPageCommand("item.convertToSkill");
 
       expect(mocked.transferForm).toHaveBeenCalledWith("convert", "command:deploy");
+    });
+  });
+
+  describe("item.remove", () => {
+    const removableSkill = () => ({ ...skill(), removable: true });
+
+    it("is off without a selected row", () => {
+      expect(enabled("item.remove")).toBe(false);
+    });
+
+    it("is on for a row Rust marks removable and off for one it doesn't", () => {
+      select(removableSkill());
+      expect(enabled("item.remove")).toBe(true);
+
+      select({ ...skill(), removable: false });
+      expect(enabled("item.remove")).toBe(false);
+
+      select(skill());
+      expect(enabled("item.remove")).toBe(false);
+    });
+
+    it("asks Rust for the removal plan of the selected row", () => {
+      select(removableSkill());
+
+      runPageCommand("item.remove");
+
+      expect(mocked.planRemoval).toHaveBeenCalledWith(SKILL_ID);
+    });
+
+    it("is off while a removal review is open", () => {
+      select(removableSkill());
+      useRemoval.setState({ review: planView() });
+
+      expect(enabled("item.remove")).toBe(false);
+      expect(runPageCommand("item.remove")).toBe(false);
+    });
+
+    it("is off while a sheet is open", () => {
+      select(removableSkill());
+      useOperations.getState().open({ kind: "newFile", form: { row: FOLDER_ID, folder: "", displayFolder: "", check: newItemForm().check }, request: { row: FOLDER_ID, name: "" } }, newItemForm().check);
+
+      expect(enabled("item.remove")).toBe(false);
+    });
+
+    it("turns the other operations off while a removal review is open", () => {
+      select(skill());
+      useRemoval.setState({ review: planView() });
+
+      expect(ITEM_OPERATIONS.some(enabled)).toBe(false);
     });
   });
 

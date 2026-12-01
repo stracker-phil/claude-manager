@@ -7,11 +7,11 @@ use std::path::Path;
 use super::blocks::{Block, outline};
 use super::facts::body_caption;
 use super::{DetailContext, ItemDetail, SourceText, item, markdown, not_found, short_path};
-use crate::environment::EnvItem;
 use crate::environment::profiles::tildify;
+use crate::environment::{EnvItem, file_item};
 use crate::error::AppResult;
 use crate::list::{Icon, Location, file_role, import_problem, locations};
-use crate::scan::{Import, Item, ItemType, Scan};
+use crate::scan::{Import, Item, Scan};
 
 /// Larger files show a note instead of their text.
 const MAX_SHOWN_BYTES: u64 = 512 * 1024;
@@ -50,16 +50,12 @@ fn listed_in<'a>(context: &DetailContext<'a>, path: &Path) -> Vec<&'a EnvItem> {
         .collect()
 }
 
-/// The item a file stands for: a settings file for itself (not its hooks), a file of one item for that item.
+/// The scanned and listed item a file stands for (`environment::file_item`).
 pub fn item_of_file<'a>(
     context: &DetailContext<'a>,
     path: &Path,
 ) -> Option<(&'a Item, &'a EnvItem)> {
-    let listed = listed_in(context, path);
-    let shown = listed
-        .iter()
-        .find(|item| item.item_type == ItemType::Settings)
-        .or(listed.first().filter(|_| listed.len() == 1))?;
+    let shown = file_item(&listed_in(context, path))?;
     Some((item::scanned(context, &shown.id)?, shown))
 }
 

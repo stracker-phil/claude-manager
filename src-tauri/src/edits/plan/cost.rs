@@ -22,8 +22,16 @@ pub struct CostChange {
 
 /// The cost of `item` now and with `text` as its file.
 pub fn cost_change(item: &Item, listed: &EnvItem, text: &str, context: &CostContext) -> CostChange {
-    let before = item_cost(item, context);
     let after = item_cost(&reparse(item, text), context);
+    change_between(item_cost(item, context), after, listed)
+}
+
+/// The cost of `item` now and once it is gone.
+pub fn removal_cost(item: &Item, listed: &EnvItem, context: &CostContext) -> CostChange {
+    change_between(item_cost(item, context), Cost::default(), listed)
+}
+
+fn change_between(before: Cost, after: Cost, listed: &EnvItem) -> CostChange {
     CostChange {
         before,
         after,

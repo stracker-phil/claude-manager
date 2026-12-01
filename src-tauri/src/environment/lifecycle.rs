@@ -155,6 +155,13 @@ fn remember(app: &AppHandle, selection: &Selection) -> AppResult<()> {
     Ok(())
 }
 
+/// A plan changed where MCP servers are configured: `claude mcp list` is asked again, so a removed server doesn't
+/// linger among the connectors.
+pub fn servers_changed(app: &AppHandle) {
+    app.state::<AppState>().environment.reload();
+    list_connectors(app);
+}
+
 /// A plan wrote Claude Code's files: the next read scans again.
 pub fn applied(app: &AppHandle) {
     app.state::<AppState>().environment.invalidate();

@@ -147,7 +147,7 @@ fn no_text() -> AppError {
 }
 
 /// Why the app never writes an item of `source`.
-fn read_only_reason(source: &Source) -> String {
+pub(crate) fn read_only_reason(source: &Source) -> String {
     match source {
         Source::Managed => "Managed by your organization; read-only".into(),
         Source::Synced => "Synced from your claude.ai account; read-only".into(),

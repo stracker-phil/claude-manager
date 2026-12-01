@@ -26,6 +26,9 @@ pub fn apply_recorded(app: &AppHandle, plan: &Plan) -> AppResult<()> {
     let changes = plan.changes();
     let snapshot = Snapshot::take(&changes);
     plan.apply(&state.writer)?;
+    if plan.changes_server_config() {
+        crate::environment::lifecycle::servers_changed(app);
+    }
     if changes.is_empty() {
         return Ok(());
     }

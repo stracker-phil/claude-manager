@@ -207,8 +207,9 @@ describe("ItemList", () => {
 
       fireEvent.contextMenu(option("Release Notes"));
 
-      expect(menuItems()).toEqual(["Reveal in Finder", "Copy Path", "Duplicate", "Move…", "Rename…", "Convert to Skill"]);
+      expect(menuItems()).toEqual(["Reveal in Finder", "Copy Path", "Duplicate", "Move…", "Rename…", "Convert to Skill", "Remove…"]);
       expect(screen.getByRole("menuitem", { name: "Convert to Skill" })).toHaveAttribute("aria-disabled", "true");
+      expect(screen.getByRole("menuitem", { name: "Remove…" })).toHaveAttribute("aria-disabled", "true");
     });
 
     it("asks Rust for the Duplicate sheet of the row when Duplicate is chosen", async () => {

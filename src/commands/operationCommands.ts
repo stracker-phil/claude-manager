@@ -2,10 +2,11 @@ import type { Operation } from "../api";
 import { selectedRow } from "../detail/actions";
 import { openNewFile, openNewItem, openTransfer } from "../operations/actions";
 import { offers, takesNewFile } from "../operations/offers";
+import { openRemoval, removable, useRemoval } from "../operations/removal";
 import { useOperations } from "../operations/state";
 import type { PageCommand } from "./registry";
 
-const noSheet = () => !useOperations.getState().sheet;
+const noSheet = () => !useOperations.getState().sheet && !useRemoval.getState().review;
 
 const COMMAND_IDS: Record<Operation, string> = {
   duplicate: "item.duplicate",
@@ -34,4 +35,5 @@ export const OPERATION_COMMANDS: PageCommand[] = [
   transfer("move", "Move…"),
   transfer("rename", "Rename…"),
   transfer("convert", "Convert to Skill"),
+  { id: "item.remove", title: "Remove…", when: () => noSheet() && removable(), run: () => openRemoval() },
 ];

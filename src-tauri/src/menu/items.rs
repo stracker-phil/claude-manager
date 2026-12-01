@@ -145,6 +145,7 @@ pub const ITEM_FILE_OPS: &[Item] = &[
     plain("Move…", "page:item.move"),
     plain("Rename…", "page:item.rename"),
     plain("Convert to Skill", "page:item.convertToSkill"),
+    plain("Remove…", "page:item.remove"),
 ];
 /// The selected row's reading actions; the page enables them (an item or file with a path is selected, Next Issue
 /// while the shown item has issues).
@@ -421,6 +422,7 @@ mod tests {
                 "page:item.move",
                 "page:item.rename",
                 "page:item.convertToSkill",
+                "page:item.remove",
                 "page:item.outline",
                 "page:item.showSource",
                 "page:item.showWinner",
@@ -600,6 +602,7 @@ mod tests {
                     ("Move…", "page:item.move", None),
                     ("Rename…", "page:item.rename", None),
                     ("Convert to Skill", "page:item.convertToSkill", None),
+                    ("Remove…", "page:item.remove", None),
                 ],
                 vec![
                     ("Outline", "page:item.outline", None),
@@ -721,6 +724,7 @@ mod tests {
                 ("Item", "page:item.move"),
                 ("Item", "page:item.rename"),
                 ("Item", "page:item.convertToSkill"),
+                ("Item", "page:item.remove"),
                 ("Item", "page:item.outline"),
                 ("Item", "page:item.showSource"),
                 ("Item", "page:item.showWinner"),

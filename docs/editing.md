@@ -69,7 +69,7 @@ ones included, as `DraftValue` text, flag or list) or `Text { text }`.
 ## Plans (`edits/plan/`)
 
 `Plan { summary, files, cost }`: each `PlannedFile` holds its `FileChange` (a `Write` with the `Fingerprint`
-of the content it was planned from; the file operations also `Create`, `Copy`, `Delete` and `RemoveDir`), its
+of the content it was planned from; the file operations also `Create`, `Copy`, `Delete`, `Trash` and `RemoveDir`), its
 `FileDiff` (with a `note` such as "Moved from ~/…" for a file an operation makes) and whether the review lists it
 (`shown`: the sources a move deletes and the folders it prunes are not listed; the moved file says so).
 `PlanView` is what the review shows (`changed` turns Apply off when nothing would change; a write that leaves the

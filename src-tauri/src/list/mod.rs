@@ -216,6 +216,10 @@ pub struct ListRow {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     #[ts(as = "Option<bool>", optional)]
     pub new_file: bool,
+    /// Remove… is offered: an item (or its file's row) from a source the owner writes.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[ts(as = "Option<bool>", optional)]
+    pub removable: bool,
     /// The item that wins over a shadowed one (Go to Winning Item).
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
@@ -1364,6 +1368,144 @@ mod tests {
     }
 
     #[test]
+    fn item_rows_are_removable_unless_the_app_never_writes_their_source() {
+        let (environment, scan) = environment(
+            true,
+            vec![
+                spec(
+                    item(
+                        Source::User,
+                        ItemType::Rule,
+                        "commit-messages",
+                        "Commit messages",
+                    ),
+                    10,
+                    0,
+                    ItemState::Active,
+                ),
+                spec(
+                    item(Source::Project, ItemType::McpServer, "acme-db", "acme-db"),
+                    10,
+                    0,
+                    ItemState::Active,
+                ),
+                spec(
+                    item(
+                        plugin(),
+                        ItemType::Agent,
+                        "review-kit:security-auditor",
+                        "Security auditor",
+                    ),
+                    10,
+                    0,
+                    ItemState::Active,
+                ),
+                spec(
+                    item(
+                        Source::Managed,
+                        ItemType::ClaudeMd,
+                        "CLAUDE.md",
+                        "CLAUDE.md",
+                    ),
+                    10,
+                    0,
+                    ItemState::Active,
+                ),
+            ],
+        );
+
+        let view = build(&environment, &scan, &[], &query(SidebarMode::Sources));
+
+        for (id, removable) in [
+            (COMMIT_RULE, true),
+            (SERVER, true),
+            (AGENT, false),
+            ("managed/claude-md/CLAUDE.md", false),
+        ] {
+            assert_eq!(row(&view, id).removable, removable, "{id}");
+        }
+    }
+
+    #[test]
+    fn a_file_row_is_removable_when_its_own_item_is() {
+        let view = files_view(&[user_place()], &query(SidebarMode::Files));
+
+        for (path, removable) in [
+            ("/w/home/.claude/CLAUDE.md", true),
+            ("/w/home/.claude/rules/commit-messages.md", true),
+            ("/w/home/.claude/settings.json", true),
+            ("/w/home/.claude/skills/release-notes/SKILL.md", true),
+            ("/w/home/.claude/notes.txt", false),
+            (
+                "/w/home/.claude/skills/release-notes/scripts/collect.sh",
+                false,
+            ),
+        ] {
+            assert_eq!(
+                row(&view, &format!("file:{path}")).removable,
+                removable,
+                "{path}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_file_row_of_a_read_only_item_or_of_several_items_is_not_removable() {
+        let agent_file = "/w/home/.claude/plugins/review-kit/agents/a.md";
+        let shared_file = "/w/home/.claude/shared.md";
+        let (environment, scan) = environment(
+            true,
+            vec![
+                spec(
+                    at(
+                        item(
+                            plugin(),
+                            ItemType::Agent,
+                            "review-kit:security-auditor",
+                            "Security auditor",
+                        ),
+                        agent_file,
+                    ),
+                    10,
+                    0,
+                    ItemState::Active,
+                ),
+                spec(
+                    at(
+                        item(Source::User, ItemType::Rule, "one", "One"),
+                        shared_file,
+                    ),
+                    10,
+                    0,
+                    ItemState::Active,
+                ),
+                spec(
+                    at(
+                        item(Source::User, ItemType::Skill, "two", "Two"),
+                        shared_file,
+                    ),
+                    10,
+                    0,
+                    ItemState::Active,
+                ),
+            ],
+        );
+        let place = place_in(
+            "user",
+            "User",
+            Icon::User,
+            "/w/home/.claude",
+            &[agent_file, shared_file],
+        );
+
+        let view = build(&environment, &scan, &[place], &query(SidebarMode::Files));
+
+        for path in [agent_file, shared_file] {
+            assert!(!row(&view, &format!("file:{path}")).removable, "{path}");
+        }
+    }
+
+    #[test]
     fn a_search_needs_every_word_in_any_case_across_name_slug_description_and_source() {
         for (search, expected) in [
             ("release", vec![USER_SKILL, PROJECT_SKILL]),
@@ -2398,6 +2540,7 @@ mod tests {
                     "file": null,
                 },
                 "operations": ["duplicate", "move", "rename"],
+                "removable": true,
                 "category": "skills",
             })
         );

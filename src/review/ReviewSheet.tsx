@@ -53,11 +53,13 @@ interface ReviewProps {
   /** Esc and the button left of Apply: back to the editor or the operation's sheet. */
   onBack: () => void;
   backLabel: string;
+  /** The primary button: Apply unless the change has a name of its own. */
+  applyLabel?: string;
 }
 
 /** The review (ADR 0015): each file as a diff, opened at the first change; a file an operation creates, copies
  *  or moves says so beside its path. */
-export function ReviewSheet({ plan, busy, onApply, onBack, backLabel }: ReviewProps) {
+export function ReviewSheet({ plan, busy, onApply, onBack, backLabel, applyLabel = "Apply" }: ReviewProps) {
   const layout = useEditor((s) => s.layout);
   const titleId = useId();
   const body = useRef<HTMLDivElement>(null);
@@ -98,8 +100,8 @@ export function ReviewSheet({ plan, busy, onApply, onBack, backLabel }: ReviewPr
         <button type="button" className="btn" onClick={onBack} title={`${backLabel} (⎋)`}>
           {backLabel}
         </button>
-        <button type="button" className="btn btn-primary" disabled={!plan.changed || busy} onClick={() => void onApply()} title="Apply (⌘↵)">
-          Apply
+        <button type="button" className="btn btn-primary" disabled={!plan.changed || busy} onClick={() => void onApply()} title={`${applyLabel} (⌘↵)`}>
+          {applyLabel}
         </button>
       </footer>
     </Modal>

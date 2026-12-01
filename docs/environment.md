@@ -130,7 +130,8 @@ selections, most recently used first, and which selections are being asked for. 
 kept answer adds its Connectors at once; without one they are pending (`Environment::connectors_pending`): the
 sidebar lists Connectors with the note "Checking MCP servers…" (`list::labels::CONNECTORS_PENDING`), selecting it
 shows that note instead of "No items here.", and the totals leave the Connectors out. `lifecycle::list_connectors`
-(on start for the restored selection, on every `open` and on Reload) takes a claim (`claim_listing`: none while an
+(on start for the restored selection, on every `open`, on Reload, and after a plan changed `.claude.json` or
+`.mcp.json`: `lifecycle::servers_changed`, so a removed server doesn't linger as a connector) takes a claim (`claim_listing`: none while an
 answer is kept or one is on its way, so at most one ask per selection) and runs
 `EnvironmentState::list_connectors` on its own thread. Its answer is kept; while that selection is still open,
 the kept scan gets the Connectors added (a scan in progress is dropped) and `environment_changed` (`connectors`)

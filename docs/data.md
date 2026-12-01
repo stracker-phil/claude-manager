@@ -101,6 +101,7 @@ once (`session.rs`); what the environment makes of it: [environment.md](environm
 | `Delete` | removes the file | `conflict` as for `Write` |
 | `Rename` | moves the file, creating the target's folders | `conflict` when the source changed or the target exists |
 | `Copy` | a new file with the bytes and permissions of another (a skill's other files); only the target is checked against the policy, so the source may be read-only | `conflict` when the source changed or the target exists |
+| `Trash` | moves a file, or a folder with everything in it, to the writer's `TrashBin`: the Mac's Trash, or a folder of the app's own in debug builds and tests ([ADR 0047](adr/0047-removed-items-go-to-the-trash.md)) | `conflict` when a listed file changed or is gone, or the folder holds a file the change doesn't list |
 | `RemoveDir` | removes a folder holding nothing but Finder's `.DS_Store`; a folder that still holds something stays | never |
 | `Restore` | puts a removed file back: a new file with the bytes of the content the history kept and the permissions it had (Revert) | `conflict` when the kept content changed or the target exists |
 

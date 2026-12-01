@@ -245,6 +245,16 @@ describe("ReviewSheet", () => {
       ]);
     });
 
+    it("names the primary button after the change when the caller gives a label", async () => {
+      const onApply = vi.fn();
+      render(<ReviewSheet plan={planView()} busy={false} onApply={onApply} onBack={vi.fn()} backLabel="Cancel" applyLabel="Remove" />);
+
+      await userEvent.click(screen.getByRole("button", { name: "Remove" }));
+
+      expect(screen.queryByRole("button", { name: "Apply" })).not.toBeInTheDocument();
+      expect(onApply).toHaveBeenCalled();
+    });
+
     it("shows what happens to a file beside its path", () => {
       renderOperation(planView({ files: [{ ...planView().files[0], note: "Moved from ~/.claude/skills/old/SKILL.md" }] }));
 

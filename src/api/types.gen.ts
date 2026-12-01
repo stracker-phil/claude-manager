@@ -835,6 +835,10 @@ load?: Load,
  */
 newFile?: boolean, 
 /**
+ * Remove… is offered: an item (or its file's row) from a source the owner writes.
+ */
+removable?: boolean, 
+/**
  * The item that wins over a shadowed one (Go to Winning Item).
  */
 winner?: RowTarget, 

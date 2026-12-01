@@ -15,7 +15,7 @@ use ts_rs::TS;
 use crate::edits::writer::{FileChange, FileWriter, Fingerprint};
 use crate::error::AppResult;
 
-pub use cost::{CostChange, cost_change};
+pub use cost::{CostChange, cost_change, removal_cost};
 use diff::{FileDiff, file_diff};
 
 /// A change held until it is applied.
@@ -213,6 +213,16 @@ impl Plan {
     /// (`apply::apply`).
     pub fn apply(&self, writer: &FileWriter) -> AppResult<()> {
         apply::apply(&self.changes(), writer)
+    }
+
+    /// Whether it changes a file Claude Code reads MCP servers from (`.claude.json`, `.mcp.json`).
+    pub fn changes_server_config(&self) -> bool {
+        self.changes().iter().any(|change| {
+            change
+                .path()
+                .file_name()
+                .is_some_and(|name| name == ".claude.json" || name == ".mcp.json")
+        })
     }
 
     /// The changes applying it makes, in order: every file's but a write that leaves the content as it is.
@@ -935,6 +945,69 @@ mod tests {
                 &plan.files[4].change,
             ]
         );
+    }
+
+    #[test]
+    fn a_plan_that_changes_a_server_config_file_says_so() {
+        for (path, before, after) in [
+            ("/home/demo/.claude.json", "{}\n", "{ }\n"),
+            ("/work/app/.mcp.json", "{}\n", "{ }\n"),
+        ] {
+            let plan = plan_of(vec![planned(Path::new(path), before, after)]);
+
+            assert!(plan.changes_server_config(), "{path}");
+        }
+    }
+
+    #[test]
+    fn a_plan_that_creates_a_server_config_file_says_so() {
+        let plan = plan_of(vec![created(Path::new("/work/app/.mcp.json"), "{}\n")]);
+
+        assert!(plan.changes_server_config());
+    }
+
+    #[test]
+    fn a_server_config_file_among_other_changes_is_found() {
+        let plan = plan_of(vec![
+            planned(Path::new("/work/app/note.md"), "old\n", "new\n"),
+            planned(Path::new("/work/app/.mcp.json"), "{}\n", "{ }\n"),
+        ]);
+
+        assert!(plan.changes_server_config());
+    }
+
+    #[test]
+    fn a_plan_that_touches_only_other_files_does_not_change_the_server_config() {
+        let skill = Path::new("/home/demo/.claude/skills/deploy");
+        let skill_file = skill.join("SKILL.md");
+        let trash = PlannedFile::trash(
+            skill,
+            &[(skill_file.clone(), b"body\n".to_vec())],
+            "~/.claude/skills/deploy".into(),
+            "body\n",
+            "Moved to the Trash".into(),
+        );
+        let trashed_skill = plan_of(vec![trash]);
+        let settings = plan_of(vec![planned(
+            Path::new("/home/demo/.claude/settings.json"),
+            "{}\n",
+            "{ }\n",
+        )]);
+
+        assert!(!trashed_skill.changes_server_config());
+        assert!(!settings.changes_server_config());
+        assert!(!plan_of(Vec::new()).changes_server_config());
+    }
+
+    #[test]
+    fn a_write_to_a_server_config_file_that_changes_nothing_is_not_a_server_config_change() {
+        let plan = plan_of(vec![planned(
+            Path::new("/work/app/.mcp.json"),
+            "{}\n",
+            "{}\n",
+        )]);
+
+        assert!(!plan.changes_server_config());
     }
 
     #[test]

@@ -407,6 +407,7 @@ mod tests {
             warning: false,
             load: None,
             new_file: false,
+            removable: false,
             winner: None,
             depth: 1,
             figure: figure.into(),

@@ -149,7 +149,7 @@ fn link_refused(path: &Path) -> AppError {
     ))
 }
 
-fn read_file(path: &Path, follow_links: bool) -> AppResult<Vec<u8>> {
+pub(super) fn read_file(path: &Path, follow_links: bool) -> AppResult<Vec<u8>> {
     let meta = fs::symlink_metadata(path)
         .map_err(|e| AppError::NotFound(format!("{} is gone: {e}", path.display())))?;
     if meta.is_symlink() && !follow_links {
@@ -159,7 +159,7 @@ fn read_file(path: &Path, follow_links: bool) -> AppResult<Vec<u8>> {
 }
 
 /// Every file in `folder` (hidden ones too, Finder's left out), `first` before the others in name order.
-fn folder_files(
+pub(super) fn folder_files(
     folder: &Path,
     first: &Path,
     follow_links: bool,

@@ -73,6 +73,15 @@ pub struct EnvItem {
     pub state_reason: Option<String>,
 }
 
+/// The item a file stands for: a settings file for itself (not its hooks), a file of one item for that item.
+pub fn file_item<'a>(items: &[&'a EnvItem]) -> Option<&'a EnvItem> {
+    items
+        .iter()
+        .find(|item| item.item_type == ItemType::Settings)
+        .or(items.first().filter(|_| items.len() == 1))
+        .copied()
+}
+
 impl EnvItem {
     pub fn new(item: &Item, cost: Cost, state: ItemState, shadowed_by: Option<String>) -> Self {
         Self {

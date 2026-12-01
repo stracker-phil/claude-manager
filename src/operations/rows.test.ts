@@ -28,11 +28,24 @@ beforeEach(() => {
 
 describe("operationEntries", () => {
   it("gives an item the file operations", () => {
-    expect(labels(operationEntries(skill()))).toEqual(["-", "Duplicate", "Move…", "Rename…", "Convert to Skill"]);
+    expect(labels(operationEntries(skill()))).toEqual(["-", "Duplicate", "Move…", "Rename…", "Convert to Skill", "Remove…"]);
   });
 
   it("gives a file the same operations, with New File where Rust offers it", () => {
-    expect(labels(operationEntries(file()))).toEqual(["-", "Duplicate", "Move…", "Rename…", "Convert to Skill", "New File…"]);
+    expect(labels(operationEntries(file()))).toEqual(["-", "Duplicate", "Move…", "Rename…", "Convert to Skill", "Remove…", "New File…"]);
+  });
+
+  it("turns Remove on only for a row Rust marks removable, as a danger entry", () => {
+    const removable = entryNamed(operationEntries({ ...skill(), removable: true }), "Remove…");
+
+    expect(removable).toMatchObject({ enabled: true, danger: true });
+    expect(entryNamed(operationEntries(skill()), "Remove…").enabled).toBe(false);
+  });
+
+  it("Remove asks Rust for the removal plan of the row", () => {
+    entryNamed(operationEntries({ ...skill(), removable: true }), "Remove…").run!();
+
+    expect(mocked.planRemoval).toHaveBeenCalledWith(SKILL_ID);
   });
 
   it("gives a folder New File only where Rust offers it", () => {

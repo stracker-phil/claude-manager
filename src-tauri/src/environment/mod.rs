@@ -29,7 +29,7 @@ use crate::cost::{self, Budget, CostContext, Totals};
 use crate::scan::{Problem, Scan};
 use crate::sessions::Observed;
 
-pub use item::{EnvItem, ItemState};
+pub use item::{EnvItem, ItemState, file_item};
 pub use measure::Measure;
 pub use profiles::ProfileInfo;
 pub use selection::ProjectInfo;

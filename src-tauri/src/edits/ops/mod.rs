@@ -1,5 +1,5 @@
 //! Operations on whole files, each a plan reviewed like an edit (ADR 0015): New Item from a template per type,
-//! New File in an owned folder, and Duplicate, Move, Rename and Convert to Skill of an existing item. `places` says
+//! New File in an owned folder, Duplicate, Move, Rename and Convert to Skill of an existing item, and Remove. `places` says
 //! where items may go, `source` what an operation starts from, `names` which names are valid; the Tauri commands
 //! are in `commands`.
 
@@ -8,6 +8,9 @@ mod names;
 mod new_file;
 mod new_item;
 pub mod places;
+mod remove;
+#[cfg(test)]
+mod remove_tests;
 mod source;
 mod transfer;
 
@@ -213,24 +216,24 @@ mod tests {
     const CORE: u32 = 16_000;
     const SLUG_RULE: &str = "Lowercase letters, digits and hyphens only";
 
-    type Snapshot = BTreeMap<PathBuf, Option<Vec<u8>>>;
+    pub(super) type Snapshot = BTreeMap<PathBuf, Option<Vec<u8>>>;
 
     #[derive(Clone, Copy)]
-    enum Project {
+    pub(super) enum Project {
         Without,
         Northwind,
     }
 
     /// The demo world in a temp folder, the real writer with the app's policy, and the open selection; every
     /// call scans the world again, so it sees what earlier plans wrote.
-    struct Lab {
+    pub(super) struct Lab {
         _dir: tempfile::TempDir,
-        world: DemoWorld,
-        selection: Selection,
-        writer: FileWriter,
+        pub(super) world: DemoWorld,
+        pub(super) selection: Selection,
+        pub(super) writer: FileWriter,
     }
 
-    fn lab_in(project: Project) -> Lab {
+    pub(super) fn lab_in(project: Project) -> Lab {
         let dir = temp_config_dir();
         let world = seed(dir.path()).unwrap();
         let profiles = profiles::discover(world.paths(), &world.recents().profiles);
@@ -251,7 +254,7 @@ mod tests {
         }
     }
 
-    fn lab() -> Lab {
+    pub(super) fn lab() -> Lab {
         lab_in(Project::Without)
     }
 
@@ -288,7 +291,7 @@ mod tests {
         }
     }
 
-    fn folder_row(path: &Path) -> String {
+    pub(super) fn folder_row(path: &Path) -> String {
         format!("folder:{}", path.display())
     }
 
@@ -300,11 +303,11 @@ mod tests {
             .collect()
     }
 
-    fn read(path: &Path) -> String {
+    pub(super) fn read(path: &Path) -> String {
         fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
     }
 
-    fn write(path: &Path, text: &str) {
+    pub(super) fn write(path: &Path, text: &str) {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, text).unwrap();
     }
@@ -318,7 +321,7 @@ mod tests {
     }
 
     /// Every file, folder and link below `root` by relative path; folders have no content, links hold their target.
-    fn snapshot(root: &Path) -> Snapshot {
+    pub(super) fn snapshot(root: &Path) -> Snapshot {
         fn walk(root: &Path, dir: &Path, into: &mut Snapshot) {
             for entry in fs::read_dir(dir).unwrap() {
                 let entry = entry.unwrap();
@@ -377,7 +380,7 @@ mod tests {
     }
 
     impl Lab {
-        fn profile_dir(&self) -> PathBuf {
+        pub(super) fn profile_dir(&self) -> PathBuf {
             self.world.default_profile().dir().to_path_buf()
         }
 
@@ -393,11 +396,11 @@ mod tests {
             place(PlaceKind::User, self.work_dir())
         }
 
-        fn display(&self, path: &Path) -> String {
+        pub(super) fn display(&self, path: &Path) -> String {
             tildify(self.world.paths().home(), path)
         }
 
-        fn everything(&self) -> Snapshot {
+        pub(super) fn everything(&self) -> Snapshot {
             snapshot(self.world.root())
         }
 
@@ -409,7 +412,7 @@ mod tests {
             root
         }
 
-        fn with_paths<R>(
+        pub(super) fn with_paths<R>(
             &self,
             paths: &ClaudePaths,
             writer: &FileWriter,
@@ -436,11 +439,11 @@ mod tests {
             })
         }
 
-        fn with<R>(&self, run: impl FnOnce(&OpsContext) -> R) -> R {
+        pub(super) fn with<R>(&self, run: impl FnOnce(&OpsContext) -> R) -> R {
             self.with_paths(self.world.paths(), &self.writer, run)
         }
 
-        fn id_where(&self, pick: impl Fn(&EnvItem) -> bool) -> String {
+        pub(super) fn id_where(&self, pick: impl Fn(&EnvItem) -> bool) -> String {
             self.with(|context| {
                 context
                     .detail
@@ -453,17 +456,17 @@ mod tests {
             })
         }
 
-        fn id_of(&self, source: Source, item_type: ItemType, slug: &str) -> String {
+        pub(super) fn id_of(&self, source: Source, item_type: ItemType, slug: &str) -> String {
             self.id_where(|item| {
                 item.source == source && item.item_type == item_type && item.slug == slug
             })
         }
 
-        fn id_at(&self, path: &Path) -> String {
+        pub(super) fn id_at(&self, path: &Path) -> String {
             self.id_where(|item| item.path.as_deref() == Some(path))
         }
 
-        fn name_of(&self, id: &str) -> String {
+        pub(super) fn name_of(&self, id: &str) -> String {
             self.with(|context| {
                 context
                     .detail
@@ -525,6 +528,10 @@ mod tests {
 
         fn plan_transfer(&self, request: &TransferRequest) -> AppResult<(Plan, Landing)> {
             self.with(|context| transfer::plan(context, request))
+        }
+
+        pub(super) fn plan_removal(&self, id: &str) -> AppResult<Plan> {
+            self.with(|context| remove::plan(context, id))
         }
 
         fn apply(&self, planned: AppResult<(Plan, Landing)>) -> Landing {

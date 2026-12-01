@@ -8,6 +8,7 @@ import { Toasts } from "./components/Toasts";
 import { ReviewHost } from "./editing/ReviewHost";
 import { HistoryHost } from "./history/HistoryHost";
 import { OperationsHost } from "./operations/OperationsHost";
+import { RemovalHost } from "./operations/RemovalHost";
 import { useEditorSync } from "./editing/useEditorSync";
 import { TooltipHost } from "./components/TooltipHost";
 import { useAppearance } from "./lib/theme";
@@ -51,6 +52,7 @@ function MainRoot() {
       <MenuHost />
       <ReviewHost />
       <OperationsHost />
+      <RemovalHost />
       <HistoryHost />
       <Toasts />
       <ConfirmHost />

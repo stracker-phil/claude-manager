@@ -10,7 +10,8 @@ use tauri::{AppHandle, Manager};
 use super::places::Places;
 use super::{
     LandingRow, NewFileForm, NewFileRequest, NewItemForm, NewItemHint, NewItemRequest, Operation,
-    OperationCheck, OpsContext, TransferForm, TransferRequest, new_file, new_item, transfer,
+    OperationCheck, OpsContext, TransferForm, TransferRequest, new_file, new_item, remove,
+    transfer,
 };
 use crate::edits::commands::with_editor;
 use crate::edits::plan::{Landing, Plan, PlanView};
@@ -46,14 +47,44 @@ async fn held(
     app: AppHandle,
     plan: impl FnOnce(&OpsContext) -> AppResult<(Plan, Landing)> + Send + 'static,
 ) -> AppResult<PlanView> {
+    held_with(app, move |context| {
+        plan(context).map(|(plan, landing)| (plan, Some(landing)))
+    })
+    .await
+}
+
+async fn held_with(
+    app: AppHandle,
+    plan: impl FnOnce(&OpsContext) -> AppResult<(Plan, Option<Landing>)> + Send + 'static,
+) -> AppResult<PlanView> {
     let handle = app.clone();
     let (plan, landing) = with_ops(app, plan).await?;
     let id = handle.state::<AppState>().editing.plans.hold_landing(
         plan.clone(),
-        Some(landing),
+        landing,
         Instant::now(),
     );
     Ok(plan.view(id))
+}
+
+/// Applies the held plan `id`, records it in the history, and returns what `result` makes of it.
+async fn applied<R: Send + 'static>(
+    app: AppHandle,
+    id: String,
+    result: impl FnOnce(&AppState, Plan, Option<Landing>) -> AppResult<R> + Send + 'static,
+) -> AppResult<R> {
+    let handle = app.clone();
+    let applied = tauri::async_runtime::spawn_blocking(move || {
+        let state = handle.state::<AppState>();
+        let (plan, landing) = state.editing.plans.take_landing(&id, Instant::now())?;
+        crate::history::apply_recorded(&handle, &plan)?;
+        result(&state, plan, landing)
+    })
+    .await
+    .map_err(|e| AppError::Internal(format!("Applying the change failed: {e}")))?;
+    // Even a failed plan may have written a file before the refusal.
+    lifecycle::applied(&app);
+    applied
 }
 
 /// The New Item sheet, preselected from the selected row and the sidebar group.
@@ -112,18 +143,10 @@ pub async fn plan_transfer(app: AppHandle, request: TransferRequest) -> AppResul
 /// Applies the operation's plan `id` and records it in the history; where its result shows, judged against the environment open now.
 #[tauri::command]
 pub async fn apply_operation(app: AppHandle, id: String) -> AppResult<Landing> {
-    let handle = app.clone();
-    let applied = tauri::async_runtime::spawn_blocking(move || {
-        let state = handle.state::<AppState>();
-        let (plan, landing) = state.editing.plans.take_landing(&id, Instant::now())?;
-        crate::history::apply_recorded(&handle, &plan)?;
+    applied(app, id, |state, plan, landing| {
         Landing::after_apply(landing, &state.environment.selection(), &plan.summary)
     })
     .await
-    .map_err(|e| AppError::Internal(format!("Applying the change failed: {e}")))?;
-    // Even a failed plan may have written a file before the refusal.
-    lifecycle::applied(&app);
-    applied
 }
 
 /// Where the page goes to show the file at `path` in the open environment.
@@ -133,4 +156,16 @@ pub async fn landing_row(app: AppHandle, path: PathBuf) -> AppResult<LandingRow>
         super::landing_row(&environment, &path)
     })
     .await
+}
+
+/// The removal plan of the row `id`, held for the review.
+#[tauri::command]
+pub async fn plan_removal(app: AppHandle, id: String) -> AppResult<PlanView> {
+    held_with(app, move |context| Ok((remove::plan(context, &id)?, None))).await
+}
+
+/// Applies the removal plan `id` and records it in the history; returns the toast message.
+#[tauri::command]
+pub async fn apply_removal(app: AppHandle, id: String) -> AppResult<String> {
+    applied(app, id, |_, plan, _| Ok(plan.summary)).await
 }

@@ -327,6 +327,10 @@ export const api = {
   transferForm: (operation: Operation, id: string) => invoke<TransferForm>("transfer_form", { operation, id }),
   checkTransfer: (request: TransferRequest) => invoke<OperationCheck>("check_transfer", { request }),
   planTransfer: (request: TransferRequest) => invoke<PlanView>("plan_transfer", { request }),
+  /** Plans removing the row's item (to the Trash, or its entry cut out of a JSON file); `read_only` or `invalid` with the reason when it can't go. */
+  planRemoval: (id: string) => invoke<PlanView>("plan_removal", { id }),
+  /** Applies a reviewed removal by id; the toast it shows. */
+  applyRemoval: (id: string) => invoke<string>("apply_removal", { id }),
   /** Applies an operation's reviewed plan by id; where its result shows. */
   applyOperation: (id: string) => invoke<Landing>("apply_operation", { id }),
   /** The item (or file row) that shows the file at `path` in the open environment. */

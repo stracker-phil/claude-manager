@@ -13,7 +13,7 @@ use super::states::import_problem;
 use super::{Icon, ListRow, Places, RowKind};
 use crate::cost::{self, Category, ContentKind, format_size};
 use crate::edits::ops::offered;
-use crate::environment::{EnvItem, Environment};
+use crate::environment::{EnvItem, Environment, file_item};
 use crate::navigation::RowTarget;
 use crate::scan::{Import, Item, Scan, Source, type_info};
 
@@ -104,6 +104,7 @@ impl<'a> RowContext<'a> {
             winner,
             places: item_places(item),
             operations: offered(Some(item.item_type)),
+            removable: !item.read_only,
             category: cost::category_of(item.item_type),
             ..ListRow::default()
         }
@@ -154,6 +155,7 @@ impl<'a> RowContext<'a> {
                 ..item_places(first)
             },
             operations: offered(Some(first.item_type)),
+            removable: file_item(items).is_some_and(|item| !item.read_only),
             category: cost::category_of(first.item_type),
             new_file: takes_new_file(path, location),
             ..ListRow::default()

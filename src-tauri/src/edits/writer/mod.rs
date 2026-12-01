@@ -1445,7 +1445,10 @@ mod tests {
         bin_writer(&bin)
             .apply(&trash_change(
                 &folder,
-                &[(&skill, "Write release notes.\n"), (&script, "echo notes\n")],
+                &[
+                    (&skill, "Write release notes.\n"),
+                    (&script, "echo notes\n"),
+                ],
             ))
             .unwrap();
 
@@ -1533,7 +1536,10 @@ mod tests {
         let (folder, skill, script) = skill_folder(dir.path());
         let change = trash_change(
             &folder,
-            &[(&skill, "Write release notes.\n"), (&script, "echo notes\n")],
+            &[
+                (&skill, "Write release notes.\n"),
+                (&script, "echo notes\n"),
+            ],
         );
         fs::write(folder.join("scripts/added.sh"), "echo added\n").unwrap();
         let writer = bin_writer(&bin);
@@ -1557,7 +1563,10 @@ mod tests {
         fs::write(folder.join("scripts").join(FINDER_FILE), [0u8, 1]).unwrap();
         let change = trash_change(
             &folder,
-            &[(&skill, "Write release notes.\n"), (&script, "echo notes\n")],
+            &[
+                (&skill, "Write release notes.\n"),
+                (&script, "echo notes\n"),
+            ],
         );
         let writer = bin_writer(&bin);
 
@@ -1600,7 +1609,10 @@ mod tests {
         bin_writer(&bin)
             .precheck(&trash_change(
                 &folder,
-                &[(&skill, "Write release notes.\n"), (&script, "echo notes\n")],
+                &[
+                    (&skill, "Write release notes.\n"),
+                    (&script, "echo notes\n"),
+                ],
             ))
             .unwrap();
 

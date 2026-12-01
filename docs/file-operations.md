@@ -1,6 +1,6 @@
 # File operations
 
-New Item, New File, Duplicate, Move, Rename and Convert to Skill. Each is a plan reviewed in the same sheet as an
+New Item, New File, Duplicate, Move, Rename, Convert to Skill and Remove. Each is a plan reviewed in the same sheet as an
 edit and applied by id ([ADR 0015](adr/0015-edits-are-planned-reviewed-and-applied-by-id.md)); every write goes
 through `FileWriter` ([ADR 0007](adr/0007-one-write-path-for-app-data-and-claude-code-files.md),
 [data.md](data.md#writing-claude-codes-files-editswriter)). Rust: `src-tauri/src/edits/ops/`; the page:
@@ -80,6 +80,27 @@ in place; `Plan::apply` pre-checks everything before the first write ([editing.m
 Nothing is overwritten: a taken target blocks in the check and again in the writer. When a write still fails,
 `plan/apply.rs` removes the files the plan added and the folders it made for them (each only when empty), so
 "Nothing was changed" holds.
+
+## Remove (`ops/remove/`)
+
+Item → Remove… and the row's right-click menu (shown in red) offer it on rows Rust marks `removable` (`ListRow`):
+an item that isn't read-only, or a `file:` row whose own item (a settings file, or the file's only item) isn't.
+`plan_removal(id)` refuses like Edit (`target::read_only_reason`: managed, synced, plugin and connector items; the
+real files in a debug build; the writer's policy) and like Move for links (`source::read_file`, `folder_files`).
+It opens straight into the review, with Cancel and Remove ([ADR 0047](adr/0047-removed-items-go-to-the-trash.md)):
+
+| Item | Plan |
+|---|---|
+| Skill | one `Trash` of its folder, listing every file's fingerprint; the review shows SKILL.md as removed ("Moves to the Trash with its folder · N files") |
+| Any other file item (rule, agent, command, output style, memory note, CLAUDE.md, settings file) | one `Trash` of the file |
+| MCP server | a `Write` of its JSON file without the entry: `mcpServers.<name>` in `.mcp.json` or the profile's `.claude.json`, `projects.<open project>.mcpServers.<name>` for a local one |
+| Hook | a `Write` without its matcher group (`hooks.<event>[i]`, from the item id's `#<event>/<i>`); the event goes too when it was the only group |
+
+Folders the trashed item leaves empty below its type's folder are pruned (`folders_left`). `json_entry::remove`
+cuts the entry and one separating comma out of the text: every other byte stays, and the result must equal the
+parsed file minus the entry (`internal` otherwise). An entry that no longer matches the scanned item is a
+`conflict`. The cost change goes to zero. `apply_removal(id)` applies and records it like any plan and returns
+the toast; the page lets go of the selection.
 
 ## Applying and landing
 
