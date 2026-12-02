@@ -1,11 +1,11 @@
 //! Tauri commands of the app core; feature modules keep theirs in their own `commands.rs`.
 
+use burrow_core::log_text::sanitize_log_text;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_opener::OpenerExt;
 
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
-pub use burrow_core::log_text::sanitize_log_text;
 
 /// Runs `work` with the app's state on a blocking thread: a command that saves (and syncs) a file or walks folders
 /// never holds the main thread or an async worker.

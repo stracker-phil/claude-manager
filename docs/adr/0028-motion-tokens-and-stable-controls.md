@@ -2,8 +2,9 @@
 
 ## Status
 
-Accepted (2026-11-16). Inherited from the family catalog (app-blueprint: `motion-and-stable-controls`);
-reference implementation: DataBee ADR 0041.
+Accepted (2026-11-16). Inherited from the family catalog (app-blueprint: `motion-and-stable-controls`); reference
+implementation: DataBee ADR 0041. Changed 2026-12-03: the motion tokens and hooks come from Burrow (`@burrow/ui`),
+no longer a copy of the sibling's code ([ADR 0049](0049-shared-code-comes-from-burrow.md)).
 
 ## Context
 
@@ -12,8 +13,8 @@ that changed height on focus, chevrons that appeared and moved content.
 
 ## Decision
 
-Motion uses the tokens in `src/styles/motion.css` and the helpers in `src/lib/motion.ts` (`useGlide`,
-`useListGlide`, `useHeightGlide`, `usePresence`, `useFlash`). A click never changes what is under the cursor;
+Motion uses the tokens in `@burrow/ui/styles/motion.css` (the app adds its own in `src/styles/motion.css`) and
+Burrow's hooks (`useGlide`, `useListGlide`, `useHeightGlide`, `usePresence`, `useFlash`). A click never changes what is under the cursor;
 lists keep their order while in use; controls keep their size; optional buttons keep their slot; what appears
 fades in, what moves glides; folding into "…" follows the window width only. `scripts/dev/e2e.sh` checks it.
 

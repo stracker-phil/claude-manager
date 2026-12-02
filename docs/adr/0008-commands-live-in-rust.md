@@ -3,7 +3,10 @@
 ## Status
 
 Accepted (2026-11-16). Inherited from the family catalog (app-blueprint: `commands-in-rust`); reference
-implementation: Taskboard ADR 0012 (Daybook ADR 0017 and `docs/commands.md` are the most complete).
+implementation: Taskboard ADR 0012 (Daybook ADR 0017 and `docs/commands.md` are the most complete). Changed
+2026-12-03: the bus comes from Burrow (`burrow_core::bus`), the menu bar from `burrow_tauri::menu` and the page
+registry and key routing from `@burrow/ui`, no longer a copy of the sibling's code ([ADR
+0049](0049-shared-code-comes-from-burrow.md)).
 
 ## Context
 

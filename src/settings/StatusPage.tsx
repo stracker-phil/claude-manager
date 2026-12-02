@@ -1,8 +1,7 @@
 import { toAppError, type CommandLine } from "../api";
 import { useAppStatus } from "../queries/useAppStatus";
 import type { SettingsRow } from "../registry/settingsPages";
-import { StatusValue } from "@burrow/ui";
-import { Group, Row } from "./controls";
+import { Group, Row, StatusValue } from "@burrow/ui";
 
 function commandLineText({ link, path }: CommandLine): string {
   switch (link) {

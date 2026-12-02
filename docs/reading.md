@@ -96,7 +96,7 @@ its button.
   the next heading of their level (`folding.ts`), the chevron in the gutter on hover.
 - `state.ts` (`useDetail`): folded headings per row, Show Source, the heading to scroll to.
 - `actions.ts`: Reveal in Finder, Copy Path, the Outline, and a row's right-click menu (Show Source, Reveal in
-  Finder, Copy Path; a folder's: the last two), drawn in the page by `components/menu/`
+  Finder, Copy Path; a folder's: the last two), drawn in the page by Burrow's menu (`openContextMenu`)
   ([ADR 0030](adr/0030-menus-are-drawn-in-the-page.md)).
 
 `queries/useEvents.ts` makes the detail stale on `environment_changed` and `settings_changed`.

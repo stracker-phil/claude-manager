@@ -69,6 +69,21 @@ These rules hold everywhere in the code. Keep them when you change things.
   history (`history::apply_recorded`), then emits `environment_changed` (`applied`). Details: [data.md](data.md),
   [editing.md](editing.md).
 
+## Shared code from Burrow
+
+The family's shared code comes from Burrow v0.3.2, pinned by tag: `burrow-core` and `burrow-tauri` in
+`src-tauri/Cargo.toml`, `@burrow/ui` in `package.json` ([ADR 0049](adr/0049-shared-code-comes-from-burrow.md)). Nothing
+of it is copied into the repo; where the app needs its own texts or behavior it keeps one thin wrapper. What
+each module does is in Burrow's `docs/crates.md` and `docs/ui.md`; the map below names where the app uses it.
+
+### Upgrading Burrow
+
+Follow Burrow's `docs/adopting.md` → Upgrading: read its `CHANGELOG.md` from the pinned tag to the new one, change
+the tag in `package.json` and `src-tauri/Cargo.toml`, run `bun install` and `cargo update -p burrow-core -p
+burrow-tauri`, apply the migration steps, run tests and lint (through the `ci` agent), check the changed
+components in the debug app, and commit as one step ("Update Burrow to X.Y.Z"). A module that doesn't fit goes
+back to Burrow as a change and a new tag, never as a patch here.
+
 ## Repository map
 
 One line per module, added with the code.
@@ -164,9 +179,9 @@ One line per module, added with the code.
 
 **`src/`**
 - `api/index.ts`: the `api` object, `toAppError`, event payloads; `api/types.gen.ts` is generated.
-- `App.tsx` (the main window's frame, palette and overlays), `main.tsx`; `shell/Shell.tsx` (the frame),
+- `App.tsx` (the main window's frame, palette and overlays), `main.tsx`; `shell/Shell.tsx` (the frame, on Burrow's `Sidebar` and `Splitter`),
   `shell/Toolbar.tsx` (Back and Forward beside the traffic lights, the project as the title with its path, Launch
-  Claude Code, the profile pop-up),
+  Claude Code, the profile pop-up; its pop-up buttons call Burrow's `openMenu`),
   `shell/useClaudeLaunched.ts` (the launch's toast),
   `shell/StatusBar.tsx` (the selection's summary and the key hints), `shell/EnvironmentTotal.tsx` (the status
   bar's every-session total with its share of the context, or the session preview's change).
@@ -184,8 +199,9 @@ One line per module, added with the code.
   rows ↑↓ move through, the selection after a mode switch, the query), `ItemList.tsx`, `ListRowView.tsx` (two-line
   rows), `ListStrip.tsx` (the header: title, subtitle, New, Search, the toggles), `LoadDot.tsx` (Files mode's dots and
   legend), `useListKeys.ts` (↑↓, type-to-select, ↵ edits), `useCurrentListView.ts` (the search waits 120ms for the next
-  keystroke, `lib/useDebounced.ts`); a row's right-click opens its reading actions. `shell/PaneSplitter.tsx` and
-  `shell/usePaneLayout.ts`: the sidebar's and the list's drag handles and their widths in `ui.json`.
+  keystroke, Burrow's `useDebounced`); a row's right-click opens its reading actions. `shell/Shell.tsx` draws the
+  sidebar's and the list's drag handles with Burrow's `Splitter`; `shell/usePaneLayout.ts` keeps their widths in
+  `ui.json` (limits from Rust).
 - `editing/`: the item editor ([editing.md](editing.md)): `state.ts` (`useEditor`), `actions.ts` (Edit, Cancel,
   Save, Apply, the unsaved-changes questions), `useEditorSync.ts`, `ItemEditor.tsx`, `EditableProperties.tsx`,
   `controls.tsx`, `TokenField.tsx`, `ReviewHost.tsx` (the editor's review).
@@ -202,32 +218,43 @@ One line per module, added with the code.
   state), `DetailStrip.tsx` (Edit, Outline, Show Source, Show History, Reveal in Finder), `ItemDetailView.tsx`, `DetailHeader.tsx`,
   `PropertyTable.tsx`, `ScopeView.tsx` (a sidebar group's summary), `ImportList.tsx`, `MarkdownView.tsx` + `Inlines.tsx` (the block tree), `folding.ts`,
   `state.ts` (`useDetail`: folds, Show Source), `actions.ts` (reading actions, a row's menu), `useShownRow.ts`.
-- `commands/`: the page key registry (`registry.ts`), each window's page commands, key routing
-  (`useShortcuts`, `useShortcutOverrides`).
-- `palette/`: the ⌘K palette (`CommandPalette.tsx`), its rows from the menus and Settings pages (`commands.ts`),
+- `commands/`: each window's page commands, registered in Burrow's page-command registry with its key routing
+  (`installPageKeys`, `registerPageCommands` in `index.ts`); `registry.ts` adds the command families
+  (`registerFamilies`) and `runMenuCommand` (a menu's `page:` item, held back while a sheet, the palette or a menu
+  is open); `useShortcutOverrides.ts` hands the owner's keys to Burrow (`setBindingOverrides`).
+- `palette/`: the ⌘K palette (`CommandPalette.tsx` on Burrow's `Palette`), its rows from the menus and Settings pages (`commands.ts`),
   Go To's items and the projects (`goTo.ts`), the sections per prefix (`sections.ts`), prefixes.
 - `navigation/`: the back and forward history (`history.ts`, pure, and its `useHistory` store), moving through it
   and Go To (`travel.ts`), recording moves and opened items (`useNavigationSync.ts`), glossary keys (`glossary.ts`)
   ([navigation.md](navigation.md)).
-- `registry/settingsPages.ts`: Settings pages by id and the search over their rows.
-- `settings/`: the Settings window (`SettingsWindow.tsx`), row controls, the pages (Claude Code, Profiles,
-  Appearance, Shortcuts, Status, Privacy & Data, About; `pages.ts` registers them).
-- `windows/settings/`: the Settings window's entry (`index.html`, `SettingsApp.tsx`).
+- `registry/settingsPages.ts`: Settings pages by id (Burrow's `SettingsPage` with a group and an order).
+- `settings/`: the pages (Claude Code, Profiles, Appearance, Shortcuts, Status, Privacy & Data, About;
+  `pages.tsx` registers them), mostly on Burrow's page parts (`AboutPage`, `AppearanceRow`, `ShortcutsPage`,
+  `DataFolderRow`, `StatusValue`); `ClaudeCodePage.tsx` keeps its own `TokensField`.
+- `windows/settings/`: the Settings window's entry (`index.html`, `SettingsApp.tsx` on Burrow's `SettingsWindow`).
 - `queries/`: TanStack Query reads (`useEnvironment`, `useProfiles`, `useRecentProjects`, `useGoToItems`,
   `useGlossary`, `useListView`, `useSelectionSummary`, `useStatusHints`,
   `useItemDetail`, `useOverview`, `useSessionPreview`, `useFileHistory`, `useHistoryInfo`, settings, menus) and
   `useEvents` (which event makes which read stale); `queryClient.ts` shows a failed read as an error toast unless
   its query is `QUIET` (the item detail, Status, Shortcuts, Profiles and a file's history show the failure themselves).
-- `components/`: `TooltipHost`, `Toasts`, `Modal` (Escape closes only the topmost open sheet, and none while the
-  palette or a menu is over it), `ConfirmSheet`; text fields leave ↵ to an input method that is still composing; `menu/` the in-page menu (`openMenu`,
-  `openContextMenu`, `MenuHost`, `MenuPanel`, `placement.ts`, the `useMenu` store).
+- `components/`: `Modal.tsx` (Burrow's `Modal` with `dismissOnScrim={false}`: a press beside a sheet keeps it open;
+  [ADR 0049](adr/0049-shared-code-comes-from-burrow.md)) and `Switch.tsx` (on Burrow's `SwitchInput`). The hosts
+  (`TooltipHost`, `Toasts`, `ConfirmHost`, `MenuHost`, `ErrorBoundary`), the in-page menu (`openMenu`,
+  `openContextMenu`, `PopUpButton`) and `SegmentedControl` come from `@burrow/ui`; `lib/feedback.ts` wraps its
+  `toast` and `confirm`.
 - `lib/`: `icons.tsx` (the lucide icon for each `Icon` Rust names, item types tinted with `--type-*`), `categories.tsx`
-  (each cost category's `--chart-*` token), `theme.ts` (the content's and the chrome's scheme from the appearance), `motion.ts` (glides and presence), `focus.ts`, `rank.ts`
-  (palette and Settings search ranking), `windowFocus.ts`, `useLaunchEvents.ts`.
-- `state/store.ts` (UI-only zustand state: sidebar, palette, toasts, the open question), `state/attempt.ts`.
-- `styles/`: `palettes/` (every color: `light.css`, `dark.css`, and `chrome.css` over dark for the Default chrome), `accent.css`, `motion.css`, `base.css`, `controls.css`, `shell.css`,
-  `sidebar.css`, `list.css`, `detail.css`, `editing.css`, `operations.css`, `overview.css`, `overlays.css`, `menu.css`, `palette.css`, `icons.css`, `settings.css`; `index.ts` is the cascade.
-- `test/`: `apiMock.ts` and the boundary test.
+  (each cost category's `--chart-*` token), `theme.ts` (the content's and the chrome's scheme from the appearance, over Burrow's `applyAppearance`), `focus.ts`,
+  `withKey.ts` (a tooltip's key), `feedback.ts`, `useLaunchEvents.ts`. Glides and presence, ranking (`ranked`)
+  and window focus (`trackWindowFocus`) are Burrow's.
+- `state/store.ts` (UI-only zustand state: sidebar, palette), `state/attempt.ts`.
+- `styles/`: `palettes/` (every color: `light.css`, `dark.css`, and `chrome.css` over dark for the Default chrome;
+  every token of Burrow's `PALETTE_TOKENS`), `accent.css`, `metrics.css` (the app's overrides of Burrow's metrics),
+  `motion.css`, `shell.css`, `sidebar.css`, `list.css`, `detail.css`, `codemirror.css`, `editing.css`,
+  `operations.css`, `overview.css`, `sessions.css`, `overlays.css`, `icons.css`, `settings.css`; `index.ts` is the
+  cascade, with Burrow's stylesheets (`@burrow/ui/styles/*`, its components' CSS) after the palettes and before the
+  app's own.
+- `test/`: `apiMock.ts` and the boundary test; `src/test-setup.ts` resets Burrow's state (menu, toasts, questions,
+  overlays, page commands) after each test.
 
 ## Webview hardening
 

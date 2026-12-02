@@ -1,9 +1,8 @@
-import { AppearanceRow, type AppearanceOption } from "@burrow/ui";
+import { AppearanceRow, Group, type AppearanceOption } from "@burrow/ui";
 import { api, type Appearance } from "../api";
 import { useSettings } from "../queries/useSettings";
 import type { SettingsRow } from "../registry/settingsPages";
 import { attempt } from "../state/attempt";
-import { Group } from "./controls";
 
 /** Default (ADR 0039) first: its tile draws the `default` scheme, dark chrome beside light content. */
 const MODES: AppearanceOption<Appearance>[] = [

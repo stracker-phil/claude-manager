@@ -142,6 +142,5 @@ button.detail-facts__issues:hover { text-decoration: underline; }
 .imports__figure { flex: none; color: var(--text-secondary); font-size: 12px; }
 .imports__row--broken .imports__reference, .imports__row--broken > svg { color: var(--text-faint); }
 
-
 /* A read-only switch keeps its colors, so its value stays readable (Burrow dims a disabled switch). */
 .properties .switch:disabled { opacity: 1; }

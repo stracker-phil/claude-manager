@@ -3,7 +3,9 @@
 ## Status
 
 Accepted (2026-11-16). Inherited from the family catalog (app-blueprint: `settings-window`); reference
-implementation: Launcher ADRs 0033, 0045 and 0046.
+implementation: Launcher ADRs 0033, 0045 and 0046. Changed 2026-12-03: the window and its page list, search and
+rows come from Burrow (`burrow_tauri::settings_window`, `@burrow/ui` `SettingsWindow`), no longer a copy of the
+sibling's code ([ADR 0049](0049-shared-code-comes-from-burrow.md)).
 
 ## Context
 

@@ -3,7 +3,10 @@
 ## Status
 
 Accepted (2026-11-16). Inherited from the family catalog (app-blueprint: `keyboard-first`); reference
-implementation: TimeTracker ADR 0050 and Launcher ADR 0045.
+implementation: TimeTracker ADR 0050 and Launcher ADR 0045. Changed 2026-12-03: Settings → Shortcuts, key parsing
+and the keybindings store come from Burrow (`@burrow/ui` `ShortcutsPage`, `burrow_core::keys`,
+`burrow_core::keybindings`), no longer a copy of the sibling's code
+([ADR 0049](0049-shared-code-comes-from-burrow.md)).
 
 ## Context
 

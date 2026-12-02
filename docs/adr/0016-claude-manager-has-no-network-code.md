@@ -3,7 +3,9 @@
 ## Status
 
 Accepted (2026-11-16). Inherited from the family catalog (app-blueprint: `network-policy`); reference
-implementation: TimeTracker ADR 0013.
+implementation: TimeTracker ADR 0013. Changed 2026-12-03: the crate check comes from Burrow
+(`burrow_core::no_network`); the server crates stay the app's (`EXTRA_NETWORK_CRATES`), no longer a copy of the
+sibling's code ([ADR 0049](0049-shared-code-comes-from-burrow.md)).
 
 ## Context
 

@@ -2,8 +2,9 @@
 
 ## Status
 
-Accepted (2026-11-16). Inherited from the family catalog (app-blueprint: `debug-hooks`); reference
-implementation: Taskboard ADR 0011.
+Accepted (2026-11-16). Inherited from the family catalog (app-blueprint: `debug-hooks`); reference implementation:
+Taskboard ADR 0011. Changed 2026-12-03: the window frame, background launch and `eval` hooks come from Burrow
+(`burrow_tauri::dev`), no longer a copy of the sibling's code ([ADR 0049](0049-shared-code-comes-from-burrow.md)).
 
 ## Context
 

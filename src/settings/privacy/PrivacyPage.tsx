@@ -1,7 +1,6 @@
 import { useHistoryInfo } from "../../queries/useHistory";
 import type { SettingsRow } from "../../registry/settingsPages";
-import { Group, Row } from "../controls";
-import { DataFolderRow } from "@burrow/ui";
+import { DataFolderRow, Group, Row } from "@burrow/ui";
 import { showDataFolder } from "../showDataFolder";
 import { ClearHistory } from "./ClearHistory";
 

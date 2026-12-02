@@ -1,8 +1,9 @@
 # Claude Manager design language
 
-The family design language (from the `burrow:app-blueprint` catalog) plus Claude Manager's own windows. The full
-token lists and CSS rules are in Taskboard's `docs/ux.md` and `src/styles/`; copy from there and record Claude
-Manager's values here as they land. The Glaze prototype is the owner-approved mockup for the main window: the
+The family design language (from the `burrow:app-blueprint` catalog) plus Claude Manager's own windows. The shared
+components, their CSS and metric tokens come from Burrow (`@burrow/ui`; Burrow's `docs/ui.md`,
+[ADR 0049](adr/0049-shared-code-comes-from-burrow.md)); this page records Claude Manager's values and where it
+differs. The Glaze prototype is the owner-approved mockup for the main window: the
 main window follows its layout, colors and density (not its pixels), while Settings, menus, overlays and behavior
 keep the family language ([ADR 0037](adr/0037-the-main-window-follows-the-prototype.md)).
 
@@ -201,7 +202,7 @@ missing is refused with a toast).
 ### Command palette
 ⌘K (View → Command Palette…, `page:palette.open`): the enabled menu items under their menus while empty, best
 match first while typing; then `Settings: <page>` rows that also match their rows' titles. `>` narrows to the
-menu items. The active row uses `--hover-bg`. `@` (Go to Item…, ⌘P) lists the items: icon, name, slug muted,
+menu items. The active row uses `--palette-highlight`. `@` (Go to Item…, ⌘P) lists the items: icon, name, slug muted,
 type · source at the right, recently opened first; choosing one selects it in the current mode. `:` (Switch
 Project…, ⌃⌘P) lists the recent projects with a check on the open one (every row keeps the check's slot), then No
 Project and Open Project.
@@ -257,8 +258,11 @@ Palettes define the same token set (`color-palettes`); groups: Surfaces (`--wind
 (`--border`, `--border-strong`, `--hairline`), Accent (`--accent`, `--selection-*`, `--button-primary-*`,
 `--focus-ring`), Messages (`--banner-{info,warn,error}-*`, `--warning-text`), Charts (`--chart-*`: one per cost category in donut
 order, the core neutral), Types (`--type-<type>`: one per item type with a cost category, the category's chart
-hue), Shadows (`--shadow-{panel,popover,palette,…}`),
-Hover (`--hover-bg`, `--row-hover-bg`), Settings (`--settings-*`), Tooltip (`--tooltip-bg`). The text
+hue), Shadows (`--shadow-{panel,popover,raised}`),
+Hover (`--hover-bg`, `--row-hover-bg`), Settings (`--settings-*`), Tooltip (`--tooltip-bg`). Each palette defines
+every token of Burrow's contract (`PALETTE_TOKENS`, checked by `colors.test.ts`); Burrow's metrics
+(`--radius-*`, `--menu-*`, `--palette-*`, `--settings-*` sizes) come from `@burrow/ui/styles/metrics.css`, and
+`src/styles/metrics.css` overrides the base text size, the sheet width and the toasts' inset. The text
 contrast checks: 4.5:1 body, 3:1 meta and large text, 3:1 for tinted icons on every background they sit on.
 
 `light.css` and `dark.css` in `src/styles/palettes/` define the same tokens; `chrome.css` changes only the dark
@@ -288,20 +292,21 @@ selection; the dark ones are Apple's dark-mode system colors.
 | `--selection-bg` | the accent at 30% over `--window-bg` |
 
 ## Motion
-`--motion-fast` 120ms (hover, press), `--motion-base` 150ms (fades, chevrons, toggles, popover exit),
+Burrow's tokens (`@burrow/ui/styles/motion.css`) and hooks: `--motion-fast` 120ms (hover, press), `--motion-base` 150ms (fades, chevrons, toggles, popover exit),
 `--motion-slow` 200ms (expand/collapse, popover entry), `--ease-out`, `--ease-in-out`; no literal durations
 elsewhere; `prefers-reduced-motion` makes movement instant and fades short. Popovers rise in and fade out
-(`usePresence`, inert while leaving). A view switch is instant. Expand/collapse via `Disclosure`: height
-animates, rows fade, what's below glides.
+(`usePresence`, inert while leaving). A view switch is instant. Expand/collapse: height
+animates, rows fade, what's below glides (`useGlide`).
 
 ## Scrollbars
 None are styled; every scroll box has `.scroller` (`isolation: isolate`) and starts below its title row;
 menus and modals portal to `<body>` (`overlay-scrollbars`).
 
 ## Menus (`menus-in-the-page`)
-12px radius, `--border`, `--shadow-popover`, 6px padding; rows 30px, 7px radius, 13px text; optional 18px
-icon, hint or key (muted), check or ›; hover `--hover-bg`, disabled `--text-faint`, destructive
-`--danger-text`; caps caption; hairline between groups. Opens at the mouse or under its button, flips, then
+Burrow's menu (`MenuHost`, `openMenu`, `openContextMenu`, `PopUpButton`): `--radius-lg`, `--border`,
+`--shadow-popover`, 6px padding; rows `--menu-row-h` (26px), `--radius-sm`, 13px text; optional 18px icon, hint or
+key (muted), check or ›; the highlighted row `--menu-highlight` (the accent) with `--menu-highlight-text`,
+disabled `--text-muted`, destructive `--danger-text`; caps caption; hairline between groups. Opens at the mouse or under its button, flips, then
 shifts inside the window. Closes on Esc, outside press, scroll, blur, resize or a choice; focus returns; a
 second press on the button closes. Keys: ↑↓ wrapping, Home/End, ↩/Space, letters jump, →/← submenus;
 command keys are off while a menu has focus. Long lists get a search field. ARIA `menu`/`menuitem`/
@@ -315,15 +320,18 @@ within 600ms, on focus; below or above, ≤420px, line breaks kept; ends with th
 ## Overlays inside a window
 Toasts bottom right, self-dismissing (success 2.5s, info 4s, error 8s, with an action 10s), repeats count up
 (×3); errors read "Something went wrong" with Details. Sheets (`Modal`) over `--scrim` take Esc first,
-close on a scrim click, trap Tab and return focus. Anything that loses the owner's setup asks first in a
+trap Tab and return focus; a press on the scrim leaves them open (`src/components/Modal.tsx` passes
+`dismissOnScrim={false}` to Burrow's `Modal`), so a draft or a plan is never lost by a stray click. Anything that loses the owner's setup asks first in a
 `ConfirmSheet` that names what goes and what stays; Cancel and Esc keep it. The content never blanks: it
 keeps the previous view until the next is loaded; a skeleton only at launch, after 250ms. Empty states say
 why in few words and offer one button per narrowing to clear it. Reverting a remote write says
 "Change back to …", not "Undo".
 
 ## Command palette (`palette-runs-the-menus`)
-⌘K; panel 640px, 16px radius, `--shadow-palette`, 110px from the top, over `--scrim`; input row 56px with a
-17px field; prefixes shown as footer buttons; recent searches; rows show the current key and a check for
+⌘K, Burrow's `Palette`; panel `--palette-width` (640px), `--palette-radius` (16px), `--shadow-popover`,
+`--palette-top` (110px) from the top, over `--scrim`; input row `--palette-input-h` (56px) with a
+`--palette-input-fs` (17px) field; rows `--palette-row-h` (36px), the active one `--palette-highlight`
+(`--fill-hover`); footer `--palette-footer-h` (38px); prefixes shown as footer buttons; recent searches; rows show the current key and a check for
 checked options; ↑↓ wrap, ↩ runs, Esc closes.
 
 ## Settings (`settings-window`)

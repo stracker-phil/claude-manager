@@ -60,13 +60,14 @@ None: the app has no network code; unit tests check `Cargo.toml` and the depende
 | Goal | Start here |
 |---|---|
 | A new command or shortcut | `src-tauri/src/bus/`, the menu table in `src-tauri/src/menu/items.rs`, page commands in `src/commands/`, [commands.md](commands.md) |
-| A new setting | the `Settings` model in `src-tauri/src/store/settings/`, a page registered in `src/settings/pages.ts` |
+| A new setting | the `Settings` model in `src-tauri/src/store/settings/`, a page registered in `src/settings/pages.tsx` |
 | A new Tauri command | the feature's `commands.rs`, `handlers.rs`, `src/api/index.ts`, `src/test/apiMock.ts` |
 | A new CLI subcommand | `src-tauri/src/cli/`, `src-tauri/src/remote/` |
 | A new color | a token in every palette under `src/styles/palettes/` |
-| A new item type | `src-tauri/src/scan/`, the type table in `src-tauri/src/items/`, its color token in every palette |
+| A new item type | `src-tauri/src/scan/`, the type table (`ItemType` in `src-tauri/src/scan/item.rs`), its color token in every palette |
 | A new Claude Code location | `src-tauri/src/claude_paths/`, the demo world in `src-tauri/src/test_support/demo/` |
-| A new kind of edit | `src-tauri/src/edits/plan/`, its review in `src/edits/` |
+| A new kind of edit | `src-tauri/src/edits/plan/`, its review in `src/review/` and `src/editing/` |
+| Upgrading Burrow | the tags in `package.json` and `src-tauri/Cargo.toml`; Burrow's `docs/adopting.md` → Upgrading ([architecture.md](architecture.md#upgrading-burrow)) |
 
 ## Conventions to keep
 

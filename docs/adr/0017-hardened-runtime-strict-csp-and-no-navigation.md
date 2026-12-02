@@ -3,7 +3,9 @@
 ## Status
 
 Accepted (2026-11-16). Inherited from the family catalog (app-blueprint: `hardened-runtime`); reference
-implementation: Taskboard ADR 0049.
+implementation: Taskboard ADR 0049. Changed 2026-12-03: the navigation guard comes from Burrow
+(`burrow_tauri::navigation`), no longer a copy of the sibling's code
+([ADR 0049](0049-shared-code-comes-from-burrow.md)).
 
 ## Context
 

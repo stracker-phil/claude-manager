@@ -9,7 +9,8 @@ Why Claude Manager is built the way it is. One record per decision, in Nygard fo
   [0000-template.md](0000-template.md).
 - Status is dated. The Decision names the alternatives it rejected.
 - Records taken from the family catalog (the `burrow` plugin's `app-blueprint` skill) say so under Status, with the slug and the
-  sibling record that implements it; they state the decision as it holds for Claude Manager.
+  sibling record that implements it; they state the decision as it holds for Claude Manager. The sibling record is
+  a reference for the decision, not a source of code: shared code comes from Burrow by tag ([ADR 0049](0049-shared-code-comes-from-burrow.md)).
 
 | ADR | Decision | Status |
 |---|---|---|
@@ -61,3 +62,4 @@ Why Claude Manager is built the way it is. One record per decision, in Nygard fo
 | [0046](0046-exported-folds-close-again-and-tables-render.md) | Exported folds close again, and tables render as tables | Accepted (2026-11-20) |
 | [0047](0047-removed-items-go-to-the-trash.md) | Removed items go to the Trash, and entries are cut out as text | Accepted (2026-12-01) |
 | [0048](0048-uninstalling-a-plugin-is-a-plan.md) | Uninstalling a plugin is a plan | Accepted (2026-12-01) |
+| [0049](0049-shared-code-comes-from-burrow.md) | Shared code comes from Burrow by tag, never as a copy | Accepted (2026-12-03) |

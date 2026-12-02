@@ -33,7 +33,7 @@ review, undo or history: the save panel is the confirmation, and it asks before 
 ## Consequences
 
 - Exports are the owner's files: the app never reads, watches or changes them again.
-- The HTML page and the card carry their own colors (`export/html.rs`, `export/card.rs`): they are seen outside the
+- The HTML page and the card carry their own colors (`export/html/`, `export/card.rs`): they are seen outside the
   app, where its palette tokens ([ADR 0025](0025-every-color-is-a-palette-token.md)) don't exist.
 - An image refuses a range of more than 160 lines; Markdown and HTML take any range.
 - The masks are heuristics: the preview is where the owner checks what leaves the Mac.

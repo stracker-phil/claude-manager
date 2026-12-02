@@ -2,8 +2,8 @@ import { formatBinding, getPageCommand, overlayTakesKeys, parseBinding, runPageC
 
 export type { PageCommand } from "@burrow/ui";
 
-/** A command family: any id under `prefix` runs `run` with the rest of the id, e.g. `go.source.<key>`. Burrow's
- *  registry knows single ids only (docs/plan/burrow.md B1). */
+/** A command family: any id under `prefix` runs `run` with the rest of the id, e.g. `go.source.<key>`; Burrow's
+ *  registry knows single ids only. */
 export interface PageCommandFamily {
   prefix: string;
   title: string;

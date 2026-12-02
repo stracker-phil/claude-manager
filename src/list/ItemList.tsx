@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type MouseEvent } from "react";
 import type { ListRow, ListView } from "../api";
-import { openContextMenu } from "@burrow/ui";
-import { runPageCommand } from "@burrow/ui";
+import { openContextMenu, runPageCommand, useListGlide } from "@burrow/ui";
 import { rowMenu } from "../detail/actions";
 import { operationEntries } from "../operations/rows";
-import { useListGlide } from "@burrow/ui";
 import { useItemDetail } from "../queries/useItemDetail";
 import { ListRowView } from "./ListRowView";
 import { findRow, selectableRows, shownSections } from "./rows";

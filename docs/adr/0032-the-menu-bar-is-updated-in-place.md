@@ -2,9 +2,10 @@
 
 ## Status
 
-Accepted (2026-11-16). Inherited from the family catalog (app-blueprint: `menu-bar-updated-in-place`);
-reference implementation: Taskboard `src-tauri/src/menu/place.rs` (no ADR there; commit "Switch views
-instantly; update menus in place").
+Accepted (2026-11-16). Inherited from the family catalog (app-blueprint: `menu-bar-updated-in-place`); reference
+implementation: Taskboard `src-tauri/src/menu/place.rs` (no ADR there; commit "Switch views instantly; update menus
+in place"). Changed 2026-12-03: planning and updating the bar come from Burrow (`burrow_tauri::menu::MenuBar`), no
+longer a copy of the sibling's code ([ADR 0049](0049-shared-code-comes-from-burrow.md)).
 
 ## Context
 

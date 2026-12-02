@@ -9,7 +9,6 @@
   /* Surfaces */
   --window-bg: #161617;
   --panel-bg: #1c1c1e;
-  --panel-subtle-bg: #202022;
   --fill-subtle: #2a2a2d;
   --fill-hover: #333336;
   --fill-pressed: #3e3e42;
@@ -113,5 +112,4 @@
   --settings-bg: #1e1e1e;
   --text-strong: #ffffff;
   --knob: #e5e5e5;
-  /* Checked switches, primary buttons and the current page while another window is in front. */
 }

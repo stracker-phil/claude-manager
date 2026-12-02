@@ -10,4 +10,4 @@ pub mod settings;
 pub mod ui;
 
 pub use burrow_core::fs::create_private_dir;
-pub use burrow_core::{json_file, json_store, lenient};
+pub use burrow_core::{json_store, lenient};

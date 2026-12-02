@@ -43,7 +43,7 @@ type in the type table's order (⌥⌘1–9 from Context Files and Memory to Out
 `.next`: the sidebar, the list and the detail in turn, wrapping; `focusPane` in `src/lib/focus.ts`); List → Find… (⌘F, the list's search),
 Every Session Only (⌥⌘A), Sort by Cost. They live in `src/commands/listCommands.ts`, with
 the page command families `go.source.<key>` and `go.location.<key>` (`LIST_FAMILIES`): a family is a prefix whose
-rest Rust names (`registerFamilies` in `registry.ts`; `getCommand` resolves an exact id first).
+rest Rust names (`registerFamilies` in `registry.ts`; `commandOf` resolves an exact id first).
 
 The selected row's reading actions are page commands too, in the Item menu (`src/commands/itemCommands.ts`):
 Outline, Show Source (⌥⌘U), Go to Winning Item (⌘J, `item.showWinner`: on while the selected row is a shadowed
@@ -107,12 +107,15 @@ equal to its default drops the override. `reassign_shortcut` and `reset_shortcut
 
 ## Page keys
 
-`src/commands/registry.ts` holds each window's page commands (`id`, `title`, optional `defaultBinding` and
-`when`). `useShortcuts` routes keydowns (bare keys never fire in text fields); `useShortcutOverrides` applies the
-settings' `shortcuts`. A menu item `page:<id>` runs the main window's command `<id>` through `page_command`; such
-commands carry no binding of their own, since the menu item holds the key. While a sheet, the palette or a menu is
-open (`layerIsOpen`) a `page_command` runs nothing, so a menu key never reaches the window behind it; only Rust's
-questions about unsaved changes (`ASKS_OVER_LAYERS` in `editCommands.ts`) still ask (`commands/index.ts`).
+Page commands (`id`, `title`, optional `defaultBinding` and `when`) live in Burrow's page-command registry
+(`@burrow/ui`): `src/commands/index.ts` registers each window's commands (`registerPageCommands`) and installs
+Burrow's key routing (`installPageKeys`; bare keys never fire in text fields); `useShortcutOverrides` hands the
+settings' `shortcuts` to it (`setBindingOverrides`). A menu item `page:<id>` runs the main window's command `<id>`
+through `page_command` and `runMenuCommand` (`registry.ts`); such commands carry no binding of their own, since
+the menu item holds the key. While a sheet, the palette or a menu is open (Burrow's `overlayTakesKeys`) a
+`page_command` runs nothing, so a menu key never reaches the window behind it: `runMenuCommand` calls
+`runPageCommand` without `fromMenuBar` ([ADR 0049](adr/0049-shared-code-comes-from-burrow.md)). Only Rust's
+questions about unsaved changes (the `aboveOverlays` commands in `editCommands.ts`) still ask.
 
 ## The palette
 
@@ -124,17 +127,18 @@ Profile <name>" checked for the open one, "Go to Source <name>", "Go to Plugin <
 `Settings: <page>`, found by their rows' titles too. Prefixes (`prefixes.ts`): `>` the menu commands, `@` Go To's
 items (`api.goToItems()`, recently opened first under Recently Opened), `:` the recent projects with the open one
 checked, No Project and Open Project. Without a prefix a query also finds items (at most `MIXED_ITEM_LIMIT`) and
-recent projects below the commands (`sections.ts`). `openPalette(text)` opens it with a prefix typed. Ranking is `lib/rank.ts`: label starts with → a word starts
+recent projects below the commands (`sections.ts`). `openPalette(text)` opens it with a prefix typed. Ranking is Burrow's `ranked`: label starts with → a word starts
 with → every word → letters in order.
 
 ## Settings
 
-The window (`window/settings.rs` on Burrow's `SettingsWindow`, label `settings`) is built on first use, hidden on close, and opened at a page
+The window (`window/settings.rs` on Burrow's `SettingsWindow`, label `settings`; the page is Burrow's
+`SettingsWindow` in `src/windows/settings/SettingsApp.tsx`) is built on first use, hidden on close, and opened at a page
 through `?page=` or the `open_settings` event. Pages register in `src/registry/settingsPages.ts` with their
 `rows` (id = the row's `anchor`); the search ranks pages and rows, a row hit opens its page scrolled to the row
 with a wash. Changes go to Rust at once (`set_appearance`, `set_shortcut`, `reassign_shortcut`,
-`reset_shortcut`, `set_core_tokens`), which emits `settings_changed`; `queries/useEvents.ts` makes the reads stale. Settings are held
-in memory (`store::settings::SettingsStore`) until `JsonStore` backs them.
+`reset_shortcut`, `set_core_tokens`), which emits `settings_changed`; `queries/useEvents.ts` makes the reads stale. Settings are held by
+`store::settings::SettingsStore` on Burrow's `JsonStore` (`settings.json`; `keybindings.json` through `KeybindingsStore`).
 
-To add a page: a component with its `ROWS`, registered in `src/settings/pages.ts`; every row's `anchor` matches
+To add a page: a component with its `ROWS`, registered in `src/settings/pages.tsx`; every row's `anchor` matches
 an entry in `rows`.

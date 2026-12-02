@@ -2,7 +2,7 @@ import { api, toAppError, type ProfileEntry } from "../api";
 import { useProfileEntries } from "../queries/useEnvironment";
 import type { SettingsRow } from "../registry/settingsPages";
 import { attempt } from "../state/attempt";
-import { Group, Row } from "./controls";
+import { Group, Row } from "@burrow/ui";
 
 export const PROFILES_ROWS: SettingsRow[] = [
   { id: "profiles-list", title: "Profiles", keywords: ["claude config dir", "CLAUDE_CONFIG_DIR", "folder", "profile"] },

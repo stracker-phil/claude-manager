@@ -2,8 +2,10 @@
 
 ## Status
 
-Accepted (2026-11-16). Inherited from the family catalog (app-blueprint: `cli-asks-the-running-app`);
-reference implementation: Taskboard ADR 0008.
+Accepted (2026-11-16). Inherited from the family catalog (app-blueprint: `cli-asks-the-running-app`); reference
+implementation: Taskboard ADR 0008. Changed 2026-12-03: the lock, the handoff and the socket come from Burrow
+(`burrow_core::instance`, `burrow_core::ipc`), no longer a copy of the sibling's code
+([ADR 0049](0049-shared-code-comes-from-burrow.md)).
 
 ## Context
 

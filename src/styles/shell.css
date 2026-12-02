@@ -59,9 +59,8 @@
 .detail-pane__body:focus-visible { outline-offset: -2px; }
 .list-pane { border-right: 1px solid var(--hairline); }
 
-/* The drag handles on the sidebar's and the list's trailing edges: a 6px hit area over the hairline. */
-/* Burrow's `Splitter` laid over the pane edge, so the panes keep their own borders: a clear grab area that shows an
-   accent line while focused or dragged. */
+/* The drag handles on the sidebar's and the list's trailing edges: Burrow's `Splitter` laid over the pane edge, so the
+   panes keep their own borders; a 6px grab area that shows an accent line while focused or dragged. */
 .pane-splitter.splitter { position: absolute; z-index: 3; top: 0; bottom: 0; width: 6px; background: transparent; }
 .pane-splitter.splitter::after { content: none; }
 .pane-splitter.splitter:focus-visible, .pane-splitter.splitter[data-dragging] { background: linear-gradient(var(--accent), var(--accent)) center / 1px 100% no-repeat; }
@@ -90,7 +89,7 @@
 .status-bar__hints { flex: none; display: flex; align-items: center; gap: 12px; }
 .status-hint { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .status-hint__keys { display: inline-flex; gap: 2px; }
-.keycap {
+.status-hint__keys .keycap {
   min-width: 16px;
   padding: 0 4px;
   border: 1px solid var(--border);

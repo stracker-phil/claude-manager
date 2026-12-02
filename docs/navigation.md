@@ -34,7 +34,7 @@ Commands (`src/commands/navigationCommands.ts`): `history.back` (Go → Back, �
 - **Items**: Rust's `go_to_items` (`src-tauri/src/navigation/go_to.rs`, `items_for`) lists every item of the open
   environment as a `GoToItem` (name, slug unless it repeats the name, `Skill · User`, icon, `places`, whether it
   loads every session, whether it was opened recently): the ids in `recent-items.json` for this environment first,
-  in that order, then the rest by name. The palette ranks with `lib/rank.ts`, ties keep Rust's order, so recent
+  in that order, then the rest by name. The palette ranks with Burrow's `ranked`, ties keep Rust's order, so recent
   items stay first. Choosing one keeps the mode (Files mode falls back to Sources for a connector, which has no
   file), selects the group that holds it when a group was selected, clears the search and turns Every Session Only
   off when it would hide the item.

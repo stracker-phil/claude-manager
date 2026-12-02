@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { resolveSettingsTarget, SettingsWindow, type SettingsReveal } from "@burrow/ui";
+import { ConfirmHost, ErrorBoundary, resolveSettingsTarget, SettingsWindow, Toasts, TooltipHost, trackWindowFocus, useWindowErrors, type SettingsReveal } from "@burrow/ui";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { api } from "../../api";
 import { useSettingsCommands } from "../../commands";
 import { useAppearance } from "../../lib/theme";
-import { ConfirmHost, ErrorBoundary, Toasts, TooltipHost, trackWindowFocus, useWindowErrors } from "@burrow/ui";
 import { logCrash, openLogFolder, reportError } from "../../lib/feedback";
 import { createQueryClient } from "../../queries/queryClient";
 import { useEvents } from "../../queries/useEvents";

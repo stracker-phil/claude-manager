@@ -44,7 +44,7 @@ impl LaunchEvent {
 
 pub type LaunchQueue = burrow_core::launch::LaunchQueue<LaunchEvent>;
 
-/// Also shows the window, except for a hidden activation.
+/// Hands the page what `message` asks and shows the window, except for a hidden activation.
 pub fn queue(handle: &AppHandle, message: IpcMessage) {
     let show = !matches!(message, IpcMessage::Activate { hidden: true });
     if let Some(event) = LaunchEvent::from_message(message) {

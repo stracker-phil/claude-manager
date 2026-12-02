@@ -10,7 +10,7 @@ use crate::events::OPEN_SETTINGS_EVENT;
 
 pub const LABEL: &str = "settings";
 
-pub static WINDOW: LazyLock<SettingsWindow> = LazyLock::new(|| {
+static WINDOW: LazyLock<SettingsWindow> = LazyLock::new(|| {
     SettingsWindow::new(
         LABEL,
         "Settings",

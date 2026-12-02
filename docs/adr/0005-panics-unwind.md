@@ -3,7 +3,8 @@
 ## Status
 
 Accepted (2026-11-16). Inherited from the family catalog (app-blueprint: `panics-unwind`); reference
-implementation: Taskboard ADR 0005.
+implementation: Taskboard ADR 0005. Changed 2026-12-03: the poison-tolerant lock helpers come from Burrow
+(`burrow_core::lock`), no longer a copy of the sibling's code ([ADR 0049](0049-shared-code-comes-from-burrow.md)).
 
 ## Context
 

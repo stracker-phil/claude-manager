@@ -2,12 +2,12 @@
 
 use std::path::Path;
 
+use burrow_core::paths::tilde;
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 use ts_rs::TS;
 
 use crate::error::{AppError, AppResult};
-use burrow_core::paths::tilde;
 
 /// Where `scripts/install.sh` links the `claude-manager` command.
 const CLI_LINK: &str = ".local/bin/claude-manager";
