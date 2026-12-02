@@ -33,5 +33,7 @@ export default defineConfig(() => ({
     // The heavy view and drag tests render whole views; under a full parallel run they need more time and fewer peers.
     testTimeout: 10_000,
     maxWorkers: "50%",
+    // @burrow/ui ships TypeScript source: Vitest transforms it instead of loading it as Node code.
+    server: { deps: { inline: ["@burrow/ui"] } },
   },
 }));

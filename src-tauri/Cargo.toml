@@ -36,6 +36,8 @@ notify = "8"
 pulldown-cmark = { version = "0.13.6", default-features = false }
 sha2 = "0.10"
 tempfile = { version = "3", optional = true }
+burrow-core = { git = "https://github.com/stracker-phil/burrow", tag = "v0.3.2" }
+burrow-tauri = { git = "https://github.com/stracker-phil/burrow", tag = "v0.3.2" }
 # Native calls of the debug build's `dev snapshot` (src/dev/snapshot.rs) and the Trash (src/edits/writer/trash.rs); Tauri already builds these crates.
 objc2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSAffineTransform", "NSData", "NSDictionary", "NSError", "NSFileManager", "NSGeometry", "NSString", "NSURL"] }
@@ -47,7 +49,7 @@ syntect = { version = "5", default-features = false, features = ["default-syntax
 
 [features]
 # Exposes test helpers to integration tests in tests/.
-test-util = ["dep:tempfile"]
+test-util = ["dep:tempfile", "burrow-core/test-util"]
 
 # Debug builds keep file and line numbers for backtraces, not full debug info; dependencies keep none. This
 # shrinks target/ by more than half (scripts/clean-build.sh removes what is left over).
