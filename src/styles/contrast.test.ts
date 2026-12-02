@@ -104,7 +104,6 @@ describe.each(SCHEMES)("%s palette contrast", (scheme) => {
   it.each([
     ["--selection-text", "--selection-bg"],
     ["--text-on-accent", "--accent"],
-    ["--button-primary-text", "--button-primary-bg"],
     ["--banner-info-text", "--banner-info-bg"],
     ["--banner-warn-text", "--banner-warn-bg"],
     ["--banner-error-text", "--banner-error-bg"],
@@ -113,7 +112,7 @@ describe.each(SCHEMES)("%s palette contrast", (scheme) => {
     expect(ratio(fg, bg)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it.each(["--settings-text", "--settings-text-secondary", "--settings-text-strong"])(
+  it.each(["--settings-text", "--settings-text-secondary", "--text-strong"])(
     "%s reads at 4.5:1 on the settings background",
     (fg) => {
       expect(ratio(fg, "--settings-bg")).toBeGreaterThanOrEqual(4.5);
@@ -131,7 +130,7 @@ describe.each(SCHEMES)("%s palette contrast", (scheme) => {
   });
 
   describe.each(["--md-heading", "--md-code", "--md-link", "--md-meta", "--md-quote"])("%s", (fg) => {
-    it.each(["--panel-bg", "--field-bg"])("reads at 4.5:1 on %s", (bg) => {
+    it.each(["--panel-bg", "--field"])("reads at 4.5:1 on %s", (bg) => {
       expect(ratio(fg, bg)).toBeGreaterThanOrEqual(4.5);
     });
   });

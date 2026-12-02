@@ -55,9 +55,9 @@ async function reset(rows: ShortcutRow[], row: ShortcutRow) {
 
 /** Keeps its slot when hidden, so its neighbours never move. */
 function SlotButton({ shown, label, title, onClick, children }: { shown: boolean; label: string; title: string; onClick: () => void; children: ReactNode }) {
-  if (!shown) return <span className="icon-btn tiny slot-hidden" aria-hidden="true" />;
+  if (!shown) return <span className="icon-btn icon-btn--tiny slot-hidden" aria-hidden="true" />;
   return (
-    <button type="button" className="icon-btn tiny" aria-label={label} title={title} onClick={onClick}>
+    <button type="button" className="icon-btn icon-btn--tiny" aria-label={label} title={title} onClick={onClick}>
       {children}
     </button>
   );

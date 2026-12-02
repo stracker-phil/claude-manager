@@ -21,7 +21,7 @@
 }
 .sidebar-row:hover:not(.sidebar-row--selected) { background: var(--fill-hover); }
 .sidebar-row--selected { background: var(--selection-bg); color: var(--selection-text); }
-.sidebar-row:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.sidebar-row:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: -2px; }
 .sidebar-row__icon { display: grid; flex: none; place-items: center; width: 18px; color: var(--text-tertiary); }
 .sidebar-row--selected .sidebar-row__icon { color: inherit; }
 .sidebar-row__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -59,8 +59,8 @@
   white-space: nowrap;
   transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
 }
-.mode-switch button[aria-pressed="true"] { background: var(--control-bg); box-shadow: var(--control-shadow); color: var(--text); }
-.mode-switch button:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus-ring); }
+.mode-switch button[aria-pressed="true"] { background: var(--control); box-shadow: var(--control-shadow); color: var(--text); }
+.mode-switch button:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus-ring-color); }
 
 /* The context panel below the groups (docs/ux.md → Context panel): the donut centered above its full-width legend,
    a bar per context window and the model line. The focused category's segment grows into room the ring leaves, the
@@ -89,7 +89,7 @@
   transition: color var(--motion-fast) var(--ease-out);
 }
 .cost-summary__help:hover { color: var(--text-secondary); }
-.cost-summary__help:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 0; }
+.cost-summary__help:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 0; }
 
 .donut { position: relative; flex: none; }
 .donut svg { display: block; overflow: visible; }
@@ -119,7 +119,7 @@
   transition: background-color var(--motion-fast) var(--ease-out);
 }
 .donut__center:hover { background: var(--fill-hover); }
-.donut__center:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 0; }
+.donut__center:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 0; }
 .donut__value { max-width: 100%; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 18px; white-space: nowrap; }
 .donut__caption {
   display: -webkit-box;
@@ -154,7 +154,7 @@
 .cost-legend__row--faded { opacity: 0.5; }
 .cost-legend__row--hovered, .cost-legend__row:hover { background: var(--fill-hover); }
 .cost-legend__row[aria-pressed="true"] { background: var(--selection-bg); color: var(--selection-text); opacity: 1; }
-.cost-legend__row:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.cost-legend__row:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: -2px; }
 .cost-legend__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .cost-legend__amount { flex: none; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .cost-legend__row[aria-pressed="true"] .cost-legend__amount { color: inherit; }

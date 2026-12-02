@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
+import { PALETTE_TOKENS } from "@burrow/ui";
 import { describe, expect, it } from "vitest";
 
 // Read from disk: Vitest blanks every CSS module (also `?raw` ones) unless CSS processing is on.
@@ -71,6 +72,13 @@ describe("palette files", () => {
     for (const [path, source] of paletteFiles.filter(([path]) => !path.endsWith(`${sep}chrome.css`))) {
       expect({ path, tokens: customProperties(source) }).toEqual({ path, tokens: expected });
     }
+  });
+
+  it.each(["light.css", "dark.css"])("%s declares every token of Burrow's palette contract", (name) => {
+    const file = paletteFiles.find(([path]) => path.endsWith(`${sep}${name}`));
+    const declared = customProperties(file![1]);
+    expect(PALETTE_TOKENS.length).toBeGreaterThan(0);
+    expect(PALETTE_TOKENS.filter((token) => !declared.includes(token))).toEqual([]);
   });
 
   it("let the chrome change only tokens the palettes define, since it builds on dark.css", () => {

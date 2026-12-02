@@ -141,7 +141,7 @@ describe("ItemEditor", () => {
 
       const toggle = screen.getByRole("switch", { name: "Disable Model Invocation" });
 
-      expect(toggle).toHaveAttribute("aria-checked", "false");
+      expect(toggle).not.toBeChecked();
       expect(toggle).toBeEnabled();
       expect(screen.queryByRole("combobox", { name: "Disable Model Invocation" })).not.toBeInTheDocument();
     });
@@ -150,7 +150,7 @@ describe("ItemEditor", () => {
       const specs = SKILL_SPECS.map((spec) => (spec.key === "disable-model-invocation" ? { ...spec, default: true } : spec));
       await renderEditor(editForm({ specs }));
 
-      expect(screen.getByRole("switch", { name: "Disable Model Invocation" })).toHaveAttribute("aria-checked", "true");
+      expect(screen.getByRole("switch", { name: "Disable Model Invocation" })).toBeChecked();
     });
 
     it("switches a flag on and off", async () => {
@@ -158,16 +158,16 @@ describe("ItemEditor", () => {
       const toggle = screen.getByRole("switch", { name: "Disable Model Invocation" });
 
       await userEvent.click(toggle);
-      expect(toggle).toHaveAttribute("aria-checked", "true");
+      expect(toggle).toBeChecked();
 
       await userEvent.click(toggle);
-      expect(toggle).toHaveAttribute("aria-checked", "false");
+      expect(toggle).not.toBeChecked();
     });
 
     it("shows a flag that is on as switched on", async () => {
       await renderEditor(editForm({ draft: skillDraft({ "disable-model-invocation": flag(true) }) }));
 
-      expect(screen.getByRole("switch", { name: "Disable Model Invocation" })).toHaveAttribute("aria-checked", "true");
+      expect(screen.getByRole("switch", { name: "Disable Model Invocation" })).toBeChecked();
     });
 
     it("shows each field's key as the row header", async () => {

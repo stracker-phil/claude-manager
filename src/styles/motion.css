@@ -1,47 +1,4 @@
-/* Motion (docs/ux.md → Motion): nothing jumps between states. Components use only these tokens. */
-:root {
-  --motion-fast: 120ms;
-  --motion-base: 150ms;
-  --motion-slow: 200ms;
-  /* One turn of a spinner. */
-  --motion-spin: 900ms;
-  /* A found row's highlight fading out. */
-  --motion-highlight: 1600ms;
-  --ease-out: cubic-bezier(0.2, 0, 0, 1);
-  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-/* Movement and size changes become instant; fades stay, short. */
-@media (prefers-reduced-motion: reduce) {
-  :root {
-    --motion-base: var(--motion-fast);
-    --motion-slow: 0ms;
-  }
-}
-
-/* Popovers rise in and fade out (`usePresence` keeps them mounted for the exit). */
-.fading { display: contents; }
-.fading > .popover { animation: rise-in var(--motion-slow) var(--ease-out); transform-origin: top center; }
-.fading--leaving > .popover {
-  opacity: 0; transform: translateY(-4px) scale(0.98);
-  transition: opacity var(--motion-base) var(--ease-out), transform var(--motion-base) var(--ease-out);
-}
-@keyframes rise-in {
-  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
-}
-
-@keyframes fade-in {
-  from { opacity: 0; }
-}
-
-/* Hover and press: a short tint change on every interactive element. */
-.btn, .icon-btn, .link-btn {
-  transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out),
-    box-shadow var(--motion-fast) var(--ease-out);
-}
-
-/* A view switch shows the next view at once, without its controls' transitions. */
-.motion-off, .motion-off * { transition: none !important; }
+/* The app's motion on top of Burrow's tokens (`@burrow/ui/styles/motion.css`). */
 
 /* The app's tooltip (components/TooltipHost.tsx): small and dark in both schemes, rising in. */
 .tooltip {
@@ -63,9 +20,5 @@
   to { opacity: 1; transform: translateX(-50%); }
 }
 
-/* The scheme is switching (lib/theme.ts): nothing transitions, so every color takes the new value. */
-.restyling, .restyling *, .restyling *::before, .restyling *::after { transition: none !important; }
-
 /* A spinner that turns while something runs. */
 .spin { animation: spin var(--motion-spin) linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }

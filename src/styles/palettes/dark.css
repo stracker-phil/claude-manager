@@ -12,6 +12,7 @@
   --panel-subtle-bg: #202022;
   --fill-subtle: #2a2a2d;
   --fill-hover: #333336;
+  --fill-pressed: #3e3e42;
   --segmented-bg: #2a2a2d;
   --hover-bg: #2a2a2d;
   --row-hover-bg: #232325;
@@ -37,14 +38,12 @@
   --accent-text: #6cb4ff;
   --selection-bg: color-mix(in srgb, var(--accent) 24%, var(--panel-bg));
   --selection-text: #b4d8ff;
-  --button-primary-bg: var(--accent);
-  --button-primary-text: #ffffff;
-  --focus-ring: color-mix(in srgb, var(--accent) 70%, transparent);
+  --focus-ring-color: color-mix(in srgb, var(--accent) 70%, transparent);
   /* Controls (AppKit bezels) */
-  --control-bg: #3a3a3c;
+  --control: #3a3a3c;
   --control-pressed: #48484a;
   --control-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.08), 0 1px 1px rgba(0, 0, 0, 0.3);
-  --field-bg: #2a2a2d;
+  --field: #2a2a2d;
   --field-line: rgba(255, 255, 255, 0.12);
 
   /* Messages */
@@ -55,22 +54,22 @@
   --banner-error-bg: #331a1a;
   --banner-error-text: #fca5a5;
   --banner-error-dot: #ff6b6b;
-  --success-icon: #4ade80;
+  --positive-text: #4ade80;
   --warning-text: #fbbf24;
   /* Diffs: removed and added lines in the review. */
   --diff-removed-bg: color-mix(in srgb, var(--banner-error-dot) 14%, var(--panel-bg));
-  --diff-added-bg: color-mix(in srgb, var(--success-icon) 14%, var(--panel-bg));
+  --diff-added-bg: color-mix(in srgb, var(--positive-text) 14%, var(--panel-bg));
   /* Markdown source (editing): syntax colors, every marker still visible; the selection, caret and find
-     matches of the source editor on --field-bg. */
+     matches of the source editor on --field. */
   --md-heading: var(--text);
   --md-code: #d08cf5;
   --md-link: var(--link);
   --md-meta: var(--text-muted);
   --md-quote: var(--text-secondary);
   --md-caret: var(--text);
-  --md-selection-bg: color-mix(in srgb, var(--accent) 40%, var(--field-bg));
-  --md-match-bg: color-mix(in srgb, var(--swatch-yellow) 35%, var(--field-bg));
-  --md-match-current-bg: color-mix(in srgb, var(--swatch-orange) 45%, var(--field-bg));
+  --md-selection-bg: color-mix(in srgb, var(--accent) 40%, var(--field));
+  --md-match-bg: color-mix(in srgb, var(--swatch-yellow) 35%, var(--field));
+  --md-match-current-bg: color-mix(in srgb, var(--swatch-orange) 45%, var(--field));
 
   /* Charts: the cost categories in donut order, Apple's dark-mode system hues; the core stays neutral. */
   --chart-core: #7a7a82;
@@ -120,7 +119,7 @@
   --settings-line: rgba(255, 255, 255, 0.12);
   --settings-hairline: rgba(255, 255, 255, 0.07);
   --settings-text: #e5e5e5;
-  --settings-text-strong: #ffffff;
+  --text-strong: #ffffff;
   --settings-text-secondary: rgba(229, 229, 229, 0.68);
   --settings-text-tertiary: rgba(229, 229, 229, 0.52);
   --settings-field: #262626;
@@ -128,7 +127,7 @@
   --settings-control: #636366;
   --settings-control-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.4);
   --settings-control-pressed: #75757a;
-  --settings-knob: #e5e5e5;
+  --knob: #e5e5e5;
   --settings-knob-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.3), 0 0.5px 2px rgba(0, 0, 0, 0.4);
   --settings-focus-ring: color-mix(in srgb, var(--accent-text) 55%, transparent);
   /* Checked switches, primary buttons and the current page while another window is in front. */

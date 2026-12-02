@@ -30,7 +30,7 @@ function EditSlot({ row, detail, editing }: { row: ListRow; detail: ItemDetail |
         <button type="button" className="btn detail-strip__text-btn" onClick={() => void cancelEditing()}>
           Cancel
         </button>
-        <button type="button" className="btn btn-primary detail-strip__text-btn" disabled={busy} onClick={() => void reviewDraft()}>
+        <button type="button" className="btn btn--primary detail-strip__text-btn" disabled={busy} onClick={() => void reviewDraft()}>
           Save
         </button>
       </div>

@@ -100,7 +100,7 @@ export function ReviewSheet({ plan, busy, onApply, onBack, backLabel, applyLabel
         <button type="button" className="btn" onClick={onBack} title={`${backLabel} (⎋)`}>
           {backLabel}
         </button>
-        <button type="button" className="btn btn-primary" disabled={!plan.changed || busy} onClick={() => void onApply()} title={`${applyLabel} (⌘↵)`}>
+        <button type="button" className="btn btn--primary" disabled={!plan.changed || busy} onClick={() => void onApply()} title={`${applyLabel} (⌘↵)`}>
           {applyLabel}
         </button>
       </footer>

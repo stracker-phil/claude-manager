@@ -77,14 +77,15 @@ describe("PropertyTable", () => {
 
   describe("values", () => {
     it.each([
-      [true, "true"],
-      [false, "false"],
+      [true, true],
+      [false, false],
     ])("shows a flag that is %s as a switch that can't be toggled while reading", (on, checked) => {
       renderTable([property({ key: "user-invocable", label: "User Invocable", showsKey: true, value: { kind: "flag", on } })]);
 
       const flag = screen.getByRole("switch", { name: "User Invocable" });
 
-      expect(flag).toHaveAttribute("aria-checked", checked);
+      if (checked) expect(flag).toBeChecked();
+      else expect(flag).not.toBeChecked();
       expect(flag).toBeDisabled();
     });
 

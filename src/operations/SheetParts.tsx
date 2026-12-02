@@ -50,7 +50,7 @@ export function SheetFrame({ title, action, targetVerb, children }: {
           <button type="button" className="btn" onClick={closeSheet}>
             Cancel
           </button>
-          <button type="submit" className="btn btn-primary" disabled={!ready}>
+          <button type="submit" className="btn btn--primary" disabled={!ready}>
             {action}
           </button>
         </div>

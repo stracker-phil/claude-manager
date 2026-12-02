@@ -11,14 +11,14 @@
   padding: 4px 8px;
   border: none;
   border-radius: 6px;
-  background: var(--field-bg);
+  background: var(--field);
   box-shadow: inset 0 0 0 1px var(--field-line);
   color: var(--text);
   font: inherit;
 }
 .edit-control:focus, .edit-title:focus, .edit-lead:focus, .edit-body:focus-within, .token-field:focus-within {
   outline: none;
-  box-shadow: inset 0 0 0 1px var(--field-line), 0 0 0 3px var(--focus-ring);
+  box-shadow: inset 0 0 0 1px var(--field-line), 0 0 0 3px var(--focus-ring-color);
 }
 .edit-control--invalid, .edit-control--invalid:focus, .edit-control--invalid:focus-within { box-shadow: inset 0 0 0 1px var(--danger-text); }
 .edit-control { font-size: 12px; }
@@ -79,7 +79,7 @@ textarea.edit-control, .edit-lead { resize: none; overflow: hidden; }
 
 .segmented { display: inline-grid; grid-auto-columns: 1fr; grid-auto-flow: column; gap: 2px; padding: 2px; border-radius: 8px; background: var(--segmented-bg); }
 .segmented__option { height: 22px; padding: 0 12px; border: none; border-radius: 6px; background: none; color: var(--text-secondary); font-size: 12px; white-space: nowrap; }
-.segmented__option[aria-pressed="true"] { background: var(--control-bg); box-shadow: var(--control-shadow); color: var(--text); }
+.segmented__option[aria-pressed="true"] { background: var(--control); box-shadow: var(--control-shadow); color: var(--text); }
 
 .diff { width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-size: 12px; line-height: 1.5; table-layout: fixed; }
 

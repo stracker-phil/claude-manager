@@ -125,7 +125,7 @@ export function ExportSheet({ id, turns, onClose }: { id: string; turns: TurnBlo
         >
           Copy
         </button>
-        <button type="button" className="btn btn-primary" onClick={() => void save()} disabled={!preview || preview.refused || outdated}>
+        <button type="button" className="btn btn--primary" onClick={() => void save()} disabled={!preview || preview.refused || outdated}>
           Save…
         </button>
       </div>

@@ -1,0 +1,5 @@
+/* The app's overrides of Burrow's metrics (`@burrow/ui/styles/metrics.css`): the prototype's 13px base text. */
+:root {
+  --ui-font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}

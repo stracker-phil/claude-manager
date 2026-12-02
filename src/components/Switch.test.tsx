@@ -5,12 +5,15 @@ import { Switch } from "./Switch";
 
 describe("Switch", () => {
   it.each([
-    [true, "true"],
-    [false, "false"],
-  ])("exposes %s as aria-checked on a switch named by its label", (on, checked) => {
+    [true, true],
+    [false, false],
+  ])("shows %s as the checked state of a switch named by its label", (on, checked) => {
     render(<Switch on={on} label="Auto Compact" onChange={() => {}} />);
 
-    expect(screen.getByRole("switch", { name: "Auto Compact" })).toHaveAttribute("aria-checked", checked);
+    const toggle = screen.getByRole("switch", { name: "Auto Compact" });
+
+    if (checked) expect(toggle).toBeChecked();
+    else expect(toggle).not.toBeChecked();
   });
 
   it("asks for the opposite state when clicked", async () => {
@@ -29,6 +32,6 @@ describe("Switch", () => {
     await userEvent.click(toggle);
 
     expect(toggle).toBeDisabled();
-    expect(toggle).toHaveAttribute("aria-checked", "false");
+    expect(toggle).not.toBeChecked();
   });
 });

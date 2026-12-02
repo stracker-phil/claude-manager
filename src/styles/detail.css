@@ -24,7 +24,7 @@
 .detail-facts > * + *::before { content: "·"; margin-right: 6px; color: var(--text-faint); }
 .detail-facts--dimmed .detail-facts__cost { color: var(--text-faint); }
 .detail-facts__issues { display: inline-flex; align-items: center; gap: 4px; }
-.detail-facts__issues--fine > svg { color: var(--success-icon); }
+.detail-facts__issues--fine > svg { color: var(--positive-text); }
 .detail-facts__issues--error { color: var(--danger-text); }
 .detail-facts__issues--warning { color: var(--warning-text); }
 .detail-facts__issues--hint { color: var(--text-muted); }
@@ -148,3 +148,6 @@ button.detail-facts__issues:hover { text-decoration: underline; }
 .imports__figure { flex: none; color: var(--text-secondary); font-size: 12px; }
 .imports__row--broken .imports__reference, .imports__row--broken > svg { color: var(--text-faint); }
 
+
+/* A read-only switch keeps its colors, so its value stays readable (Burrow dims a disabled switch). */
+.properties .switch:disabled { opacity: 1; }

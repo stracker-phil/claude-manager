@@ -74,7 +74,7 @@
 /* The title sits in the strip beside the page list; only the page below it scrolls. */
 .settings-pane { display: flex; flex: 1; flex-direction: column; min-width: 0; background: var(--settings-bg); }
 .settings-pane > header { display: flex; flex: none; align-items: center; height: 36px; padding: 0 12px 0 20px; }
-.settings-pane h2 { margin: 0; font-size: 15px; font-weight: 700; color: var(--settings-text-strong); }
+.settings-pane h2 { margin: 0; font-size: 15px; font-weight: 700; color: var(--text-strong); }
 .settings-body {
   display: flex;
   flex: 1;
@@ -132,7 +132,7 @@
 .settings-pane .btn { flex: none; height: 28px; border-radius: 8px; }
 .settings-pane .btn:active:not(:disabled) { background: var(--settings-control-pressed); }
 .settings-pane .btn:focus-visible { box-shadow: var(--control-shadow), 0 0 0 3px var(--settings-focus-ring); }
-:root.window-blurred .settings-pane .btn-primary:not(:disabled) { background: var(--settings-control); color: var(--settings-text); }
+:root.window-blurred .settings-pane .btn--primary:not(:disabled) { background: var(--settings-control); color: var(--settings-text); }
 
 /* Settings → Appearance: a miniature window per option, Automatic split into light and dark; the chosen one ringed. */
 .scheme-picker { display: flex; gap: 16px; }
@@ -231,5 +231,5 @@
 /* Settings → About: the app's icon, name and version above the rows. */
 .about-head { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0 4px; }
 .about-head img { width: 96px; height: 96px; }
-.about-head h3 { margin: 4px 0 0; font-size: 17px; font-weight: 700; color: var(--settings-text-strong); }
+.about-head h3 { margin: 4px 0 0; font-size: 17px; font-weight: 700; color: var(--text-strong); }
 .about-head p { margin: 0; color: var(--settings-text-secondary); }

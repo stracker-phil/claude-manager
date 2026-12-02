@@ -10,7 +10,7 @@
 .operation-row__control input.edit-control { height: 24px; }
 .dialog.sheet .operation-row__value { overflow: hidden; padding-top: 5px; color: var(--text); font-family: var(--font-mono); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .dialog.sheet .operation-row__error { min-height: 16px; margin: 2px 0 0; color: var(--danger-text); font-size: 11px; line-height: 16px; }
-.dialog.sheet .operation-sheet__target { min-height: 16px; overflow: hidden; color: var(--text-muted); font-family: var(--font-mono); font-size: 11px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
+.dialog.sheet .operation-sheet__target { height: 16px; overflow: hidden; color: var(--text-muted); font-family: var(--font-mono); font-size: 11px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
 .operation-sheet__verb { color: var(--text-secondary); font-family: var(--font-ui); }
 .dialog.sheet .operation-sheet__warning { display: flex; align-items: center; gap: 4px; min-height: 16px; color: var(--warning-text); font-size: 11px; line-height: 16px; }
 .operation-sheet__warning svg { flex: none; }

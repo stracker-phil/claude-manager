@@ -24,7 +24,7 @@
 }
 .search-field input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; color: var(--text); font-size: 13px; }
 .search-field input::-webkit-search-cancel-button { display: none; }
-.search-field:focus-within { box-shadow: 0 0 0 3px var(--focus-ring); }
+.search-field:focus-within { box-shadow: 0 0 0 3px var(--focus-ring-color); }
 .list-toggle[aria-pressed="true"], .list-toggle[aria-pressed="true"]:hover:not(:disabled) { background: var(--selection-bg); color: var(--selection-text); }
 
 .item-list { min-height: 100%; padding: 0 8px 12px; outline: none; }
@@ -60,7 +60,7 @@
 .list-row--tall { height: 50px; }
 .list-row:hover:not(.list-row--selected) { background: var(--row-hover-bg); }
 .list-row--selected { background: var(--selection-bg); }
-.item-list:focus-visible .list-row--selected { box-shadow: inset 0 0 0 1px var(--focus-ring); }
+.item-list:focus-visible .list-row--selected { box-shadow: inset 0 0 0 1px var(--focus-ring-color); }
 .list-row__chevron { display: grid; flex: none; place-items: center; width: 12px; color: var(--text-muted); transition: transform var(--motion-base) var(--ease-out); }
 .list-row__chevron--open { transform: rotate(90deg); }
 .list-row__icon { display: grid; flex: none; place-items: center; color: var(--text-tertiary); }

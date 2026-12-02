@@ -45,7 +45,7 @@
   animation: toast-in var(--motion-base) var(--ease-out);
 }
 .toast.error > svg:first-child { color: var(--banner-error-dot); }
-.toast.success > svg:first-child { color: var(--success-icon); }
+.toast.success > svg:first-child { color: var(--positive-text); }
 .toast.info > svg:first-child { color: var(--accent-text); }
 .toast .text { flex: 1; line-height: 1.35; user-select: text; -webkit-user-select: text; }
 .toast-count { color: var(--text-muted); }

@@ -28,7 +28,7 @@ function KeyHints() {
           <span key={hint.command} className="status-hint">
             <span className="status-hint__keys" aria-hidden>
               {keys.map((key, index) => (
-                <kbd key={index} className="key-cap">
+                <kbd key={index} className="keycap">
                   {key}
                 </kbd>
               ))}

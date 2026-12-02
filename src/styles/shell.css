@@ -87,7 +87,7 @@
 .status-bar__hints { flex: none; display: flex; align-items: center; gap: 12px; }
 .status-hint { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .status-hint__keys { display: inline-flex; gap: 2px; }
-.key-cap {
+.keycap {
   min-width: 16px;
   padding: 0 4px;
   border: 1px solid var(--border);

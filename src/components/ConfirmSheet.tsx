@@ -21,7 +21,7 @@ export function ConfirmSheet({ title, text, action, onCancel, onConfirm }: Props
         <button type="button" className="btn" onClick={onCancel}>
           Cancel
         </button>
-        <button type="button" className="btn btn-danger" onClick={onConfirm}>
+        <button type="button" className="btn btn--danger" onClick={onConfirm}>
           {action}
         </button>
       </div>
