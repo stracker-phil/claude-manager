@@ -82,7 +82,6 @@
   gap: 24px;
   min-height: 0;
   padding: 8px 20px 24px;
-  scrollbar-gutter: stable;
 }
 /* One line under the title: what the page is for. */
 .settings-intro { margin: 0; line-height: 1.4; color: var(--settings-text-secondary); }

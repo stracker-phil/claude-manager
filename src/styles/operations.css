@@ -27,7 +27,7 @@
 .dialog.sheet.history-sheet { width: min(640px, calc(100vw - 32px)); max-height: calc(100vh - 80px); }
 .history-sheet__head { display: flex; flex-direction: column; gap: 2px; }
 .dialog.sheet .history-sheet__file { overflow: hidden; color: var(--text-muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
-.history-sheet__body { min-height: 120px; overflow: auto; border: 1px solid var(--hairline); border-radius: 8px; }
+.history-sheet__body { min-height: 120px; border: 1px solid var(--hairline); border-radius: 8px; }
 .history-list { margin: 0; padding: 0; list-style: none; }
 .history-row { display: flex; align-items: center; gap: 8px; padding: 8px 12px; }
 .history-row + .history-row { border-top: 1px solid var(--hairline); }

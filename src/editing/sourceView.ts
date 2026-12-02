@@ -38,7 +38,7 @@ const fromOutside = Annotation.define<boolean>();
 
 /** A CodeMirror view in `parent` showing `doc`; `onEdit` hears every change the owner makes. */
 export function createSourceView(parent: HTMLElement, doc: string, language: SourceLanguage, onEdit: (text: string) => void): EditorView {
-  return new EditorView({
+  const view = new EditorView({
     parent,
     state: EditorState.create({
       doc,
@@ -53,6 +53,8 @@ export function createSourceView(parent: HTMLElement, doc: string, language: Sou
       ],
     }),
   });
+  view.scrollDOM.classList.add("scroller");
+  return view;
 }
 
 /** Replaces the whole text, outside the undo history and without reporting it as an edit. */

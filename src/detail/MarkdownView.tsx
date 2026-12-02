@@ -72,7 +72,7 @@ function BlockView({ block }: { block: Block }) {
       return <ListBlock block={block} />;
     case "code":
       return (
-        <pre className="md-code" data-language={block.language ?? undefined}>
+        <pre className="md-code scroller--x" data-language={block.language ?? undefined}>
           <code>{block.text}</code>
         </pre>
       );
@@ -87,7 +87,7 @@ function BlockView({ block }: { block: Block }) {
     case "rule":
       return <hr className="md-rule" />;
     case "html":
-      return <pre className="md-code md-code--html">{block.text}</pre>;
+      return <pre className="md-code md-code--html scroller--x">{block.text}</pre>;
   }
 }
 
@@ -120,7 +120,7 @@ function ListBlock({ block }: { block: ListBlockData }) {
 
 function TableBlock({ block }: { block: TableBlockData }) {
   return (
-    <div className="md-table-wrap scroller">
+    <div className="md-table-wrap scroller--x">
       <table className="md-table">
         <thead>
           <tr>

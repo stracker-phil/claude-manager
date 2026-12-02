@@ -119,7 +119,7 @@ button.detail-facts__issues:hover { text-decoration: underline; }
 .md-task__body { flex: 1; min-width: 0; }
 .md-quote { margin: 0; padding-left: 12px; border-left: 3px solid var(--border); color: var(--text-secondary); }
 .md-code {
-  margin: 0; padding: 10px 12px; overflow-x: auto; border-radius: 8px; background: var(--fill-subtle);
+  margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--fill-subtle);
   font-family: var(--font-mono); font-size: 11px; line-height: 1.5; white-space: pre; user-select: text; -webkit-user-select: text;
 }
 .md-inline-code { padding: 0 4px; border-radius: 4px; background: var(--fill-subtle); font-size: 0.9em; }
@@ -128,7 +128,6 @@ button.detail-facts__issues:hover { text-decoration: underline; }
 .md-link--local { color: inherit; text-decoration: underline dotted var(--text-muted); }
 .md-image { display: inline-flex; align-items: center; gap: 4px; color: var(--text-secondary); }
 .md-image__path { color: var(--text-muted); font-size: 11px; }
-.md-table-wrap { overflow-x: auto; }
 .md-table { border-collapse: collapse; font-size: 12px; }
 .md-table th, .md-table td { padding: 4px 10px; border: 1px solid var(--hairline); text-align: left; vertical-align: top; }
 .md-table th { background: var(--fill-subtle); font-weight: 600; }

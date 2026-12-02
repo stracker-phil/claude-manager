@@ -7,7 +7,6 @@
   gap: 12px;
   width: min(420px, calc(100vw - 32px));
   max-height: calc(100vh - 60px);
-  overflow: auto;
   padding: 20px;
   border-radius: 12px;
   background: var(--panel-bg);
@@ -54,8 +53,6 @@
 .toast-details {
   margin: 4px 0 0;
   max-height: 130px;
-  overflow: auto;
-  isolation: isolate;
   font-family: var(--font-mono);
   font-size: 12px;
   white-space: pre-wrap;

@@ -44,15 +44,15 @@
 .dialog.sheet.export-sheet { width: min(1040px, calc(100vw - 48px)); height: calc(100vh - 80px); padding: 0; gap: 0; overflow: hidden; }
 .export-sheet__head { padding: 16px 20px 12px; border-bottom: 1px solid var(--hairline); }
 .export-sheet__body { flex: 1; min-height: 0; display: grid; grid-template-columns: 300px 1fr; }
-.export-sheet__controls { display: flex; flex-direction: column; gap: 16px; padding: 16px 20px; overflow: auto; border-right: 1px solid var(--hairline); }
+.export-sheet__controls { display: flex; flex-direction: column; gap: 16px; padding: 16px 20px; border-right: 1px solid var(--hairline); }
 .export-sheet__field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
 .export-sheet__label { color: var(--text-muted); font-size: 11px; font-weight: 600; }
 .export-sheet__range { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6px; color: var(--text-muted); }
 .export-sheet__range select { min-width: 0; }
-.export-sheet__turns { max-height: 180px; margin: 0; padding: 0; overflow: auto; list-style: none; }
+.export-sheet__turns { max-height: 180px; margin: 0; padding: 0; list-style: none; }
 .export-sheet__check { display: flex; align-items: center; gap: 6px; min-height: 22px; }
 .export-sheet__check span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.export-sheet__preview { min-width: 0; padding: 16px 20px; overflow: auto; background: var(--fill-subtle); }
+.export-sheet__preview { min-width: 0; padding: 16px 20px; background: var(--fill-subtle); }
 .dialog.sheet .export-sheet__note { margin-bottom: 8px; color: var(--text-secondary); font-size: 12px; }
 .export-sheet__text { margin: 0; font-family: var(--font-mono); font-size: 11px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 .export-sheet__card { display: block; max-width: 100%; height: auto; }

@@ -10,7 +10,6 @@
   display: flex !important;
   align-items: flex-start !important;
   height: 100%;
-  overflow-x: auto;
   overflow-anchor: none;
   font-family: inherit;
   line-height: inherit;

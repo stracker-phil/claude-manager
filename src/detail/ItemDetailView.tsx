@@ -48,7 +48,7 @@ export function ItemDetailView({ detail, importRow, onSelectRow }: {
       <DetailHeader detail={detail} />
       {detail.properties.length > 0 && <PropertyTable rows={detail.properties} label="Properties" />}
       {source ? (
-        <pre className="md-code detail-source" aria-label="Source" data-language={source.language ?? undefined}>
+        <pre className="md-code detail-source scroller--x" aria-label="Source" data-language={source.language ?? undefined}>
           <code>{source.text}</code>
         </pre>
       ) : (

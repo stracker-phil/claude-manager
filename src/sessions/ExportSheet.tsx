@@ -73,7 +73,7 @@ export function ExportSheet({ id, turns, onClose }: { id: string; turns: TurnBlo
         <h2 id={titleId}>Export Session</h2>
       </div>
       <div className="export-sheet__body">
-        <div className="export-sheet__controls">
+        <div className="export-sheet__controls scroller">
           <Field label="Format">
             <Segmented
               label="Format"
@@ -108,7 +108,7 @@ export function ExportSheet({ id, turns, onClose }: { id: string; turns: TurnBlo
             ))}
           </Field>
         </div>
-        <div className="export-sheet__preview" aria-label="Preview">
+        <div className="export-sheet__preview scroller" aria-label="Preview">
           {preview && <Preview preview={preview} format={request.format} />}
         </div>
       </div>
@@ -172,7 +172,7 @@ function TurnPicker({ turns, first, last, hidden, onChange }: Range & {
           {options}
         </select>
       </div>
-      <ul className="export-sheet__turns" aria-label="Turns to include">
+      <ul className="export-sheet__turns scroller" aria-label="Turns to include">
         {labels.slice(first, last + 1).map((label, offset) => {
           const index = first + offset;
           return (
