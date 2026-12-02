@@ -751,7 +751,6 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-deep-link",
  "tauri-plugin-dialog",
- "tauri-plugin-log",
  "tauri-plugin-opener",
  "tempfile",
  "thiserror 2.0.21",

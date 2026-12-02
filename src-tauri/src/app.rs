@@ -4,15 +4,12 @@ use std::path::{Path, PathBuf};
 
 use tauri::{AppHandle, Manager, RunEvent, WindowEvent};
 use tauri_plugin_deep_link::DeepLinkExt;
-use tauri_plugin_log::{RotationStrategy, Target, TargetKind, TimezoneStrategy};
 
 use crate::cli::LogLevel;
 use crate::handlers::handlers;
 use crate::ipc::IpcMessage;
 use crate::state::AppState;
 use crate::{bus, environment, ipc, menu, remote, window};
-
-const MAX_LOG_BYTES: u128 = 5 * 1024 * 1024;
 
 pub fn start(
     state: AppState,
@@ -26,9 +23,11 @@ pub fn start(
         .manage(commands_bus())
         .manage(menu::MenuKeys::default())
         .manage(menu::MenuLists::default())
-        .plugin(log_plugin())
+        .plugin(burrow_tauri::log::private_log_dir())
+        .plugin(burrow_tauri::log::log_plugin())
+        .plugin(burrow_tauri::log::init_logging(log_level.into()))
         .plugin(tauri_plugin_opener::init())
-        .plugin(window::navigation::guard())
+        .plugin(burrow_tauri::navigation::guard())
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_dialog::init())
         .on_menu_event(|app, event| menu::clicked(app, event.id().as_ref()))
@@ -40,8 +39,6 @@ pub fn start(
             }
         })
         .setup(move |app| {
-            // After `log_plugin`'s setup, which raises the max level to `Trace`.
-            log::set_max_level(log_level.into());
             log::info!("Claude Manager {} started", env!("CARGO_PKG_VERSION"));
             menu::install(app.handle())?;
             environment::lifecycle::start(app.handle());
@@ -97,24 +94,6 @@ fn listen_for_links(app: &AppHandle) {
         log::info!("Opened by a link");
         window::show_main(&handle);
     });
-}
-
-fn log_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
-    tauri_plugin_log::Builder::new()
-        .targets([
-            Target::new(TargetKind::Stdout),
-            Target::new(TargetKind::LogDir { file_name: None }),
-        ])
-        .rotation_strategy(RotationStrategy::KeepSome(3))
-        .max_file_size(MAX_LOG_BYTES)
-        .timezone_strategy(TimezoneStrategy::UseLocal)
-        // The dispatch caps every later `log::set_max_level`, so it lets everything through;
-        // the app's setup sets the effective level.
-        .level(log::LevelFilter::Trace)
-        .level_for("tao", log::LevelFilter::Warn)
-        .level_for("wry", log::LevelFilter::Warn)
-        .level_for("tauri_runtime_wry", log::LevelFilter::Info)
-        .build()
 }
 
 #[cfg(debug_assertions)]

@@ -15,7 +15,7 @@ the owner's Claude Code setup.
 `scripts/sign-app.sh` signs with `--options runtime`; no entitlements file (launching a terminal uses `open`,
 not Apple Events). The CSP in `tauri.conf.json` is strict: `script-src 'self'; frame-src 'none'; object-src
 'none'; base-uri 'none'; form-action 'none'`, `style-src-elem 'self'` in `csp`, `img-src 'self' data:`. A
-navigation-guard plugin on every webview (`window/navigation.rs`: `guard()`, `is_app_page`, tested) keeps it
+navigation-guard plugin on every webview (`burrow_tauri::navigation`: `guard()`, `is_app_page`, tested in Burrow) keeps it
 on app pages; links go through `open_url`.
 
 - Rejected: the App Sandbox (blocks reading arbitrary Claude Code folders and the socket).

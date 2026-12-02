@@ -1,7 +1,6 @@
 //! The app's windows. Closing one hides it; the app keeps running until it quits, and the Dock icon brings the
 //! main window back (ADR 0035).
 
-pub mod navigation;
 pub mod settings;
 
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};

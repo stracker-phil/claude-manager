@@ -40,7 +40,9 @@ These rules hold everywhere in the code. Keep them when you change things.
   ([ADR 0009](adr/0009-the-cli-asks-the-running-app.md)). A launch that cannot take the lock at all fails instead of
   running unlocked beside the owner. The socket serves at most 32 connections at once and logs a malformed
   message by its error class only, a peer's error text sanitized.
-- The log folder (`log_dir`) is made private (0700) at start, before the log plugin opens its file.
+- Logging is Burrow's (`burrow_tauri::log`): `private_log_dir()` makes the log folder 0700 and its `.log` files
+  0600 before `log_plugin()` opens `<product name>.log` (5 MB, three older files as `<name>.1.log` …, local time,
+  tao/wry at Warn); `init_logging` then applies `--log-level`.
 - Windows are declared `visible: false` and shown by Rust, so `--hidden` never flashes them. Closing hides;
   only Quit ends the app.
 - Launch requests are queued in Rust and pulled by the page (`take_launch_events`), so is the row `claude-manager
@@ -71,7 +73,8 @@ One line per module, added with the code.
 
 **`src-tauri/src/`**
 - `lib.rs`: identity consts (`IDENTIFIER`, `APP_NAME`, `LINK_SCHEME`, tested against both Tauri configs),
-  `config_dir()`, `run()`; the no-network tests.
+  `config_dir()`, `run()`; the no-network tests (`burrow_core::no_network` plus the app's server crates,
+  `EXTRA_NETWORK_CRATES`).
 - `app.rs`: the Tauri builder, plugins, window events, setup and the run loop.
 - `cli/`: argv parsing (`parse` → `CliOutcome`, `values.rs`), the reading subcommands' replies (`report.rs`) and
   `reply` with `text.rs` (text for people, `--json` as is) ([cli.md](cli.md)).
@@ -83,8 +86,8 @@ One line per module, added with the code.
   for the page ([commands.md](commands.md)).
 - `menu/`: the `MENUS` table (`items.rs`), building the bar (`build.rs`), updating it in place (`refresh`), key
   notations (`keys.rs`), Settings → Shortcuts (`shortcuts.rs`), the status bar's key hints (`hints.rs`), the palette's items (`palette.rs`), the Preview menu's sources (`preview.rs`), the lists that follow the environment (`lists.rs`, `follow.rs`: Open Recent, Profile, Go → Source and Location) and `claude-manager commands`' listing (`catalog.rs`).
-- `window/`: showing and hiding windows, ⌘W, `page:<id>` commands; `settings.rs` the Settings window;
-  `navigation.rs` keeps webviews on app pages.
+- `window/`: showing and hiding windows, ⌘W, `page:<id>` commands; `settings.rs` the Settings window. The
+  navigation guard that keeps webviews on app pages is `burrow_tauri::navigation::guard()`, registered in `app.rs`.
 - `status.rs`: Settings → Status (`app_status`); `folders.rs`: Open Log Folder and Show Data Folder.
 - `commands.rs` + `handlers.rs`: core Tauri commands and the list of every command.
 - `store/`: private dirs, `JsonFile`, `JsonStore` and `lenient` re-exported from Burrow (`burrow_core`); `store/settings/` the settings
@@ -228,7 +231,7 @@ One line per module, added with the code.
   `<style>` element CodeMirror's style-mod adds to the document (constructed sheets only for shadow roots), so
   the source editor's base rules ship as `src/styles/codemirror.css`; the blocked element leaves one CSP report
   in the console.
-- `window/navigation.rs` keeps every webview on the app's own pages; web links go through `open_url`,
+- `burrow_tauri::navigation::guard()` keeps every webview on the app's own pages; web links go through `open_url`,
   which opens https links with a host and without credentials only (`commands::is_web_url`).
 - The bundle is signed with the hardened runtime (`scripts/sign-app.sh`).
 

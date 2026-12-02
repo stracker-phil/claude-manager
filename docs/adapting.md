@@ -15,7 +15,7 @@ the subagents for tests, suites and reviews. Every new name-, path- or platform-
 | URL scheme | `claude-manager://` | `claude-manager-debug://` | both configs and `lib.rs` `LINK_SCHEME` (tested) |
 | Socket and lock | `claude-manager.sock`, `claude-manager.lock` in the config dir | its own | `lib.rs`, `instance.rs`, `scripts/dev/js.sh` |
 | Config dir | `~/Library/Application Support/<identifier>/` | its own | `lib.rs` `config_dir()` |
-| Logs | `~/Library/Logs/<identifier>/` | its own | Tauri `app_log_dir` |
+| Logs | `~/Library/Logs/<identifier>/<product name>.log` | its own | Tauri `app_log_dir`, `burrow_tauri::log` |
 | Signing | `CLAUDE_MANAGER_SIGN_IDENTITY`, else Apple Development, else `Claude Manager Local Signing` | same | `scripts/sign-app.sh` |
 | Env vars | `CLAUDE_MANAGER_SIGN_IDENTITY` | adds `CLAUDE_MANAGER_WINDOW_FRAME`, `CLAUDE_MANAGER_BACKGROUND`, `CLAUDE_MANAGER_ALLOW_FOCUS`, `CLAUDE_MANAGER_DEV_TERMINAL`, `CLAUDE_MANAGER_REAL_CLAUDE`, `CLAUDE_MANAGER_REAL_LAUNCH`, `CLAUDE_MANAGER_STAND_IN_MCP_DELAY_MS` | `dev.rs`, `scripts/dev/` |
 | Dev store | — | `window.claudeManager` (`VITE_DEV_HOOKS=1`) | `src/main.tsx`, `src/windows/settings/main.tsx` |

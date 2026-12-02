@@ -85,11 +85,6 @@ pub(crate) fn config_dir() -> PathBuf {
         .join(IDENTIFIER)
 }
 
-/// Where the log plugin writes, as Tauri's `app_log_dir` names it on macOS.
-pub fn log_dir() -> PathBuf {
-    home_dir().join("Library/Logs").join(IDENTIFIER)
-}
-
 /// The real terminal launcher; its scripts wait in a private folder in the temporary directory.
 fn system_terminal(home: &Path) -> terminal::SystemTerminal {
     let scripts = std::env::temp_dir().join(IDENTIFIER).join("launch");
@@ -185,10 +180,6 @@ pub fn run() {
 
     let (message, log_level, hidden) = dispatch(&socket);
     let _instance_lock = instance::forward_or_lock(&config_dir, &socket, &message);
-    // Before the log plugin creates it with default modes.
-    if let Err(e) = create_private_dir(&log_dir()) {
-        eprintln!("Cannot create {}: {e}", log_dir().display());
-    }
     #[cfg(debug_assertions)]
     if !dev::real_claude() {
         test_support::demo::seed_first_run(&config_dir);
@@ -206,22 +197,11 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use burrow_core::no_network;
     use std::process::Command;
 
-    const NETWORK_CRATES: &[&str] = &[
-        "reqwest",
-        "hyper",
-        "ureq",
-        "isahc",
-        "surf",
-        "attohttpc",
-        "tiny_http",
-        "axum",
-        "actix-web",
-        "warp",
-        "tauri-plugin-http",
-        "tauri-plugin-updater",
-    ];
+    /// Server crates on top of Burrow's `NETWORK_CRATES`, which lists only clients and plugins.
+    const EXTRA_NETWORK_CRATES: [&str; 4] = ["tiny_http", "axum", "actix-web", "warp"];
 
     fn configs() -> (serde_json::Value, serde_json::Value) {
         let release = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
@@ -241,17 +221,6 @@ mod tests {
     #[test]
     fn identifier_matches_the_tauri_config() {
         assert_eq!(this_build()["identifier"], serde_json::json!(IDENTIFIER));
-    }
-
-    #[test]
-    fn log_dir_is_the_library_logs_folder_of_this_builds_identifier() {
-        let identifier = this_build()["identifier"].as_str().unwrap().to_string();
-
-        assert!(
-            log_dir().ends_with(Path::new("Library/Logs").join(identifier)),
-            "{:?}",
-            log_dir()
-        );
     }
 
     #[test]
@@ -309,19 +278,12 @@ mod tests {
         );
     }
 
-    #[test]
-    fn no_network_crate_is_compiled_for_macos() {
-        let manifest = concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml");
+    /// The extra network crates in the resolved tree of normal dependencies for Apple Silicon.
+    fn resolved_extra_network_crates(manifest: &Path) -> Vec<String> {
         let output = Command::new(env!("CARGO"))
-            .args(["tree", "--offline", "--manifest-path", manifest])
-            .args([
-                "-e",
-                "normal",
-                "--target",
-                "aarch64-apple-darwin",
-                "--prefix",
-                "none",
-            ])
+            .args(["tree", "--prefix", "none", "-e", "normal", "--offline"])
+            .args(["--target", "aarch64-apple-darwin", "--manifest-path"])
+            .arg(manifest)
             .output()
             .expect("run cargo tree");
         assert!(
@@ -329,30 +291,38 @@ mod tests {
             "cargo tree failed: {}",
             String::from_utf8_lossy(&output.stderr)
         );
-        let tree = String::from_utf8(output.stdout).unwrap();
-        for line in tree.lines() {
-            let name = line.split_whitespace().next().unwrap_or_default();
-            assert!(
-                !NETWORK_CRATES.contains(&name),
-                "network crate `{name}` is compiled for macOS (ADR 0016): {line}"
-            );
-        }
+        let tree = String::from_utf8_lossy(&output.stdout);
+        tree.lines()
+            .filter_map(|line| line.split_whitespace().next())
+            .filter(|name| EXTRA_NETWORK_CRATES.contains(name))
+            .map(str::to_string)
+            .collect()
+    }
+
+    #[test]
+    fn no_network_crate_is_compiled_for_macos() {
+        let manifest = Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
+        let resolved = no_network::resolved_network_crates(&manifest).expect("cargo tree");
+        let extra = resolved_extra_network_crates(&manifest);
+        assert!(
+            resolved.is_empty() && extra.is_empty(),
+            "network crates compiled for macOS (ADR 0016): {resolved:?} {extra:?}"
+        );
     }
 
     #[test]
     fn cargo_manifest_names_no_network_crate() {
         let manifest = include_str!("../Cargo.toml");
-        for line in manifest.lines() {
-            let name = line
-                .split(['=', ' '])
-                .next()
-                .unwrap_or_default()
-                .trim()
-                .trim_matches('"');
-            assert!(
-                !NETWORK_CRATES.contains(&name),
-                "Cargo.toml depends on `{name}` (ADR 0016)"
-            );
-        }
+        let declared = no_network::declared_network_dependencies(manifest);
+        let extra: Vec<&str> = manifest
+            .lines()
+            .filter_map(|line| line.split(['=', ' ']).next())
+            .map(|name| name.trim().trim_matches('"'))
+            .filter(|name| EXTRA_NETWORK_CRATES.contains(name))
+            .collect();
+        assert!(
+            declared.is_empty() && extra.is_empty(),
+            "Cargo.toml depends on network crates (ADR 0016): {declared:?} {extra:?}"
+        );
     }
 }

@@ -16,8 +16,9 @@ local files.
 Claude Manager is offline: no HTTP client in the crate, no telemetry, update check or crash reporting. The
 webview never reaches the network (CSP `connect-src ipc: http://ipc.localhost`); links open in the browser
 through `tauri-plugin-opener`. Costs are local estimates (characters per token, tuned per content kind) marked
-with ≈; the frontmatter schema is bundled. Unit tests scan `Cargo.toml` and `cargo tree` for reqwest, hyper,
-ureq and updater crates. `docs/adapting.md` → Network hosts reads "None".
+with ≈; the frontmatter schema is bundled. Unit tests scan `Cargo.toml` and `cargo tree` for Burrow's
+`no_network::NETWORK_CRATES` (reqwest, hyper, ureq, updater and http plugins …) and the app's server crates
+(tiny_http, axum, actix-web, warp). `docs/adapting.md` → Network hosts reads "None".
 
 - Rejected: listed hosts: api.anthropic.com for exact counts (needs an API key in the Keychain).
 - Rejected: a remote schema.
