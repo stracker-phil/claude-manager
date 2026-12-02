@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { useDebounced } from "../lib/useDebounced";
+import { useDebounced } from "@burrow/ui";
 import { useListView } from "../queries/useListView";
 import { listQuery } from "./rows";
 import { useList } from "./state";

@@ -1,4 +1,5 @@
 import React from "react";
+import { installNativeMenuGuard } from "@burrow/ui";
 import ReactDOM from "react-dom/client";
 import { applyInitialLook } from "../../lib/theme";
 import { registerCoreSettingsPages } from "../../settings/pages";
@@ -8,6 +9,7 @@ import { SettingsApp } from "./SettingsApp";
 
 registerCoreSettingsPages();
 applyInitialLook();
+installNativeMenuGuard();
 
 if (import.meta.env.VITE_DEV_HOOKS === "1") window.claudeManager = useStore;
 

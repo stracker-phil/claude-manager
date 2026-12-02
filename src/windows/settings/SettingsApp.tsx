@@ -6,7 +6,7 @@ import { ConfirmHost } from "../../components/ConfirmSheet";
 import { Toasts } from "../../components/Toasts";
 import { TooltipHost } from "../../components/TooltipHost";
 import { useAppearance } from "../../lib/theme";
-import { trackWindowFocus } from "../../lib/windowFocus";
+import { trackWindowFocus } from "@burrow/ui";
 import { createQueryClient } from "../../queries/queryClient";
 import { useEvents } from "../../queries/useEvents";
 import { useSettings } from "../../queries/useSettings";

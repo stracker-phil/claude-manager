@@ -1,4 +1,4 @@
-import { ranked } from "../lib/rank";
+import { ranked } from "@burrow/ui";
 import type { PaletteCommand } from "./commands";
 import type { PaletteMode } from "./prefixes";
 

@@ -434,7 +434,7 @@ describe("ItemEditor", () => {
 
         goToNextIssue();
 
-        expect(list).toHaveClass("issue-flash");
+        expect(list).toHaveClass("flash");
       });
     });
   });

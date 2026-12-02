@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { contrastRatio, hexToRgb, over, type Rgb } from "./contrast";
+import { contrastRatio, hexToRgb, over, type Rgb } from "@burrow/ui";
 
 const SCHEMES = ["light", "dark", "chrome"] as const;
 

@@ -3,7 +3,7 @@ import { ChevronRight } from "lucide-react";
 import { api, type ListView, type PreviewBlock, type PreviewLayer, type SessionPreview } from "../api";
 import { CategoryDot } from "../lib/categories";
 import { GlyphIcon } from "../lib/icons";
-import { useHeightGlide } from "../lib/motion";
+import { useHeightGlide } from "@burrow/ui";
 import { DetailHead } from "../detail/DetailHead";
 import { LinkRow, useLinkRow, type RowOf } from "../overview/links";
 import { useSessionPreview } from "../queries/useOverview";

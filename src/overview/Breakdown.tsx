@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import type { BreakdownCategory, Category } from "../api";
 import { CategoryDot } from "../lib/categories";
-import { useHeightGlide } from "../lib/motion";
+import { useHeightGlide } from "@burrow/ui";
 import { LinkRow, linkKey, type RowOf } from "./links";
 
 /** The every-session cost by category; a category unfolds into its items, most expensive first. */

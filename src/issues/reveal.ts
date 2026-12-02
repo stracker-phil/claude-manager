@@ -3,7 +3,7 @@ import type { Issue } from "../api";
 import { ISSUE_PLACE } from "./places";
 import { useIssues } from "./state";
 
-const FLASH_CLASS = "issue-flash";
+const FLASH_CLASS = "flash";
 const BODY_FIELDS: string[] = [ISSUE_PLACE.body, ISSUE_PLACE.text];
 
 /** Publishes the shown row's issues while the view is mounted; unmounting says no item shows. */

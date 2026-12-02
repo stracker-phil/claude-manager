@@ -1,7 +1,7 @@
 /** Settings pages by id and the search over their rows (ADR 0034). */
 import { useSyncExternalStore, type ComponentType } from "react";
 import type { LucideIcon } from "lucide-react";
-import { ranked } from "../lib/rank";
+import { ranked } from "@burrow/ui";
 
 /** A row the search finds: `id` is the row's `anchor`, `title` its label. */
 export interface SettingsRow {

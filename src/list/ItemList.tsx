@@ -4,7 +4,7 @@ import { openContextMenu } from "../components/menu";
 import { runPageCommand } from "../commands/registry";
 import { rowMenu } from "../detail/actions";
 import { operationEntries } from "../operations/rows";
-import { useListGlide } from "../lib/motion";
+import { useListGlide } from "@burrow/ui";
 import { useItemDetail } from "../queries/useItemDetail";
 import { ListRowView } from "./ListRowView";
 import { findRow, selectableRows, shownSections } from "./rows";

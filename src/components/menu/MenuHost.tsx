@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useMenu, type MenuItem, type OpenMenu } from "./state";
 import { MenuPanel } from "./MenuPanel";
-import type { Placement } from "./placement";
+import type { Placement } from "@burrow/ui";
 
 /** Shows the menu `openMenu` asked for, in whichever window mounts it. */
 export function MenuHost() {
