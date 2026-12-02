@@ -5,8 +5,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
+import { MenuHost } from "@burrow/ui";
 import { api, type ListView } from "../api";
-import { MenuHost } from "../components/menu";
 import { resetList, useList } from "../list/state";
 import { applyRemoval, useRemoval } from "../operations/removal";
 import { createQueryClient } from "../queries/queryClient";

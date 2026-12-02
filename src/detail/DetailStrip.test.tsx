@@ -1,4 +1,4 @@
-import { ConfirmHost, shownToasts } from "@burrow/ui";
+import { ConfirmHost, MenuHost, shownToasts } from "@burrow/ui";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -7,8 +7,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api, type ItemDetail, type ListRow } from "../api";
-import { MenuHost } from "../components/menu";
-import { useMenu } from "../components/menu/state";
 import { resetEditor, useEditor } from "../editing/state";
 import { resetHistory, useHistory } from "../history/state";
 import { resetList } from "../list/state";
@@ -53,7 +51,6 @@ beforeEach(() => {
   resetDetail();
   resetEditor();
   resetHistory();
-  useMenu.setState({ menu: null });
 });
 
 const realScrollIntoView = Element.prototype.scrollIntoView;
@@ -292,8 +289,8 @@ describe("DetailStrip", () => {
       const menu = screen.getByRole("menu", { name: "Outline" });
       expect(menu).toBeInTheDocument();
       expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Overview", "Details", "Usage"]);
-      expect(screen.getByRole("menuitem", { name: "Overview" })).not.toHaveStyle({ paddingLeft: "22px" });
-      expect(screen.getByRole("menuitem", { name: "Details" })).toHaveStyle({ paddingLeft: "22px" });
+      expect(screen.getByRole("menuitem", { name: "Overview" })).not.toHaveAttribute("style");
+      expect(screen.getByRole("menuitem", { name: "Details" })).toHaveStyle({ "--menu-indent": "1" });
     });
 
     it("indents relative to the shallowest heading", async () => {
@@ -302,8 +299,8 @@ describe("DetailStrip", () => {
 
       await userEvent.click(outlineButton());
 
-      expect(screen.getByRole("menuitem", { name: "Alpha" })).not.toHaveStyle({ paddingLeft: "22px" });
-      expect(screen.getByRole("menuitem", { name: "Beta" })).toHaveStyle({ paddingLeft: "22px" });
+      expect(screen.getByRole("menuitem", { name: "Alpha" })).not.toHaveAttribute("style");
+      expect(screen.getByRole("menuitem", { name: "Beta" })).toHaveStyle({ "--menu-indent": "1" });
     });
 
     it("offers a search field for a long outline only", async () => {

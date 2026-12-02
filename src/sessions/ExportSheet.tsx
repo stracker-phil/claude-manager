@@ -1,3 +1,4 @@
+import { PopUpButton, SegmentedControl } from "@burrow/ui";
 import { useId, useState, type ReactNode } from "react";
 import { api, toAppError, type DetailLevel, type ExportFormat, type ExportPreview, type ExportRequest, type Redaction, type TurnBlock } from "../api";
 import { Modal } from "../components/Modal";
@@ -5,18 +6,10 @@ import { useSessionExport } from "../queries/useSessions";
 import { useSessions } from "./state";
 import { toast } from "../lib/feedback";
 
-const FORMATS: { value: ExportFormat; label: string }[] = [
-  { value: "markdown", label: "Markdown" },
-  { value: "html", label: "HTML" },
-  { value: "svg", label: "SVG" },
-  { value: "png", label: "PNG" },
-];
+const FORMATS: readonly ExportFormat[] = ["markdown", "html", "svg", "png"];
+const FORMAT_LABELS: Partial<Record<ExportFormat, string>> = { html: "HTML", svg: "SVG", png: "PNG" };
 
-const LEVELS: { value: DetailLevel; label: string }[] = [
-  { value: "story", label: "Story" },
-  { value: "steps", label: "Steps" },
-  { value: "full", label: "Full" },
-];
+const LEVELS: readonly DetailLevel[] = ["story", "steps", "full"];
 
 const REDACTIONS: { key: keyof Redaction; label: string }[] = [
   { key: "home", label: "Home folder as ~" },
@@ -75,15 +68,16 @@ export function ExportSheet({ id, turns, onClose }: { id: string; turns: TurnBlo
       <div className="export-sheet__body">
         <div className="export-sheet__controls scroller">
           <Field label="Format">
-            <Segmented
+            <SegmentedControl
               label="Format"
               options={FORMATS}
+              labels={FORMAT_LABELS}
               value={request.format}
               onChange={(format) => change({ format })}
             />
           </Field>
           <Field label="Detail">
-            <Segmented
+            <SegmentedControl
               label="Detail"
               options={LEVELS}
               value={request.level}
@@ -142,35 +136,25 @@ function TurnPicker({ turns, first, last, hidden, onChange }: Range & {
   onChange: (range: Partial<Range>) => void;
 }) {
   const labels = turns.map(blockLabel);
-  const options = labels.map((label, index) => (
-    <option key={index} value={index}>{label}</option>
-  ));
+  const options = labels.map((label, index) => ({ value: index, label }));
   const toggle = (index: number) =>
     onChange({ hidden: hidden.includes(index) ? hidden.filter((was) => was !== index) : [...hidden, index] });
   return (
     <>
       <div className="export-sheet__range">
-        <select
+        <PopUpButton
           aria-label="First turn"
           value={first}
-          onChange={(e) => {
-            const chosen = Number(e.target.value);
-            onChange({ first: chosen, last: Math.max(chosen, last) });
-          }}
-        >
-          {options}
-        </select>
+          options={options}
+          onChange={(chosen) => onChange({ first: chosen, last: Math.max(chosen, last) })}
+        />
         <span aria-hidden>to</span>
-        <select
+        <PopUpButton
           aria-label="Last turn"
           value={last}
-          onChange={(e) => {
-            const chosen = Number(e.target.value);
-            onChange({ last: chosen, first: Math.min(first, chosen) });
-          }}
-        >
-          {options}
-        </select>
+          options={options}
+          onChange={(chosen) => onChange({ last: chosen, first: Math.min(first, chosen) })}
+        />
       </div>
       <ul className="export-sheet__turns scroller" aria-label="Turns to include">
         {labels.slice(first, last + 1).map((label, offset) => {
@@ -214,29 +198,6 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
     <div className="export-sheet__field">
       <span className="export-sheet__label">{label}</span>
       {children}
-    </div>
-  );
-}
-
-function Segmented<T extends string>({ label, options, value, onChange }: {
-  label: string;
-  options: { value: T; label: string }[];
-  value: T;
-  onChange: (value: T) => void;
-}) {
-  return (
-    <div className="segmented" role="group" aria-label={label}>
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          className="segmented__option"
-          aria-pressed={value === option.value}
-          onClick={() => onChange(option.value)}
-        >
-          {option.label}
-        </button>
-      ))}
     </div>
   );
 }

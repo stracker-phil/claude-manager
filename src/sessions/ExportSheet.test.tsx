@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api, type ExportRequest, type TurnBlock } from "../api";
-import { Toasts } from "@burrow/ui";
+import { MenuHost, Toasts } from "@burrow/ui";
 import { createQueryClient } from "../queries/queryClient";
 import { resetStore } from "../state/store";
 import { EXPORT_PATH, SESSION_ID, compaction, exportPreview, turn } from "../test/sessions";
@@ -41,6 +41,7 @@ async function renderSheet(turns = TURNS) {
     <QueryClientProvider client={createQueryClient()}>
       <ExportSheet id={SESSION_ID} turns={turns} onClose={onClose} />
       <Toasts />
+      <MenuHost />
     </QueryClientProvider>,
   );
   await screen.findByText(FILE_NAME);
@@ -49,6 +50,16 @@ async function renderSheet(turns = TURNS) {
 
 const sheet = () => within(screen.getByRole("dialog", { name: "Export Session" }));
 const group = (name: string) => within(sheet().getByRole("group", { name }));
+const pickTurn = async (picker: string, label: string) => {
+  await userEvent.click(sheet().getByRole("button", { name: picker }));
+  await userEvent.click(await screen.findByRole("menuitemradio", { name: label }));
+};
+const chosenTurn = async (picker: string) => {
+  await userEvent.click(sheet().getByRole("button", { name: picker }));
+  const name = (await screen.findByRole("menuitemradio", { checked: true })).textContent;
+  await userEvent.keyboard("{Escape}");
+  return name;
+};
 const requested = (part: Partial<ExportRequest>) =>
   waitFor(() => expect(mocked.sessionExportPreview).toHaveBeenLastCalledWith({ ...REQUEST, ...part }));
 
@@ -156,8 +167,8 @@ describe("ExportSheet", () => {
     it("narrows the list of blocks to the chosen range", async () => {
       await renderSheet();
 
-      await userEvent.selectOptions(sheet().getByRole("combobox", { name: "First turn" }), "1");
-      await userEvent.selectOptions(sheet().getByRole("combobox", { name: "Last turn" }), "2");
+      await pickTurn("First turn", "2 · Compacted at 236k");
+      await pickTurn("Last turn", "3 · Now the changelog");
 
       await requested({ first: 1, last: 2 });
       const list = within(sheet().getByRole("list", { name: "Turns to include" }));
@@ -167,24 +178,24 @@ describe("ExportSheet", () => {
 
     it("pushes the last turn up when the first is chosen after it", async () => {
       await renderSheet();
-      await userEvent.selectOptions(sheet().getByRole("combobox", { name: "Last turn" }), "1");
+      await pickTurn("Last turn", "2 · Compacted at 236k");
       await requested({ last: 1 });
 
-      await userEvent.selectOptions(sheet().getByRole("combobox", { name: "First turn" }), "3");
+      await pickTurn("First turn", "4 · Continued");
 
       await requested({ first: 3, last: 3 });
-      expect(sheet().getByRole("combobox", { name: "Last turn" })).toHaveValue("3");
+      expect(await chosenTurn("Last turn")).toBe("4 · Continued");
     });
 
     it("pulls the first turn down when the last is chosen before it", async () => {
       await renderSheet();
-      await userEvent.selectOptions(sheet().getByRole("combobox", { name: "First turn" }), "2");
+      await pickTurn("First turn", "3 · Now the changelog");
       await requested({ first: 2 });
 
-      await userEvent.selectOptions(sheet().getByRole("combobox", { name: "Last turn" }), "1");
+      await pickTurn("Last turn", "2 · Compacted at 236k");
 
       await requested({ first: 1, last: 1 });
-      expect(sheet().getByRole("combobox", { name: "First turn" })).toHaveValue("1");
+      expect(await chosenTurn("First turn")).toBe("2 · Compacted at 236k");
     });
   });
 

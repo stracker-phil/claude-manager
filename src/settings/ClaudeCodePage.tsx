@@ -1,3 +1,4 @@
+import { SegmentedControl } from "@burrow/ui";
 import { useEffect, useState, type FormEvent } from "react";
 import { api, toAppError, type ContextWindowChoice, type TerminalApp, type TerminalInfo } from "../api";
 import { useTerminals } from "../queries/useLaunch";
@@ -22,7 +23,7 @@ function TerminalPicker({ terminals, value }: { terminals: TerminalInfo[]; value
         <button
           key={app}
           type="button"
-          className="segmented__option"
+          className="segmented__btn"
           aria-pressed={value === app}
           disabled={!installed && value !== app}
           title={installed ? undefined : `${name} isn't installed`}
@@ -84,20 +85,15 @@ function TokensField({ value, label, onSave }: { value: number | undefined; labe
 
 function WindowPicker({ choices }: { choices: ContextWindowChoice[] }) {
   const select = (size: number) => void attempt(api.setContextWindow(size), "Could not change the context window");
+  const selected = choices.find((choice) => choice.selected);
   return (
-    <div className="segmented" role="group" aria-label="Context window">
-      {choices.map((choice) => (
-        <button
-          key={choice.window}
-          type="button"
-          className="segmented__option"
-          aria-pressed={choice.selected}
-          onClick={() => select(choice.window)}
-        >
-          {choice.label}
-        </button>
-      ))}
-    </div>
+    <SegmentedControl
+      label="Context window"
+      options={choices.map((choice) => String(choice.window))}
+      labels={Object.fromEntries(choices.map((choice) => [String(choice.window), choice.label]))}
+      value={selected ? String(selected.window) : null}
+      onChange={(window) => select(Number(window))}
+    />
   );
 }
 

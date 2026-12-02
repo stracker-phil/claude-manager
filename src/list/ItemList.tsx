@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type MouseEvent } from "react";
 import type { ListRow, ListView } from "../api";
-import { openContextMenu } from "../components/menu";
+import { openContextMenu } from "@burrow/ui";
 import { runPageCommand } from "../commands/registry";
 import { rowMenu } from "../detail/actions";
 import { operationEntries } from "../operations/rows";

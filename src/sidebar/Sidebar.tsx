@@ -1,7 +1,7 @@
 import type { MouseEvent, ReactNode } from "react";
 import { History, LayoutDashboard } from "lucide-react";
 import type { ListView, SidebarGroup, SidebarMode, SidebarSelection } from "../api";
-import { openContextMenu } from "../components/menu";
+import { openContextMenu } from "@burrow/ui";
 import { GlyphIcon } from "../lib/icons";
 import { useList } from "../list/state";
 import { openPluginRemoval } from "../operations/removal";

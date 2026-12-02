@@ -1,3 +1,4 @@
+import { SegmentedControl } from "@burrow/ui";
 import { useState } from "react";
 import { ChevronRight, Play, Share } from "lucide-react";
 import { api, type DetailLevel, type SessionDetail, type Turn } from "../api";
@@ -94,30 +95,18 @@ function Start({ detail }: { detail: SessionDetail }) {
   );
 }
 
-const LEVELS: { level: DetailLevel; label: string; hint: string }[] = [
-  { level: "story", label: "Story", hint: "Your prompts and Claude's answers, with one line for the work in between" },
-  { level: "steps", label: "Steps", hint: "Adds Claude's in-between text and one line per tool call" },
-  { level: "full", label: "Full", hint: "Adds what each tool call returned" },
-];
+const LEVELS: readonly DetailLevel[] = ["story", "steps", "full"];
+const LEVEL_HINTS: Record<DetailLevel, string> = {
+  story: "Your prompts and Claude's answers, with one line for the work in between",
+  steps: "Adds Claude's in-between text and one line per tool call",
+  full: "Adds what each tool call returned",
+};
 
 function LevelSwitch() {
   const level = useSessions((s) => s.level);
   const setLevel = useSessions((s) => s.setLevel);
   return (
-    <div className="segmented session-view__levels" role="group" aria-label="Detail">
-      {LEVELS.map((option) => (
-        <button
-          key={option.level}
-          type="button"
-          className="segmented__option"
-          aria-pressed={level === option.level}
-          title={option.hint}
-          onClick={() => setLevel(option.level)}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
+    <SegmentedControl className="session-view__levels" label="Detail" options={LEVELS} titles={LEVEL_HINTS} value={level} onChange={setLevel} />
   );
 }
 

@@ -1,4 +1,5 @@
-import { act, render, screen } from "@testing-library/react";
+import { MenuHost } from "@burrow/ui";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -19,6 +20,13 @@ const mocked = vi.mocked(api, true);
 const nameError = { field: "name", message: "Give it a name" };
 const create = () => screen.getByRole("button", { name: "Create" });
 const field = (name: string) => screen.getByRole("textbox", { name });
+const renderHost = () =>
+  render(
+    <>
+      <OperationsHost />
+      <MenuHost />
+    </>,
+  );
 
 beforeEach(async () => {
   Object.assign(api, (await import("../test/apiMock")).createApiMock());
@@ -32,7 +40,7 @@ afterEach(() => vi.useRealTimers());
 
 describe("OperationsHost", () => {
   it("shows nothing while no sheet is open", () => {
-    render(<OperationsHost />);
+    renderHost();
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
@@ -40,7 +48,7 @@ describe("OperationsHost", () => {
   describe("New Item", () => {
     const open = async (form = newItemForm()) => {
       mocked.newItemForm.mockResolvedValue(form);
-      render(<OperationsHost />);
+      renderHost();
       await act(() => openNewItem());
     };
 
@@ -48,16 +56,20 @@ describe("OperationsHost", () => {
       await open();
 
       expect(screen.getByRole("dialog", { name: "New Item" })).toBeInTheDocument();
-      expect(screen.getByRole("combobox", { name: "Type" })).toHaveValue("skill");
+      expect(screen.getByRole("button", { name: "Type" })).toHaveTextContent("Skill");
       expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
-        "Skill",
-        "Agent",
-        "Rule",
-        "Output Style",
-        "CLAUDE.md",
         "User · Default",
         "Project · northwind-notes",
         "Project (Only You) · northwind-notes",
+      ]);
+      await userEvent.click(screen.getByRole("button", { name: "Type" }));
+      const menu = within(screen.getByRole("menu", { name: "Type" }));
+      expect(menu.getAllByRole("menuitemradio").map((o) => [o.textContent, o.getAttribute("aria-checked")])).toEqual([
+        ["Skill", "true"],
+        ["Agent", "false"],
+        ["Rule", "false"],
+        ["Output Style", "false"],
+        ["CLAUDE.md", "false"],
       ]);
       expect(create()).toBeDisabled();
     });
@@ -105,7 +117,8 @@ describe("OperationsHost", () => {
     it("turns Name and Description off for CLAUDE.md and enables the places only it takes", async () => {
       await open();
 
-      await userEvent.selectOptions(screen.getByRole("combobox", { name: "Type" }), "CLAUDE.md");
+      await userEvent.click(screen.getByRole("button", { name: "Type" }));
+      await userEvent.click(screen.getByRole("menuitemradio", { name: "CLAUDE.md" }));
 
       expect(field("Name")).toBeDisabled();
       expect(field("Description")).toBeDisabled();
@@ -148,7 +161,7 @@ describe("OperationsHost", () => {
   describe("New File", () => {
     const open = async (form = newFileForm()) => {
       mocked.newFileForm.mockResolvedValue(form);
-      render(<OperationsHost />);
+      renderHost();
       await act(() => openNewFile(FOLDER_ID));
     };
 
@@ -179,7 +192,7 @@ describe("OperationsHost", () => {
   describe("transfer sheets", () => {
     const open = async (operation: Parameters<typeof openTransfer>[0], patch = {}) => {
       mocked.transferForm.mockResolvedValue(transferForm({ operation, ...patch }));
-      render(<OperationsHost />);
+      renderHost();
       await act(() => openTransfer(operation, SKILL_ID));
     };
 
@@ -236,7 +249,7 @@ describe("OperationsHost", () => {
   describe("the debounced check", () => {
     const openFilled = async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
-      render(<OperationsHost />);
+      renderHost();
       await act(() => openNewFile(FOLDER_ID));
     };
 
@@ -274,7 +287,7 @@ describe("OperationsHost", () => {
   describe("the review", () => {
     it("shows the plan with a Back button that returns to the sheet as it was filled in", async () => {
       mocked.newFileForm.mockResolvedValue(newFileForm({ check: operationCheck({ target: "~/.claude/skills/notes.md" }) }));
-      render(<OperationsHost />);
+      renderHost();
       await act(() => openNewFile(FOLDER_ID));
       await userEvent.type(field("Name"), "notes.md");
       await userEvent.click(create());
@@ -288,7 +301,7 @@ describe("OperationsHost", () => {
 
     it("applies the plan on Apply", async () => {
       mocked.newFileForm.mockResolvedValue(newFileForm({ check: operationCheck({ target: "~/.claude/skills/notes.md" }) }));
-      render(<OperationsHost />);
+      renderHost();
       await act(() => openNewFile(FOLDER_ID));
       await userEvent.type(field("Name"), "notes.md");
       await userEvent.click(create());

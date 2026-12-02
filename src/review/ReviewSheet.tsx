@@ -1,3 +1,4 @@
+import { SegmentedControl } from "@burrow/ui";
 import { useEffect, useId, useLayoutEffect, useRef } from "react";
 import type { FileDiff, PlanView, ReviewLayout } from "../api";
 import { Modal } from "../components/Modal";
@@ -15,21 +16,13 @@ export function FilePath({ file }: { file: FileDiff }) {
   );
 }
 
-const LAYOUTS: { layout: ReviewLayout; label: string }[] = [
-  { layout: "inline", label: "Inline" },
-  { layout: "sideBySide", label: "Side by Side" },
-];
+const LAYOUTS: readonly ReviewLayout[] = ["inline", "sideBySide"];
+const LAYOUT_LABELS: Record<ReviewLayout, string> = { inline: "Inline", sideBySide: "Side by Side" };
 
 /** Inline / Side by Side, kept in Rust for every diff. */
 export function LayoutSwitch({ layout }: { layout: ReviewLayout }) {
   return (
-    <div className="segmented review-sheet__layout" role="group" aria-label="Layout">
-      {LAYOUTS.map((option) => (
-        <button key={option.layout} type="button" className="segmented__option" aria-pressed={layout === option.layout} onClick={() => setReviewLayout(option.layout)}>
-          {option.label}
-        </button>
-      ))}
-    </div>
+    <SegmentedControl className="review-sheet__layout" label="Layout" options={LAYOUTS} labels={LAYOUT_LABELS} value={layout} onChange={setReviewLayout} />
   );
 }
 

@@ -77,9 +77,7 @@ textarea.edit-control, .edit-lead { resize: none; overflow: hidden; }
 .review-sheet__foot .btn { height: 28px; min-width: 90px; border-radius: 8px; }
 .sheet .review-sheet__cost { flex: 1; min-width: 0; overflow: hidden; color: var(--text-secondary); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 
-.segmented { display: inline-grid; grid-auto-columns: 1fr; grid-auto-flow: column; gap: 2px; padding: 2px; border-radius: 8px; background: var(--segmented-bg); }
-.segmented__option { height: 22px; padding: 0 12px; border: none; border-radius: 6px; background: none; color: var(--text-secondary); font-size: 12px; white-space: nowrap; }
-.segmented__option[aria-pressed="true"] { background: var(--control); box-shadow: var(--control-shadow); color: var(--text); }
+.edit-popup { width: 100%; }
 
 .diff { width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-size: 12px; line-height: 1.5; table-layout: fixed; }
 

@@ -1,3 +1,4 @@
+import { MenuHost } from "@burrow/ui";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render as renderPlain, screen, within, type RenderOptions } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -9,8 +10,6 @@ vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await impo
 import { api } from "../api";
 import { EDIT_COMMANDS } from "../commands/editCommands";
 import { clearCommands, registerCommands } from "../commands/registry";
-import { MenuHost } from "../components/menu";
-import { useMenu } from "../components/menu/state";
 import { resetDetail, useDetail } from "../detail/state";
 import { createQueryClient } from "../queries/queryClient";
 import { goToItem } from "../test/goTo";
@@ -33,7 +32,6 @@ beforeEach(() => {
   registerCommands(EDIT_COMMANDS);
   resetList();
   resetDetail();
-  useMenu.setState({ menu: null });
 });
 
 describe("ItemList", () => {

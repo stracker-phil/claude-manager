@@ -1,6 +1,6 @@
 import type { ListRow, Operation } from "../api";
 import { OPERATION_COMMANDS, operationCommandId } from "../commands/operationCommands";
-import type { MenuEntry } from "../components/menu";
+import type { MenuEntry } from "@burrow/ui";
 import { openNewFile, openTransfer } from "./actions";
 import { offers, takesNewFile } from "./offers";
 import { openPluginRemoval, openRemoval, removable, uninstallable } from "./removal";

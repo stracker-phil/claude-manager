@@ -1,3 +1,4 @@
+import { PopUpButton } from "@burrow/ui";
 import type { ItemType, NewItemForm, NewItemRequest } from "../api";
 import { TokenField } from "../editing/TokenField";
 import { PlaceSelect, SheetFrame, SheetRow } from "./SheetParts";
@@ -19,13 +20,13 @@ export function NewItemSheet({ form, request }: { form: NewItemForm; request: Ne
   return (
     <SheetFrame title="New Item" action="Create" targetVerb="Creates">
       <SheetRow label="Type">
-        <select className="edit-control" aria-label="Type" value={request.type} onChange={(e) => update({ type: e.target.value as ItemType })}>
-          {form.types.map((choice) => (
-            <option key={choice.type} value={choice.type}>
-              {choice.label}
-            </option>
-          ))}
-        </select>
+        <PopUpButton
+          className="edit-popup"
+          aria-label="Type"
+          value={request.type}
+          options={form.types.map((choice) => ({ value: choice.type, label: choice.label }))}
+          onChange={(type: ItemType) => update({ type })}
+        />
       </SheetRow>
       <SheetRow label="Location" error={placeError}>
         <PlaceSelect places={form.places} value={request.place} claudeMd={claudeMd} invalid={!!placeError} onChange={(place) => update({ place })} />

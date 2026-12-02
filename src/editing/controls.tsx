@@ -1,3 +1,4 @@
+import { PopUpButton } from "@burrow/ui";
 import { useId, useLayoutEffect, useRef, type TextareaHTMLAttributes } from "react";
 import type { DraftValue, FieldError, FieldSpec, Issue } from "../api";
 import { Switch } from "../components/Switch";
@@ -57,13 +58,7 @@ function SelectField({ spec, invalid, value, choices, onChange }: ControlProps &
   onChange: (value: string) => void;
 }) {
   return (
-    <select className={controlClass(invalid)} aria-label={spec.label} aria-invalid={invalid || undefined} value={value} onChange={(e) => onChange(e.target.value)}>
-      {choices.map((choice) => (
-        <option key={choice.value} value={choice.value}>
-          {choice.label}
-        </option>
-      ))}
-    </select>
+    <PopUpButton className="edit-popup" aria-label={spec.label} aria-invalid={invalid} value={value} options={choices} onChange={onChange} />
   );
 }
 

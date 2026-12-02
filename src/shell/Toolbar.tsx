@@ -1,7 +1,7 @@
 import { ChevronDown, ChevronLeft, ChevronRight, SquareTerminal } from "lucide-react";
 import type { MouseEvent } from "react";
 import { api, type MenuShortcut, type ProfileInfo, type ProjectInfo } from "../api";
-import { openMenu, type MenuEntry, type MenuItem } from "../components/menu";
+import { openMenu, type MenuEntry, type MenuItem } from "@burrow/ui";
 import { leaveEditing } from "../editing/actions";
 import { GlyphIcon } from "../lib/icons";
 import { shortcutLabel, withKey } from "../lib/withKey";

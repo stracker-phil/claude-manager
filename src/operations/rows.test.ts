@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
+import type { MenuEntry, MenuItem } from "@burrow/ui";
 import { api, type Operation } from "../api";
-import type { MenuEntry, MenuItem } from "../components/menu";
 import { resetList } from "../list/state";
 import { FILE_ID, FOLDER_ID, FOLDER_PATH, IMPORT_ID, SKILL_ID, row } from "../test/listView";
 import { operationEntries } from "./rows";

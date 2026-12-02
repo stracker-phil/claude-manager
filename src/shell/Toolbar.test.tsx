@@ -6,8 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api, type MenuShortcut } from "../api";
-import { ConfirmHost, shownToasts } from "@burrow/ui";
-import { MenuHost } from "../components/menu";
+import { ConfirmHost, MenuHost, shownToasts } from "@burrow/ui";
 import { resetEditor } from "../editing/state";
 import { resetList, useList } from "../list/state";
 import { resetHistory, useHistory } from "../navigation/history";

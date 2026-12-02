@@ -1,5 +1,5 @@
 import { api, type ItemDetail, type ListRow } from "../api";
-import { openMenu, type MenuEntry } from "../components/menu";
+import { openMenu, type MenuEntry } from "@burrow/ui";
 import { useList } from "../list/state";
 import { goToItem } from "../navigation/travel";
 import { attempt } from "../state/attempt";

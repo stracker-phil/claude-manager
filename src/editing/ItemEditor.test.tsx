@@ -1,3 +1,4 @@
+import { MenuHost } from "@burrow/ui";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -38,6 +39,7 @@ async function renderEditor(form: EditForm = editForm(), row = skillRow(), view 
   render(
     <QueryClientProvider client={createQueryClient()}>
       <DetailPane view={view} />
+      <MenuHost />
     </QueryClientProvider>,
   );
   await screen.findByRole("article", { name: `Editing ${form.title}` });
@@ -101,27 +103,30 @@ describe("ItemEditor", () => {
     it("offers a fixed enum as a menu of its options and Not set", async () => {
       await renderEditor();
 
-      const effort = screen.getByRole("combobox", { name: "Effort" });
+      await userEvent.click(screen.getByRole("button", { name: "Effort" }));
 
-      expect(effort.tagName).toBe("SELECT");
-      expect(within(effort).getAllByRole("option").map((option) => option.textContent)).toEqual(["Not set", "low", "medium", "high"]);
+      const menu = within(screen.getByRole("menu", { name: "Effort" }));
+      expect(menu.getAllByRole("menuitemradio").map((item) => item.textContent)).toEqual(["Not set", "low", "medium", "high"]);
+      expect(menu.getByRole("menuitemradio", { name: "Not set" })).toHaveAttribute("aria-checked", "true");
     });
 
     it("sets a fixed enum from its menu", async () => {
       await renderEditor();
+      expect(screen.getByRole("button", { name: "Effort" })).toHaveTextContent("Not set");
 
-      await userEvent.selectOptions(screen.getByRole("combobox", { name: "Effort" }), "high");
+      await userEvent.click(screen.getByRole("button", { name: "Effort" }));
+      await userEvent.click(screen.getByRole("menuitemradio", { name: "high" }));
 
-      expect(screen.getByRole("combobox", { name: "Effort" })).toHaveValue("high");
+      await userEvent.click(screen.getByRole("button", { name: "Effort" }));
+      expect(screen.getByRole("menuitemradio", { name: "high" })).toHaveAttribute("aria-checked", "true");
     });
 
     it("keeps a value outside a fixed enum selectable so it isn't silently dropped", async () => {
       await renderEditor(editForm({ draft: skillDraft({ effort: text("extreme") }) }));
 
-      const effort = screen.getByRole("combobox", { name: "Effort" });
+      await userEvent.click(screen.getByRole("button", { name: "Effort" }));
 
-      expect(effort).toHaveValue("extreme");
-      expect(within(effort).getByRole("option", { name: "extreme" })).toBeInTheDocument();
+      expect(screen.getByRole("menuitemradio", { name: "extreme" })).toHaveAttribute("aria-checked", "true");
     });
 
     it("takes any text in an enum that allows custom values, suggesting the options", async () => {
@@ -143,7 +148,7 @@ describe("ItemEditor", () => {
 
       expect(toggle).not.toBeChecked();
       expect(toggle).toBeEnabled();
-      expect(screen.queryByRole("combobox", { name: "Disable Model Invocation" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Disable Model Invocation" })).not.toBeInTheDocument();
     });
 
     it("reads an unset flag as on when the schema's default is on", async () => {
@@ -251,7 +256,7 @@ describe("ItemEditor", () => {
       const row = screen.getByRole("row", { name: /effort/ });
 
       expect(within(row).getByRole("alert")).toHaveTextContent("Choose one of the listed values");
-      expect(within(row).getByRole("combobox", { name: "Effort" })).toBeInvalid();
+      expect(within(row).getByRole("button", { name: "Effort" })).toHaveAttribute("aria-invalid", "true");
     });
 
     it.each([
@@ -382,10 +387,10 @@ describe("ItemEditor", () => {
       });
 
       it.each([
-        ["a menu", "combobox", "Effort", withIssues({ message: "Not for this model", severity: "warning", field: "effort" })],
+        ["a menu", "button", "Effort", withIssues({ message: "Not for this model", severity: "warning", field: "effort" })],
         ["the title", "textbox", "Name", withIssues(badName)],
         ["the description", "textbox", "Description", withIssues(vague)],
-        ["a field with an error", "combobox", "Effort", editForm({ check: { errors: [{ field: "effort", message: "Choose one of the listed values" }], cost: null } })],
+        ["a field with an error", "button", "Effort", editForm({ check: { errors: [{ field: "effort", message: "Choose one of the listed values" }], cost: null } })],
       ] as const)("focuses the control of %s", async (_place, role, label, form) => {
         await renderEditor(form);
 
