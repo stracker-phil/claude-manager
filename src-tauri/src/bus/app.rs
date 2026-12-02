@@ -1,26 +1,20 @@
 //! The bus inside the app: the app is its host, menu items spawn commands, the page runs them with
 //! `run_command`.
 
+use burrow_core::bus;
+use burrow_core::log_text::sanitize_log_text;
 use tauri::{AppHandle, Manager};
 
-use super::{CommandBus, Host};
 use crate::error::{AppError, AppResult};
 
-/// The app's commands, registered once at startup.
-pub struct Commands(pub CommandBus<AppHandle>);
+/// The app's commands, registered once at startup and kept as Tauri state.
+pub type Bus = bus::CommandBus<AppHandle, AppError>;
 
-impl std::ops::Deref for Commands {
-    type Target = CommandBus<AppHandle>;
-
-    fn deref(&self) -> &Self::Target {
-        &self.0
-    }
-}
-
-impl Host for AppHandle {
-    fn report_failure(&self, id: &str, error: &AppError) {
-        log::error!("{id} failed: {error}");
-    }
+/// An empty bus whose failures from menus and other callers without a reply are logged.
+pub fn new() -> Bus {
+    Bus::new(|_, id, error: &AppError| {
+        log::error!("{} failed: {:?}", sanitize_log_text(id), error.kind());
+    })
 }
 
 /// Runs a command without waiting for it (menu items).
@@ -28,14 +22,13 @@ pub fn spawn(app: &AppHandle, id: &str) {
     let app = app.clone();
     let id = id.to_string();
     tauri::async_runtime::spawn(async move {
-        let commands = app.state::<Commands>();
-        commands.run(app.clone(), &id).await;
+        app.state::<Bus>().run(app.clone(), &id).await;
     });
 }
 
 /// The page runs commands by id; a failure comes back as the error.
 #[tauri::command]
 pub async fn run_command(app: AppHandle, id: String) -> AppResult<()> {
-    let work = app.state::<Commands>().start(app.clone(), &id)?;
+    let work = app.state::<Bus>().start(app.clone(), &id)?;
     work.await
 }

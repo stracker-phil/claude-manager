@@ -1,11 +1,11 @@
 //! The status bar's key hints (ADR 0038): the main keys with their current binding, so a changed key shows.
 
+use burrow_core::keys::{effective_binding, normalize};
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 use ts_rs::TS;
 
 use super::items::{FIND, GO_TO_ITEM, Item, KEYBOARD_SHORTCUTS, PALETTE};
-use super::keys::{binding, effective_accelerator};
 use crate::state::AppState;
 use crate::store::settings::Shortcuts;
 
@@ -28,12 +28,14 @@ const HINTS: [(&str, &Item); 4] = [
     ("Shortcuts", &KEYBOARD_SHORTCUTS),
 ];
 
-/// Every hint whose command has a key now; a hint whose key was removed goes away.
+/// Every hint whose command has a key now, the owner's winning over the default; a hint whose key was removed goes
+/// away.
 pub fn hints(shortcuts: &Shortcuts) -> Vec<KeyHint> {
     HINTS
         .iter()
         .filter_map(|(label, item)| {
-            binding(effective_accelerator(item, shortcuts).as_deref()).map(|key| KeyHint {
+            let key = effective_binding(item.command, item.accelerator, shortcuts);
+            key.and_then(normalize).map(|key| KeyHint {
                 label: (*label).into(),
                 key,
                 command: item.command.into(),
@@ -98,11 +100,12 @@ mod tests {
     }
 
     #[test]
-    fn an_override_menus_cannot_take_leaves_the_default_key() {
-        assert_eq!(
-            hints(&overrides("page:palette.goTo", Some("P"))),
-            defaults()
-        );
+    fn an_override_menus_cannot_take_still_wins() {
+        let found = hints(&overrides("page:palette.goTo", Some("P")));
+
+        let mut expected = defaults();
+        expected[0].key = "P".into();
+        assert_eq!(found, expected);
     }
 
     #[test]

@@ -38,7 +38,7 @@ pub async fn set_appearance(app: AppHandle, appearance: Appearance) -> AppResult
 
 #[tauri::command]
 pub async fn set_shortcut(app: AppHandle, command: String, key: Option<String>) -> AppResult<()> {
-    let key = menu::shortcuts::checked(&command, key)?;
+    let key = menu::shortcuts::checked(&menu::shortcuts::current_plan(&app), &command, key)?;
     save(app, move |settings| settings.set_shortcut(&command, key)).await
 }
 
@@ -50,7 +50,7 @@ pub async fn reassign_shortcut(
     key: String,
     from: String,
 ) -> AppResult<()> {
-    let key = menu::shortcuts::checked_key(&command, key)?;
+    let key = menu::shortcuts::checked_key(&menu::shortcuts::current_plan(&app), &command, key)?;
     save(app, move |settings| {
         settings.reassign_shortcut(&command, &key, &from)
     })

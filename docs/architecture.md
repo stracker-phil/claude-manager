@@ -87,10 +87,10 @@ One line per module, added with the code.
   `views.rs` answers the lists, `session` and `environment`.
 - `launch.rs`: `LaunchEvent` and its emit; held in `burrow_core::launch::LaunchQueue` until the page calls
   `launch_listen`, and held again while the main window's page loads.
-- `bus/`: the command bus (`CommandBus<H: Host>`, `Command`, families) and the app's own commands; `run_command`
-  for the page ([commands.md](commands.md)).
-- `menu/`: the `MENUS` table (`items.rs`), building the bar (`build.rs`), updating it in place (`refresh`), key
-  notations (`keys.rs`), Settings → Shortcuts (`shortcuts.rs`), the status bar's key hints (`hints.rs`), the palette's items (`palette.rs`), the Preview menu's sources (`preview.rs`), the lists that follow the environment (`lists.rs`, `follow.rs`: Open Recent, Profile, Go → Source and Location) and `claude-manager commands`' listing (`catalog.rs`).
+- `bus/`: the app's `Bus` (Burrow's `CommandBus<AppHandle, AppError>`, `app.rs`) and the app's own commands;
+  `run_command` for the page ([commands.md](commands.md)).
+- `menu/`: the `MENUS` table (`items.rs`), Burrow's menu table from it (`bar.rs`), planning and showing it through
+  Burrow's `MenuBar` (`refresh`, `plan_now` in `mod.rs`), Settings → Shortcuts (`shortcuts.rs`), the status bar's key hints (`hints.rs`), the palette's items (`palette.rs`), the Preview menu's sources (`preview.rs`), the lists that follow the environment (`lists.rs`, `follow.rs`: Open Recent, Profile, Go → Source and Location) and `claude-manager commands`' listing (`catalog.rs`).
 - `window/`: showing and hiding windows, ⌘W, `page:<id>` commands; `settings.rs` the Settings window (`burrow_tauri::settings_window::SettingsWindow`). The
   navigation guard that keeps webviews on app pages is `burrow_tauri::navigation::guard()`, registered in `app.rs`.
 - `status.rs`: Settings → Status (`app_status`); `folders.rs`: Open Log Folder and Show Data Folder.

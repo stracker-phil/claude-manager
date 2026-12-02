@@ -927,7 +927,8 @@ key: string | null,
 checked?: boolean, };
 
 /**
- * A menu item whose key the owner can change; keys in the page's notation (`Mod+Shift+K`).
+ * A menu item whose key the owner can change; keys in the page's notation (`Mod+Shift+K`). The page's mirror of
+ * Burrow's `MenuShortcut`, which has no IPC type.
  */
 export type MenuShortcut = { menu: string, label: string, command: string, defaultKey: string | null, 
 /**

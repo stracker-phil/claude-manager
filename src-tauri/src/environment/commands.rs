@@ -3,6 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
+use burrow_core::bus::Spec;
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
@@ -11,7 +12,7 @@ use super::profiles::{self, ProfileEntry, ProfileInfo};
 use super::selection::{self, ProjectInfo, Selection};
 use super::switching;
 use super::{Environment, ResolveContext, resolve};
-use crate::bus::{Command, CommandBus};
+use crate::bus::Bus;
 use crate::claude_paths::{ClaudePaths, DEMO_PROJECTS_DIR};
 use crate::commands::blocking;
 use crate::error::{AppError, AppResult};
@@ -223,14 +224,14 @@ async fn choose_project(app: AppHandle) -> AppResult<()> {
     select_project(app, Some(path)).await
 }
 
-pub fn register(bus: &mut CommandBus<AppHandle>) {
+pub fn register(bus: &mut Bus) {
     bus.add(
-        Command::new("project:open", "Open Project…")
+        Spec::new("project:open", "Open Project…")
             .help("Choose a project folder to open")
             .run(choose_project),
     );
     bus.add(
-        Command::new("environment:reload", "Reload")
+        Spec::new("environment:reload", "Reload")
             .help("Scan Claude Code's files again")
             .run(|app| async move {
                 lifecycle::reload(&app);

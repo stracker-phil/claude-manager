@@ -1,17 +1,14 @@
-//! The menu bar's items as the command palette lists them (ADR 0031): the menus' lists (profiles, sources,
-//! locations) and the session preview's sources among them.
+//! The menu bar's items as the command palette lists them (ADR 0031): the planned bar's enabled items, the menus'
+//! lists (profiles, sources, locations) and the session preview's sources among them.
 
+use burrow_tauri::menu::{Plan, PlanOptions};
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 use ts_rs::TS;
 
-use super::keys::{binding, effective_accelerator};
-use super::lists::{MenuLists, palette_rows, with_lists};
-use super::preview::with_preview_sources;
-use super::{Item, PALETTE, menu_items};
-use crate::bus::{self, CommandStatus};
-use crate::state::AppState;
-use crate::store::settings::Shortcuts;
+use super::bar::Lists;
+use super::lists::{MenuLists, entry};
+use super::{PALETTE, plan_now};
 
 #[derive(Serialize, Clone, Debug, PartialEq, Eq, TS)]
 #[ts(export, export_to = "src/api/types.gen.ts")]
@@ -29,49 +26,43 @@ pub struct MenuCommand {
     pub checked: Option<bool>,
 }
 
-/// Every item of the menus `keep` takes, in menu order, with the owner's keys.
-pub fn menu_rows(shortcuts: &Shortcuts, keep: impl Fn(&Item) -> bool) -> Vec<MenuCommand> {
-    menu_items()
-        .filter(|(_, item)| keep(item))
-        .map(|(menu, item)| MenuCommand {
-            menu: menu.to_string(),
-            label: item.label.to_string(),
-            command: item.command.to_string(),
-            key: binding(effective_accelerator(item, shortcuts).as_deref()),
-            checked: None,
+/// Every enabled item of the plan, in menu order, with the owner's keys; Command Palette… itself is left out, and a
+/// list's entry shows under its palette label, or not at all without one (recent projects are the `:` rows).
+pub fn listed(plan: &Plan, lists: &Lists) -> Vec<MenuCommand> {
+    plan.items()
+        .filter(|(_, item)| item.enabled && item.command != PALETTE.command)
+        .filter_map(|(menu, item)| {
+            let label = match entry(lists, &item.command) {
+                Some((_, entry)) => entry.palette_label.clone()?,
+                None => item.label.clone(),
+            };
+            Some(MenuCommand {
+                menu: menu.to_string(),
+                label,
+                command: item.command.clone(),
+                key: item.key.clone(),
+                checked: item.check.then_some(item.checked),
+            })
         })
         .collect()
 }
 
-/// Every enabled item of the menus, in menu order, with the owner's keys; Command Palette… itself is left out.
-pub fn listed(commands: &dyn CommandStatus, shortcuts: &Shortcuts) -> Vec<MenuCommand> {
-    menu_rows(shortcuts, |item| {
-        item.command != PALETTE.command && commands.is_enabled(item.command)
-    })
-}
-
-/// The palette's rows: the enabled menu items, the lists' entries that have a palette row (a profile, a source, a
-/// location) and the Preview menu's sources.
+/// The palette's rows, planned without resting keys, so they show while Settings records a shortcut.
 #[tauri::command]
 pub fn menu_commands(app: AppHandle) -> Vec<MenuCommand> {
-    let registry = app.state::<bus::Commands>();
-    let state = app.state::<AppState>();
-    let shortcuts = state.settings.get().shortcuts;
-    let lists = app
-        .state::<MenuLists>()
-        .all()
-        .into_iter()
-        .map(|(list, entries)| (list, palette_rows(list, &entries)))
-        .collect();
-    with_preview_sources(
-        with_lists(listed(&registry.available(&app), &shortcuts), lists),
-        &state.preview.layers(),
-    )
+    let plan = plan_now(&app, PlanOptions::default());
+    listed(&plan, &app.state::<MenuLists>().all())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::menu::bar::menus;
+    use crate::menu::lists::{EntryKind, LOCATION, ListEntry, OPEN_RECENT, PROFILE, SOURCE};
+    use crate::preview::PreviewLayer;
+    use crate::store::settings::Shortcuts;
+    use burrow_core::bus::CommandStatus;
+    use burrow_tauri::menu::plan;
 
     /// Knows these commands; enables all of them except the ones named as disabled.
     struct Status {
@@ -87,6 +78,14 @@ mod tests {
         fn is_enabled(&self, id: &str) -> bool {
             self.knows(id) && !self.disabled.contains(&id)
         }
+
+        fn is_checked(&self, _id: &str) -> bool {
+            false
+        }
+    }
+
+    fn listed(status: &Status, shortcuts: &Shortcuts) -> Vec<MenuCommand> {
+        super::listed(&plan(&menus(&[], &[]), status, shortcuts), &[])
     }
 
     const ALL: &[&str] = &[
@@ -391,9 +390,9 @@ mod tests {
     }
 
     #[test]
-    fn an_override_menus_cannot_take_leaves_the_default_key() {
+    fn an_override_menus_cannot_take_still_wins() {
         let listed = listed(&enabled(ALL), &overrides("app:settings", Some("Q")));
-        assert_eq!(find(&listed, "app:settings").key.as_deref(), Some("Mod+,"));
+        assert_eq!(find(&listed, "app:settings").key.as_deref(), Some("Q"));
     }
 
     #[test]
@@ -464,6 +463,185 @@ mod tests {
                 .get("checked")
                 .is_none()
         );
+    }
+
+    const WITH_LISTS: &[&str] = &[
+        "page:palette.projects",
+        "project:select:/w/shop",
+        "project:close",
+        "profile:select:work",
+        "profile:select:play",
+        "page:view.files",
+        "page:go.source.user",
+        "page:go.location.home",
+        "preview:include:user",
+        "preview:include:project",
+        "preview:reset",
+    ];
+
+    fn list_entry(
+        command: &str,
+        label: &str,
+        kind: EntryKind,
+        palette_label: Option<&str>,
+    ) -> ListEntry {
+        ListEntry {
+            command: command.to_string(),
+            label: label.to_string(),
+            kind,
+            palette_label: palette_label.map(str::to_string),
+        }
+    }
+
+    fn layer(key: &str, label: &str, on: bool) -> PreviewLayer {
+        PreviewLayer {
+            key: key.to_string(),
+            label: label.to_string(),
+            icon: crate::list::Icon::User,
+            amount: "1k".to_string(),
+            on,
+            turned_off: false,
+            switched: false,
+            hint: String::new(),
+        }
+    }
+
+    fn listed_with_lists() -> Vec<MenuCommand> {
+        let lists = vec![
+            (
+                &OPEN_RECENT,
+                vec![list_entry(
+                    "project:select:/w/shop",
+                    "shop",
+                    EntryKind::Plain,
+                    None,
+                )],
+            ),
+            (
+                &PROFILE,
+                vec![
+                    list_entry(
+                        "profile:select:work",
+                        "Work",
+                        EntryKind::Check(true),
+                        Some("Use Profile Work"),
+                    ),
+                    list_entry(
+                        "profile:select:play",
+                        "Play",
+                        EntryKind::Check(false),
+                        Some("Use Profile Play"),
+                    ),
+                ],
+            ),
+            (
+                &SOURCE,
+                vec![list_entry(
+                    "page:go.source.user",
+                    "User",
+                    EntryKind::Plain,
+                    Some("Go to Source User"),
+                )],
+            ),
+            (
+                &LOCATION,
+                vec![list_entry(
+                    "page:go.location.home",
+                    "Home",
+                    EntryKind::Plain,
+                    Some("Go to Location Home"),
+                )],
+            ),
+        ];
+        let layers = [
+            layer("user", "User", true),
+            layer("project", "Project", false),
+        ];
+        let menus = menus(&lists, &layers);
+        super::listed(
+            &plan(&menus, &enabled(WITH_LISTS), &Shortcuts::new()),
+            &lists,
+        )
+    }
+
+    #[test]
+    fn list_entries_are_listed_under_their_palette_labels_and_recent_projects_are_left_out() {
+        let listed = listed_with_lists();
+
+        let rows: Vec<(&str, &str, &str, Option<bool>)> = listed
+            .iter()
+            .filter(|row| {
+                row.command.starts_with("profile:")
+                    || row.command.starts_with("project:select:")
+                    || row.command.starts_with("page:go.source.")
+                    || row.command.starts_with("page:go.location.")
+            })
+            .map(|row| {
+                (
+                    row.menu.as_str(),
+                    row.label.as_str(),
+                    row.command.as_str(),
+                    row.checked,
+                )
+            })
+            .collect();
+        assert_eq!(
+            rows,
+            [
+                (
+                    "File",
+                    "Use Profile Work",
+                    "profile:select:work",
+                    Some(true)
+                ),
+                (
+                    "File",
+                    "Use Profile Play",
+                    "profile:select:play",
+                    Some(false)
+                ),
+                ("Go", "Go to Source User", "page:go.source.user", None),
+                ("Go", "Go to Location Home", "page:go.location.home", None),
+            ]
+        );
+        assert!(
+            listed
+                .iter()
+                .all(|row| row.command != "project:select:/w/shop")
+        );
+    }
+
+    #[test]
+    fn list_entries_have_no_key() {
+        let listed = listed_with_lists();
+
+        for command in [
+            "profile:select:work",
+            "page:go.source.user",
+            "page:go.location.home",
+        ] {
+            assert_eq!(find(&listed, command).key, None, "{command}");
+        }
+    }
+
+    #[test]
+    fn preview_includes_are_listed_in_plan_order_above_reset_with_their_state() {
+        let listed = listed_with_lists();
+
+        let preview: Vec<(&str, &str, Option<bool>)> = listed
+            .iter()
+            .filter(|row| row.menu == "Preview")
+            .map(|row| (row.label.as_str(), row.command.as_str(), row.checked))
+            .collect();
+        assert_eq!(
+            preview,
+            [
+                ("Include User", "preview:include:user", Some(true)),
+                ("Include Project", "preview:include:project", Some(false)),
+                ("Reset Preview", "preview:reset", None),
+            ]
+        );
+        assert_eq!(find(&listed, "preview:include:user").key, None);
     }
 
     #[test]

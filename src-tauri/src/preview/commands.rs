@@ -1,10 +1,11 @@
 //! Tauri and bus commands of the session preview: read it, switch a source (`preview:include:<key>`), reset it.
 //! Every change goes through the bus, so the view, the Preview menu and the palette share one state.
 
+use burrow_core::bus::Spec;
 use tauri::{AppHandle, Emitter, Manager};
 
 use super::{PreviewState, PreviewSwitches, SessionPreview, build};
-use crate::bus::{Command, CommandBus};
+use crate::bus::Bus;
 use crate::environment::commands::with_resolve_context;
 use crate::environment::{Environment, resolve};
 use crate::error::AppResult;
@@ -47,10 +48,12 @@ async fn switch(
         change(&state.preview, &resolve(scan, context))
     })
     .await??;
+    // The sources can change with the environment even when the switches don't.
     if changed {
         announce(app);
+    } else {
+        menu::refresh(app);
     }
-    menu::show_preview_sources(app);
     Ok(())
 }
 
@@ -72,9 +75,9 @@ pub fn follow_environment(app: &AppHandle) {
     });
 }
 
-pub fn register(bus: &mut CommandBus<AppHandle>) {
+pub fn register(bus: &mut Bus) {
     bus.add_family(
-        Command::new(INCLUDE_PREFIX, "Include Source")
+        Spec::new(INCLUDE_PREFIX, "Include Source")
             .help("Put a source into the session preview or leave it out; a plugin that is turned off is turned on")
             .hidden()
             .family("<source>")
@@ -86,7 +89,7 @@ pub fn register(bus: &mut CommandBus<AppHandle>) {
             }),
     );
     bus.add(
-        Command::new(RESET_COMMAND, "Reset Preview")
+        Spec::new(RESET_COMMAND, "Reset Preview")
             .help("Put every source back into the session preview as the environment has it")
             .enabled_when(|app: &AppHandle| !app.state::<AppState>().preview.switches().is_empty())
             .run(|app| async move {

@@ -1,14 +1,16 @@
 //! Every command the app can run now, for `claude-manager commands`.
 
+use burrow_core::bus::CommandStatus;
+use burrow_core::keys::binding_label;
+use burrow_tauri::menu::{Plan, PlanOptions};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
-use super::keys::Combo;
-use super::lists::{ListEntry, MenuList, MenuLists, with_lists};
-use super::palette::{MenuCommand, menu_rows};
-use super::preview::with_preview_sources;
-use crate::bus::{self, CommandStatus};
-use crate::state::AppState;
+use super::bar::Lists;
+use super::lists::{ListEntry, MenuList, MenuLists, entry};
+use super::palette::MenuCommand;
+use super::plan_now;
+use crate::bus::Bus;
 
 const PAGE_PREFIX: &str = "page:";
 
@@ -26,20 +28,12 @@ pub struct CommandEntry {
     pub enabled: Option<bool>,
 }
 
-/// A list's entries as rows: the palette's label, else `<list> ▸ <entry>` ("Open Recent ▸ shop").
-fn list_rows(list: &MenuList, entries: Vec<ListEntry>) -> Vec<MenuCommand> {
-    entries
-        .into_iter()
-        .map(|entry| MenuCommand {
-            menu: list.menu.to_string(),
-            label: entry
-                .palette_label
-                .unwrap_or_else(|| format!("{} ▸ {}", list.title, entry.label)),
-            command: entry.command,
-            key: None,
-            checked: entry.kind.checked(),
-        })
-        .collect()
+/// A list entry's title: the palette's label, else `<list> ▸ <entry>` ("Open Recent ▸ shop").
+fn list_label(list: &MenuList, entry: &ListEntry) -> String {
+    entry
+        .palette_label
+        .clone()
+        .unwrap_or_else(|| format!("{} ▸ {}", list.title, entry.label))
 }
 
 fn enabled(commands: &dyn CommandStatus, id: &str) -> Option<bool> {
@@ -48,7 +42,7 @@ fn enabled(commands: &dyn CommandStatus, id: &str) -> Option<bool> {
 
 /// A key in the page's notation as the menu shows it: `Mod+Shift+K` → `⇧⌘K`.
 fn display_key(key: Option<&str>) -> Option<String> {
-    key.and_then(Combo::parse).map(|combo| combo.label())
+    key.map(binding_label).filter(|label| !label.is_empty())
 }
 
 /// Menu rows first, then the bus commands no row already lists.
@@ -85,41 +79,43 @@ fn entries(
     listed
 }
 
-/// Every menu item of a known command (disabled ones too), the menus' lists and the Preview menu's sources, in
-/// menu order.
-fn menu_rows_with_lists(app: &AppHandle, commands: &dyn CommandStatus) -> Vec<MenuCommand> {
-    let state = app.state::<AppState>();
-    let shortcuts = state.settings.get().shortcuts;
-    let lists = app
-        .state::<MenuLists>()
-        .all()
-        .into_iter()
-        .map(|(list, entries)| (list, list_rows(list, entries)))
-        .collect();
-    with_preview_sources(
-        with_lists(
-            menu_rows(&shortcuts, |item| commands.knows(item.command)),
-            lists,
-        ),
-        &state.preview.layers(),
-    )
+/// Every item of the planned bar (disabled ones too), the menus' lists and the Preview menu's sources among them,
+/// in menu order.
+fn menu_rows(plan: &Plan, lists: &Lists) -> Vec<MenuCommand> {
+    plan.items()
+        .map(|(menu, item)| MenuCommand {
+            menu: menu.to_string(),
+            label: entry(lists, &item.command).map_or_else(
+                || item.label.clone(),
+                |(list, entry)| list_label(list, entry),
+            ),
+            command: item.command.clone(),
+            key: item.key.clone(),
+            checked: item.check.then_some(item.checked),
+        })
+        .collect()
 }
 
-/// The bus's visible commands with their titles.
-fn bus_rows(registry: &bus::Commands) -> Vec<(String, String)> {
+/// The bus's commands that aren't hidden, with their titles; a family as `<prefix><arg>`.
+fn bus_rows(registry: &Bus, app: &AppHandle) -> Vec<(String, String)> {
     registry
-        .visible()
+        .list(app)
         .into_iter()
-        .map(|(id, info)| (id, info.title.to_string()))
+        .filter(|listed| !listed.hidden)
+        .map(|listed| {
+            let id = format!("{}{}", listed.id, listed.argument.unwrap_or_default());
+            (id, listed.title.to_string())
+        })
         .collect()
 }
 
 pub fn catalog(app: &AppHandle) -> Vec<CommandEntry> {
-    let registry = app.state::<bus::Commands>();
+    let registry = app.state::<Bus>();
     let commands = registry.available(app);
+    let plan = plan_now(app, PlanOptions::default());
     entries(
-        menu_rows_with_lists(app, &commands),
-        bus_rows(&registry),
+        menu_rows(&plan, &app.state::<MenuLists>().all()),
+        bus_rows(&registry, app),
         &commands,
     )
 }
@@ -139,6 +135,10 @@ mod tests {
 
         fn is_enabled(&self, id: &str) -> bool {
             !self.disabled.contains(&id)
+        }
+
+        fn is_checked(&self, _id: &str) -> bool {
+            false
         }
     }
 
@@ -185,7 +185,7 @@ mod tests {
     fn a_row_without_a_key_or_with_an_unreadable_one_has_no_key() {
         let rows = vec![
             row("Help", "Open Log Folder", "app:logs", None),
-            row("Help", "Show Data Folder", "app:data", Some("Mod+Nope")),
+            row("Help", "Show Data Folder", "app:data", Some("Mod+K+L")),
         ];
 
         let found = entries(rows, Vec::new(), &available());
@@ -307,45 +307,123 @@ mod tests {
         );
     }
 
-    #[test]
-    fn list_entries_become_rows_titled_by_their_palette_label_else_by_list_and_entry() {
-        let entries = vec![
-            ListEntry {
-                command: "project:select:/w/shop".into(),
-                label: "shop".into(),
-                kind: crate::menu::lists::EntryKind::Check(true),
-                palette_label: None,
-            },
-            ListEntry {
-                command: "page:go.source.user".into(),
-                label: "User".into(),
-                kind: crate::menu::lists::EntryKind::Plain,
-                palette_label: Some("Go to Source User".into()),
-            },
-        ];
+    fn planned_rows(disabled: &'static [&'static str]) -> Vec<MenuCommand> {
+        use crate::menu::bar::menus;
+        use crate::menu::lists::{EntryKind, OPEN_RECENT, PROFILE};
+        use crate::preview::PreviewLayer;
+        use crate::store::settings::Shortcuts;
 
-        let open_recent = list_rows(&crate::menu::lists::OPEN_RECENT, vec![entries[0].clone()]);
-        let source = list_rows(&crate::menu::lists::SOURCE, vec![entries[1].clone()]);
+        let entry = |command: &str, label: &str, kind, palette_label: Option<&str>| ListEntry {
+            command: command.into(),
+            label: label.into(),
+            kind,
+            palette_label: palette_label.map(str::to_string),
+        };
+        let lists = vec![
+            (
+                &OPEN_RECENT,
+                vec![entry(
+                    "project:select:/w/shop",
+                    "shop",
+                    EntryKind::Plain,
+                    None,
+                )],
+            ),
+            (
+                &PROFILE,
+                vec![entry(
+                    "profile:select:work",
+                    "Work",
+                    EntryKind::Check(true),
+                    Some("Use Profile Work"),
+                )],
+            ),
+        ];
+        let layers = [PreviewLayer {
+            key: "user".into(),
+            label: "User".into(),
+            icon: crate::list::Icon::User,
+            amount: "1k".into(),
+            on: false,
+            turned_off: false,
+            switched: false,
+            hint: String::new(),
+        }];
+        let plan = burrow_tauri::menu::plan(
+            &menus(&lists, &layers),
+            &Status { disabled },
+            &Shortcuts::new(),
+        );
+        menu_rows(&plan, &lists)
+    }
+
+    fn find<'a>(rows: &'a [MenuCommand], command: &str) -> &'a MenuCommand {
+        rows.iter()
+            .find(|row| row.command == command)
+            .unwrap_or_else(|| panic!("{command} has no row"))
+    }
+
+    #[test]
+    fn menu_rows_are_titled_from_the_plan_with_list_entries_by_list_label() {
+        let rows = planned_rows(&[]);
+
+        for (command, menu, title, checked) in [
+            ("app:settings", crate::APP_NAME, "Settings…", None),
+            (
+                "preview:include:user",
+                "Preview",
+                "Include User",
+                Some(false),
+            ),
+            ("preview:reset", "Preview", "Reset Preview", None),
+            ("project:select:/w/shop", "File", "Open Recent ▸ shop", None),
+            (
+                "profile:select:work",
+                "File",
+                "Use Profile Work",
+                Some(true),
+            ),
+        ] {
+            let row = find(&rows, command);
+            assert_eq!(
+                (row.menu.as_str(), row.label.as_str(), row.checked),
+                (menu, title, checked),
+                "{command}"
+            );
+        }
+    }
+
+    #[test]
+    fn menu_rows_keep_disabled_items_and_list_entries_without_a_key() {
+        let rows = planned_rows(&["preview:reset"]);
+
+        assert_eq!(find(&rows, "preview:reset").label, "Reset Preview");
+        assert_eq!(find(&rows, "profile:select:work").key, None);
+        assert_eq!(find(&rows, "project:select:/w/shop").key, None);
+    }
+
+    #[test]
+    fn list_entries_are_titled_by_their_palette_label_else_by_list_and_entry() {
+        let recent = ListEntry {
+            command: "project:select:/w/shop".into(),
+            label: "shop".into(),
+            kind: crate::menu::lists::EntryKind::Check(true),
+            palette_label: None,
+        };
+        let source = ListEntry {
+            command: "page:go.source.user".into(),
+            label: "User".into(),
+            kind: crate::menu::lists::EntryKind::Plain,
+            palette_label: Some("Go to Source User".into()),
+        };
 
         assert_eq!(
-            open_recent,
-            [MenuCommand {
-                menu: "File".into(),
-                label: "Open Recent ▸ shop".into(),
-                command: "project:select:/w/shop".into(),
-                key: None,
-                checked: Some(true),
-            }]
+            list_label(&crate::menu::lists::OPEN_RECENT, &recent),
+            "Open Recent ▸ shop"
         );
         assert_eq!(
-            source,
-            [MenuCommand {
-                menu: "Go".into(),
-                label: "Go to Source User".into(),
-                command: "page:go.source.user".into(),
-                key: None,
-                checked: None,
-            }]
+            list_label(&crate::menu::lists::SOURCE, &source),
+            "Go to Source User"
         );
     }
 }

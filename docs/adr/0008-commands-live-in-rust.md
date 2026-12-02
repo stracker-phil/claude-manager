@@ -15,7 +15,7 @@ states were computed in two places.
 
 App-level actions are commands of one Rust bus (`src-tauri/src/bus/`): colon ids with prefix families
 (`view:mode:sources`, `item:new`, `item:edit`, `env:project:open`, `claude:launch`, `app:settings:<page>`),
-title, help, enabled/checked checks and a handler; `CommandBus<H: Host>` is testable without Tauri. The menu
+title, help, enabled/checked checks and a handler; `CommandBus<H, E>` (Burrow's `bus` since v0.3) is testable without Tauri. The menu
 bar, shortcuts, palette, CLI and links run them by id. The page keeps a registry only for in-window keys
 (`page:<id>` → `page_command` event), rebindable in Settings → Shortcuts. Links run an allowlist of ids.
 

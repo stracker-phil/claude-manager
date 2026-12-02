@@ -95,7 +95,7 @@ and return whether the switches changed: `include(key)` (refused with `not_found
 | `preview:reset` | Reset Preview: back to the environment as it is; on while something is switched |
 
 Both resolve the open environment, run the `PreviewState` transition, emit `preview_changed` when the switches
-changed, refresh the menu bar and show the sources in the Preview menu (`menu::show_preview_sources`).
+changed, and refresh the menu bar, which shows the sources in the Preview menu (`menu::refresh`).
 After every `environment_changed` (and at startup) `follow_environment` runs `follow`, so the menu lists the new
 environment's sources and stale switches go.
 

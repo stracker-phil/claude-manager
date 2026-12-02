@@ -5,7 +5,7 @@ use std::path::Path;
 
 use tauri::{AppHandle, Manager};
 
-use super::lists::{self, EntryKind, LOCATION, ListEntry, OPEN_RECENT, PROFILE, SOURCE};
+use super::lists::{EntryKind, LOCATION, ListEntry, MenuLists, OPEN_RECENT, PROFILE, SOURCE};
 use crate::environment::commands::with_scan;
 use crate::environment::profiles::ProfileInfo;
 use crate::environment::selection::{ProjectInfo, recent_projects};
@@ -79,20 +79,21 @@ fn group_entries(
         .collect()
 }
 
-/// Shows the open environment's lists in the menus, then the menus' enabled states (Close Project). Runs as a
-/// spawned task, since reading the sources may scan.
+/// Shows the open environment's lists in the menus with the menus' enabled states (Close Project): Open Recent and
+/// Profile at once, Go's lists after the sources were read. Runs as a spawned task, since reading them may scan.
 pub fn follow_environment(app: &AppHandle) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        show_choices(&app);
-        show_sources(&app).await;
+        keep_choices(&app);
+        super::refresh(&app);
+        keep_sources(&app).await;
         super::refresh(&app);
     });
 }
 
 /// Go → Source and Location, from the open environment's sidebar; not when another environment opened while this
 /// one was scanned (its own `follow_environment` shows its lists).
-async fn show_sources(app: &AppHandle) {
+async fn keep_sources(app: &AppHandle) {
     let groups = with_scan(app.clone(), |paths, environment, scan, selection| {
         let sidebar = |mode| {
             let query = ListQuery {
@@ -111,15 +112,16 @@ async fn show_sources(app: &AppHandle) {
     match groups {
         Ok((selection, _, _)) if selection != app.state::<AppState>().environment.selection() => {}
         Ok((_, sources, locations)) => {
-            lists::show(app, &SOURCE, sources);
-            lists::show(app, &LOCATION, locations);
+            let lists = app.state::<MenuLists>();
+            lists.set(&SOURCE, sources);
+            lists.set(&LOCATION, locations);
         }
         Err(e) => log::warn!("Couldn't list the sources for the Go menu: {e}"),
     }
 }
 
 /// Open Recent and Profile, from what the app keeps.
-fn show_choices(app: &AppHandle) {
+fn keep_choices(app: &AppHandle) {
     let state = app.state::<AppState>();
     let selection = state.environment.selection();
     let profile = selection.profile(&state.claude);
@@ -129,16 +131,12 @@ fn show_choices(app: &AppHandle) {
         .iter()
         .map(|profile| ProfileInfo::new(&state.claude, profile))
         .collect();
-    lists::show(
-        app,
+    let lists = app.state::<MenuLists>();
+    lists.set(
         &OPEN_RECENT,
         recent_entries(&projects, selection.project.as_deref()),
     );
-    lists::show(
-        app,
-        &PROFILE,
-        profile_entries(&profiles, &selection.profile),
-    );
+    lists.set(&PROFILE, profile_entries(&profiles, &selection.profile));
 }
 
 #[cfg(test)]

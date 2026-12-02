@@ -1,5 +1,6 @@
 //! The app's error type and its JSON shape across the Tauri boundary (`{ kind, message, field? }`, ADR 0003).
 
+use burrow_core::bus::BusError;
 use burrow_core::json_file::SaveError;
 use serde::{Deserialize, Serialize, Serializer};
 use ts_rs::TS;
@@ -108,6 +109,16 @@ impl From<SaveError> for AppError {
         match e {
             SaveError::ReadOnly(_) => AppError::ReadOnly(e.to_string()),
             SaveError::Unreadable(_) | SaveError::Io(_) => AppError::Io(e.to_string()),
+        }
+    }
+}
+
+/// The bus's refusals, in its own words (`Unknown command “…”.`, `“…” isn't available right now.`).
+impl From<BusError> for AppError {
+    fn from(e: BusError) -> Self {
+        match e {
+            BusError::Unknown(_) => AppError::NotFound(e.to_string()),
+            BusError::Disabled(_) => AppError::Invalid(e.to_string()),
         }
     }
 }
@@ -256,6 +267,29 @@ mod tests {
         assert_eq!(err.kind(), ErrorKind::Io);
         assert_eq!(items(&store), ["old"]);
         assert_eq!(items(&JsonStore::<Doc>::open(&path)), ["old"]);
+    }
+
+    #[test]
+    fn the_buss_refusals_convert_to_their_kinds_in_its_own_words() {
+        assert_eq!(
+            AppError::from(BusError::Unknown("app:nope".into())),
+            AppError::NotFound("Unknown command “app:nope”.".into())
+        );
+        assert_eq!(
+            AppError::from(BusError::Disabled("app:save".into())),
+            AppError::Invalid("“app:save” isn't available right now.".into())
+        );
+    }
+
+    #[test]
+    fn a_disabled_command_reaches_the_page_as_invalid_with_the_bus_text() {
+        let err = AppError::from(BusError::Disabled("app:save".into()));
+
+        assert_eq!(err.kind(), ErrorKind::Invalid);
+        assert_eq!(
+            serde_json::to_value(&err).unwrap(),
+            json!({ "kind": "invalid", "message": "“app:save” isn't available right now." })
+        );
     }
 
     #[test]

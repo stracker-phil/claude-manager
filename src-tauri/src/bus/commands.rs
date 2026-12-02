@@ -1,20 +1,19 @@
 //! The app's own commands; features add theirs with their own `register`.
 
+use burrow_core::bus::Spec;
 use tauri::AppHandle;
 
-use super::{Command, CommandBus};
+use super::Bus;
 use crate::{environment, folders, preview, terminal, window};
-
-type Bus = CommandBus<AppHandle>;
 
 pub fn register(bus: &mut Bus) {
     bus.add(
-        Command::new("app:settings", "Settings…")
+        Spec::new("app:settings", "Settings…")
             .help("Open Settings")
             .run_now(|app: &AppHandle| window::settings::open(app, None)),
     );
     bus.add_family(
-        Command::new("app:settings:", "Settings Page")
+        Spec::new("app:settings:", "Settings Page")
             .help("Open Settings at a page or row")
             .hidden()
             .family("<page>")
@@ -24,7 +23,7 @@ pub fn register(bus: &mut Bus) {
             }),
     );
     bus.add_family(
-        Command::new("page:", "Window Action")
+        Spec::new("page:", "Window Action")
             .help("Run one of the main window's own commands (the menus' items for what the page does)")
             .hidden()
             .family("<command>")
@@ -34,21 +33,21 @@ pub fn register(bus: &mut Bus) {
             }),
     );
     bus.add(
-        Command::new("window:close", "Close Window")
+        Spec::new("window:close", "Close Window")
             .help("Hide the window in front")
             .hidden()
             .run_now(window::close_focused),
     );
     bus.add(
-        Command::new("app:logs", "Open Log Folder")
+        Spec::new("app:logs", "Open Log Folder")
             .run(|app| async move { folders::open_log_folder(&app) }),
     );
     bus.add(
-        Command::new("app:data", "Show Data Folder")
+        Spec::new("app:data", "Show Data Folder")
             .help("Show the folder with Claude Manager's settings in Finder")
             .run(|app| async move { folders::open_data_folder(&app) }),
     );
-    bus.add(Command::new("app:quit", "Quit Claude Manager").run_now(|app: &AppHandle| app.exit(0)));
+    bus.add(Spec::new("app:quit", "Quit Claude Manager").run_now(|app: &AppHandle| app.exit(0)));
     environment::commands::register(bus);
     preview::commands::register(bus);
     terminal::commands::register(bus);
@@ -59,7 +58,7 @@ mod tests {
     use super::*;
 
     fn registered() -> Bus {
-        let mut bus = Bus::default();
+        let mut bus = crate::bus::new();
         register(&mut bus);
         bus
     }
@@ -93,7 +92,7 @@ mod tests {
             ("project:open", "Choose a project folder to open"),
             ("environment:reload", "Scan Claude Code's files again"),
         ] {
-            assert_eq!(bus.info(id).unwrap().help, help, "{id}");
+            assert_eq!(*bus.info(id).unwrap().help(), help, "{id}");
         }
     }
 
@@ -104,7 +103,7 @@ mod tests {
 
         assert_eq!(info.title, "Launch Claude Code");
         assert_eq!(
-            info.help,
+            *info.help(),
             "Open a terminal with Claude Code in the project, on the open profile"
         );
         assert!(!info.hidden);
@@ -113,7 +112,7 @@ mod tests {
     #[test]
     fn show_data_folder_explains_what_it_opens() {
         assert_eq!(
-            registered().info("app:data").unwrap().help,
+            *registered().info("app:data").unwrap().help(),
             "Show the folder with Claude Manager's settings in Finder"
         );
     }
@@ -122,7 +121,7 @@ mod tests {
     fn settings_opens_from_its_own_command() {
         let bus = registered();
         let info = bus.info("app:settings").unwrap();
-        assert_eq!(info.help, "Open Settings");
+        assert_eq!(*info.help(), "Open Settings");
     }
 
     #[test]
@@ -133,7 +132,7 @@ mod tests {
         assert!(bus.knows(id));
         let info = bus.info(id).unwrap();
         assert_eq!(info.title, "Settings Page");
-        assert_eq!(info.help, "Open Settings at a page or row");
+        assert_eq!(*info.help(), "Open Settings at a page or row");
         assert!(info.hidden);
         assert_eq!(bus.family("app:settings:").unwrap().arg, "<page>");
     }
@@ -211,12 +210,8 @@ mod tests {
     }
 
     #[test]
-    fn the_visible_commands_leave_out_the_families_and_hidden_commands() {
-        let visible: Vec<String> = registered()
-            .visible()
-            .into_iter()
-            .map(|(id, _)| id)
-            .collect();
+    fn the_listed_commands_leave_out_the_families_and_hidden_commands() {
+        let bus = registered();
 
         for id in [
             "project:close",
@@ -224,16 +219,16 @@ mod tests {
             "preview:reset",
             "project:open",
         ] {
-            assert!(visible.iter().any(|v| v == id), "{id}");
+            assert!(!bus.info(id).unwrap().hidden, "{id}");
         }
         for id in [
-            "project:select:<folder>",
-            "profile:select:<folder>",
+            "project:select:",
+            "profile:select:",
             "environment:continueSwitch",
-            "page:<command>",
+            "page:",
             "window:close",
         ] {
-            assert!(!visible.iter().any(|v| v == id), "{id}");
+            assert!(bus.info(id).unwrap().hidden, "{id}");
         }
     }
 

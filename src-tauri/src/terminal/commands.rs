@@ -1,11 +1,12 @@
 //! Launch Claude Code (⇧⌘L) as a bus command, and what Settings and the toolbar ask about it.
 
+use burrow_core::bus::Spec;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 use ts_rs::TS;
 
 use super::{LaunchRequest, TerminalInfo, application_dirs, terminals};
-use crate::bus::{Command, CommandBus};
+use crate::bus::Bus;
 use crate::error::{AppError, AppResult};
 use crate::events::CLAUDE_LAUNCHED_EVENT;
 use crate::state::AppState;
@@ -81,9 +82,9 @@ async fn launch(app: AppHandle) -> AppResult<()> {
     Ok(())
 }
 
-pub fn register(bus: &mut CommandBus<AppHandle>) {
+pub fn register(bus: &mut Bus) {
     bus.add(
-        Command::new(LAUNCH_COMMAND, "Launch Claude Code")
+        Spec::new(LAUNCH_COMMAND, "Launch Claude Code")
             .help("Open a terminal with Claude Code in the project, on the open profile")
             .enabled_when(|app: &AppHandle| {
                 app.state::<AppState>().terminal.unavailable().is_none()

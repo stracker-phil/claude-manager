@@ -29,7 +29,7 @@ pub fn start(
     tauri::Builder::default()
         .manage(state)
         .manage(commands_bus())
-        .manage(menu::MenuKeys::default())
+        .manage(burrow_tauri::menu::MenuBar::new())
         .manage(menu::MenuLists::default())
         .plugin(burrow_tauri::log::private_log_dir())
         .plugin(burrow_tauri::log::log_plugin())
@@ -53,7 +53,7 @@ pub fn start(
         })
         .setup(move |app| {
             log::info!("Claude Manager {} started", env!("CARGO_PKG_VERSION"));
-            menu::install(app.handle())?;
+            menu::refresh(app.handle());
             environment::lifecycle::start(app.handle());
             take_initial(app.handle(), initial);
             #[cfg(debug_assertions)]
@@ -96,10 +96,10 @@ fn take_initial(app: &AppHandle, initial: IpcMessage) {
     });
 }
 
-fn commands_bus() -> bus::Commands {
-    let mut commands = bus::CommandBus::default();
+fn commands_bus() -> bus::Bus {
+    let mut commands = bus::new();
     bus::register(&mut commands);
-    bus::Commands(commands)
+    commands
 }
 
 /// Links (`claude-manager://…`) bring the window forward.

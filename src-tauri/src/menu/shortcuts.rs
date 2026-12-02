@@ -1,17 +1,16 @@
-//! The menu items' keys for Settings → Shortcuts, and the check a new key passes before it is stored.
+//! The menu items' keys for Settings → Shortcuts, and the check a new key passes before it is stored; both read
+//! the planned menu bar (`Plan::shortcuts`, `Plan::check_key`).
 
+use burrow_tauri::menu::{KeyRefusal, Plan, PlanOptions};
 use serde::Serialize;
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 use ts_rs::TS;
 
-use super::keys::{binding, effective_accelerator, menu_combo};
-use super::menu_items;
-use crate::bus::{self, CommandStatus};
+use super::plan_now;
 use crate::error::{AppError, AppResult};
-use crate::state::AppState;
-use crate::store::settings::Shortcuts;
 
-/// A menu item whose key the owner can change; keys in the page's notation (`Mod+Shift+K`).
+/// A menu item whose key the owner can change; keys in the page's notation (`Mod+Shift+K`). The page's mirror of
+/// Burrow's `MenuShortcut`, which has no IPC type.
 #[derive(Serialize, Clone, Debug, PartialEq, Eq, TS)]
 #[ts(export, export_to = "src/api/types.gen.ts")]
 #[serde(rename_all = "camelCase")]
@@ -24,48 +23,64 @@ pub struct MenuShortcut {
     pub key: Option<String>,
 }
 
-/// Every item of a known command, enabled or not, in menu order.
-pub fn listed(commands: &dyn CommandStatus, shortcuts: &Shortcuts) -> Vec<MenuShortcut> {
-    menu_items()
-        .filter(|(_, item)| commands.knows(item.command))
-        .map(|(menu, item)| MenuShortcut {
-            menu: menu.to_string(),
-            label: item.label.to_string(),
-            command: item.command.to_string(),
-            default_key: binding(item.accelerator),
-            key: binding(effective_accelerator(item, shortcuts).as_deref()),
+/// Every item that takes a key, enabled or not, in menu order.
+pub fn listed(plan: &Plan) -> Vec<MenuShortcut> {
+    plan.shortcuts()
+        .into_iter()
+        .map(|shortcut| MenuShortcut {
+            menu: shortcut.menu,
+            label: shortcut.label,
+            command: shortcut.command,
+            default_key: shortcut.default_key,
+            key: shortcut.key,
         })
         .collect()
 }
 
-/// The key to store for a command: a menu item's key must have ⌘ or ⌃ and is stored normalized; any other
-/// command's key (a page command's) is kept as the page recorded it.
-pub fn checked(command: &str, key: Option<String>) -> AppResult<Option<String>> {
-    key.map(|key| checked_key(command, key)).transpose()
+/// The key to store for a command: a menu item's key must have ⌘ or ⌃ (or be a function key) and is stored
+/// normalized; any other command's key (a page command's) is kept as the page recorded it.
+pub fn checked(plan: &Plan, command: &str, key: Option<String>) -> AppResult<Option<String>> {
+    key.map(|key| checked_key(plan, command, key)).transpose()
 }
 
-pub fn checked_key(command: &str, key: String) -> AppResult<String> {
+pub fn checked_key(plan: &Plan, command: &str, key: String) -> AppResult<String> {
     let command = command.trim();
-    if !menu_items().any(|(_, item)| item.command == command) {
+    if plan.item(command).is_none() {
         return Ok(key);
     }
-    let combo = menu_combo(&key).ok_or_else(|| AppError::InvalidField {
+    plan.check_key(command, &key).map_err(refused)
+}
+
+/// The planned menu bar a recorded key is checked against.
+pub fn current_plan(app: &AppHandle) -> Plan {
+    plan_now(app, PlanOptions::default())
+}
+
+fn refused(refusal: KeyRefusal) -> AppError {
+    let message = match refusal {
+        KeyRefusal::TakesNoKey => refusal.to_string(),
+        KeyRefusal::Unreadable | KeyRefusal::NotOnMenu(_) => {
+            "A menu shortcut needs ⌘ or ⌃ and a letter, digit or named key".to_string()
+        }
+    };
+    AppError::InvalidField {
         field: "shortcut".into(),
-        message: "A menu shortcut needs ⌘ or ⌃ and a letter, digit or named key".into(),
-    })?;
-    Ok(combo.binding())
+        message,
+    }
 }
 
 #[tauri::command]
 pub fn menu_shortcuts(app: AppHandle) -> Vec<MenuShortcut> {
-    let registry = app.state::<bus::Commands>();
-    let shortcuts = app.state::<AppState>().settings.get().shortcuts;
-    listed(&registry.available(&app), &shortcuts)
+    listed(&current_plan(&app))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::menu::bar::menus;
+    use crate::store::settings::Shortcuts;
+    use burrow_core::bus::CommandStatus;
+    use burrow_tauri::menu::plan;
 
     struct KnownButDisabled(&'static [&'static str]);
 
@@ -77,6 +92,26 @@ mod tests {
         fn is_enabled(&self, _id: &str) -> bool {
             false
         }
+
+        fn is_checked(&self, _id: &str) -> bool {
+            false
+        }
+    }
+
+    fn planned(status: &KnownButDisabled, shortcuts: &Shortcuts) -> Plan {
+        plan(&menus(&[], &[]), status, shortcuts)
+    }
+
+    fn listed_with(status: &KnownButDisabled, shortcuts: &Shortcuts) -> Vec<MenuShortcut> {
+        listed(&planned(status, shortcuts))
+    }
+
+    fn checked(command: &str, key: Option<String>) -> AppResult<Option<String>> {
+        super::checked(
+            &planned(&KnownButDisabled(ALL), &Shortcuts::new()),
+            command,
+            key,
+        )
     }
 
     const ALL: &[&str] = &[
@@ -155,7 +190,7 @@ mod tests {
 
     #[test]
     fn every_known_item_is_listed_in_menu_order_even_when_disabled() {
-        let listed = listed(&KnownButDisabled(ALL), &Shortcuts::new());
+        let listed = listed_with(&KnownButDisabled(ALL), &Shortcuts::new());
         let commands: Vec<&str> = listed.iter().map(|item| item.command.as_str()).collect();
         assert_eq!(
             commands,
@@ -216,7 +251,7 @@ mod tests {
 
     #[test]
     fn items_of_unknown_commands_are_left_out() {
-        let listed = listed(
+        let listed = listed_with(
             &KnownButDisabled(&["app:logs", "test:unrelated"]),
             &Shortcuts::new(),
         );
@@ -226,7 +261,7 @@ mod tests {
 
     #[test]
     fn an_item_lists_its_menu_label_and_command() {
-        let listed = listed(&KnownButDisabled(ALL), &Shortcuts::new());
+        let listed = listed_with(&KnownButDisabled(ALL), &Shortcuts::new());
         assert_eq!(
             listed[0],
             MenuShortcut {
@@ -244,7 +279,7 @@ mod tests {
 
     #[test]
     fn default_and_current_keys_are_in_the_pages_notation() {
-        let listed = listed(&KnownButDisabled(ALL), &Shortcuts::new());
+        let listed = listed_with(&KnownButDisabled(ALL), &Shortcuts::new());
         for (command, key) in [
             ("app:settings", Some("Mod+,")),
             ("app:quit", Some("Mod+Q")),
@@ -303,7 +338,7 @@ mod tests {
 
     #[test]
     fn an_override_changes_the_current_key_and_keeps_the_default() {
-        let listed = listed(
+        let listed = listed_with(
             &KnownButDisabled(ALL),
             &overrides("page:palette.open", Some("cmd+alt+p")),
         );
@@ -319,7 +354,7 @@ mod tests {
 
     #[test]
     fn quit_can_be_rebound() {
-        let listed = listed(
+        let listed = listed_with(
             &KnownButDisabled(ALL),
             &overrides("app:quit", Some("Mod+Shift+Q")),
         );
@@ -331,25 +366,25 @@ mod tests {
 
     #[test]
     fn a_null_override_leaves_no_current_key_and_keeps_the_default() {
-        let listed = listed(&KnownButDisabled(ALL), &overrides("app:settings", None));
+        let listed = listed_with(&KnownButDisabled(ALL), &overrides("app:settings", None));
         assert_eq!(keys(find(&listed, "app:settings")), (Some("Mod+,"), None));
     }
 
     #[test]
-    fn an_override_menus_cannot_take_shows_the_default_as_current() {
-        let listed = listed(
+    fn an_override_menus_cannot_take_still_wins_as_the_current_key() {
+        let listed = listed_with(
             &KnownButDisabled(ALL),
             &overrides("app:settings", Some("Q")),
         );
         assert_eq!(
             keys(find(&listed, "app:settings")),
-            (Some("Mod+,"), Some("Mod+,"))
+            (Some("Mod+,"), Some("Q"))
         );
     }
 
     #[test]
     fn an_override_gives_a_key_to_an_item_without_a_default() {
-        let listed = listed(
+        let listed = listed_with(
             &KnownButDisabled(ALL),
             &overrides("app:logs", Some("Ctrl+L")),
         );
@@ -385,6 +420,77 @@ mod tests {
                 checked(command, Some(key.to_string())).unwrap(),
                 Some(expected.to_string()),
                 "{command} {key}"
+            );
+        }
+    }
+
+    fn plan_with_list_items() -> Plan {
+        use crate::menu::lists::{EntryKind, ListEntry, PROFILE};
+        use crate::preview::PreviewLayer;
+
+        let lists = vec![(
+            &PROFILE,
+            vec![ListEntry {
+                command: "profile:select:work".to_string(),
+                label: "Work".to_string(),
+                kind: EntryKind::Check(true),
+                palette_label: None,
+            }],
+        )];
+        let layers = [PreviewLayer {
+            key: "user".to_string(),
+            label: "User".to_string(),
+            icon: crate::list::Icon::User,
+            amount: "1k".to_string(),
+            on: true,
+            turned_off: false,
+            switched: false,
+            hint: String::new(),
+        }];
+        plan(
+            &menus(&lists, &layers),
+            &KnownButDisabled(&[
+                "app:settings",
+                "profile:select:work",
+                "preview:include:user",
+            ]),
+            &Shortcuts::new(),
+        )
+    }
+
+    #[test]
+    fn a_list_entry_or_preview_include_is_refused_a_shortcut_as_taking_no_key() {
+        let plan = plan_with_list_items();
+
+        for command in ["profile:select:work", "preview:include:user"] {
+            assert_eq!(
+                checked_key(&plan, command, "Mod+Shift+K".to_string()),
+                Err(AppError::InvalidField {
+                    field: "shortcut".to_string(),
+                    message: "This menu item takes no shortcut.".to_string(),
+                }),
+                "{command}"
+            );
+        }
+    }
+
+    #[test]
+    fn list_entries_are_not_offered_for_a_shortcut() {
+        let listed = listed(&plan_with_list_items());
+
+        let commands: Vec<&str> = listed.iter().map(|item| item.command.as_str()).collect();
+        assert_eq!(commands, ["app:settings"]);
+    }
+
+    #[test]
+    fn a_bare_function_key_is_accepted_for_a_menu_item_and_stored_upper_case() {
+        let plan = plan_with_list_items();
+
+        for (key, expected) in [("F5", "F5"), ("f12", "F12")] {
+            assert_eq!(
+                checked_key(&plan, "app:settings", key.to_string()),
+                Ok(expected.to_string()),
+                "{key}"
             );
         }
     }

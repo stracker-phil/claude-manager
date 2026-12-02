@@ -6,12 +6,13 @@ How an action reaches its code ([ADR 0008](adr/0008-commands-live-in-rust.md)), 
 
 ## The bus
 
-`src-tauri/src/bus/`: `CommandBus<H: Host>` holds commands (`Command::new(id, title)`, `.help`, `.hidden`,
+`src-tauri/src/bus/`: the app's `Bus` is Burrow's `CommandBus<AppHandle, AppError>` (`bus::app`, made by `bus::new`,
+whose report logs a failed menu command's kind). It holds commands (`Spec::new(id, title)`, `.help`, `.hidden`,
 `.enabled_when`, then `.run` or `.run_now`) and families (`.family("<arg>")`: the id is a prefix, the rest is
 the argument). An exact id wins over a family, the longest family prefix over a shorter one. `start` refuses
-unknown (`not_found`) and disabled (`invalid`) ids. `visible` lists the commands that aren't hidden (a family as
-`<prefix><arg>`), for `claude-manager commands` ([cli.md](cli.md)). The app is the host (`bus::app`); `register` in
-`bus/commands.rs` adds the app's own commands; a feature adds its own `register`.
+unknown (`not_found`) and disabled (`invalid`) ids (`From<BusError> for AppError`). `list` gives every command with
+its state; `claude-manager commands` shows those that aren't hidden (a family as `<prefix><arg>`, [cli.md](cli.md)).
+`register` in `bus/commands.rs` adds the app's own commands; a feature adds its own `register`.
 
 | Id | Does |
 |---|---|
@@ -68,36 +69,39 @@ The page runs a bus command with `api.runCommand(id)` (`run_command`); menu clic
 ## The menu bar
 
 `src-tauri/src/menu/items.rs` holds `MENUS`: each menu's title and its groups of `Item { label, command,
-accelerator }`, in menu bar order (App, File, Edit, View, Go, List, Preview, Item, Window, Help); `build.rs` builds the bar from
-it, with macOS's standard items (About, Services, Hide, the editing items, Minimize, Enter Full Screen) around them.
+accelerator }`, in menu bar order (App, File, Edit, View, Go, List, Preview, Item, Window, Help); `bar.rs` turns it into
+Burrow's menu table (`menus` → `Vec<MenuSpec>`), with macOS's standard items (About, Services, Hide, the editing items, Minimize, Enter Full Screen) around them.
 File → Open Recent (after Switch Project…, at most `RECENT_LIMIT` recent projects, the open one checked), File →
 Profile (after Close Project, in a group of its own, every profile with the open one checked), Go → Source and
 Location (after Files, in a group of their own: the sidebar's groups of Sources and Files mode,
 `page:go.source.<key>` / `page:go.location.<key>`) are `menu/lists.rs`'s `LISTS`: each a submenu after a fixed
-item, built from `MenuLists` (managed state) and kept in place by `lists::show` (the same commands only take new
-labels and checks, other entries replace them; an empty list shows a disabled line; the change is queued on the
-main thread with no lock held, since a menu call from another thread waits for it). `menu/follow.rs`
-`follow_environment` computes their entries after every environment change (`lifecycle::announce`, `start`) and
-profile change, then refreshes the enabled states; sources read from a scan of an environment that is no longer open
+item (`lists::submenu`: a `Submenu` with the list's id, its entries without keys, an empty list showing a disabled
+line), from `MenuLists` (managed state). `menu/follow.rs` `follow_environment` keeps their entries after every
+environment change (`lifecycle::announce`, `start`) and profile change and refreshes the bar; sources read from a scan of an environment that is no longer open
 are dropped (the session preview's switches do the same, `preview::commands::switch`).
-Preview is built with an id (`menu/preview.rs`): a disabled caption, one check item "Include <source>"
-(`preview:include:<key>`) per layer of the session preview, checked while it is in the preview, then Reset Preview.
-`show_preview_sources` keeps them in place after a switch or an environment change: the same sources only change
-their checks, other sources replace them, on the main thread like `lists::show`. Their state is `AppState::preview`, never the page's.
+The Preview menu (`menu/preview.rs`) starts with a disabled caption and one check item "Include <source>"
+(`preview:include:<key>`, no key) per layer of the session preview, checked while it is in the preview, then Reset
+Preview. They sit in the menu itself, not in a submenu, so new checks are set in place but another set of sources
+builds the bar again. Their state is `AppState::preview`, never the page's.
 Edit and Window hold standard items only; View holds the panes (Toggle Sidebar, Focus Previous / Next Pane), Reload
-and the palette. Only items of known commands show; the bus decides enabled states. Every key needs ⌘ or ⌃.
+and the palette. Only items of known commands show; the bus decides enabled states. Every key needs ⌘ or ⌃ (a bare
+function key passes too).
 
-`menu::install` builds the bar once. `menu::refresh` compares the keys and pause state the bar was built with:
-the same → each item's enabled state is set in place; different → the bar is built again. Settings changes and
-`pause_menu_keys` (while Settings → Shortcuts records a key) call it.
+`menu::refresh` plans the bar (`plan_now`: the table, the bus, the owner's keys, the lists and the preview's sources,
+through Burrow's `plan_with`) and shows the plan through Burrow's `MenuBar` (managed state) on the main thread: only
+states changed → set item by item; a list's entries changed → refilled inside its submenu, also while the menu is
+open; anything else → the bar is built again. It runs at startup, after settings changes, environment and preview
+changes, and from `pause_menu_keys` (while Settings → Shortcuts records a key: no accelerators, and macOS's own
+items are left out). A click on a check item keeps the mark the plan gave it (`MenuBar::clicked`).
 
 The status bar's key hints (`menu/hints.rs`, `status_hints`) are Go to Item…, Find…, Command Palette… and Keyboard
 Shortcuts… with their effective keys (labels Go to, Search, Commands, Shortcuts); a hint whose key was removed is
 left out, and `settings_changed` makes them stale.
 
-Keys are stored in the page's notation (`Mod+Shift+K`); `keys::Combo` parses both that and Tauri's
-(`CmdOrCtrl+Shift+K`). `effective_accelerator` applies the owner's override, falling back to the default when a
-menu can't take it.
+Keys are stored in the page's notation (`Mod+Shift+K`); `burrow_core::keys` parses both that and Tauri's
+(`CmdOrCtrl+Shift+K`). The owner's override always wins over the item's default; one a menu can't carry shows after
+the label. `set_shortcut` and `reassign_shortcut` refuse such a key for a menu item (`shortcuts::checked_key` with
+`Plan::check_key`), and keep a page command's key as recorded. Settings → Shortcuts lists `Plan::shortcuts`.
 
 ## Page keys
 
@@ -111,10 +115,10 @@ questions about unsaved changes (`ASKS_OVER_LAYERS` in `editCommands.ts`) still 
 ## The palette
 
 `src/palette/`: `api.menuCommands()` lists the enabled menu items with their current keys (Command Palette…
-left out), the menus' lists' entries that have a palette label where their submenu is (`with_lists`: "Switch to
+left out; the planned bar's items, `palette::listed`), the menus' lists' entries that have a palette label where their submenu is ("Switch to
 Profile <name>" checked for the open one, "Go to Source <name>", "Go to Plugin <name>" for a plugin, "Go to Location
 <name>"; Open Recent's projects stay the `:` rows) and the Preview menu's "Include <source>" items with `checked`
-(`with_preview_sources`; a plugin that is off is included this way); a `page:` item runs the page command directly, any other runs on the bus. Settings pages follow as
+(a plugin that is off is included this way); a `page:` item runs the page command directly, any other runs on the bus. Settings pages follow as
 `Settings: <page>`, found by their rows' titles too. Prefixes (`prefixes.ts`): `>` the menu commands, `@` Go To's
 items (`api.goToItems()`, recently opened first under Recently Opened), `:` the recent projects with the open one
 checked, No Project and Open Project. Without a prefix a query also finds items (at most `MIXED_ITEM_LIMIT`) and

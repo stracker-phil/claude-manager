@@ -1,6 +1,5 @@
 //! The menu bar's own items, each with the command it runs, grouped as the menus show them.
 
-use crate::bus::CommandStatus;
 use crate::scan::TYPES as TYPE_TABLE;
 
 /// A menu item that runs a command, with its key equivalent in Tauri's accelerator notation.
@@ -261,90 +260,17 @@ pub fn menu_items() -> impl Iterator<Item = (&'static str, &'static Item)> {
     })
 }
 
-/// The groups as a menu shows them: only items of known commands, and no group left empty.
-pub fn shown_groups(
-    groups: &'static [&'static [Item]],
-    commands: &dyn CommandStatus,
-) -> Vec<Vec<&'static Item>> {
-    groups
-        .iter()
-        .map(|items| {
-            items
-                .iter()
-                .filter(|item| commands.knows(item.command))
-                .collect::<Vec<_>>()
-        })
-        .filter(|items| !items.is_empty())
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::bus::{self, CommandBus};
-    use tauri::AppHandle;
-
-    struct Known(&'static [&'static str]);
-
-    impl CommandStatus for Known {
-        fn knows(&self, id: &str) -> bool {
-            self.0.contains(&id)
-        }
-
-        fn is_enabled(&self, id: &str) -> bool {
-            self.knows(id)
-        }
-    }
-
-    const FIRST: Item = plain("First", "test:first");
-    const SECOND: Item = plain("Second", "test:second");
-    const THIRD: Item = plain("Third", "test:third");
-    static GROUPS: &[&[Item]] = &[&[FIRST, SECOND], &[THIRD]];
-
-    fn labels(groups: &[Vec<&Item>]) -> Vec<Vec<&'static str>> {
-        groups
-            .iter()
-            .map(|group| group.iter().map(|item| item.label).collect())
-            .collect()
-    }
-
     fn all_items() -> Vec<&'static Item> {
         menu_items().map(|(_, item)| item).collect()
     }
 
     #[test]
-    fn shown_groups_keep_every_item_when_all_commands_are_known() {
-        let known = Known(&["test:first", "test:second", "test:third"]);
-        assert_eq!(
-            labels(&shown_groups(GROUPS, &known)),
-            [vec!["First", "Second"], vec!["Third"]]
-        );
-    }
-
-    #[test]
-    fn shown_groups_leave_out_items_of_unknown_commands() {
-        let known = Known(&["test:second", "test:third"]);
-        assert_eq!(
-            labels(&shown_groups(GROUPS, &known)),
-            [vec!["Second"], vec!["Third"]]
-        );
-    }
-
-    #[test]
-    fn shown_groups_drop_a_group_left_without_items() {
-        let known = Known(&["test:first"]);
-        assert_eq!(labels(&shown_groups(GROUPS, &known)), [vec!["First"]]);
-    }
-
-    #[test]
-    fn shown_groups_are_empty_when_no_command_is_known() {
-        assert!(shown_groups(GROUPS, &Known(&[])).is_empty());
-    }
-
-    #[test]
     fn every_menu_item_runs_a_registered_command() {
-        let mut bus = CommandBus::<AppHandle>::default();
-        bus::register(&mut bus);
+        let mut bus = crate::bus::new();
+        crate::bus::register(&mut bus);
 
         for item in all_items() {
             assert!(bus.knows(item.command), "{}", item.command);
