@@ -72,13 +72,22 @@ describe("StatusBar", () => {
   });
 
   describe("the key hints", () => {
-    it("shows each key as key caps with its label", async () => {
+    it("shows each key as key caps named by its chord, then the label", async () => {
       mocked.statusHints.mockResolvedValue([{ label: "Palette", key: "Mod+Shift+K", command: "page:palette.open" }]);
 
       renderBar();
 
-      expect(await screen.findByText("Palette")).toBeInTheDocument();
-      expect(screen.getAllByText(/^(⇧|⌘|K)$/).map((cap) => cap.textContent)).toEqual(["⇧", "⌘", "K"]);
+      const caps = await screen.findByRole("img", { name: "⇧⌘K" });
+      expect(Array.from(caps.querySelectorAll("kbd"), (cap) => cap.textContent)).toEqual(["⇧", "⌘", "K"]);
+      expect(screen.getByText("Palette")).toBeInTheDocument();
+    });
+
+    it("writes Return as ↩", async () => {
+      mocked.statusHints.mockResolvedValue([{ label: "Open", key: "Mod+Enter", command: "page:item.open" }]);
+
+      renderBar();
+
+      expect(await screen.findByRole("img", { name: "⌘↩" })).toBeInTheDocument();
     });
 
     it("shows the hints in the order Rust sends them", async () => {
@@ -97,7 +106,7 @@ describe("StatusBar", () => {
       renderBar();
 
       await waitFor(() => expect(mocked.statusHints).toHaveBeenCalled());
-      expect(document.querySelector("kbd")).toBeNull();
+      expect(screen.queryByRole("img")).not.toBeInTheDocument();
     });
   });
 });

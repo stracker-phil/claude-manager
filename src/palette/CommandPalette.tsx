@@ -1,6 +1,6 @@
 import { Check, Search, Settings, Zap } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { bindingLabel } from "../commands/registry";
+import { chordLabel, useOverlay } from "@burrow/ui";
 import { GlyphIcon } from "../lib/icons";
 import { useEnvironment, useRecentProjects } from "../queries/useEnvironment";
 import { useMenuCommands } from "../queries/useMenuCommands";
@@ -36,7 +36,7 @@ function CommandRow({ command, showSection }: { command: PaletteCommand; showSec
         {command.note && <span className="palette__note">{command.note}</span>}
       </span>
       {meta && <span className="palette__meta">{meta}</span>}
-      {command.binding && <kbd className="palette__shortcut">{bindingLabel(command.binding)}</kbd>}
+      {command.binding && <kbd className="palette__shortcut">{chordLabel(command.binding)}</kbd>}
       {command.checked !== undefined && (
         <Check className={command.checked ? "palette__check" : "palette__check palette__check--off"} size={15} aria-hidden="true" />
       )}
@@ -84,6 +84,8 @@ function PrefixButtons({ active, onPick }: { active: Prefix | null; onPick: (tex
 
 function Palette({ start }: { start: string }) {
   const setOpen = useStore((s) => s.setPaletteOpen);
+  // Holds page keys and menu commands back while open, as Burrow's own overlays do.
+  useOverlay("sheet");
   const [text, setText] = useState(start);
   const [active, setActive] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);

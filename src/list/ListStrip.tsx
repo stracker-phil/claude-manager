@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowDownWideNarrow, Plus, Search, Zap } from "lucide-react";
 import type { ListView, MenuShortcut } from "../api";
-import { runPageCommand } from "../commands/registry";
+import { runPageCommand } from "@burrow/ui";
 import { restoreFocus } from "../lib/focus";
 import { withKey } from "../lib/withKey";
 import { useMenuShortcuts } from "../queries/useMenuShortcuts";

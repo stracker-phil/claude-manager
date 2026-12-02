@@ -1,5 +1,5 @@
-import { ConfirmHost, shownToasts } from "@burrow/ui";
-import { render, screen } from "@testing-library/react";
+import { ConfirmHost, getPageCommand, registerPageCommands, runPageCommand, shownToasts, useOverlay } from "@burrow/ui";
+import { render, renderHook, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -12,13 +12,12 @@ import { resetStore } from "../state/store";
 import { editForm, skillDraft } from "../test/editing";
 import { SKILL_ID, SKILL_PATH, row } from "../test/listView";
 import { EDIT_COMMANDS } from "./editCommands";
-import { clearCommands, getCommand, registerCommands, runPageCommand } from "./registry";
 
 const mocked = vi.mocked(api, true);
 
 const skill = () => row({ id: SKILL_ID, path: SKILL_PATH, icon: "skill", name: "Release Notes" });
 const select = (selected: ListRow | null) => resetList({ selected: selected?.id ?? null, selectedRow: selected });
-const enabled = (id: string) => getCommand(id)!.when?.() ?? true;
+const enabled = (id: string) => getPageCommand(id)!.when?.() ?? true;
 
 function startEditing(changed = false) {
   const form = editForm();
@@ -27,8 +26,7 @@ function startEditing(changed = false) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  clearCommands();
-  registerCommands(EDIT_COMMANDS);
+  registerPageCommands(EDIT_COMMANDS);
   resetStore();
   resetList();
   resetEditor();
@@ -113,6 +111,14 @@ describe("edit commands", () => {
       await vi.waitFor(() => expect(mocked.runCommand).toHaveBeenCalledWith(command));
       expect(mocked.setUnsavedChanges).toHaveBeenCalledWith(false);
       expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    });
+
+    it("runs over an open sheet", async () => {
+      renderHook(() => useOverlay("sheet"));
+
+      expect(runPageCommand(id)).toBe(true);
+
+      await vi.waitFor(() => expect(mocked.runCommand).toHaveBeenCalledWith(command));
     });
 
     it("goes ahead without a question when nothing is being edited", async () => {

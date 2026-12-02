@@ -1,3 +1,4 @@
+import { registerPageCommands, useOverlay, type OverlayKind } from "@burrow/ui";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -11,7 +12,6 @@ import { createQueryClient } from "../queries/queryClient";
 import { resetStore, useStore } from "../state/store";
 import { DEFAULT_SETTINGS, type createApiMock } from "../test/apiMock";
 import { useMainCommands } from "./index";
-import { clearCommands, registerCommands } from "./registry";
 
 const mocked = vi.mocked(api, true);
 const emit = (id: string) => act(async () => (api as ReturnType<typeof createApiMock>).emit("page_command", id));
@@ -30,7 +30,6 @@ async function renderMainCommands() {
 beforeEach(() => {
   vi.clearAllMocks();
   resetStore();
-  clearCommands();
   mocked.getSettings.mockResolvedValue(DEFAULT_SETTINGS);
 });
 
@@ -58,7 +57,7 @@ describe("useMainCommands", () => {
     it("runs nothing while the command is disabled", async () => {
       await renderMainCommands();
       const run = vi.fn();
-      registerCommands([{ id: "view.toggleSidebar", title: "Toggle Sidebar", when: () => false, run }]);
+      registerPageCommands([{ id: "view.toggleSidebar", title: "Toggle Sidebar", when: () => false, run }]);
 
       await emit("view.toggleSidebar");
 
@@ -66,34 +65,36 @@ describe("useMainCommands", () => {
       expect(state().sidebarHidden).toBe(false);
     });
 
-    it("runs nothing behind an open sheet, palette or menu", async () => {
+    it.each<OverlayKind>(["sheet", "popover"])("runs nothing behind an open %s, and runs again once it closes", async (kind) => {
       await renderMainCommands();
-      for (const role of ["dialog", "alertdialog", "menu"]) {
-        const layer = document.createElement("div");
-        layer.setAttribute("role", role);
-        document.body.append(layer);
+      const overlay = renderHook(() => useOverlay(kind));
 
-        await emit("view.toggleSidebar");
-
-        expect(state().sidebarHidden, role).toBe(false);
-        layer.remove();
-      }
       await emit("view.toggleSidebar");
+      expect(state().sidebarHidden).toBe(false);
+
+      overlay.unmount();
+      await emit("view.toggleSidebar");
+      expect(state().sidebarHidden).toBe(true);
+    });
+
+    it("runs a command over a float such as a toast", async () => {
+      await renderMainCommands();
+      renderHook(() => useOverlay("float"));
+
+      await emit("view.toggleSidebar");
+
       expect(state().sidebarHidden).toBe(true);
     });
 
     it("still asks Rust's questions over an open sheet", async () => {
       await renderMainCommands();
       const run = vi.fn();
-      registerCommands([{ id: "editor.confirmClose", title: "Close Window", run }]);
-      const sheet = document.createElement("div");
-      sheet.setAttribute("role", "dialog");
-      document.body.append(sheet);
+      registerPageCommands([{ id: "editor.confirmClose", title: "Close Window", aboveOverlays: true, run }]);
+      renderHook(() => useOverlay("sheet"));
 
       await emit("editor.confirmClose");
 
       expect(run).toHaveBeenCalled();
-      sheet.remove();
     });
 
     it("stops listening once the window's commands unmount", async () => {

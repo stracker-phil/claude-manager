@@ -1,5 +1,5 @@
 import { api, type Icon, type MenuCommand } from "../api";
-import { getCommand } from "../commands/registry";
+import { commandOf, runMenuCommand } from "../commands/registry";
 import { settingsPages, type SettingsPage } from "../registry/settingsPages";
 import { attempt } from "../state/attempt";
 
@@ -39,9 +39,10 @@ function fromMenu(item: MenuCommand): PaletteCommand | null {
     checked: item.checked,
   };
   if (item.command.startsWith(PAGE_PREFIX)) {
-    const command = getCommand(item.command.slice(PAGE_PREFIX.length));
-    if (!command || !(command.when?.() ?? true)) return null;
-    return { ...base, run: () => void command.run() };
+    const id = item.command.slice(PAGE_PREFIX.length);
+    const command = commandOf(id);
+    if (!command || command.when?.() === false) return null;
+    return { ...base, run: () => void runMenuCommand(id, { fromOverlay: true }) };
   }
   return { ...base, run: () => void attempt(api.runCommand(item.command), `Could not run “${base.label}”`) };
 }

@@ -1,7 +1,7 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
@@ -25,7 +25,7 @@ import { useMenuCommands } from "./useMenuCommands";
 import { useMenuShortcuts } from "./useMenuShortcuts";
 import { useOverview, usePreviewSwitches, useSessionPreview } from "./useOverview";
 import { useSessionDetail, useSessionList } from "./useSessions";
-import { useSettings } from "./useSettings";
+import { SETTINGS_KEY, useSettings } from "./useSettings";
 import { useSelectionSummary, useStatusHints } from "./useStatusBar";
 
 const mocked = vi.mocked(api, true);
@@ -408,6 +408,81 @@ describe("useEvents", () => {
 
     expect(result.current.settings?.appearance).toBe("default");
     expect(result.current.shortcuts?.[0].key).toBe("Mod+Q");
+  });
+
+  it("reads once more, not once per event, when a burst of events arrives while a read runs", async () => {
+    const reads: Array<(settings: typeof DEFAULT_SETTINGS) => void> = [];
+    mocked.getSettings.mockImplementation(() => new Promise((resolve) => reads.push(resolve)));
+    const { result } = renderReads();
+    await waitFor(() => expect(reads).toHaveLength(1));
+
+    await emit("settings_changed");
+    await emit("settings_changed");
+    await emit("settings_changed");
+    reads[0](DEFAULT_SETTINGS);
+    await waitFor(() => expect(reads).toHaveLength(2));
+    reads[1]({ ...DEFAULT_SETTINGS, appearance: "dark" });
+
+    await waitFor(() => expect(result.current.settings?.appearance).toBe("dark"));
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(reads).toHaveLength(2);
+  });
+
+  describe("while the window is hidden", () => {
+    const setVisibility = (state: "visible" | "hidden") =>
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });
+    const show = () => act(async () => {
+      setVisibility("visible");
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+
+    afterEach(() => {
+      Reflect.deleteProperty(document, "visibilityState");
+    });
+
+    it("reads nothing on an event and catches up once the window shows again", async () => {
+      const { result } = renderReads();
+      await waitFor(() => expect(result.current.settings?.appearance).toBe("default"));
+      setVisibility("hidden");
+      mocked.getSettings.mockResolvedValue({ ...DEFAULT_SETTINGS, appearance: "dark" });
+
+      await emit("settings_changed");
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      expect(result.current.settings?.appearance).toBe("default");
+      await show();
+
+      await waitFor(() => expect(result.current.settings?.appearance).toBe("dark"));
+    });
+
+    it("leaves the reads that did not go stale alone when the window shows again", async () => {
+      const { result } = renderReads();
+      await waitFor(() => expect(result.current.settings?.appearance).toBe("default"));
+      await waitFor(() => expect(result.current.historyInfo).toBeDefined());
+      setVisibility("hidden");
+      mocked.getSettings.mockResolvedValue({ ...DEFAULT_SETTINGS, appearance: "dark" });
+      mocked.historyInfo.mockResolvedValue(historyInfo({ entries: 3, text: "3 changes kept" }));
+
+      await emit("settings_changed");
+      await show();
+
+      await waitFor(() => expect(result.current.settings?.appearance).toBe("dark"));
+      expect(result.current.historyInfo?.entries).toBe(0);
+    });
+  });
+
+  it("stops listening when it unmounts", async () => {
+    const client = createQueryClient();
+    client.setQueryData(SETTINGS_KEY, DEFAULT_SETTINGS);
+    const { unmount } = renderHook(() => useEvents(), {
+      wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+    });
+    await act(async () => {});
+
+    unmount();
+    await act(async () => {});
+    await emit("settings_changed");
+
+    expect(client.getQueryState(SETTINGS_KEY)?.isInvalidated).toBe(false);
   });
 
   it("leaves the app's status alone on settings_changed", async () => {

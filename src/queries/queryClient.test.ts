@@ -24,4 +24,24 @@ describe("createQueryClient", () => {
 
     expect(toasts()).toEqual([]);
   });
+
+  it("shows a failed refetch of a loaded read as an error toast", async () => {
+    const client = createQueryClient();
+    const read = vi.fn().mockResolvedValueOnce("first").mockRejectedValueOnce({ kind: "io", message: "The disk is unavailable" });
+    await client.fetchQuery({ queryKey: ["demo"], queryFn: read });
+
+    await client.fetchQuery({ queryKey: ["demo"], queryFn: read, staleTime: 0 }).catch(() => {});
+
+    expect(toasts()).toEqual([["error", "The disk is unavailable"]]);
+  });
+
+  it("keeps a loaded read as it is until Rust says it changed", async () => {
+    const client = createQueryClient();
+    const read = vi.fn().mockResolvedValueOnce("first").mockResolvedValue("second");
+    await client.fetchQuery({ queryKey: ["demo"], queryFn: read });
+
+    const again = await client.fetchQuery({ queryKey: ["demo"], queryFn: read });
+
+    expect(again).toBe("first");
+  });
 });

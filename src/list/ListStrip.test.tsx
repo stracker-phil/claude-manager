@@ -1,3 +1,4 @@
+import { registerPageCommands } from "@burrow/ui";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -7,7 +8,6 @@ vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await impo
 
 import { api, type ListView, type MenuShortcut } from "../api";
 import { OPERATION_COMMANDS } from "../commands/operationCommands";
-import { clearCommands, registerCommands } from "../commands/registry";
 import { resetOperations } from "../operations/state";
 import { createQueryClient } from "../queries/queryClient";
 import { resetStore } from "../state/store";
@@ -30,8 +30,7 @@ const renderStrip = (view?: ListView) =>
 beforeEach(() => {
   vi.clearAllMocks();
   mocked.menuShortcuts.mockResolvedValue([]);
-  clearCommands();
-  registerCommands(OPERATION_COMMANDS);
+  registerPageCommands(OPERATION_COMMANDS);
   resetStore();
   resetOperations();
   resetList();

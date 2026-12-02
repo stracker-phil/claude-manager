@@ -1,11 +1,11 @@
-import { shownToasts } from "@burrow/ui";
+import { registerPageCommands, shownToasts, useOverlay } from "@burrow/ui";
+import { renderHook } from "@testing-library/react";
 import { Info } from "lucide-react";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api, type MenuCommand } from "../api";
-import { clearCommands, registerCommands } from "../commands/registry";
 import { registerSettingsPage, type SettingsPage } from "../registry/settingsPages";
 import { resetStore } from "../state/store";
 import { collectCommands, SETTINGS_SECTION } from "./commands";
@@ -52,7 +52,6 @@ beforeAll(() => {
 beforeEach(() => {
   vi.clearAllMocks();
   resetStore();
-  clearCommands();
 });
 
 describe("collectCommands", () => {
@@ -95,7 +94,7 @@ describe("collectCommands", () => {
 
     it("runs the page command instead of asking Rust", () => {
       const run = vi.fn();
-      registerCommands([{ id: "view.toggleSidebar", title: "Toggle Sidebar", run }]);
+      registerPageCommands([{ id: "view.toggleSidebar", title: "Toggle Sidebar", run }]);
 
       menuRows([toggle])[0].run();
 
@@ -103,14 +102,25 @@ describe("collectCommands", () => {
       expect(mocked.runCommand).not.toHaveBeenCalled();
     });
 
+    it("runs even though the palette's own sheet is open", () => {
+      const run = vi.fn();
+      registerPageCommands([{ id: "view.toggleSidebar", title: "Toggle Sidebar", run }]);
+      const rows = menuRows([toggle]);
+      renderHook(() => useOverlay("sheet"));
+
+      rows[0].run();
+
+      expect(run).toHaveBeenCalled();
+    });
+
     it("is listed under its menu like any other item", () => {
-      registerCommands([{ id: "view.toggleSidebar", title: "Toggle Sidebar", run: vi.fn() }]);
+      registerPageCommands([{ id: "view.toggleSidebar", title: "Toggle Sidebar", run: vi.fn() }]);
 
       expect(menuRows([toggle])).toMatchObject([{ label: "Toggle Sidebar", section: "View" }]);
     });
 
     it("drops the trailing ellipsis from the label", () => {
-      registerCommands([{ id: "palette.open", title: "Command Palette", run: vi.fn() }]);
+      registerPageCommands([{ id: "palette.open", title: "Command Palette", run: vi.fn() }]);
 
       expect(menuRows([item({ label: "Command Palette…", command: "page:palette.open" })])[0].label).toBe("Command Palette");
     });
@@ -120,7 +130,7 @@ describe("collectCommands", () => {
     });
 
     it("is left out while the command is disabled", () => {
-      registerCommands([{ id: "view.toggleSidebar", title: "Toggle Sidebar", when: () => false, run: vi.fn() }]);
+      registerPageCommands([{ id: "view.toggleSidebar", title: "Toggle Sidebar", when: () => false, run: vi.fn() }]);
 
       expect(menuRows([toggle])).toEqual([]);
     });

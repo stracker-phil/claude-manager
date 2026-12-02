@@ -1,16 +1,15 @@
+import { getPageCommand, registerPageCommands, runPageCommand } from "@burrow/ui";
 import { beforeEach, describe, expect, it } from "vitest";
 import { EMPTY_HISTORY, resetHistory, useHistory, type Place } from "../navigation/history";
 import { resetList, useList } from "../list/state";
 import { resetStore, useStore } from "../state/store";
 import { NAVIGATION_COMMANDS } from "./navigationCommands";
-import { clearCommands, getCommand, registerCommands, runPageCommand } from "./registry";
 
 const place = (selected: string): Place => ({ mode: "sources", sidebar: { kind: "group", key: "user" }, selected });
-const enabled = (id: string) => getCommand(id)?.when?.() ?? true;
+const enabled = (id: string) => getPageCommand(id)?.when?.() ?? true;
 
 beforeEach(() => {
-  clearCommands();
-  registerCommands(NAVIGATION_COMMANDS);
+  registerPageCommands(NAVIGATION_COMMANDS);
   resetStore();
   resetList({ restored: true });
   resetHistory();

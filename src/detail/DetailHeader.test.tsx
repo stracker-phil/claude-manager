@@ -1,8 +1,8 @@
+import { registerPageCommands } from "@burrow/ui";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { DetailFacts, Issue } from "../api";
-import { clearCommands, registerCommands } from "../commands/registry";
 import { ITEM_COMMANDS } from "../commands/itemCommands";
 import { resetIssues, useIssues } from "../issues/state";
 import { resetList, useList } from "../list/state";
@@ -14,7 +14,6 @@ import { DetailHeader } from "./DetailHeader";
 const facts = (patch: Partial<DetailFacts> = {}): DetailFacts => ({ costs: ["90 every session"], counted: true, issues: "No issues", tone: null, ...patch });
 
 beforeEach(() => {
-  clearCommands();
   resetIssues();
   resetList({ restored: true, mode: "sources", sidebar: { kind: "group", key: "user" } });
 });
@@ -103,7 +102,7 @@ describe("DetailHeader", () => {
       });
 
       it("goes to the next issue each time it is clicked", async () => {
-        registerCommands(ITEM_COMMANDS);
+        registerPageCommands(ITEM_COMMANDS);
         const row = listView().sections[0].rows.find((r) => r.id === SKILL_ID)!;
         resetList({ restored: true, selected: SKILL_ID, selectedRow: row });
         useIssues.getState().publish(SKILL_ID, issues);

@@ -1,3 +1,4 @@
+import { getPageCommand, registerPageCommands, runPageCommand } from "@burrow/ui";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
@@ -11,10 +12,9 @@ import { planView } from "../test/editing";
 import { FILE_ID, FOLDER_ID, SKILL_ID, row } from "../test/listView";
 import { newItemForm } from "../test/operations";
 import { OPERATION_COMMANDS } from "./operationCommands";
-import { clearCommands, getCommand, registerCommands, runPageCommand } from "./registry";
 
 const mocked = vi.mocked(api, true);
-const enabled = (id: string) => getCommand(id)!.when!();
+const enabled = (id: string) => getPageCommand(id)!.when!();
 const select = (selected: ListRow | null, mode: "sources" | "files" = "sources") => resetList({ mode, selected: selected?.id ?? null, selectedRow: selected });
 
 const OPERATIONS: Operation[] = ["duplicate", "move", "rename"];
@@ -28,8 +28,7 @@ const ITEM_OPERATIONS = ["item.duplicate", "item.move", "item.rename"];
 
 beforeEach(() => {
   vi.clearAllMocks();
-  clearCommands();
-  registerCommands(OPERATION_COMMANDS);
+  registerPageCommands(OPERATION_COMMANDS);
   resetStore();
   resetList();
   resetOperations();

@@ -1,4 +1,4 @@
-import { MenuHost } from "@burrow/ui";
+import { MenuHost, registerPageCommands, useOverlay, type OverlayKind } from "@burrow/ui";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render as renderPlain, screen, within, type RenderOptions } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -9,7 +9,6 @@ vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await impo
 
 import { api } from "../api";
 import { EDIT_COMMANDS } from "../commands/editCommands";
-import { clearCommands, registerCommands } from "../commands/registry";
 import { resetDetail, useDetail } from "../detail/state";
 import { createQueryClient } from "../queries/queryClient";
 import { goToItem } from "../test/goTo";
@@ -26,10 +25,14 @@ function render(ui: ReactElement, options?: RenderOptions) {
   return renderPlain(ui, { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>, ...options });
 }
 
+function OverlayOpen({ kind }: { kind: OverlayKind }) {
+  useOverlay(kind);
+  return null;
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
-  clearCommands();
-  registerCommands(EDIT_COMMANDS);
+  registerPageCommands(EDIT_COMMANDS);
   resetList();
   resetDetail();
 });
@@ -347,6 +350,15 @@ describe("ItemList", () => {
       );
 
       await userEvent.click(screen.getByRole("textbox", { name: "Other" }));
+      await userEvent.keyboard("{ArrowDown}");
+
+      expect(useList.getState().selected).toBeNull();
+    });
+
+    it.each<OverlayKind>(["sheet", "popover"])("leaves the arrow keys to an open %s", async (kind) => {
+      renderPlain(<OverlayOpen kind={kind} />);
+      render(<ItemList view={listView()} />);
+
       await userEvent.keyboard("{ArrowDown}");
 
       expect(useList.getState().selected).toBeNull();

@@ -1,7 +1,8 @@
 /** The rows of Settings → Shortcuts: the menu items' keys from Rust and the page commands no menu item runs. */
 import type { MenuShortcut } from "../../api";
 import { MAIN_COMMANDS } from "../../commands/mainCommands";
-import { resolveBinding, type Overrides, type PageCommand } from "../../commands/registry";
+import type { BindingOverrides } from "@burrow/ui";
+import { resolveBinding, type PageCommand } from "../../commands/registry";
 import { SETTINGS_COMMANDS } from "../../commands/settingsCommands";
 
 /** Where a key works: a menu key in every window, a page key only in its own. */
@@ -45,7 +46,7 @@ function menuRows(menu: MenuShortcut[]): ShortcutRow[] {
 }
 
 /** The page commands of every window, except those a menu item already runs. */
-function pageRows(menu: MenuShortcut[], overrides: Overrides): ShortcutRow[] {
+function pageRows(menu: MenuShortcut[], overrides: BindingOverrides): ShortcutRow[] {
   const inMenu = new Set(menu.map((item) => item.command));
   return PAGE_GROUPS.flatMap(({ title, scope, commands }) =>
     commands
@@ -58,7 +59,7 @@ function pageRows(menu: MenuShortcut[], overrides: Overrides): ShortcutRow[] {
   );
 }
 
-export function shortcutRows(menu: MenuShortcut[], overrides: Overrides): ShortcutRow[] {
+export function shortcutRows(menu: MenuShortcut[], overrides: BindingOverrides): ShortcutRow[] {
   return [...menuRows(menu), ...pageRows(menu, overrides)];
 }
 

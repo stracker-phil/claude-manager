@@ -1,10 +1,10 @@
 import type { MenuShortcut } from "../api";
-import { bindingLabel } from "../commands/registry";
+import { chordLabel } from "@burrow/ui";
 
 /** The command's current key, as the menus show it. */
 export function shortcutLabel(shortcuts: MenuShortcut[] | undefined, command: string): string | undefined {
   const key = shortcuts?.find((shortcut) => shortcut.command === command)?.key;
-  return key ? bindingLabel(key) : undefined;
+  return key ? chordLabel(key) : undefined;
 }
 
 /** `label (⌘[)`: a tooltip ends with the command's current key (ADR 0029). */

@@ -1,6 +1,6 @@
 import { CircleCheck, TriangleAlert } from "lucide-react";
 import type { DetailFacts, ItemDetail, WinnerLink } from "../api";
-import { runPageCommand } from "../commands/registry";
+import { runPageCommand } from "@burrow/ui";
 import { ISSUE_PLACE } from "../issues/places";
 import { goToItem } from "../navigation/travel";
 import { KindLine } from "./KindLine";

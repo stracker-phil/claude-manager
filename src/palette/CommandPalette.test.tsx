@@ -1,3 +1,4 @@
+import { registerPageCommands } from "@burrow/ui";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -7,7 +8,6 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api, type MenuCommand } from "../api";
-import { clearCommands, registerCommands } from "../commands/registry";
 import { resetList, useList } from "../list/state";
 import { createQueryClient } from "../queries/queryClient";
 import { registerSettingsPage } from "../registry/settingsPages";
@@ -58,7 +58,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   resetStore({ paletteOpen: true });
   resetList({ restored: true });
-  clearCommands();
   mocked.menuCommands.mockResolvedValue(MENU);
   mocked.goToItems.mockResolvedValue(ITEMS);
   mocked.recentProjects.mockResolvedValue([DEMO_PROJECT, OTHER_PROJECT]);
@@ -75,7 +74,7 @@ describe("CommandPalette", () => {
 
   describe("while nothing is typed", () => {
     it("groups the commands under their menus, then the Settings pages", async () => {
-      registerCommands([{ id: "view.toggleSidebar", title: "Toggle Sidebar", run: vi.fn() }]);
+      registerPageCommands([{ id: "view.toggleSidebar", title: "Toggle Sidebar", run: vi.fn() }]);
       await openPalette();
 
       expect(within(screen.getByRole("region", { name: "File" })).getAllByRole("option")).toHaveLength(2);
@@ -106,7 +105,7 @@ describe("CommandPalette", () => {
 
   describe("while typing", () => {
     it("lists the best matches in one Commands section with the menu of each", async () => {
-      registerCommands([{ id: "view.toggleSidebar", title: "Toggle Sidebar", run: vi.fn() }]);
+      registerPageCommands([{ id: "view.toggleSidebar", title: "Toggle Sidebar", run: vi.fn() }]);
       await openPalette();
 
       await userEvent.type(field(), "side");
@@ -384,7 +383,7 @@ describe("CommandPalette", () => {
 
     it("runs a registered page command from its menu item", async () => {
       const run = vi.fn();
-      registerCommands([{ id: "view.toggleSidebar", title: "Toggle Sidebar", run }]);
+      registerPageCommands([{ id: "view.toggleSidebar", title: "Toggle Sidebar", run }]);
       await openPalette();
 
       await userEvent.type(field(), "sidebar{Enter}");

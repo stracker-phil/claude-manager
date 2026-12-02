@@ -1,14 +1,14 @@
+import { registerPageCommands, runPageCommand } from "@burrow/ui";
 import { beforeEach, describe, expect, it } from "vitest";
 import { resetList, useList } from "../list/state";
 import { useSessions } from "../sessions/state";
 import { LIST_COMMANDS, LIST_FAMILIES } from "./listCommands";
-import { clearCommands, registerCommands, registerFamilies, runPageCommand } from "./registry";
+import { registerFamilies, runMenuCommand } from "./registry";
 
 const state = () => useList.getState();
 
 beforeEach(() => {
-  clearCommands();
-  registerCommands(LIST_COMMANDS);
+  registerPageCommands(LIST_COMMANDS);
   registerFamilies(LIST_FAMILIES);
   resetList();
 });
@@ -70,7 +70,7 @@ describe("list commands", () => {
   ] as const)("%s opens %s mode at the group %s and keeps the selected row", (id, mode, key) => {
     resetList({ mode: "types", selected: "skill:a" });
 
-    expect(runPageCommand(id)).toBe(true);
+    expect(runMenuCommand(id)).toBe(true);
 
     expect(state()).toMatchObject({ mode, sidebar: { kind: "group", key }, selected: "skill:a" });
   });

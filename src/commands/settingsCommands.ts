@@ -1,9 +1,10 @@
 import { focusSettingsSearch } from "../settings/SettingsWindow";
 import { closeWindow } from "./closeWindow";
-import { isTextInput, layerIsOpen, type PageCommand } from "./registry";
+import { isTextInput, overlayTakesKeys } from "@burrow/ui";
+import type { PageCommand } from "./registry";
 
 /** Escape leaves a text field or an open layer first. */
-const escapeIsFree = () => !isTextInput(document.activeElement) && !layerIsOpen();
+const escapeIsFree = () => !isTextInput(document.activeElement) && !overlayTakesKeys();
 
 /** The Settings window's own keys; ⌘W is the File menu's Close Window. */
 export const SETTINGS_COMMANDS: PageCommand[] = [

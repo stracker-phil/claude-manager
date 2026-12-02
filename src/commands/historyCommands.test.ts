@@ -1,3 +1,4 @@
+import { getPageCommand, registerPageCommands, runPageCommand } from "@burrow/ui";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
@@ -10,16 +11,14 @@ import { resetStore } from "../state/store";
 import { editForm } from "../test/editing";
 import { FOLDER_ID, FOLDER_PATH, SKILL_ID, SKILL_PATH, row } from "../test/listView";
 import { HISTORY_COMMANDS } from "./historyCommands";
-import { clearCommands, getCommand, registerCommands, runPageCommand } from "./registry";
 
 const skill = () => row({ id: SKILL_ID, path: SKILL_PATH, icon: "skill", name: "Release Notes" });
 const select = (selected: ListRow | null) => resetList({ selected: selected?.id ?? null, selectedRow: selected });
-const enabled = () => getCommand("item.history")!.when?.() ?? true;
+const enabled = () => getPageCommand("item.history")!.when?.() ?? true;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  clearCommands();
-  registerCommands(HISTORY_COMMANDS);
+  registerPageCommands(HISTORY_COMMANDS);
   resetStore();
   resetList();
   resetEditor();
@@ -28,7 +27,7 @@ beforeEach(() => {
 
 describe("item.history", () => {
   it("is titled Show History…", () => {
-    expect(getCommand("item.history")?.title).toBe("Show History…");
+    expect(getPageCommand("item.history")?.title).toBe("Show History…");
   });
 
   it("is disabled without a selected row", () => {

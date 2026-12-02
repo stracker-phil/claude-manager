@@ -1,6 +1,6 @@
 import { useEffect, useState, type KeyboardEvent } from "react";
 import { api } from "../../api";
-import { bindingFromEvent, bindingLabel } from "../../commands/registry";
+import { chordLabel, chordOfEvent, formatBinding } from "@burrow/ui";
 import { attempt } from "../../state/attempt";
 
 interface Props {
@@ -35,8 +35,8 @@ export function ShortcutRecorder({ value, name, onRecord, onUnbind }: Props) {
     } else if (e.key === "Backspace" || e.key === "Delete") {
       end(onUnbind);
     } else {
-      const binding = bindingFromEvent(e);
-      if (binding) end(() => onRecord(binding));
+      const chord = chordOfEvent(e);
+      if (chord) end(() => onRecord(formatBinding(chord)));
     }
   };
   const className = ["shortcut-field", recording && "recording", !value && !recording && "unbound"].filter(Boolean).join(" ");
@@ -53,7 +53,7 @@ export function ShortcutRecorder({ value, name, onRecord, onUnbind }: Props) {
       onBlur={() => end()}
       onKeyDown={onRecordingKey}
     >
-      {recording ? "Press keys…" : value ? bindingLabel(value) : "None"}
+      {recording ? "Press keys…" : value ? chordLabel(value) : "None"}
     </button>
   );
 }

@@ -1,4 +1,4 @@
-import { shownToasts } from "@burrow/ui";
+import { getPageCommand, registerPageCommands, runPageCommand, shownToasts } from "@burrow/ui";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
@@ -11,7 +11,6 @@ import { resetStore } from "../state/store";
 import { goToItem } from "../test/goTo";
 import { CLAUDE_MD_ID, CLAUDE_MD_PATH, row } from "../test/listView";
 import { ITEM_COMMANDS } from "./itemCommands";
-import { clearCommands, getCommand, registerCommands, runPageCommand } from "./registry";
 
 const mocked = vi.mocked(api, true);
 const clipboard = () => vi.mocked(navigator.clipboard.writeText);
@@ -19,13 +18,12 @@ const clipboard = () => vi.mocked(navigator.clipboard.writeText);
 const withPath = () => row({ id: CLAUDE_MD_ID, path: CLAUDE_MD_PATH, name: "CLAUDE.md" });
 const connector = () => row({ id: "mcp:docs", path: null, name: "docs" });
 const select = (selected: ListRow | null) => resetList({ selected: selected?.id ?? null, selectedRow: selected });
-const enabled = (id: string) => getCommand(id)!.when!();
+const enabled = (id: string) => getPageCommand(id)!.when!();
 
 beforeEach(() => {
   vi.clearAllMocks();
   clipboard().mockResolvedValue(undefined);
-  clearCommands();
-  registerCommands(ITEM_COMMANDS);
+  registerPageCommands(ITEM_COMMANDS);
   resetStore();
   resetList();
   resetDetail();

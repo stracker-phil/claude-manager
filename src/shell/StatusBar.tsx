@@ -1,4 +1,4 @@
-import { bindingKeys } from "../commands/registry";
+import { KeyCaps } from "@burrow/ui";
 import { useShownRow } from "../detail/useShownRow";
 import { useCurrentList } from "../list/useCurrentListView";
 import { useSelectionSummary, useStatusHints } from "../queries/useStatusBar";
@@ -22,22 +22,12 @@ function KeyHints() {
   if (!hints?.length) return null;
   return (
     <span className="status-bar__hints">
-      {hints.map((hint) => {
-        const keys = bindingKeys(hint.key);
-        return (
-          <span key={hint.command} className="status-hint">
-            <span className="status-hint__keys" aria-hidden>
-              {keys.map((key, index) => (
-                <kbd key={index} className="keycap">
-                  {key}
-                </kbd>
-              ))}
-            </span>
-            <span className="visually-hidden">{keys.join("")} </span>
-            {hint.label}
-          </span>
-        );
-      })}
+      {hints.map((hint) => (
+        <span key={hint.command} className="status-hint">
+          <KeyCaps binding={hint.key} className="status-hint__keys" />
+          {hint.label}
+        </span>
+      ))}
     </span>
   );
 }

@@ -348,6 +348,14 @@ describe("ShortcutsPage", () => {
       expect(mocked.setShortcut).toHaveBeenCalledWith("app:print", "Mod+Shift+J");
     });
 
+    it("spells the recorded key with its modifiers in the order Mod, Ctrl, Alt, Shift", async () => {
+      renderPage();
+
+      await record("Print", "{Shift>}{Alt>}{Control>}{Meta>}j{/Meta}{/Control}{/Alt}{/Shift}");
+
+      expect(mocked.setShortcut).toHaveBeenCalledWith("app:print", "Mod+Ctrl+Alt+Shift+J");
+    });
+
     it("cancels on Escape without saving", async () => {
       renderPage();
 
