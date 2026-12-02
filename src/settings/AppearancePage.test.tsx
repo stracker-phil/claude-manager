@@ -33,9 +33,9 @@ describe("AppearancePage", () => {
   it("offers Default, Automatic, Light and Dark in that order", async () => {
     renderPage();
 
-    const tiles = within(await screen.findByRole("group", { name: "Mode" }));
+    const tiles = within(await screen.findByRole("radiogroup", { name: "Mode" }));
 
-    expect(tiles.getAllByRole("button").map((b) => b.textContent)).toEqual(["Default", "Automatic", "Light", "Dark"]);
+    expect(tiles.getAllByRole("radio").map((b) => b.textContent)).toEqual(["Default", "Automatic", "Light", "Dark"]);
   });
 
   it.each([
@@ -43,14 +43,14 @@ describe("AppearancePage", () => {
     ["system", "Automatic"],
     ["light", "Light"],
     ["dark", "Dark"],
-  ] as const)("presses only the %s tile when the setting is %s", async (appearance, label) => {
+  ] as const)("checks only the tile of the stored %s appearance, %s", async (appearance, label) => {
     mocked.getSettings.mockResolvedValue({ ...DEFAULT_SETTINGS, appearance });
     renderPage();
 
-    const tiles = within(await screen.findByRole("group", { name: "Mode" }));
+    const tiles = within(await screen.findByRole("radiogroup", { name: "Mode" }));
 
-    expect(await tiles.findByRole("button", { name: label, pressed: true })).toBeInTheDocument();
-    expect(tiles.getAllByRole("button", { pressed: true })).toHaveLength(1);
+    expect(await tiles.findByRole("radio", { name: label, checked: true })).toBeInTheDocument();
+    expect(tiles.getAllByRole("radio", { checked: true })).toHaveLength(1);
   });
 
   it.each([
@@ -61,7 +61,7 @@ describe("AppearancePage", () => {
   ])("draws the %s tile in the scheme(s) %j", async (label, schemes) => {
     renderPage();
 
-    const tile = await screen.findByRole("button", { name: label });
+    const tile = await screen.findByRole("radio", { name: label });
 
     expect([...tile.querySelectorAll("[data-scheme]")].map((el) => el.getAttribute("data-scheme"))).toEqual(schemes);
   });
@@ -81,7 +81,7 @@ describe("AppearancePage", () => {
   ])("saves %s as the appearance %s", async (label, appearance) => {
     renderPage();
 
-    await userEvent.click(await screen.findByRole("button", { name: label }));
+    await userEvent.click(await screen.findByRole("radio", { name: label }));
 
     expect(mocked.setAppearance).toHaveBeenCalledWith(appearance);
   });
@@ -90,7 +90,7 @@ describe("AppearancePage", () => {
     mocked.setAppearance.mockRejectedValue({ kind: "io", message: "Disk full", code: null });
     renderPage();
 
-    await userEvent.click(await screen.findByRole("button", { name: "Light" }));
+    await userEvent.click(await screen.findByRole("radio", { name: "Light" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not change the appearance: Disk full");
   });

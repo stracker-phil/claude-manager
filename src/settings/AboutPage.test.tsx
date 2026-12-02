@@ -33,30 +33,38 @@ describe("AboutPage", () => {
   it("shows the app's name and version", async () => {
     renderPage();
 
-    expect(await screen.findByRole("heading", { level: 3, name: "Claude Manager" })).toBeInTheDocument();
-    expect(screen.getByText("Version 1.2.3")).toBeInTheDocument();
+    expect(await screen.findByText("Claude Manager")).toBeInTheDocument();
+    expect(screen.getByText("Version")).toBeInTheDocument();
+    expect(screen.getByText("1.2.3")).toBeInTheDocument();
   });
 
   it("shows a debug build under its own name", async () => {
     mocked.appStatus.mockResolvedValue({ ...DEFAULT_STATUS, name: "Claude Manager (Debug)", debug: true });
     renderPage();
 
-    expect(await screen.findByRole("heading", { level: 3, name: "Claude Manager (Debug)" })).toBeInTheDocument();
+    expect(await screen.findByText("Claude Manager (Debug)")).toBeInTheDocument();
   });
 
-  it("shows the buttons before the status arrives", () => {
+  it("shows the buttons before the status arrives, with no version yet", () => {
     mocked.appStatus.mockReturnValue(new Promise(() => {}));
     renderPage();
 
     expect(screen.getByRole("button", { name: "Show Data Folder" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Open Log Folder" })).toBeInTheDocument();
-    expect(screen.queryByText(/^Version /)).not.toBeInTheDocument();
+    expect(screen.queryByText("1.2.3")).not.toBeInTheDocument();
+  });
+
+  it("labels the folder rows Data and Logs", () => {
+    renderPage();
+
+    expect(screen.getByText("Data")).toBeInTheDocument();
+    expect(screen.getByText("Logs")).toBeInTheDocument();
   });
 
   it("repeats no About heading, the page title already says it", async () => {
     renderPage();
 
-    await screen.findByText("Version 1.2.3");
+    await screen.findByText("1.2.3");
 
     expect(screen.queryByRole("heading", { name: "About" })).not.toBeInTheDocument();
   });

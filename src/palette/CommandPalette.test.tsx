@@ -2,7 +2,6 @@ import { registerPageCommands } from "@burrow/ui";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Info } from "lucide-react";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
@@ -50,8 +49,8 @@ const rows = () => screen.getAllByRole("option").map((option) => option.textCont
 const dialogShown = () => screen.queryByRole("dialog", { name: "Command palette" }) !== null;
 
 beforeAll(() => {
-  registerSettingsPage({ id: "t-look", title: "Look", group: "App", icon: Info, order: -100, keywords: ["theme"], component: () => null });
-  registerSettingsPage({ id: "t-data", title: "Data", group: "App", icon: Info, order: -90, component: () => null });
+  registerSettingsPage({ id: "t-look", title: "Look", group: "App", order: -100, keywords: ["theme"], component: () => null });
+  registerSettingsPage({ id: "t-data", title: "Data", group: "App", order: -90, component: () => null });
 });
 
 beforeEach(() => {

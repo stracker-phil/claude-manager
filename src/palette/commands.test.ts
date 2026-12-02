@@ -1,6 +1,5 @@
 import { registerPageCommands, shownToasts, useOverlay } from "@burrow/ui";
 import { renderHook } from "@testing-library/react";
-import { Info } from "lucide-react";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
@@ -18,7 +17,6 @@ const settingsRows = () => collectCommands([]).filter((c) => c.settings);
 
 const page = (patch: Partial<SettingsPage> & Pick<SettingsPage, "id" | "title">): SettingsPage => ({
   group: "App",
-  icon: Info,
   order: 0,
   component: () => null,
   ...patch,

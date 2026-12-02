@@ -1,13 +1,15 @@
+import { resolveSettingsTarget, searchSettings } from "@burrow/ui";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api } from "../api";
-import { resolveSettingsPage, searchSettings, settingsGroups, settingsPages } from "../registry/settingsPages";
+import { settingsPages } from "../registry/settingsPages";
 import { registerCoreSettingsPages } from "./pages";
 
 const mocked = vi.mocked(api, true);
-const pageIds = (query: string) => [...new Set(searchSettings(query).map((match) => match.page.id))];
+const search = (query: string) => searchSettings(settingsPages(), query);
+const pageIds = (query: string) => [...new Set(search(query).map((match) => match.page.id))];
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -28,9 +30,15 @@ describe("registerCoreSettingsPages", () => {
   it("lists the pages under App and System in order", () => {
     registerCoreSettingsPages();
 
-    expect(settingsGroups().map(({ group, pages }) => [group, pages.map((p) => p.title)])).toEqual([
-      ["App", ["Claude Code", "Profiles", "Appearance", "Shortcuts"]],
-      ["System", ["Status", "Privacy & Data", "About"]],
+    const listed = settingsPages().filter((page) => ["App", "System"].includes(page.group));
+    expect(listed.map((page) => [page.group, page.title])).toEqual([
+      ["App", "Claude Code"],
+      ["App", "Profiles"],
+      ["App", "Appearance"],
+      ["App", "Shortcuts"],
+      ["System", "Status"],
+      ["System", "Privacy & Data"],
+      ["System", "About"],
     ]);
   });
 
@@ -47,6 +55,7 @@ describe("registerCoreSettingsPages", () => {
     ["Network", "privacy"],
     ["Log folder", "status"],
     ["Logs", "about"],
+    ["Data", "about"],
   ])("finds the %s row on the %s page", (title, id) => {
     registerCoreSettingsPages();
 
@@ -61,7 +70,7 @@ describe("registerCoreSettingsPages", () => {
   ])("finds the Claude Code page's row for %s", (query, row) => {
     registerCoreSettingsPages();
 
-    expect(searchSettings(query).filter((m) => m.page.id === "claude-code").map((m) => m.row?.id)).toContain(row);
+    expect(search(query).filter((m) => m.page.id === "claude-code").map((m) => m.row?.id)).toContain(row);
   });
 
   it.each([
@@ -71,25 +80,35 @@ describe("registerCoreSettingsPages", () => {
   ])("finds the Profiles page's row for %s", (query, row) => {
     registerCoreSettingsPages();
 
-    expect(searchSettings(query).filter((m) => m.page.id === "profiles").map((m) => m.row?.id)).toContain(row);
+    expect(search(query).filter((m) => m.page.id === "profiles").map((m) => m.row?.id)).toContain(row);
   });
 
   it("finds the Appearance page's Mode row by a keyword", () => {
     registerCoreSettingsPages();
 
-    expect(searchSettings("theme").map((m) => m.row?.id)).toContain("mode");
+    expect(search("theme").map((m) => m.row?.id)).toContain("mode");
   });
 
   it("finds the Status page's command row by its title", () => {
     registerCoreSettingsPages();
 
-    expect(searchSettings("Command").filter((m) => m.page.id === "status").map((m) => m.row?.id)).toContain("cli");
+    expect(search("Command").filter((m) => m.page.id === "status").map((m) => m.row?.id)).toContain("cli");
   });
 
-  it("opens the Privacy & Data page for its row ids", () => {
+  it.each([
+    ["network", "privacy"],
+    ["socket", "status"],
+    ["about-logs", "about"],
+  ])("opens the page holding the row %s", (row, page) => {
     registerCoreSettingsPages();
 
-    expect(resolveSettingsPage("network")?.id).toBe("privacy");
+    expect(resolveSettingsTarget(settingsPages(), row)).toEqual({ page, row });
+  });
+
+  it("opens a page by its id without a row", () => {
+    registerCoreSettingsPages();
+
+    expect(resolveSettingsTarget(settingsPages(), "about")).toEqual({ page: "about" });
   });
 
   it("adds the menu commands to the Shortcuts page's searchable rows", async () => {
@@ -97,7 +116,7 @@ describe("registerCoreSettingsPages", () => {
 
     registerCoreSettingsPages();
 
-    const quit = () => searchSettings("quit").filter((m) => m.row?.title === "Quit");
+    const quit = () => search("quit").filter((m) => m.row?.title === "Quit");
     await vi.waitFor(() => expect(quit()).toHaveLength(1));
     expect(quit()[0].page.id).toBe("shortcuts");
   });
@@ -107,7 +126,7 @@ describe("registerCoreSettingsPages", () => {
 
     registerCoreSettingsPages();
 
-    const titles = (query: string) => searchSettings(query).map((m) => m.row?.title);
+    const titles = (query: string) => search(query).map((m) => m.row?.title);
     await vi.waitFor(() => expect(titles("archive project")).toContain("Archive project"));
     expect(titles("file menu")).not.toContain("Archive project");
   });

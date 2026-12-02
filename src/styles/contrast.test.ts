@@ -135,7 +135,7 @@ describe.each(SCHEMES)("%s palette contrast", (scheme) => {
     });
   });
 
-  it.each(["--settings-bg", "--settings-chrome"])("--settings-text-tertiary reads at 3:1 on %s", (bg) => {
+  it.each(["--settings-bg", "--window-bg"])("--settings-text-tertiary reads at 3:1 on %s", (bg) => {
     expect(ratio("--settings-text-tertiary", bg)).toBeGreaterThanOrEqual(3);
   });
 });

@@ -81,7 +81,7 @@ describe("SettingsApp", () => {
   });
 
   it.each([
-    ["Appearance", () => screen.findByRole("group", { name: "Mode" })],
+    ["Appearance", () => screen.findByRole("radiogroup", { name: "Mode" })],
     ["Shortcuts", () => screen.findByRole("searchbox", { name: "Search commands" })],
     ["Status", () => screen.findByRole("region", { name: "Folders" })],
     ["Privacy & Data", () => screen.findByRole("button", { name: "Show Data Folder" })],
@@ -180,18 +180,27 @@ describe("SettingsApp", () => {
       await openSettings("logs");
 
       expect(heading("Status")).toBeInTheDocument();
-      await waitFor(() => expect(row("logs")).toHaveClass("found"));
+      await waitFor(() => expect(row("logs")).toHaveAttribute("data-found"));
+    });
+
+    it("highlights the row named in the window address", async () => {
+      window.history.replaceState({}, "", "/?page=about-logs");
+
+      await renderSettings();
+
+      expect(heading("About")).toBeInTheDocument();
+      await waitFor(() => expect(row("about-logs")).toHaveAttribute("data-found"));
     });
 
     it("highlights the row again when the event repeats", async () => {
       await renderSettings();
       await openSettings("logs");
-      await waitFor(() => expect(row("logs")).toHaveClass("found"));
-      row("logs")?.classList.remove("found");
+      await waitFor(() => expect(row("logs")).toHaveAttribute("data-found"));
+      row("logs")?.removeAttribute("data-found");
 
       await openSettings("logs");
 
-      await waitFor(() => expect(row("logs")).toHaveClass("found"));
+      await waitFor(() => expect(row("logs")).toHaveAttribute("data-found"));
     });
   });
 
@@ -289,19 +298,19 @@ describe("SettingsApp", () => {
         await userEvent.click(hit("Log folder, Status"));
 
         expect(heading("Status")).toBeInTheDocument();
-        await waitFor(() => expect(row("logs")).toHaveClass("found"));
+        await waitFor(() => expect(row("logs")).toHaveAttribute("data-found"));
       });
 
       it("highlights the row again when the same hit is chosen again", async () => {
         await renderSettings();
         await userEvent.type(search(), "log folder");
         await userEvent.click(hit("Log folder, Status"));
-        await waitFor(() => expect(row("logs")).toHaveClass("found"));
-        row("logs")?.classList.remove("found");
+        await waitFor(() => expect(row("logs")).toHaveAttribute("data-found"));
+        row("logs")?.removeAttribute("data-found");
 
         await userEvent.click(hit("Log folder, Status"));
 
-        await waitFor(() => expect(row("logs")).toHaveClass("found"));
+        await waitFor(() => expect(row("logs")).toHaveAttribute("data-found"));
       });
 
       it("highlights a group when its hit is chosen", async () => {
@@ -311,7 +320,7 @@ describe("SettingsApp", () => {
         await userEvent.click(hit("Network, Privacy & Data"));
 
         expect(heading("Privacy & Data")).toBeInTheDocument();
-        await waitFor(() => expect(row("network")).toHaveClass("found"));
+        await waitFor(() => expect(row("network")).toHaveAttribute("data-found"));
       });
 
       it("opens the page without highlighting anything when a page hit is chosen", async () => {
@@ -321,7 +330,7 @@ describe("SettingsApp", () => {
         await userEvent.click(hit("About"));
 
         expect(heading("About")).toBeInTheDocument();
-        expect(document.querySelector(".found")).toBeNull();
+        expect(document.querySelector("[data-found]")).toBeNull();
       });
 
       it("opens the first hit on Enter", async () => {
@@ -347,7 +356,7 @@ describe("SettingsApp", () => {
         await userEvent.type(search(), "log folder{Enter}");
 
         expect(heading("Status")).toBeInTheDocument();
-        await waitFor(() => expect(row("logs")).toHaveClass("found"));
+        await waitFor(() => expect(row("logs")).toHaveAttribute("data-found"));
       });
 
       it("does nothing on Enter while the search is empty", async () => {

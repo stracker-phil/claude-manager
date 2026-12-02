@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { applyInitialLook, schemeFor, useAppearance, type Appearance } from "./theme";
+import { applyInitialLook, useAppearance, type Appearance } from "./theme";
 
 const originalMatchMedia = window.matchMedia;
 
@@ -34,21 +34,6 @@ beforeEach(() => {
 
 afterEach(() => {
   window.matchMedia = originalMatchMedia;
-});
-
-describe("schemeFor", () => {
-  it.each([false, true])("gives Default its own scheme when system dark = %s", (systemDark) => {
-    expect(schemeFor("default", systemDark)).toBe("default");
-  });
-
-  it.each<[Appearance, boolean, string]>([
-    ["system", false, "light"],
-    ["system", true, "dark"],
-    ["light", true, "light"],
-    ["dark", false, "dark"],
-  ])("with %s appearance and system dark = %s gives %s", (appearance, systemDark, expected) => {
-    expect(schemeFor(appearance, systemDark)).toBe(expected);
-  });
 });
 
 describe("applyInitialLook", () => {

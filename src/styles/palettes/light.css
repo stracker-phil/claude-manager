@@ -1,12 +1,12 @@
-/* The light palette: every color of every window (docs/ux.md → Tokens). `.scheme-look` previews it in
+/* The light palette: every color of every window (docs/ux.md → Tokens). The Appearance tiles (`.settings-tile__window`) preview it in
    Settings → Appearance. Under the Default appearance's dark chrome (chrome.css) the content side takes it back:
    the content panel and the status bar below it. */
 :root[data-scheme="light"],
-.scheme-look[data-scheme="light"],
+.settings-tile__window[data-scheme="light"],
 :root[data-scheme="default"],
 :root[data-scheme="default"] .content-panel,
 :root[data-scheme="default"] .status-bar,
-.scheme-look[data-scheme="default"] .scheme-tile-content {
+.settings-tile__window[data-scheme="default"] .settings-tile__content {
   color-scheme: light;
 
   /* Surfaces */
@@ -116,24 +116,13 @@
 
   /* Settings window (System Settings layout) */
   --settings-bg: #ffffff;
-  --settings-chrome: #f5f5f5;
-  --settings-fill: rgba(0, 0, 0, 0.055);
-  --settings-fill-quiet: rgba(0, 0, 0, 0.035);
-  --settings-fill-strong: rgba(0, 0, 0, 0.1);
-  --settings-line: rgba(0, 0, 0, 0.12);
-  --settings-hairline: rgba(38, 38, 38, 0.06);
   --settings-text: #262626;
   --text-strong: #000000;
   --settings-text-secondary: rgba(38, 38, 38, 0.68);
   --settings-text-tertiary: rgba(38, 38, 38, 0.52);
   --settings-field: #ffffff;
   --settings-field-line: rgba(0, 0, 0, 0.16);
-  --settings-control: #ffffff;
-  --settings-control-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.1);
-  --settings-control-pressed: #ebebeb;
   --knob: #ffffff;
-  --settings-knob-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 0.5px 2px rgba(0, 0, 0, 0.2);
   --settings-focus-ring: color-mix(in srgb, var(--accent) 45%, transparent);
   /* Checked switches, primary buttons and the current page while another window is in front. */
-  --settings-blurred-fill: rgba(38, 38, 38, 0.2);
 }

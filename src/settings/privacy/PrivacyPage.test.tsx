@@ -121,6 +121,14 @@ describe("PrivacyPage", () => {
     });
   });
 
+  it("lists the data folder row among what is kept on this Mac", () => {
+    renderPage();
+
+    const storage = within(screen.getByRole("region", { name: "On this Mac" }));
+    expect(storage.getByText("Data folder")).toBeInTheDocument();
+    expect(storage.getByRole("button", { name: "Show Data Folder" })).toBeInTheDocument();
+  });
+
   it("runs app:data when Show Data Folder is clicked", async () => {
     renderPage();
 

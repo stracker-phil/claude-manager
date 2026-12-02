@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { resolveSettingsTarget, SettingsWindow, type SettingsReveal } from "@burrow/ui";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { api } from "../../api";
 import { useSettingsCommands } from "../../commands";
@@ -8,18 +9,24 @@ import { logCrash, openLogFolder, reportError } from "../../lib/feedback";
 import { createQueryClient } from "../../queries/queryClient";
 import { useEvents } from "../../queries/useEvents";
 import { useSettings } from "../../queries/useSettings";
-import { SettingsWindow, type SettingsRequest } from "../../settings/SettingsWindow";
+import { settingsPages, useSettingsPages } from "../../registry/settingsPages";
 
 const windowClient = createQueryClient();
 
-/** The page or row Rust opened the window at (`?page=`). */
-function initialRequest(): SettingsRequest {
-  return { id: new URLSearchParams(window.location.search).get("page") ?? undefined };
+/** Where an id Rust names (a page or a row) leads: the page, and the row to reveal there. */
+function placeOf(id: string | undefined): { page: string; reveal?: SettingsReveal } {
+  const target = resolveSettingsTarget(settingsPages(), id);
+  return { page: target?.page ?? "", reveal: target?.row ? { row: target.row } : undefined };
 }
 
+/** The page or row Rust opened the window at (`?page=`). */
+const initialPlace = () => placeOf(new URLSearchParams(window.location.search).get("page") ?? undefined);
+
 function SettingsRoot() {
-  const [request, setRequest] = useState(initialRequest);
-  const open = useCallback((id: string) => setRequest({ id }), []);
+  const pages = useSettingsPages();
+  const [place, setPlace] = useState(initialPlace);
+  const open = useCallback((id: string) => setPlace(placeOf(id)), []);
+  const turnTo = useCallback((page: string) => setPlace({ page }), []);
   const { data: settings } = useSettings();
   useAppearance(settings?.appearance);
   useEvents();
@@ -33,7 +40,7 @@ function SettingsRoot() {
   return (
     <>
       <ErrorBoundary onCrash={logCrash} onOpenLog={openLogFolder}>
-        <SettingsWindow request={request} onOpen={open} />
+        <SettingsWindow pages={pages} page={place.page} reveal={place.reveal} onPageChange={turnTo} />
       </ErrorBoundary>
       <Toasts />
       <ConfirmHost />

@@ -1,7 +1,8 @@
 import { toAppError, type CommandLine } from "../api";
 import { useAppStatus } from "../queries/useAppStatus";
 import type { SettingsRow } from "../registry/settingsPages";
-import { CopyValue, Group, Row } from "./controls";
+import { StatusValue } from "@burrow/ui";
+import { Group, Row } from "./controls";
 
 function commandLineText({ link, path }: CommandLine): string {
   switch (link) {
@@ -40,26 +41,26 @@ export function StatusPage() {
     <>
       <Group title={data.name}>
         <Row label="Version" anchor="version">
-          <CopyValue label="Version" text={data.version} />
+          <StatusValue label="Version" value={data.version} />
         </Row>
         <Row label="Build" anchor="build">
-          <CopyValue label="Build" text={data.debug ? "Debug" : "Release"} />
+          <StatusValue label="Build" value={data.debug ? "Debug" : "Release"} />
         </Row>
       </Group>
       <Group title="Folders">
         <Row label="Data folder" description="Claude Manager's settings." anchor="data">
-          <CopyValue label="Data folder" text={data.dataFolder} />
+          <StatusValue label="Data folder" value={data.dataFolder} />
         </Row>
         <Row label="Log folder" anchor="logs">
-          <CopyValue label="Log folder" text={data.logFolder} />
+          <StatusValue label="Log folder" value={data.logFolder} />
         </Row>
       </Group>
       <Group title="Command line">
         <Row label="Socket" description="The command line asks the running app through it." anchor="socket">
-          <CopyValue label="Socket" text={data.socket} />
+          <StatusValue label="Socket" value={data.socket} />
         </Row>
         <Row label="Command" description="Lets the shell and Launcher open projects here." anchor="cli">
-          <CopyValue label="Command" text={commandLineText(data.commandLine)} />
+          <StatusValue label="Command" value={commandLineText(data.commandLine)} />
         </Row>
       </Group>
     </>

@@ -83,36 +83,42 @@ describe("StatusPage", () => {
     it("copies the value on a click and says so in a toast", async () => {
       renderPage();
 
-      await userEvent.click(await screen.findByRole("button", { name: "Copy Version: 1.2.3" }));
+      await userEvent.click(await screen.findByRole("button", { name: "1.2.3" }));
 
       expect(writeText).toHaveBeenCalledWith("1.2.3");
-      expect(await screen.findByRole("status")).toHaveTextContent("Copied version");
+      expect(await screen.findByRole("status")).toHaveTextContent("Copied Version");
     });
 
     it("copies the data folder's path", async () => {
       renderPage();
 
-      await userEvent.click(await screen.findByRole("button", { name: /^Copy Data folder:/ }));
+      await userEvent.click(await screen.findByRole("button", { name: "~/Library/Application Support/com.example.claude-manager" }));
 
       expect(writeText).toHaveBeenCalledWith("~/Library/Application Support/com.example.claude-manager");
-      expect(await screen.findByRole("status")).toHaveTextContent("Copied data folder");
+      expect(await screen.findByRole("status")).toHaveTextContent("Copied Data folder");
     });
 
     it("copies the command line's description as shown", async () => {
       renderPage();
 
-      await userEvent.click(await screen.findByRole("button", { name: /^Copy Command:/ }));
+      await userEvent.click(await screen.findByRole("button", { name: "Installed at ~/.local/bin/claude-manager" }));
 
       expect(writeText).toHaveBeenCalledWith("Installed at ~/.local/bin/claude-manager");
+    });
+
+    it("offers each value as a click to copy", async () => {
+      renderPage();
+
+      expect(await screen.findByRole("button", { name: "1.2.3" })).toHaveAttribute("title", "Click to copy");
     });
 
     it("shows an error toast when the clipboard refuses", async () => {
       writeText.mockRejectedValue(new Error("Denied"));
       renderPage();
 
-      await userEvent.click(await screen.findByRole("button", { name: "Copy Version: 1.2.3" }));
+      await userEvent.click(await screen.findByRole("button", { name: "1.2.3" }));
 
-      expect(await screen.findByRole("alert")).toHaveTextContent("Could not copy the version");
+      expect(await screen.findByRole("alert")).toHaveTextContent("Could not copy");
     });
   });
 });

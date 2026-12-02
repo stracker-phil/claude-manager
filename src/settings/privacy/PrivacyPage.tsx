@@ -1,7 +1,8 @@
 import { useHistoryInfo } from "../../queries/useHistory";
 import type { SettingsRow } from "../../registry/settingsPages";
 import { Group, Row } from "../controls";
-import { ShowDataFolder } from "../ShowDataFolder";
+import { DataFolderRow } from "@burrow/ui";
+import { showDataFolder } from "../showDataFolder";
 import { ClearHistory } from "./ClearHistory";
 
 export const PRIVACY_ROWS: SettingsRow[] = [
@@ -34,9 +35,7 @@ export function PrivacyPage() {
         >
           <ClearHistory disabled={!history || history.entries === 0} />
         </Row>
-        <Row label="Data folder" anchor="data-folder">
-          <ShowDataFolder />
-        </Row>
+        <DataFolderRow anchor="data-folder" texts={{ data: "Data folder" }} onShow={showDataFolder} />
       </Group>
       <Group title="Network" anchor="network">
         <Row
