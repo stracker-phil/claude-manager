@@ -1,12 +1,24 @@
 //! Fixtures for unit tests and integration tests.
 
-use crate::store::create_private_dir;
+pub use burrow_core::test_util::temp_config_dir;
 
-/// A fresh private directory standing in for the app's config dir; removed on drop.
-pub fn temp_config_dir() -> tempfile::TempDir {
-    let dir = tempfile::tempdir().expect("create temp dir");
-    create_private_dir(dir.path()).expect("make temp dir private");
-    dir
+/// A folder that refuses new files (mode 0o500) while this guard lives; the mode is restored on drop so the
+/// temp folder can be cleaned even when an assertion fails.
+pub struct ReadOnlyFolder(std::path::PathBuf);
+
+impl ReadOnlyFolder {
+    pub fn lock(dir: &std::path::Path) -> Self {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o500)).unwrap();
+        Self(dir.to_path_buf())
+    }
+}
+
+impl Drop for ReadOnlyFolder {
+    fn drop(&mut self) {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&self.0, std::fs::Permissions::from_mode(0o700));
+    }
 }
 
 /// The open environment for `selection`, its Connectors already listed by the stand-in `claude mcp list`.

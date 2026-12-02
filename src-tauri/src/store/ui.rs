@@ -9,7 +9,7 @@ use ts_rs::TS;
 use super::json_store::JsonStore;
 use super::lenient::lenient;
 use super::panes::{PaneLayout, PaneWidths};
-use crate::error::AppResult;
+use crate::error::{AppError, AppResult};
 
 const UI_FILE: &str = "ui.json";
 
@@ -100,11 +100,13 @@ impl UiStore {
 
     /// Applies `edit` and saves it; whether anything changed.
     pub fn update(&self, edit: impl FnOnce(&mut UiState)) -> AppResult<bool> {
-        self.store.update(|file| {
-            let before = file.state.clone();
-            edit(&mut file.state);
-            file.state != before
-        })
+        self.store
+            .update(|file| {
+                let before = file.state.clone();
+                edit(&mut file.state);
+                file.state != before
+            })
+            .map_err(AppError::from)
     }
 
     pub fn review_layout(&self) -> ReviewLayout {
@@ -130,11 +132,13 @@ impl UiStore {
 
     /// Saves the review's layout; whether it changed.
     pub fn set_review_layout(&self, layout: ReviewLayout) -> AppResult<bool> {
-        self.store.update(|file| {
-            let changed = file.review_layout != Some(layout);
-            file.review_layout = Some(layout);
-            changed
-        })
+        self.store
+            .update(|file| {
+                let changed = file.review_layout != Some(layout);
+                file.review_layout = Some(layout);
+                changed
+            })
+            .map_err(AppError::from)
     }
 }
 
@@ -491,6 +495,23 @@ mod tests {
                 "sortByCost": false
             })
         );
+    }
+
+    #[test]
+    fn saving_into_a_folder_that_refuses_files_is_an_io_error_and_the_old_state_stays() {
+        use crate::error::ErrorKind;
+        use crate::test_support::ReadOnlyFolder;
+
+        let dir = temp_config_dir();
+        let store = UiStore::open(dir.path());
+        store.update(|ui| ui.sidebar_hidden = true).unwrap();
+        let _locked = ReadOnlyFolder::lock(dir.path());
+
+        let err = store.update(|ui| ui.sidebar_hidden = false).unwrap_err();
+
+        assert_eq!(err.kind(), ErrorKind::Io);
+        assert!(store.get().sidebar_hidden);
+        assert!(UiStore::open(dir.path()).get().sidebar_hidden);
     }
 
     fn widths(sidebar: u32, list: u32) -> PaneWidths {

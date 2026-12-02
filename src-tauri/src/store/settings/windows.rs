@@ -65,11 +65,13 @@ impl SettingsStore {
                 message: format!("Between {MIN_WARN_ABOVE} and {MAX_WARN_ABOVE} tokens"),
             });
         }
-        self.settings.update(|s| {
-            let changed = s.warn_above != tokens;
-            s.warn_above = tokens;
-            changed
-        })
+        self.settings
+            .update(|s| {
+                let changed = s.warn_above != tokens;
+                s.warn_above = tokens;
+                changed
+            })
+            .map_err(AppError::from)
     }
 
     /// Whether it changed; a window Claude Code doesn't offer is a `contextWindow` field error.
@@ -81,11 +83,13 @@ impl SettingsStore {
                 message: format!("Claude Code offers {} windows", offered.join(" and ")),
             });
         }
-        self.settings.update(|s| {
-            let changed = s.context_window != size;
-            s.context_window = size;
-            changed
-        })
+        self.settings
+            .update(|s| {
+                let changed = s.context_window != size;
+                s.context_window = size;
+                changed
+            })
+            .map_err(AppError::from)
     }
 }
 

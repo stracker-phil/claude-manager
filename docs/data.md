@@ -10,10 +10,11 @@ a 0700 dir) and goes through `JsonStore` over `JsonFile`:
 - `JsonFile`: a missing file loads the defaults; an unreadable or unparsable one is moved aside as
   `<name>.<UTC timestamp>.corrupt` and never saved over when that fails; saves write a synced temp file and
   rename it; the temp file has a random name (`<name>.<uuid>.tmp`) and is created new, so nothing planted at a
-  predictable name is written through.
+  predictable name is written through; the folder is synced after the rename. Both come from Burrow
+  (`burrow_core::json_file`, `burrow_core::json_store`); a failed save maps to `AppError` (`Io`, or `ReadOnly`).
 - `JsonStore<T>`: the value in memory, each `update` saved before it takes effect (a failed save keeps the old
   value); `open_with` repairs the loaded value; `in_memory` never touches the disk.
-- `lenient` / `lenient_list` (`store/lenient.rs`): a field of the wrong shape loads as its default instead of
+- `lenient` / `lenient_list` (`burrow_core::lenient`, re-exported as `store::lenient`): a field of the wrong shape loads as its default instead of
   failing the file.
 
 | File | Module | Holds | Repair |

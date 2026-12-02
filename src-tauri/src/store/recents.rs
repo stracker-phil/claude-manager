@@ -100,12 +100,14 @@ impl RecentsStore {
     }
 
     fn edit(&self, edit: impl FnOnce(&mut Recents)) -> AppResult<bool> {
-        self.store.update(|recents| {
-            let before = recents.clone();
-            edit(recents);
-            *recents = std::mem::take(recents).repaired();
-            *recents != before
-        })
+        self.store
+            .update(|recents| {
+                let before = recents.clone();
+                edit(recents);
+                *recents = std::mem::take(recents).repaired();
+                *recents != before
+            })
+            .map_err(AppError::from)
     }
 }
 

@@ -1,5 +1,6 @@
 //! The app's error type and its JSON shape across the Tauri boundary (`{ kind, message, field? }`, ADR 0003).
 
+use burrow_core::json_file::SaveError;
 use serde::{Deserialize, Serialize, Serializer};
 use ts_rs::TS;
 
@@ -101,6 +102,16 @@ impl From<std::io::Error> for AppError {
     }
 }
 
+/// A store that was not saved. Burrow's message is kept (`<path> could not be read or moved aside, …`).
+impl From<SaveError> for AppError {
+    fn from(e: SaveError) -> Self {
+        match e {
+            SaveError::ReadOnly(_) => AppError::ReadOnly(e.to_string()),
+            SaveError::Unreadable(_) | SaveError::Io(_) => AppError::Io(e.to_string()),
+        }
+    }
+}
+
 impl From<serde_json::Error> for AppError {
     fn from(e: serde_json::Error) -> Self {
         AppError::Invalid(e.to_string())
@@ -110,6 +121,8 @@ impl From<serde_json::Error> for AppError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::store::json_store::JsonStore;
+    use crate::test_support::{ReadOnlyFolder, temp_config_dir};
     use serde_json::json;
 
     #[test]
@@ -197,6 +210,52 @@ mod tests {
                 message: "bad"
             })
         );
+    }
+
+    #[derive(serde::Serialize, serde::Deserialize, Clone, Default, PartialEq, Debug)]
+    struct Doc {
+        items: Vec<String>,
+    }
+
+    fn push(store: &JsonStore<Doc>, item: &str) -> AppResult<()> {
+        store
+            .update(|doc| doc.items.push(item.into()))
+            .map_err(AppError::from)
+    }
+
+    fn items(store: &JsonStore<Doc>) -> Vec<String> {
+        store.read(|doc| doc.items.clone())
+    }
+
+    #[test]
+    fn a_read_only_store_refuses_an_update_with_the_read_only_kind() {
+        let dir = temp_config_dir();
+        let path = dir.path().join("doc.json");
+        JsonStore::<Doc>::open(&path)
+            .update(|doc| doc.items.push("old".into()))
+            .unwrap();
+        let store = JsonStore::<Doc>::open_read_only(&path, |doc| doc);
+
+        let err = push(&store, "new").unwrap_err();
+
+        assert_eq!(err.kind(), ErrorKind::ReadOnly);
+        assert_eq!(items(&store), ["old"]);
+        assert_eq!(items(&JsonStore::<Doc>::open(&path)), ["old"]);
+    }
+
+    #[test]
+    fn a_save_into_a_folder_that_refuses_files_is_an_io_error_and_keeps_the_old_value() {
+        let dir = temp_config_dir();
+        let path = dir.path().join("doc.json");
+        let store = JsonStore::<Doc>::open(&path);
+        push(&store, "old").unwrap();
+        let _locked = ReadOnlyFolder::lock(dir.path());
+
+        let err = push(&store, "new").unwrap_err();
+
+        assert_eq!(err.kind(), ErrorKind::Io);
+        assert_eq!(items(&store), ["old"]);
+        assert_eq!(items(&JsonStore::<Doc>::open(&path)), ["old"]);
     }
 
     #[test]

@@ -19,7 +19,7 @@ These rules hold everywhere in the code. Keep them when you change things.
 4. **Types are generated** ([ADR 0004](adr/0004-ipc-types-are-generated-from-rust.md)). Every type crossing IPC derives `ts_rs::TS` and
    exports to `src/api/types.gen.ts` (camelCase). Never edit the generated file.
 5. **Panics unwind** ([ADR 0005](adr/0005-panics-unwind.md)). A bug fails one command, not the app. Locks are taken with the
-   poison-tolerant helpers in `lock.rs`.
+   poison-tolerant helpers in `lock` (re-exported from `burrow_core::lock`).
 6. **No color literal outside `src/styles/palettes/`** ([ADR 0025](adr/0025-every-color-is-a-palette-token.md)). A Vitest scan enforces it.
 7. **The main window follows the approved prototype; Settings stays native** ([ADR 0037](adr/0037-the-main-window-follows-the-prototype.md),
    [ADR 0039](adr/0039-default-appearance-dark-chrome-light-content.md), [ux.md](ux.md)).
@@ -87,7 +87,7 @@ One line per module, added with the code.
   `navigation.rs` keeps webviews on app pages.
 - `status.rs`: Settings → Status (`app_status`); `folders.rs`: Open Log Folder and Show Data Folder.
 - `commands.rs` + `handlers.rs`: core Tauri commands and the list of every command.
-- `store/`: private dirs, `JsonFile` and `JsonStore` with repair (`lenient.rs`); `store/settings/` the settings
+- `store/`: private dirs, `JsonFile`, `JsonStore` and `lenient` re-exported from Burrow (`burrow_core`); `store/settings/` the settings
   (`settings.json`, `keybindings.json`) and their Tauri commands, which announce `settings_changed`;
   `recents.rs`, `recent_items.rs`, `ui.rs`, `open_environment.rs` ([data.md](data.md)).
 - `claude_paths/`: every Claude Code location (profiles, managed settings, project files, memory, plugins,
@@ -147,7 +147,7 @@ One line per module, added with the code.
   `listing.rs` parses its output, `locate.rs` finds `claude` through a login shell once, `run.rs` runs both in a process group with a timeout and an output cap; `terminal/`: `TerminalLauncher`, `SystemTerminal` and its `.command` script, the terminal apps, `claude:launch`
   ([launch.md](launch.md)).
 - `state.rs`: `AppState` and `Sources` (real or faked outside sources, picked in `lib.rs` `sources`).
-- `error.rs`, `events.rs`, `lock.rs`.
+- `error.rs` (`From<SaveError>` maps a failed store save), `events.rs`; `lock` is `burrow_core::lock`.
 - `dev.rs` (debug only): window frame, background launch, `eval`, the `CLAUDE_MANAGER_REAL_*` switches, `dev seed`;
   `dev/snapshot.rs`: `dev snapshot`, the in-app window capture (ADR 0041).
 - `test_support/`: fixtures for unit and integration tests, `demo/` (the demo world), `fakes/` (stand-in

@@ -13,7 +13,7 @@ malformed plugin manifest or an odd file must not take the app down.
 ## Decision
 
 The release profile keeps `panic = "unwind"`. Locks go through the poison-tolerant `MutexExt` / `RwLockExt` in
-`src-tauri/src/lock.rs`; stores change a copy and swap it in after the save; a reachable `unwrap()` becomes an
+`burrow_core::lock` (re-exported as `crate::lock`); stores change a copy and swap it in after the save; a reachable `unwrap()` becomes an
 `AppError`; the file watcher and other long-running tasks are supervised and restarted.
 
 - Rejected: `panic = "abort"` (the Tauri template default).

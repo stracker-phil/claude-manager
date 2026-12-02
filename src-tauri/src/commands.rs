@@ -6,6 +6,7 @@ use tauri_plugin_opener::OpenerExt;
 use crate::error::{AppError, AppResult};
 use crate::launch::LaunchEvent;
 use crate::state::AppState;
+pub use burrow_core::log_text::sanitize_log_text;
 
 /// Runs `work` with the app's state on a blocking thread: a command that saves (and syncs) a file or walks folders
 /// never holds the main thread or an async worker.
@@ -50,44 +51,9 @@ pub fn log_frontend_error(message: String) {
     log::error!(target: "frontend", "{}", sanitize_log_text(&message));
 }
 
-const MAX_LOGGED_BYTES: usize = 4096;
-
-/// Bounds page-supplied text and escapes line breaks, so it cannot flood the log or forge log lines.
-pub fn sanitize_log_text(text: &str) -> String {
-    text[..text.floor_char_boundary(MAX_LOGGED_BYTES)]
-        .replace('\n', "\\n")
-        .replace('\r', "\\r")
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn line_breaks_in_logged_text_are_escaped() {
-        assert_eq!(
-            sanitize_log_text("one\ntwo\r\nthree"),
-            "one\\ntwo\\r\\nthree"
-        );
-    }
-
-    #[test]
-    fn short_text_is_logged_unchanged() {
-        assert_eq!(sanitize_log_text("plain ü text"), "plain ü text");
-        assert_eq!(sanitize_log_text(""), "");
-    }
-
-    #[test]
-    fn logged_text_is_capped_at_the_byte_limit() {
-        let text = "a".repeat(MAX_LOGGED_BYTES + 100);
-        assert_eq!(sanitize_log_text(&text), "a".repeat(MAX_LOGGED_BYTES));
-    }
-
-    #[test]
-    fn logged_text_is_cut_on_a_char_boundary() {
-        let text = format!("{}{}", "a".repeat(MAX_LOGGED_BYTES - 1), "ü".repeat(10));
-        assert_eq!(sanitize_log_text(&text), "a".repeat(MAX_LOGGED_BYTES - 1));
-    }
 
     #[test]
     fn only_https_links_with_a_host_are_web_urls() {

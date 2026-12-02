@@ -7,6 +7,7 @@ use tauri::{AppHandle, Manager};
 use ts_rs::TS;
 
 use crate::error::{AppError, AppResult};
+use burrow_core::paths::tilde;
 
 /// Where `scripts/install.sh` links the `claude-manager` command.
 const CLI_LINK: &str = ".local/bin/claude-manager";
@@ -56,15 +57,6 @@ pub fn cli_link(link: &Path, exe: &Path, debug: bool) -> CliLink {
     match (link.canonicalize(), exe.canonicalize()) {
         (Ok(target), Ok(resolved)) if target == resolved => CliLink::Installed,
         _ => CliLink::NotInstalled,
-    }
-}
-
-/// `path` with a leading `home` shown as `~`.
-pub fn tilde(path: &Path, home: Option<&Path>) -> String {
-    match home.and_then(|home| path.strip_prefix(home).ok()) {
-        Some(rest) if rest.as_os_str().is_empty() => "~".into(),
-        Some(rest) => format!("~/{}", rest.display()),
-        None => path.display().to_string(),
     }
 }
 
@@ -135,27 +127,6 @@ mod tests {
 
     fn folders<'a>(data: &'a Path, logs: &'a Path, socket: &'a Path) -> Folders<'a> {
         Folders { data, logs, socket }
-    }
-
-    #[test]
-    fn tilde_replaces_the_home_folder_prefix() {
-        let home = Path::new("/Users/demo");
-        for (path, expected) in [
-            ("/Users/demo", "~"),
-            ("/Users/demo/Library/Logs", "~/Library/Logs"),
-            ("/Users/demonstrator/Library", "/Users/demonstrator/Library"),
-            ("/var/run/app.sock", "/var/run/app.sock"),
-        ] {
-            assert_eq!(tilde(Path::new(path), Some(home)), expected, "{path}");
-        }
-    }
-
-    #[test]
-    fn tilde_leaves_the_path_alone_without_a_home_folder() {
-        assert_eq!(
-            tilde(Path::new("/Users/demo/Library"), None),
-            "/Users/demo/Library"
-        );
     }
 
     #[test]

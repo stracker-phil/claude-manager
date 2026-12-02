@@ -22,7 +22,7 @@ mod instance;
 pub mod ipc;
 pub mod launch;
 pub mod list;
-pub mod lock;
+pub use burrow_core::lock;
 pub mod menu;
 pub mod navigation;
 pub mod overview;

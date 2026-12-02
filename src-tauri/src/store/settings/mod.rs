@@ -190,11 +190,13 @@ impl SettingsStore {
     }
 
     fn update_shortcuts(&self, edit: impl FnOnce(&mut Shortcuts)) -> AppResult<bool> {
-        self.keybindings.update(|keybindings| {
-            let before = keybindings.0.clone();
-            edit(&mut keybindings.0);
-            keybindings.0 != before
-        })
+        self.keybindings
+            .update(|keybindings| {
+                let before = keybindings.0.clone();
+                edit(&mut keybindings.0);
+                keybindings.0 != before
+            })
+            .map_err(AppError::from)
     }
 
     /// A failed save is logged and leaves the appearance as it was.
@@ -218,20 +220,24 @@ impl SettingsStore {
                 message: format!("At most {MAX_CORE_TOKENS} tokens"),
             });
         }
-        self.settings.update(|s| {
-            let changed = s.core_tokens != tokens;
-            s.core_tokens = tokens;
-            changed
-        })
+        self.settings
+            .update(|s| {
+                let changed = s.core_tokens != tokens;
+                s.core_tokens = tokens;
+                changed
+            })
+            .map_err(AppError::from)
     }
 
     /// Whether it changed.
     pub fn set_terminal(&self, terminal: TerminalApp) -> AppResult<bool> {
-        self.settings.update(|s| {
-            let changed = s.terminal != terminal;
-            s.terminal = terminal;
-            changed
-        })
+        self.settings
+            .update(|s| {
+                let changed = s.terminal != terminal;
+                s.terminal = terminal;
+                changed
+            })
+            .map_err(AppError::from)
     }
 
     /// The profile folders added in Settings → Profiles, in the order they were added.
@@ -247,22 +253,26 @@ impl SettingsStore {
                 dir.display()
             )));
         }
-        self.settings.update(|s| {
-            let new = !s.extra_profile_dirs.iter().any(|known| known == dir);
-            if new {
-                s.extra_profile_dirs.push(dir.to_path_buf());
-            }
-            new
-        })
+        self.settings
+            .update(|s| {
+                let new = !s.extra_profile_dirs.iter().any(|known| known == dir);
+                if new {
+                    s.extra_profile_dirs.push(dir.to_path_buf());
+                }
+                new
+            })
+            .map_err(AppError::from)
     }
 
     /// Removes the added profile folder `dir`; whether it was there.
     pub fn remove_profile_dir(&self, dir: &Path) -> AppResult<bool> {
-        self.settings.update(|s| {
-            let before = s.extra_profile_dirs.len();
-            s.extra_profile_dirs.retain(|known| known != dir);
-            s.extra_profile_dirs.len() != before
-        })
+        self.settings
+            .update(|s| {
+                let before = s.extra_profile_dirs.len();
+                s.extra_profile_dirs.retain(|known| known != dir);
+                s.extra_profile_dirs.len() != before
+            })
+            .map_err(AppError::from)
     }
 
     pub fn set_shortcut(&self, command: &str, key: Option<String>) -> AppResult<bool> {

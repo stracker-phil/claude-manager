@@ -60,11 +60,13 @@ impl OpenEnvironmentStore {
             profile: Some(profile.to_path_buf()),
             project: project.map(Path::to_path_buf),
         };
-        self.store.update(|open| {
-            let changed = *open != next;
-            *open = next;
-            changed
-        })
+        self.store
+            .update(|open| {
+                let changed = *open != next;
+                *open = next;
+                changed
+            })
+            .map_err(AppError::from)
     }
 }
 

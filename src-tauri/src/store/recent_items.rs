@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use super::json_store::JsonStore;
 use super::lenient::{lenient, lenient_list};
-use crate::error::AppResult;
+use crate::error::{AppError, AppResult};
 
 const RECENT_ITEMS_FILE: &str = "recent-items.json";
 /// Items kept per environment.
@@ -109,37 +109,41 @@ impl RecentItemsStore {
         if is_blank(item) {
             return Ok(false);
         }
-        self.store.update(|recent| {
-            let before = recent.clone();
-            let at = recent
-                .environments
-                .iter()
-                .position(|environment| environment.is(profile, project));
-            let mut environment = match at {
-                Some(at) => recent.environments.remove(at),
-                None => EnvironmentItems {
-                    profile: profile.to_path_buf(),
-                    project: project.map(Path::to_path_buf),
-                    items: Vec::new(),
-                },
-            };
-            environment.items.retain(|id| id != item);
-            environment.items.insert(0, item.to_string());
-            recent.environments.insert(0, environment);
-            *recent = std::mem::take(recent).repaired();
-            *recent != before
-        })
+        self.store
+            .update(|recent| {
+                let before = recent.clone();
+                let at = recent
+                    .environments
+                    .iter()
+                    .position(|environment| environment.is(profile, project));
+                let mut environment = match at {
+                    Some(at) => recent.environments.remove(at),
+                    None => EnvironmentItems {
+                        profile: profile.to_path_buf(),
+                        project: project.map(Path::to_path_buf),
+                        items: Vec::new(),
+                    },
+                };
+                environment.items.retain(|id| id != item);
+                environment.items.insert(0, item.to_string());
+                recent.environments.insert(0, environment);
+                *recent = std::mem::take(recent).repaired();
+                *recent != before
+            })
+            .map_err(AppError::from)
     }
 
     /// Drops the items of every environment in `profile`, once it is taken off the list; whether any were kept.
     pub fn forget_profile(&self, profile: &Path) -> AppResult<bool> {
-        self.store.update(|recent| {
-            let before = recent.environments.len();
-            recent
-                .environments
-                .retain(|environment| environment.profile != profile);
-            recent.environments.len() != before
-        })
+        self.store
+            .update(|recent| {
+                let before = recent.environments.len();
+                recent
+                    .environments
+                    .retain(|environment| environment.profile != profile);
+                recent.environments.len() != before
+            })
+            .map_err(AppError::from)
     }
 }
 
