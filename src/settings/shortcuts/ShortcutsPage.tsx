@@ -8,14 +8,11 @@ import { groupRows, holdersOf, shortcutRows, type ShortcutRow } from "./rows";
 
 const SAVE_FAILED = "Could not change the shortcut";
 
-/** Saves a key for `row`, taking it from the commands in `takenFrom` the owner agreed to. Rust takes a key from one
- *  command per step, so any further holder is left without a key first. */
-async function save(row: ShortcutRow, binding: string | null, takenFrom: string[]) {
+/** Saves a key for `row` in one step, taking it from the commands in `takenFrom` the owner agreed to. */
+function save(row: ShortcutRow, binding: string | null, takenFrom: string[]) {
   if (binding === null) return api.setShortcut(row.id, null);
-  const [from, ...others] = takenFrom;
-  for (const other of others) await api.setShortcut(other, null);
-  if (storedBinding(binding) === storedBinding(row.defaultKey)) return api.resetShortcut(row.id, from);
-  return from ? api.reassignShortcut(row.id, binding, from) : api.setShortcut(row.id, binding);
+  if (storedBinding(binding) === storedBinding(row.defaultKey)) return api.resetShortcut(row.id, takenFrom);
+  return takenFrom.length > 0 ? api.reassignShortcut(row.id, binding, takenFrom) : api.setShortcut(row.id, binding);
 }
 
 const groupsOf = (rows: ShortcutRow[]): ShortcutGroup[] =>

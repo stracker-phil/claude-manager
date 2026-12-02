@@ -20,7 +20,8 @@ details left out by default (the home folder as `~`, email addresses and token-l
 left out), in one of four formats: Markdown, a self-contained HTML page (inline CSS, no scripts), and a console
 card as SVG or as PNG (drawn in Rust with `resvg` and the Mac's own fonts, offline). The sheet previews exactly
 what is saved: the Markdown as text, the other formats as the card. The file is written whole beside the target and
-moved over it; the writer's policy still refuses a place inside a protected folder. It is not a plan and has no
+moved over it (`burrow_core::fs::write_atomic_keeping_mode`: a replaced file keeps its permission bits, a new one
+gets 0644); the writer's policy still refuses a place inside a protected folder. It is not a plan and has no
 review, undo or history: the save panel is the confirmation, and it asks before replacing a file.
 
 - Rejected: exports through `FileChange`; a PNG is not text, and a diff of a new file the owner just chose

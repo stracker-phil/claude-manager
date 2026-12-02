@@ -234,10 +234,10 @@ export const api = {
   setAppearance: (appearance: Appearance) => invoke<void>("set_appearance", { appearance }),
   /** `null` leaves the command without a key. */
   setShortcut: (command: string, key: string | null) => invoke<void>("set_shortcut", { command, key }),
-  /** Gives `command` the key `key`, taking it from command `from`. */
-  reassignShortcut: (command: string, key: string, from: string) => invoke<void>("reassign_shortcut", { command, key, from }),
-  /** Back to the default key; `from`, which has it now, is left without one. */
-  resetShortcut: (command: string, from?: string) => invoke<void>("reset_shortcut", { command, from: from ?? null }),
+  /** Gives `command` the key `key`, taking it from the commands in `from`, in one step. */
+  reassignShortcut: (command: string, key: string, from: string[]) => invoke<void>("reassign_shortcut", { command, key, from }),
+  /** Back to the default key; the commands in `from`, which have it now, are left without one in the same step. */
+  resetShortcut: (command: string, from: string[] = []) => invoke<void>("reset_shortcut", { command, from }),
   /** Claude Code's own share of every session, in tokens. */
   setCoreTokens: (tokens: number) => invoke<void>("set_core_tokens", { tokens }),
   /** The every-session total above which the status bar and the overview warn, in tokens. */

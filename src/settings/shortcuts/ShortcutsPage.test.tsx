@@ -189,7 +189,7 @@ describe("ShortcutsPage", () => {
 
       await userEvent.click(await screen.findByRole("button", { name: "Reset Search Settings" }));
 
-      expect(mocked.resetShortcut).toHaveBeenCalledWith("settings.search", undefined);
+      expect(mocked.resetShortcut).toHaveBeenCalledWith("settings.search", []);
     });
 
     it("restores the default of a command with the owner's key", async () => {
@@ -199,7 +199,7 @@ describe("ShortcutsPage", () => {
 
       await userEvent.click(await screen.findByRole("button", { name: "Reset Print" }));
 
-      expect(mocked.resetShortcut).toHaveBeenCalledWith("app:print", undefined);
+      expect(mocked.resetShortcut).toHaveBeenCalledWith("app:print", []);
     });
 
     describe("when another command now holds the default key", () => {
@@ -215,7 +215,7 @@ describe("ShortcutsPage", () => {
 
         expect(await screen.findByRole("alertdialog", { name: "⌘P is used by “Undo”" })).toBeInTheDocument();
         await userEvent.click(screen.getByRole("button", { name: "Reassign" }));
-        await waitFor(() => expect(mocked.resetShortcut).toHaveBeenCalledWith("app:print", "edit:undo"));
+        await waitFor(() => expect(mocked.resetShortcut).toHaveBeenCalledWith("app:print", ["edit:undo"]));
       });
 
       it("changes nothing when the question is cancelled", async () => {
@@ -407,7 +407,7 @@ describe("ShortcutsPage", () => {
 
       await record("Print", "{Meta>}p{/Meta}");
 
-      await waitFor(() => expect(mocked.resetShortcut).toHaveBeenCalledWith("app:print", undefined));
+      await waitFor(() => expect(mocked.resetShortcut).toHaveBeenCalledWith("app:print", []));
       expect(mocked.setShortcut).not.toHaveBeenCalled();
     });
 
@@ -418,7 +418,7 @@ describe("ShortcutsPage", () => {
 
       await record("Print", "{Meta>}p{/Meta}");
 
-      await waitFor(() => expect(mocked.resetShortcut).toHaveBeenCalledWith("app:print", undefined));
+      await waitFor(() => expect(mocked.resetShortcut).toHaveBeenCalledWith("app:print", []));
       expect(mocked.setShortcut).not.toHaveBeenCalled();
     });
 
@@ -431,7 +431,24 @@ describe("ShortcutsPage", () => {
 
       expect(await screen.findByRole("alertdialog", { name: "⌘P is used by “Undo”" })).toBeInTheDocument();
       await userEvent.click(screen.getByRole("button", { name: "Reassign" }));
-      await waitFor(() => expect(mocked.resetShortcut).toHaveBeenCalledWith("app:print", "edit:undo"));
+      await waitFor(() => expect(mocked.resetShortcut).toHaveBeenCalledWith("app:print", ["edit:undo"]));
+      expect(mocked.setShortcut).not.toHaveBeenCalled();
+    });
+
+    it("takes a default key back from every command that holds it in one step", async () => {
+      mocked.menuShortcuts.mockResolvedValue([
+        item("File", "Print", "app:print", "Mod+J", "Mod+P"),
+        item("Edit", "Undo", "edit:undo", "Mod+P", "Mod+Z"),
+        item("Edit", "Redo", "edit:redo", "Mod+P", "Mod+Shift+Z"),
+      ]);
+      mocked.getSettings.mockResolvedValue({ ...DEFAULT_SETTINGS, shortcuts: { "app:print": "Mod+J", "edit:undo": "Mod+P", "edit:redo": "Mod+P" } });
+      renderPage();
+
+      await record("Print", "{Meta>}p{/Meta}");
+
+      expect(await screen.findByRole("alertdialog", { name: "⌘P is used by “Undo” and “Redo”" })).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Reassign" }));
+      await waitFor(() => expect(mocked.resetShortcut).toHaveBeenCalledWith("app:print", ["edit:undo", "edit:redo"]));
       expect(mocked.setShortcut).not.toHaveBeenCalled();
     });
 
@@ -473,11 +490,11 @@ describe("ShortcutsPage", () => {
         "Reassign it to “Print”? “Undo” will have no shortcut.",
       );
       await userEvent.click(screen.getByRole("button", { name: "Reassign" }));
-      await waitFor(() => expect(mocked.reassignShortcut).toHaveBeenCalledWith("app:print", "Mod+Z", "edit:undo"));
+      await waitFor(() => expect(mocked.reassignShortcut).toHaveBeenCalledWith("app:print", "Mod+Z", ["edit:undo"]));
       expect(mocked.setShortcut).not.toHaveBeenCalled();
     });
 
-    it("clears every further holder before reassigning from the first", async () => {
+    it("takes the key from every holder in one step", async () => {
       mocked.menuShortcuts.mockResolvedValue([...MENU, item("Edit", "Redo", "edit:redo", "Mod+Z", "Mod+Shift+Z")]);
       renderPage();
 
@@ -485,8 +502,8 @@ describe("ShortcutsPage", () => {
 
       expect(await screen.findByRole("alertdialog", { name: "⌘Z is used by “Undo” and “Redo”" })).toBeInTheDocument();
       await userEvent.click(screen.getByRole("button", { name: "Reassign" }));
-      await waitFor(() => expect(mocked.reassignShortcut).toHaveBeenCalledWith("app:print", "Mod+Z", "edit:undo"));
-      expect(mocked.setShortcut).toHaveBeenCalledWith("edit:redo", null);
+      await waitFor(() => expect(mocked.reassignShortcut).toHaveBeenCalledWith("app:print", "Mod+Z", ["edit:undo", "edit:redo"]));
+      expect(mocked.setShortcut).not.toHaveBeenCalled();
     });
 
     it("shows an error toast when reassigning fails", async () => {

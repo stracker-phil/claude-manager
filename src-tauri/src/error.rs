@@ -2,6 +2,7 @@
 
 use burrow_core::bus::BusError;
 use burrow_core::json_file::SaveError;
+use burrow_core::keybindings::KeyError;
 use serde::{Deserialize, Serialize, Serializer};
 use ts_rs::TS;
 
@@ -113,6 +114,20 @@ impl From<SaveError> for AppError {
     }
 }
 
+/// A key change Burrow refused or didn't save; a text that names no single key is a `shortcut` field error.
+impl From<KeyError> for AppError {
+    fn from(e: KeyError) -> Self {
+        match e {
+            KeyError::NoCommand => AppError::Invalid("A shortcut needs a command".into()),
+            KeyError::InvalidBinding(_) => AppError::InvalidField {
+                field: "shortcut".into(),
+                message: "A shortcut needs one key".into(),
+            },
+            KeyError::Save(e) => e.into(),
+        }
+    }
+}
+
 /// The bus's refusals, in its own words (`Unknown command “…”.`, `“…” isn't available right now.`).
 impl From<BusError> for AppError {
     fn from(e: BusError) -> Self {
@@ -205,6 +220,33 @@ mod tests {
         for (err, kind) in cases {
             assert_eq!(err.kind(), kind, "{err:?}");
         }
+    }
+
+    #[test]
+    fn a_key_error_becomes_the_matching_app_error() {
+        assert_eq!(
+            AppError::from(KeyError::NoCommand),
+            AppError::Invalid("A shortcut needs a command".into())
+        );
+        assert_eq!(
+            AppError::from(KeyError::InvalidBinding("Mod+Shift".into())),
+            AppError::InvalidField {
+                field: "shortcut".into(),
+                message: "A shortcut needs one key".into(),
+            }
+        );
+        let io = std::io::Error::other("disk full");
+        assert_eq!(
+            AppError::from(KeyError::Save(SaveError::Io(io))).kind(),
+            ErrorKind::Io
+        );
+        assert_eq!(
+            AppError::from(KeyError::Save(SaveError::ReadOnly(
+                "keybindings.json".into()
+            )))
+            .kind(),
+            ErrorKind::ReadOnly
+        );
     }
 
     #[test]

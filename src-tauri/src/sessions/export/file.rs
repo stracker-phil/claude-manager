@@ -1,40 +1,19 @@
-use std::fs::{self, OpenOptions};
-use std::io::{self, Write};
-use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::path::Path;
 
 use crate::error::{AppError, AppResult};
 
-/// Writes a new hidden file beside the target and renames it over the target, so a reader never sees half a file.
+/// Writes the export into the folder the owner picked (ADR 0044), atomically: a reader never sees half a file. A
+/// replaced file keeps its permission bits; a new one is readable by everyone, like a file saved from any app.
 pub fn write_file(path: &Path, content: &[u8]) -> AppResult<()> {
-    let failed = |e: io::Error| AppError::Io(format!("Couldn't save {}: {e}", path.display()));
-    let partial = partial_path(path);
-    // `create_new` neither replaces a file nor follows a link someone left under that name.
-    let mut file = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&partial)
-        .map_err(failed)?;
-    file.write_all(content)
-        .and_then(|()| fs::rename(&partial, path))
-        .map_err(|e| {
-            let _ = fs::remove_file(&partial);
-            failed(e)
-        })
-}
-
-fn partial_path(path: &Path) -> PathBuf {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_nanos();
-    let name = path.file_name().unwrap_or_default().to_string_lossy();
-    path.with_file_name(format!(".{name}.{}.{nanos}.partial", std::process::id()))
+    burrow_core::fs::write_atomic_keeping_mode(path, content, 0o644)
+        .map_err(|e| AppError::Io(format!("Couldn't save {}: {e}", path.display())))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
 
     fn names_in(dir: &Path) -> Vec<String> {
         let mut names: Vec<String> = fs::read_dir(dir)
@@ -79,6 +58,52 @@ mod tests {
 
         assert_eq!(fs::read_to_string(&sibling).unwrap(), "someone else's");
         assert_eq!(names_in(dir.path()), ["session.html", "session.partial"]);
+    }
+
+    fn mode_of(path: &Path) -> u32 {
+        fs::metadata(path).unwrap().permissions().mode() & 0o777
+    }
+
+    #[test]
+    fn a_replaced_file_keeps_its_permission_bits() {
+        let dir = tempfile::tempdir().unwrap();
+        let target = dir.path().join("session.html");
+        fs::write(&target, "old").unwrap();
+        fs::set_permissions(&target, fs::Permissions::from_mode(0o640)).unwrap();
+
+        write_file(&target, b"new").unwrap();
+
+        assert_eq!(fs::read(&target).unwrap(), b"new");
+        assert_eq!(mode_of(&target), 0o640);
+    }
+
+    #[test]
+    fn a_new_file_is_readable_by_everyone_within_the_umask() {
+        let dir = tempfile::tempdir().unwrap();
+        let probe = dir.path().join("probe");
+        fs::File::create(&probe).unwrap();
+        let umask_allows = mode_of(&probe) | 0o111;
+        let target = dir.path().join("session.html");
+
+        write_file(&target, b"export").unwrap();
+
+        assert_eq!(mode_of(&target), 0o644 & umask_allows);
+    }
+
+    #[test]
+    fn a_failed_write_leaves_no_temp_file_behind() {
+        let dir = tempfile::tempdir().unwrap();
+        let target = dir.path().join("session.html");
+        fs::create_dir(&target).unwrap();
+
+        let err = write_file(&target, b"x").unwrap_err();
+
+        assert!(
+            matches!(err, AppError::Io(ref m) if m.starts_with("Couldn't save ")),
+            "{err:?}"
+        );
+        assert_eq!(names_in(dir.path()), ["session.html"]);
+        assert!(target.is_dir());
     }
 
     #[test]

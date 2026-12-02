@@ -7,9 +7,9 @@ pub mod commands;
 mod keybindings;
 mod windows;
 
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use burrow_core::keybindings::KeyEdit;
 use serde::{Deserialize, Deserializer, Serialize};
 use ts_rs::TS;
 
@@ -23,7 +23,6 @@ use crate::store::lenient::{lenient, lenient_list};
 use crate::terminal::TerminalApp;
 
 const SETTINGS_FILE: &str = "settings.json";
-const KEYBINDINGS_FILE: &str = "keybindings.json";
 
 /// Default puts a dark chrome beside light content; Automatic follows macOS; Light and Dark are fixed
 /// (ADR 0039).
@@ -38,7 +37,7 @@ pub enum Appearance {
     Dark,
 }
 
-pub type Shortcuts = BTreeMap<String, Option<String>>;
+pub use burrow_core::keybindings::KeyOverrides as Shortcuts;
 
 /// Claude Code's system prompt and built-in tools, in tokens, when the owner hasn't set another estimate.
 pub const DEFAULT_CORE_TOKENS: u32 = 16_000;
@@ -155,7 +154,7 @@ fn lenient_core_tokens<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u32
 /// changed, so unchanged edits announce nothing.
 pub struct SettingsStore {
     settings: JsonStore<SettingsFile>,
-    keybindings: JsonStore<Keybindings>,
+    keybindings: Keybindings,
 }
 
 #[cfg(test)]
@@ -163,7 +162,7 @@ impl Default for SettingsStore {
     fn default() -> Self {
         Self {
             settings: JsonStore::in_memory(SettingsFile::default()),
-            keybindings: JsonStore::in_memory(Keybindings::default()),
+            keybindings: Keybindings::in_temp_dir(),
         }
     }
 }
@@ -173,7 +172,7 @@ impl SettingsStore {
     pub fn open(dir: &Path) -> Self {
         Self {
             settings: JsonStore::open_with(dir.join(SETTINGS_FILE), SettingsFile::repaired),
-            keybindings: JsonStore::open(dir.join(KEYBINDINGS_FILE)),
+            keybindings: Keybindings::open(dir),
         }
     }
 
@@ -181,22 +180,12 @@ impl SettingsStore {
         let file = self.settings.read(SettingsFile::clone);
         Settings {
             appearance: file.appearance,
-            shortcuts: self.keybindings.read(|k| k.0.clone()),
+            shortcuts: self.keybindings.get(),
             core_tokens: file.core_tokens,
             warn_above: file.warn_above,
             context_windows: window_choices(file.context_window),
             terminal: file.terminal,
         }
-    }
-
-    fn update_shortcuts(&self, edit: impl FnOnce(&mut Shortcuts)) -> AppResult<bool> {
-        self.keybindings
-            .update(|keybindings| {
-                let before = keybindings.0.clone();
-                edit(&mut keybindings.0);
-                keybindings.0 != before
-            })
-            .map_err(AppError::from)
     }
 
     /// A failed save is logged and leaves the appearance as it was.
@@ -275,57 +264,31 @@ impl SettingsStore {
             .map_err(AppError::from)
     }
 
+    /// Gives `command` the key (`None`: none); a menu item's default key drops its override.
     pub fn set_shortcut(&self, command: &str, key: Option<String>) -> AppResult<bool> {
-        let command = command_id(command)?;
-        let key = key.map(|key| required_key(&key)).transpose()?;
-        self.update_shortcuts(|s| {
-            s.insert(command, key);
+        self.keybindings.apply(&match key {
+            Some(key) => KeyEdit::set(command, key),
+            None => KeyEdit::clear(command),
         })
     }
 
-    /// Gives `command` the key and leaves `from`, which had it, without one, in one step.
-    pub fn reassign_shortcut(&self, command: &str, key: &str, from: &str) -> AppResult<bool> {
-        let command = command_id(command)?;
-        let from = command_id(from)?;
-        let key = required_key(key)?;
-        self.update_shortcuts(|s| {
-            if from != command {
-                s.insert(from, None);
-            }
-            s.insert(command, Some(key));
-        })
+    /// Gives `command` the key and leaves the commands in `from`, which had it, without one, in one step.
+    pub fn reassign_shortcut(
+        &self,
+        command: &str,
+        key: &str,
+        from: Vec<String>,
+    ) -> AppResult<bool> {
+        self.keybindings
+            .apply(&KeyEdit::set(command, key).taking_from(from))
     }
 
-    /// Back to the command's default key; `from`, which has that key now, is left without one in the same step.
-    pub fn reset_shortcut(&self, command: &str, from: Option<&str>) -> AppResult<bool> {
-        let command = command_id(command)?;
-        let from = from.map(command_id).transpose()?;
-        self.update_shortcuts(|s| {
-            if let Some(from) = from.filter(|from| *from != command) {
-                s.insert(from, None);
-            }
-            s.remove(&command);
-        })
+    /// Back to the command's default key; the commands in `from`, which have that key now, are left without one in
+    /// the same step.
+    pub fn reset_shortcut(&self, command: &str, from: Vec<String>) -> AppResult<bool> {
+        self.keybindings
+            .apply(&KeyEdit::reset(command).taking_from(from))
     }
-}
-
-fn command_id(raw: &str) -> AppResult<String> {
-    let id = raw.trim();
-    if id.is_empty() {
-        return Err(AppError::Invalid("A shortcut needs a command".into()));
-    }
-    Ok(id.to_string())
-}
-
-fn required_key(raw: &str) -> AppResult<String> {
-    let key = raw.trim();
-    if key.is_empty() {
-        return Err(AppError::InvalidField {
-            field: "shortcut".into(),
-            message: "A shortcut needs a key".into(),
-        });
-    }
-    Ok(key.to_string())
 }
 
 #[cfg(test)]
@@ -377,15 +340,15 @@ mod tests {
         let store = SettingsStore::default();
         store.set_appearance(Appearance::Light);
         store
-            .set_shortcut("app:quit", Some("Mod+Q".into()))
+            .set_shortcut("demo:quit", Some("Mod+Q".into()))
             .unwrap();
-        store.set_shortcut("app:logs", None).unwrap();
+        store.set_shortcut("demo:logs", None).unwrap();
 
         assert_eq!(
             serde_json::to_value(store.get()).unwrap(),
             serde_json::json!({
                 "appearance": "light",
-                "shortcuts": { "app:logs": null, "app:quit": "Mod+Q" },
+                "shortcuts": { "demo:logs": null, "demo:quit": "Mod+Q" },
                 "coreTokens": 16000,
                 "warnAbove": 30000,
                 "contextWindows": [
@@ -486,17 +449,17 @@ mod tests {
         let store = SettingsStore::default();
 
         assert_eq!(
-            store.set_shortcut(" app:quit ", Some(" Mod+Q ".into())),
+            store.set_shortcut(" demo:quit ", Some(" Mod+Q ".into())),
             Ok(true)
         );
-        assert_eq!(shortcut(&store, "app:quit"), key("Mod+Q"));
+        assert_eq!(shortcut(&store, "demo:quit"), key("Mod+Q"));
 
         assert_eq!(
-            store.set_shortcut("app:quit", Some("Mod+Q".into())),
+            store.set_shortcut("demo:quit", Some("Mod+Q".into())),
             Ok(false)
         );
         assert_eq!(
-            store.set_shortcut("app:quit", Some("Mod+Alt+Q".into())),
+            store.set_shortcut("demo:quit", Some("Mod+Alt+Q".into())),
             Ok(true)
         );
     }
@@ -505,9 +468,9 @@ mod tests {
     fn setting_no_key_stores_an_explicit_none() {
         let store = SettingsStore::default();
 
-        assert_eq!(store.set_shortcut("app:quit", None), Ok(true));
-        assert_eq!(shortcut(&store, "app:quit"), Some(None));
-        assert_eq!(store.set_shortcut("app:quit", None), Ok(false));
+        assert_eq!(store.set_shortcut("demo:quit", None), Ok(true));
+        assert_eq!(shortcut(&store, "demo:quit"), Some(None));
+        assert_eq!(store.set_shortcut("demo:quit", None), Ok(false));
     }
 
     #[test]
@@ -517,10 +480,10 @@ mod tests {
             let errors = [
                 store.set_shortcut(command, Some("Mod+K".into())),
                 store.set_shortcut(command, None),
-                store.reassign_shortcut(command, "Mod+K", "app:quit"),
-                store.reassign_shortcut("app:quit", "Mod+K", command),
-                store.reset_shortcut(command, None),
-                store.reset_shortcut("app:quit", Some(command)),
+                store.reassign_shortcut(command, "Mod+K", vec!["demo:quit".into()]),
+                store.reassign_shortcut("demo:quit", "Mod+K", vec![command.into()]),
+                store.reset_shortcut(command, vec![]),
+                store.reset_shortcut("demo:quit", vec![command.into()]),
             ];
             for result in errors {
                 let err = result.unwrap_err();
@@ -535,8 +498,8 @@ mod tests {
         let store = SettingsStore::default();
         for blank in ["", "  "] {
             for result in [
-                store.set_shortcut("app:quit", Some(blank.into())),
-                store.reassign_shortcut("app:quit", blank, "app:logs"),
+                store.set_shortcut("demo:quit", Some(blank.into())),
+                store.reassign_shortcut("demo:quit", blank, vec!["demo:logs".into()]),
             ] {
                 let err = result.unwrap_err();
                 assert_eq!(err.field().map(|f| f.path), Some("shortcut"), "{blank:?}");
@@ -549,18 +512,18 @@ mod tests {
     fn reassigning_gives_the_key_and_clears_the_previous_owner() {
         let store = SettingsStore::default();
         store
-            .set_shortcut("app:logs", Some("Mod+L".into()))
+            .set_shortcut("demo:logs", Some("Mod+L".into()))
             .unwrap();
 
         assert_eq!(
-            store.reassign_shortcut("app:quit", " Mod+L ", "app:logs"),
+            store.reassign_shortcut("demo:quit", " Mod+L ", vec!["demo:logs".into()]),
             Ok(true)
         );
 
-        assert_eq!(shortcut(&store, "app:quit"), key("Mod+L"));
-        assert_eq!(shortcut(&store, "app:logs"), Some(None));
+        assert_eq!(shortcut(&store, "demo:quit"), key("Mod+L"));
+        assert_eq!(shortcut(&store, "demo:logs"), Some(None));
         assert_eq!(
-            store.reassign_shortcut("app:quit", "Mod+L", "app:logs"),
+            store.reassign_shortcut("demo:quit", "Mod+L", vec!["demo:logs".into()]),
             Ok(false)
         );
     }
@@ -570,13 +533,13 @@ mod tests {
         let store = SettingsStore::default();
 
         assert_eq!(
-            store.reassign_shortcut("app:quit", "Mod+L", "app:quit"),
+            store.reassign_shortcut("demo:quit", "Mod+L", vec!["demo:quit".into()]),
             Ok(true)
         );
 
-        assert_eq!(shortcut(&store, "app:quit"), key("Mod+L"));
+        assert_eq!(shortcut(&store, "demo:quit"), key("Mod+L"));
         assert_eq!(
-            store.reassign_shortcut("app:quit", "Mod+L", "app:quit"),
+            store.reassign_shortcut("demo:quit", "Mod+L", vec!["demo:quit".into()]),
             Ok(false)
         );
     }
@@ -585,18 +548,21 @@ mod tests {
     fn resetting_removes_the_override_and_clears_the_previous_owner() {
         let store = SettingsStore::default();
         store
-            .set_shortcut("app:quit", Some("Mod+Alt+Q".into()))
+            .set_shortcut("demo:quit", Some("Mod+Alt+Q".into()))
             .unwrap();
         store
-            .set_shortcut("app:logs", Some("Mod+Q".into()))
+            .set_shortcut("demo:logs", Some("Mod+Q".into()))
             .unwrap();
 
-        assert_eq!(store.reset_shortcut("app:quit", Some("app:logs")), Ok(true));
-
-        assert_eq!(shortcut(&store, "app:quit"), None);
-        assert_eq!(shortcut(&store, "app:logs"), Some(None));
         assert_eq!(
-            store.reset_shortcut("app:quit", Some("app:logs")),
+            store.reset_shortcut("demo:quit", vec!["demo:logs".into()]),
+            Ok(true)
+        );
+
+        assert_eq!(shortcut(&store, "demo:quit"), None);
+        assert_eq!(shortcut(&store, "demo:logs"), Some(None));
+        assert_eq!(
+            store.reset_shortcut("demo:quit", vec!["demo:logs".into()]),
             Ok(false)
         );
     }
@@ -605,24 +571,175 @@ mod tests {
     fn resetting_without_a_previous_owner_only_removes_the_override() {
         let store = SettingsStore::default();
         store
-            .set_shortcut("app:quit", Some("Mod+Alt+Q".into()))
+            .set_shortcut("demo:quit", Some("Mod+Alt+Q".into()))
             .unwrap();
 
-        assert_eq!(store.reset_shortcut(" app:quit ", None), Ok(true));
+        assert_eq!(store.reset_shortcut(" demo:quit ", vec![]), Ok(true));
 
         assert!(store.get().shortcuts.is_empty());
-        assert_eq!(store.reset_shortcut("app:quit", None), Ok(false));
+        assert_eq!(store.reset_shortcut("demo:quit", vec![]), Ok(false));
     }
 
     #[test]
     fn resetting_a_command_that_is_its_own_previous_owner_leaves_no_override() {
         let store = SettingsStore::default();
-        store.set_shortcut("app:quit", None).unwrap();
+        store.set_shortcut("demo:quit", None).unwrap();
 
-        assert_eq!(store.reset_shortcut("app:quit", Some("app:quit")), Ok(true));
+        assert_eq!(
+            store.reset_shortcut("demo:quit", vec!["demo:quit".into()]),
+            Ok(true)
+        );
+
+        assert_eq!(shortcut(&store, "demo:quit"), None);
+        assert!(store.get().shortcuts.is_empty());
+    }
+
+    #[test]
+    fn a_menu_item_set_to_its_default_key_leaves_no_override() {
+        let store = SettingsStore::default();
+        store
+            .set_shortcut("app:quit", Some("Mod+Alt+Q".into()))
+            .unwrap();
+
+        assert_eq!(
+            store.set_shortcut("app:quit", Some("Mod+Q".into())),
+            Ok(true)
+        );
 
         assert_eq!(shortcut(&store, "app:quit"), None);
+        assert_eq!(
+            store.set_shortcut("app:quit", Some("CmdOrCtrl+Q".into())),
+            Ok(false)
+        );
+    }
+
+    #[test]
+    fn clearing_a_menu_item_without_a_default_key_leaves_no_override() {
+        let store = SettingsStore::default();
+        store
+            .set_shortcut("app:logs", Some("Mod+Alt+L".into()))
+            .unwrap();
+
+        assert_eq!(store.set_shortcut("app:logs", None), Ok(true));
+
+        assert_eq!(shortcut(&store, "app:logs"), None);
+        assert_eq!(store.set_shortcut("app:logs", None), Ok(false));
+    }
+
+    #[test]
+    fn clearing_a_menu_item_with_a_default_key_stores_an_explicit_none() {
+        let store = SettingsStore::default();
+
+        assert_eq!(store.set_shortcut("app:quit", None), Ok(true));
+
+        assert_eq!(shortcut(&store, "app:quit"), Some(None));
+    }
+
+    #[test]
+    fn keys_are_stored_in_their_normalised_form() {
+        let store = SettingsStore::default();
+        for (input, expected) in [
+            ("CmdOrCtrl+Shift+K", "Mod+Shift+K"),
+            ("shift+cmd+k", "Mod+Shift+K"),
+            ("CmdOrCtrl+Comma", "Mod+,"),
+        ] {
+            store
+                .set_shortcut("demo:search", Some(input.into()))
+                .unwrap();
+            assert_eq!(shortcut(&store, "demo:search"), key(expected), "{input}");
+        }
+        store
+            .reassign_shortcut("demo:find", "CmdOrCtrl+Shift+F", vec![])
+            .unwrap();
+        assert_eq!(shortcut(&store, "demo:find"), key("Mod+Shift+F"));
+    }
+
+    #[test]
+    fn text_without_exactly_one_key_is_a_shortcut_field_error() {
+        let store = SettingsStore::default();
+        for text in ["Mod+K+J", "Mod+Shift", "Shift+Alt"] {
+            for result in [
+                store.set_shortcut("demo:quit", Some(text.into())),
+                store.reassign_shortcut("demo:quit", text, vec![]),
+            ] {
+                let err = result.unwrap_err();
+                assert_eq!(err.field().map(|f| f.path), Some("shortcut"), "{text}");
+            }
+        }
         assert!(store.get().shortcuts.is_empty());
+    }
+
+    #[test]
+    fn reassigning_clears_every_previous_holder() {
+        let store = SettingsStore::default();
+        store.set_shortcut("demo:a", Some("Mod+L".into())).unwrap();
+        store.set_shortcut("demo:b", Some("Mod+L".into())).unwrap();
+
+        assert_eq!(
+            store.reassign_shortcut("demo:c", "Mod+L", vec!["demo:a".into(), "demo:b".into()]),
+            Ok(true)
+        );
+
+        assert_eq!(shortcut(&store, "demo:a"), Some(None));
+        assert_eq!(shortcut(&store, "demo:b"), Some(None));
+        assert_eq!(shortcut(&store, "demo:c"), key("Mod+L"));
+    }
+
+    #[test]
+    fn resetting_clears_every_previous_holder() {
+        let store = SettingsStore::default();
+        store.set_shortcut("demo:a", Some("Mod+Q".into())).unwrap();
+        store.set_shortcut("demo:b", Some("Mod+Q".into())).unwrap();
+        store
+            .set_shortcut("app:quit", Some("Mod+Alt+Q".into()))
+            .unwrap();
+
+        assert_eq!(
+            store.reset_shortcut("app:quit", vec!["demo:a".into(), "demo:b".into()]),
+            Ok(true)
+        );
+
+        assert_eq!(shortcut(&store, "app:quit"), None);
+        assert_eq!(shortcut(&store, "demo:a"), Some(None));
+        assert_eq!(shortcut(&store, "demo:b"), Some(None));
+    }
+
+    #[test]
+    fn reassigning_without_a_previous_holder_only_gives_the_key() {
+        let store = SettingsStore::default();
+
+        assert_eq!(
+            store.reassign_shortcut("demo:quit", "Mod+L", vec![]),
+            Ok(true)
+        );
+
+        assert_eq!(shortcut(&store, "demo:quit"), key("Mod+L"));
+        assert_eq!(store.get().shortcuts.len(), 1);
+    }
+
+    #[test]
+    fn a_blank_holder_is_invalid_and_changes_nothing() {
+        let store = SettingsStore::default();
+        store
+            .set_shortcut("demo:logs", Some("Mod+L".into()))
+            .unwrap();
+        let before = store.get().shortcuts;
+
+        for holders in [
+            vec!["demo:logs".to_string(), "  ".to_string()],
+            vec![String::new()],
+        ] {
+            let results = [
+                store.reassign_shortcut("demo:quit", "Mod+L", holders.clone()),
+                store.reset_shortcut("demo:quit", holders.clone()),
+            ];
+            for result in results {
+                let err = result.unwrap_err();
+                assert!(matches!(err, AppError::Invalid(_)), "{holders:?}: {err:?}");
+            }
+        }
+
+        assert_eq!(store.get().shortcuts, before);
     }
 
     mod on_disk {
@@ -651,9 +768,9 @@ mod tests {
             let store = SettingsStore::open(dir.path());
             assert!(store.set_appearance(Appearance::Dark));
             store
-                .set_shortcut("app:quit", Some("Mod+Q".into()))
+                .set_shortcut("demo:quit", Some("Mod+Q".into()))
                 .unwrap();
-            store.set_shortcut("app:logs", None).unwrap();
+            store.set_shortcut("demo:logs", None).unwrap();
 
             let reopened = SettingsStore::open(dir.path()).get();
 
@@ -668,7 +785,7 @@ mod tests {
             let store = SettingsStore::open(dir.path());
             store.set_appearance(Appearance::Light);
             store
-                .set_shortcut("app:quit", Some("Mod+Q".into()))
+                .set_shortcut("demo:quit", Some("Mod+Q".into()))
                 .unwrap();
 
             let settings: serde_json::Value =
@@ -688,7 +805,7 @@ mod tests {
                     "extraProfileDirs": []
                 })
             );
-            assert_eq!(keybindings, serde_json::json!({ "app:quit": "Mod+Q" }));
+            assert_eq!(keybindings, serde_json::json!({ "demo:quit": "Mod+Q" }));
         }
 
         #[test]
@@ -877,7 +994,7 @@ mod tests {
             fs::write(dir.path().join("settings.json"), r#"{"appearance":"neon"}"#).unwrap();
             fs::write(
                 dir.path().join("keybindings.json"),
-                r#"{"app:quit":"Mod+Q"}"#,
+                r#"{"demo:quit":"Mod+Q"}"#,
             )
             .unwrap();
 
@@ -885,7 +1002,7 @@ mod tests {
 
             assert_eq!(settings.appearance, Appearance::Default);
             assert_eq!(
-                settings.shortcuts.get("app:quit"),
+                settings.shortcuts.get("demo:quit"),
                 Some(&Some("Mod+Q".to_string()))
             );
             assert!(corrupt_files(dir.path()).is_empty());
@@ -912,7 +1029,7 @@ mod tests {
             let dir = temp_config_dir();
             fs::write(
                 dir.path().join("keybindings.json"),
-                r#"{"app:count":5,"  app:logs ":"  Mod+L ","":"Mod+X","app:blank":"   ","app:none":null,"app:list":["a"]}"#,
+                r#"{"demo:count":5,"  demo:logs ":"  Mod+L ","":"Mod+X","demo:blank":"   ","demo:none":null,"demo:list":["a"]}"#,
             )
             .unwrap();
 
@@ -920,16 +1037,72 @@ mod tests {
 
             assert_eq!(
                 serde_json::to_value(shortcuts).unwrap(),
-                serde_json::json!({ "app:logs": "Mod+L", "app:none": null })
+                serde_json::json!({ "demo:logs": "Mod+L", "demo:none": null })
             );
         }
 
         #[test]
-        fn a_keybindings_file_that_is_no_object_loads_empty() {
+        fn a_tauri_notation_key_in_the_file_loads_normalised() {
+            let dir = temp_config_dir();
+            fs::write(
+                dir.path().join("keybindings.json"),
+                r#"{"demo:search":"CmdOrCtrl+Shift+K"}"#,
+            )
+            .unwrap();
+
+            let shortcuts = SettingsStore::open(dir.path()).get().shortcuts;
+
+            assert_eq!(
+                serde_json::to_value(shortcuts).unwrap(),
+                serde_json::json!({ "demo:search": "Mod+Shift+K" })
+            );
+        }
+
+        #[test]
+        fn a_stored_key_is_written_in_its_normalised_form() {
+            let dir = temp_config_dir();
+            let store = SettingsStore::open(dir.path());
+            store
+                .set_shortcut("demo:search", Some("CmdOrCtrl+Shift+K".into()))
+                .unwrap();
+
+            let saved: serde_json::Value =
+                serde_json::from_slice(&fs::read(dir.path().join("keybindings.json")).unwrap())
+                    .unwrap();
+
+            assert_eq!(saved, serde_json::json!({ "demo:search": "Mod+Shift+K" }));
+        }
+
+        #[test]
+        fn reassigning_from_several_holders_saves_them_all_cleared_together() {
+            let dir = temp_config_dir();
+            let store = SettingsStore::open(dir.path());
+            store.set_shortcut("demo:a", Some("Mod+L".into())).unwrap();
+            store.set_shortcut("demo:b", Some("Mod+L".into())).unwrap();
+
+            store
+                .reassign_shortcut("demo:c", "Mod+L", vec!["demo:a".into(), "demo:b".into()])
+                .unwrap();
+
+            let saved: serde_json::Value =
+                serde_json::from_slice(&fs::read(dir.path().join("keybindings.json")).unwrap())
+                    .unwrap();
+            assert_eq!(
+                saved,
+                serde_json::json!({ "demo:a": null, "demo:b": null, "demo:c": "Mod+L" })
+            );
+            assert_eq!(SettingsStore::open(dir.path()).get(), store.get());
+        }
+
+        #[test]
+        fn a_keybindings_file_that_is_no_object_is_moved_aside() {
             let dir = temp_config_dir();
             fs::write(dir.path().join("keybindings.json"), r#"["Mod+Q"]"#).unwrap();
 
             assert!(SettingsStore::open(dir.path()).get().shortcuts.is_empty());
+            let corrupt = corrupt_files(dir.path());
+            assert_eq!(corrupt.len(), 1);
+            assert!(corrupt[0].starts_with("keybindings.json."), "{corrupt:?}");
         }
 
         #[test]
@@ -937,15 +1110,15 @@ mod tests {
             let dir = temp_config_dir();
             let store = SettingsStore::open(dir.path());
             store
-                .set_shortcut("app:quit", Some("Mod+Q".into()))
+                .set_shortcut("demo:quit", Some("Mod+Q".into()))
                 .unwrap();
             chmod(dir.path(), 0o500);
 
-            let result = store.set_shortcut("app:quit", Some("Mod+W".into()));
+            let result = store.set_shortcut("demo:quit", Some("Mod+W".into()));
 
             chmod(dir.path(), 0o700);
             assert_eq!(result.unwrap_err().kind(), crate::error::ErrorKind::Io);
-            assert_eq!(shortcut(&store, "app:quit"), key("Mod+Q"));
+            assert_eq!(shortcut(&store, "demo:quit"), key("Mod+Q"));
         }
 
         #[test]

@@ -96,7 +96,7 @@ One line per module, added with the code.
 - `status.rs`: Settings → Status (`app_status`); `folders.rs`: Open Log Folder and Show Data Folder.
 - `commands.rs` + `handlers.rs`: core Tauri commands and the list of every command.
 - `store/`: private dirs, `JsonFile`, `JsonStore` and `lenient` re-exported from Burrow (`burrow_core`); `store/settings/` the settings
-  (`settings.json`, `keybindings.json`) and their Tauri commands, which announce `settings_changed`;
+  (`settings.json`, `keybindings.json` on Burrow's `KeybindingsStore`) and their Tauri commands, which announce `settings_changed`;
   `recents.rs`, `recent_items.rs`, `ui.rs`, `open_environment.rs` ([data.md](data.md)).
 - `claude_paths/`: every Claude Code location (profiles, managed settings, project files, memory, plugins,
   synced items, item folders); the demo world in debug builds.

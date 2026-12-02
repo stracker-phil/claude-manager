@@ -42,32 +42,26 @@ pub async fn set_shortcut(app: AppHandle, command: String, key: Option<String>) 
     save(app, move |settings| settings.set_shortcut(&command, key)).await
 }
 
-/// Gives `command` `key` and leaves `from` without one.
+/// Gives `command` `key` and leaves the commands in `from` without one.
 #[tauri::command]
 pub async fn reassign_shortcut(
     app: AppHandle,
     command: String,
     key: String,
-    from: String,
+    from: Vec<String>,
 ) -> AppResult<()> {
     let key = menu::shortcuts::checked_key(&menu::shortcuts::current_plan(&app), &command, key)?;
     save(app, move |settings| {
-        settings.reassign_shortcut(&command, &key, &from)
+        settings.reassign_shortcut(&command, &key, from)
     })
     .await
 }
 
-/// Back to the default key; `from`, when the default is its key now, is left without one in the same step.
+/// Back to the default key; the commands in `from`, which have the default as their key now, are left without one
+/// in the same step.
 #[tauri::command]
-pub async fn reset_shortcut(
-    app: AppHandle,
-    command: String,
-    from: Option<String>,
-) -> AppResult<()> {
-    save(app, move |settings| {
-        settings.reset_shortcut(&command, from.as_deref())
-    })
-    .await
+pub async fn reset_shortcut(app: AppHandle, command: String, from: Vec<String>) -> AppResult<()> {
+    save(app, move |settings| settings.reset_shortcut(&command, from)).await
 }
 
 /// Claude Code's own share of every session, in tokens.

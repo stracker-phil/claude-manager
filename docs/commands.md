@@ -101,7 +101,9 @@ left out, and `settings_changed` makes them stale.
 Keys are stored in the page's notation (`Mod+Shift+K`); `burrow_core::keys` parses both that and Tauri's
 (`CmdOrCtrl+Shift+K`). The owner's override always wins over the item's default; one a menu can't carry shows after
 the label. `set_shortcut` and `reassign_shortcut` refuse such a key for a menu item (`shortcuts::checked_key` with
-`Plan::check_key`), and keep a page command's key as recorded. Settings → Shortcuts lists `Plan::shortcuts`.
+`Plan::check_key`); every key is then stored through Burrow's `KeyEdit` in its normalized form, and a menu item's key
+equal to its default drops the override. `reassign_shortcut` and `reset_shortcut` take every command that holds the key
+(`from`, a list) and leave them without one in the same save. Settings → Shortcuts lists `Plan::shortcuts`.
 
 ## Page keys
 
