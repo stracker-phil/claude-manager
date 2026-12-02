@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { api, toAppError, type PlanView } from "../api";
 import { selectedRow } from "../detail/actions";
 import { useList } from "../list/state";
-import { useStore } from "../state/store";
+import { toast } from "../lib/feedback";
 
 /** Remove…: the reviewed plan Rust made; UI only. */
 interface RemovalState {
@@ -13,8 +13,6 @@ interface RemovalState {
 }
 
 export const useRemoval = create<RemovalState>()(() => ({ review: null, busy: false, emptiedGroup: null }));
-
-const toast = (kind: "error" | "success", message: string) => useStore.getState().toast(kind, message);
 
 /** Whether Rust offers Remove… on the row: an item, or its file's row, from a source the owner writes. */
 export const removable = (row = selectedRow()) => !!row?.removable;

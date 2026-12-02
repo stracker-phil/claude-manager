@@ -2,11 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { api } from "../../api";
 import { useSettingsCommands } from "../../commands";
-import { ConfirmHost } from "../../components/ConfirmSheet";
-import { Toasts } from "../../components/Toasts";
-import { TooltipHost } from "../../components/TooltipHost";
 import { useAppearance } from "../../lib/theme";
-import { trackWindowFocus } from "@burrow/ui";
+import { ConfirmHost, ErrorBoundary, Toasts, TooltipHost, trackWindowFocus, useWindowErrors } from "@burrow/ui";
+import { logCrash, openLogFolder, reportError } from "../../lib/feedback";
 import { createQueryClient } from "../../queries/queryClient";
 import { useEvents } from "../../queries/useEvents";
 import { useSettings } from "../../queries/useSettings";
@@ -27,13 +25,16 @@ function SettingsRoot() {
   useEvents();
   useSettingsCommands();
   useEffect(trackWindowFocus, []);
+  useWindowErrors(reportError);
   useEffect(() => {
     const stopListening = api.on("open_settings", open);
     return () => void stopListening.then((stop) => stop());
   }, [open]);
   return (
     <>
-      <SettingsWindow request={request} onOpen={open} />
+      <ErrorBoundary onCrash={logCrash} onOpenLog={openLogFolder}>
+        <SettingsWindow request={request} onOpen={open} />
+      </ErrorBoundary>
       <Toasts />
       <ConfirmHost />
       <TooltipHost />

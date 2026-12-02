@@ -1,3 +1,4 @@
+import { shownToasts } from "@burrow/ui";
 import { Info } from "lucide-react";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -6,7 +7,7 @@ vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await impo
 import { api, type MenuCommand } from "../api";
 import { clearCommands, registerCommands } from "../commands/registry";
 import { registerSettingsPage, type SettingsPage } from "../registry/settingsPages";
-import { resetStore, useStore } from "../state/store";
+import { resetStore } from "../state/store";
 import { collectCommands, SETTINGS_SECTION } from "./commands";
 
 const mocked = vi.mocked(api, true);
@@ -85,7 +86,7 @@ describe("collectCommands", () => {
 
       menuRows([item({ label: "Open Folder…" })])[0].run();
 
-      await vi.waitFor(() => expect(useStore.getState().toasts).toMatchObject([{ kind: "error", message: "Could not run “Open Folder”: No window" }]));
+      await vi.waitFor(() => expect(shownToasts()).toMatchObject([{ kind: "error", message: "Could not run “Open Folder”: No window" }]));
     });
   });
 
@@ -152,7 +153,7 @@ describe("collectCommands", () => {
 
       settingsRows()[0].run();
 
-      await vi.waitFor(() => expect(useStore.getState().toasts).toMatchObject([{ kind: "error", message: "Could not open Settings: No window" }]));
+      await vi.waitFor(() => expect(shownToasts()).toMatchObject([{ kind: "error", message: "Could not open Settings: No window" }]));
     });
 
     it("has no detail for a page without keywords or rows", () => {

@@ -1,3 +1,7 @@
+import { ConfirmHost, shownToasts } from "@burrow/ui";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { createElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
@@ -5,7 +9,7 @@ vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await impo
 import { api } from "../api";
 import { resetEditor, useEditor } from "../editing/state";
 import { resetList, useList } from "../list/state";
-import { resetStore, useStore } from "../state/store";
+import { resetStore } from "../state/store";
 import { editForm, skillDraft } from "../test/editing";
 import { DEMO_PROJECT } from "../test/environment";
 import { goToItem } from "../test/goTo";
@@ -88,15 +92,15 @@ describe("projectCommands", () => {
   describe("while an edit has unsaved changes", () => {
     const form = editForm();
     const startDirtyEdit = () => resetEditor({ form, draft: skillDraft({}, "Changed body.") });
-    const answer = (confirmed: boolean) => useStore.getState().confirmation!.answer(confirmed);
 
     it("asks first and opens the project once the changes are discarded", async () => {
       startDirtyEdit();
+      render(createElement(ConfirmHost));
 
       byLabel(commands, "northwind-notes").run();
-      await vi.waitFor(() => expect(useStore.getState().confirmation).toMatchObject({ title: "Discard your changes?", action: "Discard" }));
+      expect(await screen.findByRole("alertdialog", { name: "Discard your changes?" })).toBeInTheDocument();
       expect(mocked.selectProject).not.toHaveBeenCalled();
-      answer(true);
+      await userEvent.click(screen.getByRole("button", { name: "Discard" }));
 
       await vi.waitFor(() => expect(mocked.selectProject).toHaveBeenCalledWith(DEMO_PROJECT.path));
       expect(useEditor.getState().form).toBeNull();
@@ -104,12 +108,12 @@ describe("projectCommands", () => {
 
     it("stays on the project and keeps the editor when the owner cancels", async () => {
       startDirtyEdit();
+      render(createElement(ConfirmHost));
 
       byLabel(commands, "No Project").run();
-      await vi.waitFor(() => expect(useStore.getState().confirmation).not.toBeNull());
-      answer(false);
+      await userEvent.click(await screen.findByRole("button", { name: "Cancel" }));
 
-      await vi.waitFor(() => expect(useStore.getState().confirmation).toBeNull());
+      await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
       expect(mocked.selectProject).not.toHaveBeenCalled();
       expect(useEditor.getState().form).not.toBeNull();
     });
@@ -129,6 +133,6 @@ describe("projectCommands", () => {
 
     byLabel(commands, "northwind-notes").run();
 
-    await vi.waitFor(() => expect(useStore.getState().toasts).toMatchObject([{ kind: "error", message: expect.stringContaining("Could not open the project") }]));
+    await vi.waitFor(() => expect(shownToasts()).toMatchObject([{ kind: "error", message: expect.stringContaining("Could not open the project") }]));
   });
 });

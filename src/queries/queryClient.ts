@@ -1,6 +1,6 @@
 import { QueryCache, QueryClient } from "@tanstack/react-query";
 import { toAppError } from "../api";
-import { useStore } from "../state/store";
+import { toast } from "../lib/feedback";
 
 /** A query whose component shows its failure itself, so no toast says it again. */
 export const QUIET = { quiet: true };
@@ -11,7 +11,7 @@ export function createQueryClient(): QueryClient {
   return new QueryClient({
     queryCache: new QueryCache({
       onError: (error, query) => {
-        if (!query.meta?.quiet) useStore.getState().toast("error", toAppError(error).message);
+        if (!query.meta?.quiet) toast("error", toAppError(error).message);
       },
     }),
     defaultOptions: {

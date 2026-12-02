@@ -1,7 +1,7 @@
 /** Settings building blocks: groups of rows, label left and control right. */
 import { Clipboard } from "lucide-react";
 import { createContext, useContext, useEffect, useRef, type ReactNode } from "react";
-import { useStore } from "../state/store";
+import { toast } from "../lib/feedback";
 
 /** The row Settings was opened at, a new object per request, so opening the same row again reveals it again. */
 export interface RevealTarget {
@@ -95,8 +95,8 @@ export function Row({ label, description, anchor, stacked, disabled, children }:
 export function CopyValue({ label, text }: { label: string; text: string }) {
   const copy = () => {
     navigator.clipboard.writeText(text).then(
-      () => useStore.getState().toast("success", `Copied ${label.toLowerCase()}`),
-      () => useStore.getState().toast("error", `Could not copy the ${label.toLowerCase()}`),
+      () => toast("success", `Copied ${label.toLowerCase()}`),
+      () => toast("error", `Could not copy the ${label.toLowerCase()}`),
     );
   };
   return (

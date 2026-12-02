@@ -1,9 +1,7 @@
 import { api, toAppError, type ReviewLayout } from "../api";
 import { closeWindow } from "../commands/closeWindow";
-import { useStore } from "../state/store";
 import { isDirty, useEditor } from "./state";
-
-const toast = (kind: "error" | "success", message: string) => useStore.getState().toast(kind, message);
+import { toast, confirm } from "../lib/feedback";
 
 /** Edit (⌘E): opens the editor on the row `id`; a row that can't be edited says why. Unsaved changes stay: opening
  *  would replace them, also when the request comes from outside (`claude-manager item --edit`). */
@@ -20,7 +18,7 @@ export async function startEditing(id: string) {
 export async function confirmDiscard(): Promise<boolean> {
   const state = useEditor.getState();
   if (!isDirty(state)) return true;
-  return useStore.getState().confirm({
+  return confirm({
     title: "Discard your changes?",
     text: `Your changes to ${state.form?.title ?? "this file"} are lost; the file stays as it is.`,
     action: "Discard",

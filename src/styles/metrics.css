@@ -1,5 +1,7 @@
-/* The app's overrides of Burrow's metrics (`@burrow/ui/styles/metrics.css`): the prototype's 13px base text. */
+/* The app's overrides of Burrow's metrics (`@burrow/ui/styles/metrics.css`): the prototype's 13px base text, sheet width and toast inset. */
 :root {
   --ui-font-size: 13px;
+  --sheet-width: 420px;
+  --toasts-inset: 16px;
   font-variant-numeric: tabular-nums;
 }

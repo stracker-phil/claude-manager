@@ -5,17 +5,17 @@ import { bindingLabel, hasCommandOrControl } from "../../commands/registry";
 import { useMenuShortcuts } from "../../queries/useMenuShortcuts";
 import { useSettings } from "../../queries/useSettings";
 import { attempt } from "../../state/attempt";
-import { useStore } from "../../state/store";
 import { Group, Row } from "../controls";
 import { conflictFor, groupRows, rowAnchor, shortcutRows, type ShortcutRow } from "./rows";
 import { ShortcutRecorder } from "./ShortcutRecorder";
+import { toast, confirm } from "../../lib/feedback";
 
 const SAVE_FAILED = "Could not change the shortcut";
 const RESET_FAILED = "Could not reset the shortcut";
 
 /** Asks whether `row` may take `key` from `other`, which leaves `other` without a shortcut. */
 function confirmTakeover(row: ShortcutRow, other: ShortcutRow, key: string): Promise<boolean> {
-  return useStore.getState().confirm({
+  return confirm({
     title: `${bindingLabel(key)} is used by “${other.title}”`,
     text: `Give it to “${row.title}” instead? “${other.title}” is left without a shortcut.`,
     action: "Reassign",
@@ -25,7 +25,7 @@ function confirmTakeover(row: ShortcutRow, other: ShortcutRow, key: string): Pro
 /** Gives the row `key`; a key another command has is reassigned after asking. */
 async function assign(rows: ShortcutRow[], row: ShortcutRow, key: string) {
   if (row.scope === "menu" && !hasCommandOrControl(key)) {
-    useStore.getState().toast("error", `${bindingLabel(key)} can't be a menu shortcut: it needs ⌘ or ⌃.`);
+    toast("error", `${bindingLabel(key)} can't be a menu shortcut: it needs ⌘ or ⌃.`);
     return;
   }
   if (key === row.key) return;

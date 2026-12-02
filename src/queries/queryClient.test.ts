@@ -1,9 +1,10 @@
+import { shownToasts } from "@burrow/ui";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { resetStore, useStore } from "../state/store";
+import { resetStore } from "../state/store";
 import { createQueryClient, QUIET } from "./queryClient";
 
 const failing = vi.fn().mockRejectedValue({ kind: "io", message: "The disk is unavailable" });
-const toasts = () => useStore.getState().toasts.map((toast) => [toast.kind, toast.message]);
+const toasts = () => shownToasts().map((toast) => [toast.kind, toast.message]);
 
 beforeEach(() => resetStore());
 

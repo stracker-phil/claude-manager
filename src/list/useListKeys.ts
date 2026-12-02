@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from "react";
+import { overlayTakesKeys } from "@burrow/ui";
 import type { ListRow } from "../api";
 import { isTextInput } from "../commands/registry";
 import { focusList } from "../lib/focus";
@@ -10,8 +11,7 @@ const TYPE_AHEAD_MS = 900;
 
 /** Something else owns the keys: a field, a menu, the palette or a sheet. */
 function keysTaken(target: EventTarget | null): boolean {
-  const { paletteOpen, confirmation } = useStore.getState();
-  if (paletteOpen || confirmation || isTextInput(target)) return true;
+  if (useStore.getState().paletteOpen || overlayTakesKeys() || isTextInput(target)) return true;
   return target instanceof Element && !!target.closest('[role="menu"], [role="dialog"], [role="alertdialog"]');
 }
 

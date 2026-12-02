@@ -1,3 +1,4 @@
+import { ConfirmHost, shownToasts } from "@burrow/ui";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -5,10 +6,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api, type ListRow } from "../api";
-import { ConfirmHost } from "../components/ConfirmSheet";
 import { resetEditor, useEditor } from "../editing/state";
 import { resetList } from "../list/state";
-import { resetStore, useStore } from "../state/store";
+import { resetStore } from "../state/store";
 import { editForm, skillDraft } from "../test/editing";
 import { SKILL_ID, SKILL_PATH, row } from "../test/listView";
 import { EDIT_COMMANDS } from "./editCommands";
@@ -64,7 +64,7 @@ describe("edit commands", () => {
       runPageCommand("item.edit");
 
       await vi.waitFor(() => expect(useEditor.getState().form).toBeNull());
-      expect(useStore.getState().toasts.map((t) => t.message)).toEqual(["Can't edit this: Managed items are read-only"]);
+      expect(shownToasts().map((t) => t.message)).toEqual(["Can't edit this: Managed items are read-only"]);
     });
   });
 

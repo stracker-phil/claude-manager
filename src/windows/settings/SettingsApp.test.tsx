@@ -7,7 +7,8 @@ vi.mock("../../api", async (orig) => ({ ...(await orig<object>()), api: (await i
 import { api } from "../../api";
 import { createQueryClient } from "../../queries/queryClient";
 import { registerCoreSettingsPages } from "../../settings/pages";
-import { resetStore, useStore } from "../../state/store";
+import { confirm } from "../../lib/feedback";
+import { resetStore } from "../../state/store";
 import { DEFAULT_SETTINGS, DEFAULT_TERMINALS, type createApiMock } from "../../test/apiMock";
 import { SettingsApp } from "./SettingsApp";
 
@@ -413,7 +414,7 @@ describe("SettingsApp", () => {
 
     it("keeps the window open on Escape while a confirmation is open", async () => {
       await renderSettings();
-      act(() => void useStore.getState().confirm({ title: "Remove it?", text: "This removes it.", action: "Remove" }));
+      act(() => void confirm({ title: "Remove it?", text: "This removes it.", action: "Remove" }));
       await screen.findByRole("alertdialog");
 
       await userEvent.keyboard("{Escape}");

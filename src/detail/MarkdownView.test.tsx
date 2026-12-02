@@ -1,3 +1,4 @@
+import { shownToasts } from "@burrow/ui";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -5,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api, type Block, type Inline } from "../api";
-import { resetStore, useStore } from "../state/store";
+import { resetStore } from "../state/store";
 import { heading, outlinedBody, paragraph, text } from "../test/itemDetail";
 import { MarkdownView } from "./MarkdownView";
 import { resetDetail } from "./state";
@@ -172,7 +173,7 @@ describe("MarkdownView", () => {
 
       await userEvent.click(screen.getByRole("link", { name: "the guide" }));
 
-      await vi.waitFor(() => expect(useStore.getState().toasts.map((t) => t.message)).toEqual(["Could not open the link: Only https links open"]));
+      await vi.waitFor(() => expect(shownToasts().map((t) => t.message)).toEqual(["Could not open the link: Only https links open"]));
     });
   });
 

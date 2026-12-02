@@ -1,3 +1,4 @@
+import { shownToasts } from "@burrow/ui";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
@@ -6,7 +7,7 @@ import { api, type Issue, type ListRow } from "../api";
 import { resetDetail, useDetail } from "../detail/state";
 import { resetIssues, useIssues } from "../issues/state";
 import { resetList, useList } from "../list/state";
-import { resetStore, useStore } from "../state/store";
+import { resetStore } from "../state/store";
 import { goToItem } from "../test/goTo";
 import { CLAUDE_MD_ID, CLAUDE_MD_PATH, row } from "../test/listView";
 import { ITEM_COMMANDS } from "./itemCommands";
@@ -91,7 +92,7 @@ describe("item commands", () => {
       runPageCommand("item.copyPath");
 
       expect(clipboard()).toHaveBeenCalledWith(CLAUDE_MD_PATH);
-      await vi.waitFor(() => expect(useStore.getState().toasts.map((t) => [t.kind, t.message])).toEqual([["success", "Copied the path"]]));
+      await vi.waitFor(() => expect(shownToasts().map((t) => [t.kind, t.message])).toEqual([["success", "Copied the path"]]));
     });
 
     it("shows an error toast when the clipboard refuses", async () => {
@@ -100,7 +101,7 @@ describe("item commands", () => {
 
       runPageCommand("item.copyPath");
 
-      await vi.waitFor(() => expect(useStore.getState().toasts.map((t) => [t.kind, t.message])).toEqual([["error", "Could not copy the path"]]));
+      await vi.waitFor(() => expect(shownToasts().map((t) => [t.kind, t.message])).toEqual([["error", "Could not copy the path"]]));
     });
   });
 

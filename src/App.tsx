@@ -2,15 +2,13 @@ import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { type LaunchEvent } from "./api";
 import { useMainCommands } from "./commands";
-import { ConfirmHost } from "./components/ConfirmSheet";
+import { ConfirmHost, ErrorBoundary, setFocusFallback, Toasts, TooltipHost, useWindowErrors } from "@burrow/ui";
 import { MenuHost } from "./components/menu";
-import { Toasts } from "./components/Toasts";
 import { ReviewHost } from "./editing/ReviewHost";
 import { HistoryHost } from "./history/HistoryHost";
 import { OperationsHost } from "./operations/OperationsHost";
 import { RemovalHost } from "./operations/RemovalHost";
 import { useEditorSync } from "./editing/useEditorSync";
-import { TooltipHost } from "./components/TooltipHost";
 import { useAppearance } from "./lib/theme";
 import { useLaunchEvents } from "./lib/useLaunchEvents";
 import { useUiStateSync } from "./list/useUiStateSync";
@@ -23,9 +21,12 @@ import { useSettings } from "./queries/useSettings";
 import { StatusBar } from "./shell/StatusBar";
 import { Shell } from "./shell/Shell";
 import { useClaudeLaunched } from "./shell/useClaudeLaunched";
-import { useStore } from "./state/store";
+import { focusList } from "./lib/focus";
+import { logCrash, openLogFolder, reportError, toast } from "./lib/feedback";
 
 const windowClient = createQueryClient();
+
+setFocusFallback(focusList);
 
 function MainRoot() {
   const { data: settings } = useSettings();
@@ -36,18 +37,17 @@ function MainRoot() {
   useNavigationSync();
   useEditorSync();
   useClaudeLaunched();
-  const toast = useStore((s) => s.toast);
-  const onLaunch = useCallback(
-    (event: LaunchEvent) => {
-      if (event.type === "error") toast("error", event.message);
-      if (event.type === "select") selectFromLaunch(event.target, event.mode, event.edit);
-    },
-    [toast],
-  );
+  useWindowErrors(reportError);
+  const onLaunch = useCallback((event: LaunchEvent) => {
+    if (event.type === "error") toast("error", event.message);
+    if (event.type === "select") selectFromLaunch(event.target, event.mode, event.edit);
+  }, []);
   useLaunchEvents(onLaunch);
   return (
     <>
-      <Shell status={<StatusBar />} />
+      <ErrorBoundary onCrash={logCrash} onOpenLog={openLogFolder}>
+        <Shell status={<StatusBar />} />
+      </ErrorBoundary>
       <CommandPalette />
       <MenuHost />
       <ReviewHost />

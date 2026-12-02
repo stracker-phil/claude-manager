@@ -56,7 +56,7 @@ export function HistorySheet({ file, busy }: { file: HistoryFile; busy: boolean 
         </p>
       </header>
       <div className="history-sheet__body scroller">{body}</div>
-      <div className="actions">
+      <div className="sheet__actions">
         <button type="button" className="btn btn--primary" onClick={closeHistory}>
           Done
         </button>

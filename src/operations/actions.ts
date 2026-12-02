@@ -3,10 +3,8 @@ import { selectedRow } from "../detail/actions";
 import { leaveEditing } from "../editing/actions";
 import { useList } from "../list/state";
 import { goToItem } from "../navigation/travel";
-import { useStore, type ToastAction } from "../state/store";
 import { useOperations, type OperationSheet } from "./state";
-
-const toast = (kind: "error" | "success", message: string, action?: ToastAction) => useStore.getState().toast(kind, message, action);
+import { toast } from "../lib/feedback";
 
 /** New Item (⌘N): the sheet, preselected from the selected row and the sidebar group. */
 export async function openNewItem() {

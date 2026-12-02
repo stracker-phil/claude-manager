@@ -155,7 +155,7 @@ sleep 1
     for (const _ of [1, 2]) {
       history();
       await wait(600);
-      historySheets.push(await settle(() => ['.history-sheet', '.history-sheet__body', '.history-sheet .actions'].map(rect).join(' ')));
+      historySheets.push(await settle(() => ['.history-sheet', '.history-sheet__body', '.history-sheet .sheet__actions'].map(rect).join(' ')));
       history();
       await wait(400);
     }
@@ -167,7 +167,7 @@ sleep 1
       ? [...document.querySelectorAll('.operation-sheet button')].find((b) => b.textContent === 'Cancel').click()
       : window.__TAURI_INTERNALS__.invoke('run_command', { id: 'page:item.new' });
     await toggleTwice('new item', newItem, Object.keys(parts()));
-    const sheetParts = () => ['.operation-sheet', '.operation-row:nth-child(3)', '.operation-sheet__target', '.operation-sheet .actions'].map(rect).join(' ');
+    const sheetParts = () => ['.operation-sheet', '.operation-row:nth-child(3)', '.operation-sheet__target', '.operation-sheet .sheet__actions'].map(rect).join(' ');
     const openSheets = [];
     for (const _ of [1, 2]) {
       newItem();

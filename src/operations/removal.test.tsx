@@ -1,3 +1,4 @@
+import { shownToasts } from "@burrow/ui";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -6,13 +7,13 @@ vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await impo
 
 import { api } from "../api";
 import { resetList, useList } from "../list/state";
-import { resetStore, useStore } from "../state/store";
+import { resetStore } from "../state/store";
 import { SKILL_ID, row } from "../test/listView";
 import { RemovalHost } from "./RemovalHost";
 import { openPluginRemoval, openRemoval, removable, uninstallable, useRemoval } from "./removal";
 
 const mocked = vi.mocked(api, true);
-const toasts = () => useStore.getState().toasts.map((t) => [t.kind, t.message]);
+const toasts = () => shownToasts().map((t) => [t.kind, t.message]);
 const PLUGIN = "review-kit@example-tools";
 const GROUP = "plugin:review-kit";
 const removeButton = () => screen.getByRole("button", { name: "Remove" });

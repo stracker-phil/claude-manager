@@ -46,7 +46,7 @@ export function SheetFrame({ title, action, targetVerb, children }: {
             </>
           )}
         </p>
-        <div className="actions">
+        <div className="sheet__actions">
           <button type="button" className="btn" onClick={closeSheet}>
             Cancel
           </button>

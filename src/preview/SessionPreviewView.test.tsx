@@ -1,3 +1,4 @@
+import { shownToasts } from "@burrow/ui";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -10,7 +11,7 @@ import { resetList, useList } from "../list/state";
 import { createQueryClient } from "../queries/queryClient";
 import { CLAUDE_MD_ID, listView } from "../test/listView";
 import { link, previewBlock, previewLayer, sessionPreview } from "../test/overview";
-import { resetStore, useStore } from "../state/store";
+import { resetStore } from "../state/store";
 import { SessionPreviewView } from "./SessionPreviewView";
 import { resetPreview } from "./state";
 
@@ -289,7 +290,7 @@ describe("SessionPreviewView", () => {
 
       await userEvent.click(await layer(/^User/));
 
-      await vi.waitFor(() => expect(useStore.getState().toasts).toMatchObject([{ kind: "error", message: "Could not change the session preview: No window" }]));
+      await vi.waitFor(() => expect(shownToasts()).toMatchObject([{ kind: "error", message: "Could not change the session preview: No window" }]));
     });
   });
 });

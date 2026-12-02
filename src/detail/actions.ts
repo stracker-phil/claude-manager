@@ -3,9 +3,9 @@ import { openMenu, type MenuEntry } from "../components/menu";
 import { useList } from "../list/state";
 import { goToItem } from "../navigation/travel";
 import { attempt } from "../state/attempt";
-import { useStore } from "../state/store";
 import { headingsAbove } from "./folding";
 import { useDetail } from "./state";
+import { toast } from "../lib/feedback";
 
 /** The selected row while the list shows it (folders fold rather than select). */
 export function selectedRow(): ListRow | null {
@@ -24,8 +24,8 @@ export function revealInFinder(row: ListRow) {
 
 export function copyPath(path: string) {
   navigator.clipboard.writeText(path).then(
-    () => useStore.getState().toast("success", "Copied the path"),
-    () => useStore.getState().toast("error", "Could not copy the path"),
+    () => toast("success", "Copied the path"),
+    () => toast("error", "Could not copy the path"),
   );
 }
 

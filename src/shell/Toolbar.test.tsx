@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api, type MenuShortcut } from "../api";
-import { ConfirmHost } from "../components/ConfirmSheet";
+import { ConfirmHost, shownToasts } from "@burrow/ui";
 import { MenuHost } from "../components/menu";
 import { resetEditor } from "../editing/state";
 import { resetList, useList } from "../list/state";
@@ -243,7 +243,7 @@ describe("Toolbar", () => {
 
       await userEvent.click(within(menu).getByRole("menuitemradio", { name: "orchard-api" }));
 
-      await waitFor(() => expect(useStore.getState().toasts).toMatchObject([{ kind: "error", message: "Could not open the project: No such folder" }]));
+      await waitFor(() => expect(shownToasts()).toMatchObject([{ kind: "error", message: "Could not open the project: No such folder" }]));
     });
   });
 
@@ -289,7 +289,7 @@ describe("Toolbar", () => {
 
       await userEvent.click(launchButton());
 
-      await waitFor(() => expect(useStore.getState().toasts).toMatchObject([{ kind: "error", message: "Could not launch Claude Code: Bus closed" }]));
+      await waitFor(() => expect(shownToasts()).toMatchObject([{ kind: "error", message: "Could not launch Claude Code: Bus closed" }]));
     });
   });
 
@@ -366,7 +366,7 @@ describe("Toolbar", () => {
 
       await userEvent.click(within(await screen.findByRole("menu", { name: "Profile" })).getByRole("menuitem", { name: "Manage Profiles…" }));
 
-      await waitFor(() => expect(useStore.getState().toasts).toMatchObject([{ kind: "error", message: "Could not open Settings: Bus closed" }]));
+      await waitFor(() => expect(shownToasts()).toMatchObject([{ kind: "error", message: "Could not open Settings: Bus closed" }]));
     });
 
     it("asks before leaving unsaved changes and opens the profile once they are discarded", async () => {

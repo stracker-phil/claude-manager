@@ -1,3 +1,4 @@
+import { shownToasts } from "@burrow/ui";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -7,7 +8,7 @@ vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await impo
 import { api, type PlanView, type ReviewLayout } from "../api";
 import { ReviewHost } from "../editing/ReviewHost";
 import { resetEditor, useEditor } from "../editing/state";
-import { resetStore, useStore } from "../state/store";
+import { resetStore } from "../state/store";
 import { editForm, planView } from "../test/editing";
 import { SKILL_ID } from "../test/listView";
 import { ReviewSheet } from "./ReviewSheet";
@@ -20,7 +21,7 @@ function renderReview(plan: PlanView = planView(), layout: ReviewLayout = "inlin
   render(<ReviewHost />);
 }
 
-const toasts = () => useStore.getState().toasts.map((t) => [t.kind, t.message]);
+const toasts = () => shownToasts().map((t) => [t.kind, t.message]);
 const apply = () => screen.getByRole("button", { name: "Apply" });
 const layoutButton = (name: string) => within(screen.getByRole("group", { name: "Layout" })).getByRole("button", { name });
 

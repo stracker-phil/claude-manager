@@ -1,16 +1,16 @@
 import { useEffect } from "react";
 import { api } from "../api";
 import { ReviewSheet } from "../review/ReviewSheet";
-import { useStore } from "../state/store";
 import { applyRevert, backInHistory } from "./actions";
 import { ChangesSheet } from "./ChangesSheet";
 import { HistorySheet } from "./HistorySheet";
 import { useHistory } from "./state";
+import { toast } from "../lib/feedback";
 
 /** Says so when a change was applied but couldn't be kept in the history (`history_failed`). */
 function useHistoryFailures() {
   useEffect(() => {
-    const stop = api.on("history_failed", (message) => useStore.getState().toast("error", message));
+    const stop = api.on("history_failed", (message) => toast("error", message));
     return () => void stop.then((unlisten) => unlisten());
   }, []);
 }

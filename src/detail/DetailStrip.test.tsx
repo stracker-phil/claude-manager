@@ -1,3 +1,4 @@
+import { ConfirmHost, shownToasts } from "@burrow/ui";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -6,14 +7,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api, type ItemDetail, type ListRow } from "../api";
-import { ConfirmHost } from "../components/ConfirmSheet";
 import { MenuHost } from "../components/menu";
 import { useMenu } from "../components/menu/state";
 import { resetEditor, useEditor } from "../editing/state";
 import { resetHistory, useHistory } from "../history/state";
 import { resetList } from "../list/state";
 import { createQueryClient } from "../queries/queryClient";
-import { resetStore, useStore } from "../state/store";
+import { resetStore } from "../state/store";
 import { typeAtEnd } from "../test/codeMirror";
 import { editForm, skillDraft } from "../test/editing";
 import { itemDetail, outlineEntry, outlinedBody, paragraph } from "../test/itemDetail";
@@ -147,7 +147,7 @@ describe("DetailStrip", () => {
 
       await userEvent.click(editButton());
 
-      await waitFor(() => expect(useStore.getState().toasts.map((t) => [t.kind, t.message])).toEqual([["error", "Can't edit this: Synced items are read-only"]]));
+      await waitFor(() => expect(shownToasts().map((t) => [t.kind, t.message])).toEqual([["error", "Can't edit this: Synced items are read-only"]]));
       expect(screen.getByRole("button", { name: "Edit" })).toBeInTheDocument();
     });
 
@@ -188,7 +188,7 @@ describe("DetailStrip", () => {
       await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
       expect(await screen.findByRole("alert")).toHaveTextContent("Lowercase letters, digits and hyphens only");
-      expect(useStore.getState().toasts.map((t) => t.message)).toEqual(["Can't save: Lowercase letters, digits and hyphens only"]);
+      expect(shownToasts().map((t) => t.message)).toEqual(["Can't save: Lowercase letters, digits and hyphens only"]);
       expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
     });
 
@@ -220,7 +220,7 @@ describe("DetailStrip", () => {
 
       await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
-      await waitFor(() => expect(useStore.getState().toasts.map((t) => t.message)).toEqual(["The file changed since it was opened"]));
+      await waitFor(() => expect(shownToasts().map((t) => t.message)).toEqual(["The file changed since it was opened"]));
     });
 
     describe("Cancel", () => {
@@ -473,7 +473,7 @@ describe("DetailStrip", () => {
 
       await userEvent.click(revealButton());
 
-      await waitFor(() => expect(useStore.getState().toasts.map((t) => t.message)).toEqual(["Could not show it in Finder: No such file"]));
+      await waitFor(() => expect(shownToasts().map((t) => t.message)).toEqual(["Could not show it in Finder: No such file"]));
     });
   });
 });

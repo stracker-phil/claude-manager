@@ -1,3 +1,7 @@
+import { ConfirmHost, shownToasts } from "@burrow/ui";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { createElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
@@ -5,7 +9,7 @@ vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await impo
 import { api } from "../api";
 import { resetEditor } from "../editing/state";
 import { resetList, useList } from "../list/state";
-import { resetStore, useStore } from "../state/store";
+import { resetStore } from "../state/store";
 import { editForm, planView, skillDraft, text } from "../test/editing";
 import { goToItem } from "../test/goTo";
 import { FILE_ID, FOLDER_ID, SKILL_ID, row } from "../test/listView";
@@ -14,7 +18,7 @@ import { applyOperation, backToSheet, openNewFile, openNewItem, openTransfer, re
 import { resetOperations, useOperations } from "./state";
 
 const mocked = vi.mocked(api, true);
-const toasts = () => useStore.getState().toasts.map((t) => [t.kind, t.message]);
+const toasts = () => shownToasts().map((t) => [t.kind, t.message]);
 const rustError = (message: string) => ({ kind: "invalid", message, field: null });
 const sheet = () => useOperations.getState().sheet;
 
@@ -214,7 +218,7 @@ describe("applyOperation", () => {
 
     await applyOperation();
 
-    const [toast] = useStore.getState().toasts;
+    const [toast] = shownToasts();
     expect(toast).toMatchObject({ kind: "success", message: "Move Release Notes in Project · northwind-notes", action: { label: "Show" } });
     expect(mocked.landingRow).not.toHaveBeenCalled();
   });
@@ -225,7 +229,7 @@ describe("applyOperation", () => {
     await reviewing();
     await applyOperation();
 
-    useStore.getState().toasts[0].action!.run();
+    shownToasts()[0].action!.run();
 
     await vi.waitFor(() => expect(mocked.landingRow).toHaveBeenCalledWith(elsewhere.path));
     expect(mocked.selectEnvironment).toHaveBeenCalledWith("/Users/demo/.claude-work", null);
@@ -293,9 +297,9 @@ describe("showLanding", () => {
     const form = editForm();
     resetEditor({ form, draft: skillDraft({ name: text("Changed") }), check: form.check });
 
+    render(createElement(ConfirmHost));
     const shown = showLanding(elsewhere());
-    await vi.waitFor(() => expect(useStore.getState().confirmation).not.toBeNull());
-    useStore.getState().confirmation!.answer(false);
+    await userEvent.click(await screen.findByRole("button", { name: "Cancel" }));
     await shown;
 
     expect(mocked.selectEnvironment).not.toHaveBeenCalled();
@@ -306,9 +310,9 @@ describe("showLanding", () => {
     const form = editForm();
     resetEditor({ form, draft: skillDraft({ name: text("Changed") }), check: form.check });
 
+    render(createElement(ConfirmHost));
     const shown = showLanding(elsewhere());
-    await vi.waitFor(() => expect(useStore.getState().confirmation).not.toBeNull());
-    useStore.getState().confirmation!.answer(true);
+    await userEvent.click(await screen.findByRole("button", { name: "Discard" }));
     await shown;
 
     expect(mocked.selectEnvironment).toHaveBeenCalledWith("/Users/demo/.claude-work", null);

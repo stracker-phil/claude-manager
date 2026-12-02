@@ -1,10 +1,11 @@
+import { shownToasts } from "@burrow/ui";
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api, type EventName, type EventPayloads } from "../api";
-import { resetStore, useStore } from "../state/store";
+import { resetStore } from "../state/store";
 import type { createApiMock } from "../test/apiMock";
 import { useClaudeLaunched } from "./useClaudeLaunched";
 
@@ -22,7 +23,7 @@ describe("useClaudeLaunched", () => {
 
     await emit("claude_launched", { ok: true, message: "Opened Claude Code in northwind-notes" });
 
-    expect(useStore.getState().toasts).toMatchObject([{ kind: "success", message: "Opened Claude Code in northwind-notes" }]);
+    expect(shownToasts()).toMatchObject([{ kind: "success", message: "Opened Claude Code in northwind-notes" }]);
   });
 
   it("shows an error toast with the message when the launch failed", async () => {
@@ -30,7 +31,7 @@ describe("useClaudeLaunched", () => {
 
     await emit("claude_launched", { ok: false, message: "Ghostty isn't installed" });
 
-    expect(useStore.getState().toasts).toMatchObject([{ kind: "error", message: "Ghostty isn't installed" }]);
+    expect(shownToasts()).toMatchObject([{ kind: "error", message: "Ghostty isn't installed" }]);
   });
 
   it("stops listening once unmounted", async () => {
@@ -41,6 +42,6 @@ describe("useClaudeLaunched", () => {
 
     await emit("claude_launched", { ok: true, message: "Second" });
 
-    expect(useStore.getState().toasts.map((t) => t.message)).toEqual(["First"]);
+    expect(shownToasts().map((t) => t.message)).toEqual(["First"]);
   });
 });

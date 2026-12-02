@@ -2,8 +2,8 @@ import { useId, useState, type ReactNode } from "react";
 import { api, toAppError, type DetailLevel, type ExportFormat, type ExportPreview, type ExportRequest, type Redaction, type TurnBlock } from "../api";
 import { Modal } from "../components/Modal";
 import { useSessionExport } from "../queries/useSessions";
-import { useStore } from "../state/store";
 import { useSessions } from "./state";
+import { toast } from "../lib/feedback";
 
 const FORMATS: { value: ExportFormat; label: string }[] = [
   { value: "markdown", label: "Markdown" },
@@ -53,18 +53,18 @@ export function ExportSheet({ id, turns, onClose }: { id: string; turns: TurnBlo
   const copy = () => {
     if (!preview) return;
     navigator.clipboard.writeText(preview.text).then(
-      () => useStore.getState().toast("success", "Copied the Markdown"),
-      () => useStore.getState().toast("error", "Could not copy the Markdown"),
+      () => toast("success", "Copied the Markdown"),
+      () => toast("error", "Could not copy the Markdown"),
     );
   };
   const save = () =>
     api.saveSessionExport(request).then(
       (path) => {
         if (path === null) return;
-        useStore.getState().toast("success", `Exported to ${path}`);
+        toast("success", `Exported to ${path}`);
         onClose();
       },
-      (e: unknown) => useStore.getState().toast("error", `Could not export the session: ${toAppError(e).message}`),
+      (e: unknown) => toast("error", `Could not export the session: ${toAppError(e).message}`),
     );
 
   return (

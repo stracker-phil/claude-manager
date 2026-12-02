@@ -6,9 +6,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api, type ProfileEntry } from "../api";
-import { Toasts } from "../components/Toasts";
+import { shownToasts, Toasts } from "@burrow/ui";
 import { createQueryClient } from "../queries/queryClient";
-import { resetStore, useStore } from "../state/store";
+import { resetStore } from "../state/store";
 import { DEMO_PROFILE } from "../test/environment";
 import { ProfilesPage } from "./ProfilesPage";
 
@@ -75,7 +75,7 @@ describe("ProfilesPage", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: "Remove Sandbox" }));
 
-    await waitFor(() => expect(useStore.getState().toasts).toMatchObject([{ kind: "error", message: "Could not remove the profile: Disk full" }]));
+    await waitFor(() => expect(shownToasts()).toMatchObject([{ kind: "error", message: "Could not remove the profile: Disk full" }]));
   });
 
   it("asks Rust to choose a folder when Add Folder… is clicked", async () => {
@@ -94,7 +94,7 @@ describe("ProfilesPage", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Add Folder…" }));
 
-    await waitFor(() => expect(useStore.getState().toasts).toMatchObject([{ kind: "error", message: "Could not add the folder: Not a folder" }]));
+    await waitFor(() => expect(shownToasts()).toMatchObject([{ kind: "error", message: "Could not add the folder: Not a folder" }]));
   });
 
   it("states that the profiles could not be read when the query fails", async () => {
