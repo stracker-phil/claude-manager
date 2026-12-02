@@ -14,7 +14,7 @@ prototype was a regular Dock app.
 
 Closing a window (red button, ⌘W) hides it; only Quit ends the app; `RunEvent::ExitRequested` without a code
 is ignored. Windows are declared `visible: false` and shown by Rust. No tray; the Dock icon, `show` or `focus`
-brings the window back. Launch requests are queued in Rust and pulled by the page (`take_launch_events`).
+brings the window back. Launch requests wait in Rust until the page listens (`launch_listen`), then arrive as `launch` events.
 
 - Rejected: a menu-bar app with a tray icon and launch at login.
 - Rejected: quitting on last window close.

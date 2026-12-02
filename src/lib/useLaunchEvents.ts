@@ -2,25 +2,21 @@ import { useEffect } from "react";
 import { api, toAppError, type LaunchEvent } from "../api";
 
 /**
- * Takes what a launch left for the page, now and after every later launch, and hands each to `onEvent`.
- * Pass a stable `onEvent` (`useCallback`): a new one takes and subscribes again.
+ * Hands each launch event to `onEvent`: the ones Rust held until the page listened, then each later one.
+ * Pass a stable `onEvent` (`useCallback`): a new one subscribes again.
  */
 export function useLaunchEvents(onEvent: (event: LaunchEvent) => void) {
   useEffect(() => {
+    // A mount that is already cleaned up (StrictMode) neither handles events nor asks for the held ones.
     let live = true;
-    const take = () => {
-      void api
-        .takeLaunchEvents()
-        .then((events) => {
-          if (live) events.forEach((event) => onEvent(event));
-        })
-        .catch((e: unknown) => void api.logError(`Taking launch events failed: ${toAppError(e).message}`));
-    };
-    take();
-    const stopListening = api.on("launch", take);
+    const failed = (e: unknown) => void api.logError(`Listening for launch events failed: ${toAppError(e).message}`);
+    const stopListening = api.on("launch", (event) => {
+      if (live) onEvent(event);
+    });
+    stopListening.then(() => (live ? api.launchListen() : undefined)).catch(failed);
     return () => {
       live = false;
-      void stopListening.then((stop) => stop());
+      void stopListening.then((stop) => stop()).catch(() => {});
     };
   }, [onEvent]);
 }

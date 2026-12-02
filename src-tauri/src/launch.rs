@@ -1,6 +1,4 @@
-//! What a launch leaves for the page: queued until the page listens.
-
-use std::sync::Mutex;
+//! What a launch or the command line asks of the page, held in Burrow's `LaunchQueue` until the page listens.
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
@@ -8,7 +6,6 @@ use ts_rs::TS;
 
 use crate::events::LAUNCH_EVENT;
 use crate::ipc::IpcMessage;
-use crate::lock::MutexExt;
 use crate::navigation::RowTarget;
 use crate::state::AppState;
 use crate::store::ui::SidebarMode;
@@ -32,57 +29,60 @@ pub enum LaunchEvent {
     },
 }
 
-/// `LaunchEvent`s waiting for the page to take them (`take_launch_events`).
-#[derive(Default)]
-pub struct LaunchQueue {
-    events: Mutex<Vec<LaunchEvent>>,
-}
-
-impl LaunchQueue {
-    /// Returns true when the message produced an event for the page.
-    pub fn push(&self, message: IpcMessage) -> bool {
-        if !message.is_launch() {
-            return false;
+impl LaunchEvent {
+    /// What a launch message asks of the page; `None` for a hidden activation and the CLI's requests.
+    pub fn from_message(message: IpcMessage) -> Option<Self> {
+        match message {
+            IpcMessage::Error { message } => Some(Self::Error { message }),
+            IpcMessage::Activate { hidden: false } | IpcMessage::Show { .. } => {
+                Some(Self::Activate)
+            }
+            _ => None,
         }
-        let event = match message {
-            IpcMessage::Error { message } => LaunchEvent::Error { message },
-            IpcMessage::Activate { hidden: true } => return false,
-            _ => LaunchEvent::Activate,
-        };
-        self.push_event(event);
-        true
-    }
-
-    pub fn push_event(&self, event: LaunchEvent) {
-        self.events.lock_unpoisoned().push(event);
-    }
-
-    pub fn take_events(&self) -> Vec<LaunchEvent> {
-        std::mem::take(&mut *self.events.lock_unpoisoned())
     }
 }
+
+pub type LaunchQueue = burrow_core::launch::LaunchQueue<LaunchEvent>;
 
 /// Also shows the window, except for a hidden activation.
 pub fn queue(handle: &AppHandle, message: IpcMessage) {
     let show = !matches!(message, IpcMessage::Activate { hidden: true });
-    if handle.state::<AppState>().launches.push(message) {
-        notify(handle);
+    if let Some(event) = LaunchEvent::from_message(message) {
+        send(handle, event);
     }
     if show {
         window::show_main(handle);
     }
 }
 
-/// Leaves `event` for the page and brings the window to the front.
-pub fn deliver(handle: &AppHandle, event: LaunchEvent) {
-    handle.state::<AppState>().launches.push_event(event);
-    notify(handle);
+/// Hands the page `event` and brings the window to the front.
+pub fn queue_event(handle: &AppHandle, event: LaunchEvent) {
+    send(handle, event);
     window::show_main(handle);
 }
 
-fn notify(handle: &AppHandle) {
-    if let Err(e) = handle.emit(LAUNCH_EVENT, ()) {
-        log::warn!("Couldn't notify the page of a launch: {e}");
+/// Hands the page `event` without touching the window.
+pub fn send(handle: &AppHandle, event: LaunchEvent) {
+    launches(handle).send(event, |event| deliver(handle, event));
+}
+
+/// The page listens: what was held reaches it in order.
+pub fn listen(handle: &AppHandle) {
+    launches(handle).listen(|event| deliver(handle, event));
+}
+
+/// The page is loading again: events wait for its next `listen`.
+pub fn hold(handle: &AppHandle) {
+    launches(handle).hold();
+}
+
+fn launches(handle: &AppHandle) -> &LaunchQueue {
+    &handle.state::<AppState>().inner().launches
+}
+
+fn deliver(handle: &AppHandle, event: LaunchEvent) {
+    if let Err(e) = handle.emit_to(window::MAIN, LAUNCH_EVENT, event) {
+        log::warn!("Couldn't hand the page a launch event: {e}");
     }
 }
 
@@ -94,41 +94,6 @@ mod tests {
         IpcMessage::Error {
             message: message.into(),
         }
-    }
-
-    #[test]
-    fn events_come_out_in_the_order_they_were_pushed() {
-        let queue = LaunchQueue::default();
-        queue.push(error("first"));
-        queue.push(IpcMessage::Show { focus: false });
-        queue.push(error("second"));
-
-        assert_eq!(
-            queue.take_events(),
-            vec![
-                LaunchEvent::Error {
-                    message: "first".into()
-                },
-                LaunchEvent::Activate,
-                LaunchEvent::Error {
-                    message: "second".into()
-                },
-            ]
-        );
-    }
-
-    #[test]
-    fn events_are_taken_only_once() {
-        let queue = LaunchQueue::default();
-        queue.push(IpcMessage::Activate { hidden: false });
-
-        assert_eq!(queue.take_events(), vec![LaunchEvent::Activate]);
-        assert_eq!(queue.take_events(), vec![]);
-    }
-
-    #[test]
-    fn an_empty_queue_yields_no_events() {
-        assert_eq!(LaunchQueue::default().take_events(), vec![]);
     }
 
     #[test]
@@ -147,9 +112,11 @@ mod tests {
                 },
             ),
         ] {
-            let queue = LaunchQueue::default();
-            assert!(queue.push(message.clone()), "{message:?}");
-            assert_eq!(queue.take_events(), vec![expected], "{message:?}");
+            assert_eq!(
+                LaunchEvent::from_message(message.clone()),
+                Some(expected),
+                "{message:?}"
+            );
         }
     }
 
@@ -163,9 +130,11 @@ mod tests {
         #[cfg(debug_assertions)]
         messages.push(IpcMessage::Eval { js: "1 + 1".into() });
         for message in messages {
-            let queue = LaunchQueue::default();
-            assert!(!queue.push(message.clone()), "{message:?}");
-            assert_eq!(queue.take_events(), vec![], "{message:?}");
+            assert_eq!(
+                LaunchEvent::from_message(message.clone()),
+                None,
+                "{message:?}"
+            );
         }
     }
 
@@ -212,27 +181,6 @@ mod tests {
     }
 
     #[test]
-    fn pushed_events_queue_in_order_with_those_from_messages() {
-        let queue = LaunchQueue::default();
-        queue.push(error("first"));
-        queue.push_event(select(None, false));
-        queue.push(IpcMessage::Show { focus: true });
-        queue.push_event(select(Some(SidebarMode::Files), true));
-
-        assert_eq!(
-            queue.take_events(),
-            vec![
-                LaunchEvent::Error {
-                    message: "first".into()
-                },
-                select(None, false),
-                LaunchEvent::Activate,
-                select(Some(SidebarMode::Files), true),
-            ]
-        );
-    }
-
-    #[test]
     fn command_line_messages_leave_no_event_of_their_own() {
         for message in [
             IpcMessage::Open {
@@ -255,9 +203,11 @@ mod tests {
             IpcMessage::Environment,
             IpcMessage::Launch,
         ] {
-            let queue = LaunchQueue::default();
-            assert!(!queue.push(message.clone()), "{message:?}");
-            assert_eq!(queue.take_events(), vec![], "{message:?}");
+            assert_eq!(
+                LaunchEvent::from_message(message.clone()),
+                None,
+                "{message:?}"
+            );
         }
     }
 

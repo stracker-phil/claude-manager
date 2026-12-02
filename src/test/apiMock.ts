@@ -55,7 +55,7 @@ export function createApiMock(): Api & { emit: <E extends EventName>(event: E, p
   return {
     openUrl: vi.fn().mockResolvedValue(undefined),
     logError: vi.fn().mockResolvedValue(undefined),
-    takeLaunchEvents: vi.fn().mockResolvedValue([]),
+    launchListen: vi.fn().mockResolvedValue(undefined),
     runCommand: vi.fn().mockResolvedValue(undefined),
     menuCommands: vi.fn().mockResolvedValue([]),
     menuShortcuts: vi.fn().mockResolvedValue([]),

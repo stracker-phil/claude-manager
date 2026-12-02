@@ -66,7 +66,7 @@ pub async fn item(
         Ok((ItemReport::new(&detail), RowTarget::item(item)))
     })
     .await?;
-    launch::deliver(
+    launch::queue_event(
         &app,
         LaunchEvent::Select {
             target,
@@ -104,7 +104,7 @@ pub async fn file(app: AppHandle, path: PathBuf) -> AppResult<ItemReport> {
         Ok((ItemReport::new(&row_detail), target, mode))
     })
     .await?;
-    launch::deliver(
+    launch::queue_event(
         &app,
         LaunchEvent::Select {
             target,

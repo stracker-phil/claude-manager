@@ -5,12 +5,14 @@ use std::os::unix::net::UnixListener;
 use std::path::Path;
 
 use burrow_core::instance::InstanceLock;
+use tauri::webview::PageLoadEvent;
 use tauri::{AppHandle, Manager, RunEvent, WindowEvent};
 use tauri_plugin_deep_link::DeepLinkExt;
 
 use crate::cli::LogLevel;
 use crate::handlers::handlers;
 use crate::ipc::{IpcMessage, TIMEOUT};
+use crate::launch::LaunchEvent;
 use crate::state::AppState;
 use crate::{bus, environment, menu, remote, window};
 
@@ -36,6 +38,11 @@ pub fn start(
         .plugin(burrow_tauri::navigation::guard())
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_dialog::init())
+        .on_page_load(|webview, payload| {
+            if payload.event() == PageLoadEvent::Started && webview.label() == window::MAIN {
+                crate::launch::hold(webview.app_handle());
+            }
+        })
         .on_menu_event(|app, event| menu::clicked(app, event.id().as_ref()))
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event
@@ -76,7 +83,9 @@ pub fn start(
 /// failure shows in the window, as no terminal waits for the answer.
 fn take_initial(app: &AppHandle, initial: IpcMessage) {
     if initial.is_launch() {
-        app.state::<AppState>().launches.push(initial);
+        if let Some(event) = LaunchEvent::from_message(initial) {
+            crate::launch::send(app, event);
+        }
         return;
     }
     let app = app.clone();
@@ -108,11 +117,7 @@ fn apply_dev_frame(app: &tauri::App) {
         return;
     };
     crate::dev::snapshot::keep_painting(&window);
-    let Some((x, y, w, h)) = crate::dev::window_frame() else {
-        return;
-    };
-    let _ = window.set_position(tauri::LogicalPosition::new(x, y));
-    let _ = window.set_size(tauri::LogicalSize::new(w, h));
+    crate::dev::apply_window_frame(&window);
 }
 
 /// Without the socket the app still runs, only without single-instance handoff.

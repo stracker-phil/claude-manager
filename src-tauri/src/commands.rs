@@ -1,10 +1,9 @@
 //! Tauri commands of the app core; feature modules keep theirs in their own `commands.rs`.
 
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Manager};
 use tauri_plugin_opener::OpenerExt;
 
 use crate::error::{AppError, AppResult};
-use crate::launch::LaunchEvent;
 use crate::state::AppState;
 pub use burrow_core::log_text::sanitize_log_text;
 
@@ -40,10 +39,10 @@ pub fn is_web_url(url: &str) -> bool {
     })
 }
 
-/// The page listens: it takes what waited for it.
+/// The page's launch listener is in place: held events reach it now, later ones at once.
 #[tauri::command]
-pub fn take_launch_events(state: State<'_, AppState>) -> Vec<LaunchEvent> {
-    state.launches.take_events()
+pub fn launch_listen(app: AppHandle) {
+    crate::launch::listen(&app);
 }
 
 #[tauri::command]

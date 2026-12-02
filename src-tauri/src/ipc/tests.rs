@@ -213,11 +213,7 @@ async fn one_way_message_is_acknowledged_even_when_its_handler_fails() {
         message: "x".into(),
     };
 
-    let reply = raw_text(
-        &served.socket,
-        b"{\"type\":\"error\",\"message\":\"x\"}\n",
-    )
-    .await;
+    let reply = raw_text(&served.socket, b"{\"type\":\"error\",\"message\":\"x\"}\n").await;
 
     assert_eq!(reply, "ok\n");
     assert_eq!(served.seen.recv().await, Some(failing));

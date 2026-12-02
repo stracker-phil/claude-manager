@@ -47,8 +47,8 @@ These rules hold everywhere in the code. Keep them when you change things.
   tao/wry at Warn); `init_logging` then applies `--log-level`.
 - Windows are declared `visible: false` and shown by Rust, so `--hidden` never flashes them. Closing hides;
   only Quit ends the app.
-- Launch requests are queued in Rust and pulled by the page (`take_launch_events`), so is the row `claude-manager
-  item` / `file` selects (`LaunchEvent::Select`). The CLI's subcommands: [cli.md](cli.md).
+- Launch requests wait in Rust until the page listens (`launch_listen`), then reach it as `launch` events with
+  the `LaunchEvent` as payload, so does the row `claude-manager item` / `file` selects (`LaunchEvent::Select`). The CLI's subcommands: [cli.md](cli.md).
 - `claude-manager://` links arrive through `tauri-plugin-deep-link` and run an allowlist of commands.
 - The file watcher (FSEvents) watches the folders of the open environment, is re-armed on every switch, and
   emits `environment_changed` with what changed (`selection`, `files`, `reload`); scans run on blocking threads
@@ -85,12 +85,13 @@ One line per module, added with the code.
   `remote::Remote` is the `burrow_core::ipc::Handler` that `app.rs` serves.
 - `remote/`: handles each `IpcMessage` from another process: `places.rs` moves the window (`open`, `item`, `file`),
   `views.rs` answers the lists, `session` and `environment`.
-- `launch.rs`: launch events queued until the page takes them.
+- `launch.rs`: `LaunchEvent` and its emit; held in `burrow_core::launch::LaunchQueue` until the page calls
+  `launch_listen`, and held again while the main window's page loads.
 - `bus/`: the command bus (`CommandBus<H: Host>`, `Command`, families) and the app's own commands; `run_command`
   for the page ([commands.md](commands.md)).
 - `menu/`: the `MENUS` table (`items.rs`), building the bar (`build.rs`), updating it in place (`refresh`), key
   notations (`keys.rs`), Settings → Shortcuts (`shortcuts.rs`), the status bar's key hints (`hints.rs`), the palette's items (`palette.rs`), the Preview menu's sources (`preview.rs`), the lists that follow the environment (`lists.rs`, `follow.rs`: Open Recent, Profile, Go → Source and Location) and `claude-manager commands`' listing (`catalog.rs`).
-- `window/`: showing and hiding windows, ⌘W, `page:<id>` commands; `settings.rs` the Settings window. The
+- `window/`: showing and hiding windows, ⌘W, `page:<id>` commands; `settings.rs` the Settings window (`burrow_tauri::settings_window::SettingsWindow`). The
   navigation guard that keeps webviews on app pages is `burrow_tauri::navigation::guard()`, registered in `app.rs`.
 - `status.rs`: Settings → Status (`app_status`); `folders.rs`: Open Log Folder and Show Data Folder.
 - `commands.rs` + `handlers.rs`: core Tauri commands and the list of every command.
@@ -155,7 +156,8 @@ One line per module, added with the code.
   ([launch.md](launch.md)).
 - `state.rs`: `AppState` and `Sources` (real or faked outside sources, picked in `lib.rs` `sources`).
 - `error.rs` (`From<SaveError>` maps a failed store save), `events.rs`; `lock` is `burrow_core::lock`.
-- `dev.rs` (debug only): window frame, background launch, `eval`, the `CLAUDE_MANAGER_REAL_*` switches, `dev seed`;
+- `dev.rs` (debug only): `burrow_tauri::dev` under the `CLAUDE_MANAGER` prefix (window frame, background launch,
+  `eval`), the `CLAUDE_MANAGER_REAL_*` switches, the stand-in MCP delay, `dev seed`;
   `dev/snapshot.rs`: `dev snapshot`, the in-app window capture (ADR 0041).
 - `test_support/`: fixtures for unit and integration tests, `demo/` (the demo world), `fakes/` (stand-in
   `claude mcp list`, recording terminal launcher), `large.rs` (a generated large environment).

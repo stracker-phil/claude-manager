@@ -123,7 +123,7 @@ with → every word → letters in order.
 
 ## Settings
 
-The window (`window/settings.rs`, label `settings`) is built on first use, hidden on close, and opened at a page
+The window (`window/settings.rs` on Burrow's `SettingsWindow`, label `settings`) is built on first use, hidden on close, and opened at a page
 through `?page=` or the `open_settings` event. Pages register in `src/registry/settingsPages.ts` with their
 `rows` (id = the row's `anchor`); the search ranks pages and rows, a row hit opens its page scrolled to the row
 with a wash. Changes go to Rust at once (`set_appearance`, `set_shortcut`, `reassign_shortcut`,

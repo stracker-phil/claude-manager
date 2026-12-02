@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("./api", async (orig) => ({ ...(await orig<object>()), api: (await import("./test/apiMock")).createApiMock() }));
 
-import { api } from "./api";
+import { api, type LaunchEvent } from "./api";
 import App from "./App";
 import { resetEditor, useEditor } from "./editing/state";
 import { resetList, useList } from "./list/state";
@@ -18,9 +18,15 @@ const mocked = vi.mocked(api, true) as ReturnType<typeof createApiMock> & Return
 
 const renderApp = () => render(<App client={createQueryClient()} />);
 
+/** Rust pushes these as soon as the page calls `launchListen`. */
+const launchesOnListen = (...events: LaunchEvent[]) =>
+  mocked.launchListen.mockImplementation(async () => {
+    events.forEach((event) => mocked.emit("launch", event));
+  });
+
 beforeEach(() => {
   vi.clearAllMocks();
-  mocked.takeLaunchEvents.mockResolvedValue([]);
+  mocked.launchListen.mockResolvedValue(undefined);
   mocked.getUiState.mockResolvedValue(DEFAULT_UI);
   resetStore();
   resetList();
@@ -38,7 +44,7 @@ describe("App", () => {
   });
 
   it("shows a launch error that waited for the window as an error toast", async () => {
-    mocked.takeLaunchEvents.mockResolvedValue([{ type: "error", message: "No such folder: ~/nowhere" }]);
+    launchesOnListen({ type: "error", message: "No such folder: ~/nowhere" });
 
     renderApp();
 
@@ -47,12 +53,12 @@ describe("App", () => {
     expect(alert).toHaveTextContent("No such folder: ~/nowhere");
   });
 
-  it("takes the new events and shows their error when a later launch happens", async () => {
+  it("shows the error of a later launch as an error toast", async () => {
     renderApp();
     await screen.findByRole("region", { name: "Items" });
-    mocked.takeLaunchEvents.mockResolvedValue([{ type: "error", message: "Second launch failed" }]);
+    await vi.waitFor(() => expect(mocked.launchListen).toHaveBeenCalled());
 
-    await act(async () => mocked.emit("launch", null));
+    await act(async () => mocked.emit("launch", { type: "error", message: "Second launch failed" }));
 
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Something went wrong");
@@ -60,22 +66,22 @@ describe("App", () => {
   });
 
   it("shows no alert for an activate event", async () => {
-    mocked.takeLaunchEvents.mockResolvedValue([{ type: "activate" }]);
+    launchesOnListen({ type: "activate" });
 
     renderApp();
 
     await screen.findByRole("region", { name: "Items" });
-    await vi.waitFor(() => expect(mocked.takeLaunchEvents).toHaveBeenCalled());
+    await vi.waitFor(() => expect(mocked.launchListen).toHaveBeenCalled());
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("reports a failure to take the launch events and keeps showing the shell", async () => {
-    mocked.takeLaunchEvents.mockRejectedValue({ kind: "internal", message: "Lock poisoned", field: null });
+  it("logs an error and keeps showing the shell when launchListen rejects", async () => {
+    mocked.launchListen.mockRejectedValue({ kind: "internal", message: "Lock poisoned", field: null });
 
     renderApp();
 
     await screen.findByRole("region", { name: "Items" });
-    await vi.waitFor(() => expect(mocked.logError).toHaveBeenCalledWith("Taking launch events failed: Lock poisoned"));
+    await vi.waitFor(() => expect(mocked.logError).toHaveBeenCalledWith("Listening for launch events failed: Lock poisoned"));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
@@ -83,7 +89,7 @@ describe("App", () => {
     const target = goToItem();
 
     it("selects the item in the current mode", async () => {
-      mocked.takeLaunchEvents.mockResolvedValue([{ type: "select", target, mode: null, edit: false }]);
+      launchesOnListen({ type: "select", target, mode: null, edit: false });
 
       renderApp();
 
@@ -93,7 +99,7 @@ describe("App", () => {
     });
 
     it("switches to Files mode and selects the item's file when it names that mode", async () => {
-      mocked.takeLaunchEvents.mockResolvedValue([{ type: "select", target, mode: "files", edit: false }]);
+      launchesOnListen({ type: "select", target, mode: "files", edit: false });
 
       renderApp();
 
@@ -102,7 +108,7 @@ describe("App", () => {
     });
 
     it("opens the item in the editor when it asks to edit", async () => {
-      mocked.takeLaunchEvents.mockResolvedValue([{ type: "select", target, mode: null, edit: true }]);
+      launchesOnListen({ type: "select", target, mode: null, edit: true });
 
       renderApp();
 
@@ -110,12 +116,12 @@ describe("App", () => {
       expect(mocked.itemDraft).toHaveBeenCalledWith(SKILL_ID);
     });
 
-    it("selects the item when a later launch brings the event", async () => {
+    it("selects the item when the event arrives after the page has mounted", async () => {
       renderApp();
       await screen.findByRole("region", { name: "Items" });
-      mocked.takeLaunchEvents.mockResolvedValue([{ type: "select", target, mode: null, edit: false }]);
+      await vi.waitFor(() => expect(mocked.launchListen).toHaveBeenCalled());
 
-      await act(async () => mocked.emit("launch", null));
+      await act(async () => mocked.emit("launch", { type: "select", target, mode: null, edit: false }));
 
       await vi.waitFor(() => expect(useList.getState().selected).toBe(SKILL_ID));
     });

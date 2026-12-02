@@ -191,7 +191,8 @@ export type {
 
 /** Every event Rust emits to the page (`src-tauri/src/events.rs`), with its payload. */
 export type EventPayloads = {
-  launch: null;
+  /** What a launch or the command line asks of the page; Rust holds them until the page calls `launchListen`. */
+  launch: LaunchEvent;
   window_opened: null;
   /** A page command's id (`page:<id>` without the prefix), for the main window. */
   page_command: string;
@@ -216,7 +217,8 @@ export const api = {
   /** Opens an https link in the browser; anything else is refused. */
   openUrl: (url: string) => invoke<void>("open_url", { url }),
   logError: (message: string) => invoke<void>("log_frontend_error", { message }),
-  takeLaunchEvents: () => invoke<LaunchEvent[]>("take_launch_events"),
+  /** The page's `launch` listener is in place: Rust delivers what it held, then each launch event at once. */
+  launchListen: () => invoke<void>("launch_listen"),
   /** Runs a command of the Rust bus by id (ADR 0008). */
   runCommand: (id: string) => invoke<void>("run_command", { id }),
   /** The enabled menu items for the palette, with their current keys. */

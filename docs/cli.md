@@ -94,8 +94,8 @@ never the release app.
 - `remote/mod.rs` dispatches each message (`Remote` is the socket's `Handler`); `remote/places.rs` moves the window (`open`, `item`, `file`),
   `remote/views.rs` answers `sources|types|files`, `session` and `environment`.
 - `navigation/lookup.rs`: the pure lookups (`item_named`, `file_row`, `file_target`, `list_query`) and `RowTarget`, the row the
-  window selects. The page gets it as `LaunchEvent::Select { target, mode, edit }` (`launch.rs`), queued until it
-  listens; `App.tsx` selects it with Go To's `goToItem` and opens the editor for `--edit`.
+  window selects. The page gets it as `LaunchEvent::Select { target, mode, edit }` (`launch.rs`), held until it
+  listens (`launch_listen`); `App.tsx` selects it with Go To's `goToItem` and opens the editor for `--edit`.
 - `instance.rs`: asks the running app and prints the reply; a closed pipe (`| head`) ends the output quietly.
 
 To add a subcommand: a `Command` variant with help text (and an example in `EXAMPLES` when useful), its
