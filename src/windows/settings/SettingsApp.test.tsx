@@ -98,29 +98,25 @@ describe("SettingsApp", () => {
 
   describe("appearance", () => {
     const scheme = () => document.documentElement.dataset.scheme;
-    const chrome = () => document.documentElement.dataset.chrome;
 
     beforeEach(() => {
       delete document.documentElement.dataset.scheme;
-      delete document.documentElement.dataset.chrome;
     });
 
-    it.each(["light", "dark"] as const)("applies the stored %s appearance to content and chrome", async (appearance) => {
+    it.each(["light", "dark"] as const)("applies the stored %s appearance as the scheme", async (appearance) => {
       mocked.getSettings.mockResolvedValue({ ...DEFAULT_SETTINGS, appearance });
 
       await renderSettings();
 
       await waitFor(() => expect(scheme()).toBe(appearance));
-      expect(chrome()).toBe(appearance);
     });
 
-    it("applies light content with dark chrome for the stored Default appearance", async () => {
+    it("applies the default scheme for the stored Default appearance", async () => {
       mocked.getSettings.mockResolvedValue({ ...DEFAULT_SETTINGS, appearance: "default" });
 
       await renderSettings();
 
-      await waitFor(() => expect(chrome()).toBe("dark"));
-      expect(scheme()).toBe("light");
+      await waitFor(() => expect(scheme()).toBe("default"));
     });
 
     it("follows macOS, light here, on Automatic", async () => {
@@ -129,7 +125,6 @@ describe("SettingsApp", () => {
       await renderSettings();
 
       await waitFor(() => expect(scheme()).toBe("light"));
-      expect(chrome()).toBe("light");
     });
 
     it("applies the new appearance after settings_changed", async () => {

@@ -160,7 +160,7 @@
 .scheme-option[aria-pressed="true"] .scheme-tile { box-shadow: 0 0 0 2px var(--settings-bg), 0 0 0 4px var(--accent); }
 .scheme-option:focus-visible { outline: none; }
 .scheme-option:focus-visible .scheme-tile { box-shadow: 0 0 0 2px var(--settings-bg), 0 0 0 5px var(--settings-focus-ring); }
-/* The tokens inside come from the palettes its `data-scheme` and `data-chrome` name: the chrome's on the window,
+/* The tokens inside come from the palettes its `data-scheme` names; under `default` the chrome's on the window,
    the content's on the content panel. */
 .scheme-tile-window { position: absolute; inset: 0; display: flex; background: var(--window-bg); }
 .scheme-tile-half { clip-path: inset(0 50% 0 0); }

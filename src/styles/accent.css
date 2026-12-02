@@ -2,13 +2,14 @@
    contrast tests); the accent as text stays in each palette's lightness range so it reads on its panels. Under
    the Default appearance the dark chrome takes the dark range, its content panel and status bar the light one again. */
 :root[data-scheme="light"],
-:root[data-scheme="light"][data-chrome="dark"] .content-panel,
-:root[data-scheme="light"][data-chrome="dark"] .status-bar {
+:root[data-scheme="default"],
+:root[data-scheme="default"] .content-panel,
+:root[data-scheme="default"] .status-bar {
   --accent: AccentColor;
   --accent-text: oklch(from AccentColor clamp(0, l, 0.48) c h);
 }
 :root[data-scheme="dark"],
-:root[data-scheme="light"][data-chrome="dark"] .shell {
+:root[data-scheme="default"] .shell {
   --accent: AccentColor;
   --accent-text: oklch(from AccentColor clamp(0.78, l, 1) c h);
 }

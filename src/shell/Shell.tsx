@@ -1,3 +1,4 @@
+import { Sidebar as SidebarShell, Splitter } from "@burrow/ui";
 import { useRef, type CSSProperties, type ReactNode } from "react";
 import { DetailPane } from "../detail/DetailPane";
 import { DetailStrip } from "../detail/DetailStrip";
@@ -10,7 +11,6 @@ import { SessionList, SessionsStrip } from "../sessions/SessionList";
 import { CostSummary } from "../sidebar/CostSummary";
 import { Sidebar } from "../sidebar/Sidebar";
 import { useStore } from "../state/store";
-import { PaneSplitter } from "./PaneSplitter";
 import { Toolbar } from "./Toolbar";
 import { usePaneLayout } from "./usePaneLayout";
 
@@ -35,23 +35,21 @@ export function Shell({ status }: { status?: ReactNode }) {
   return (
     <div className={`shell${sidebarHidden ? " shell--sidebar-hidden" : ""}`} style={style}>
       {!sidebarHidden && (
-        <aside className="sidebar" aria-label="Sidebar">
-          <div className="sidebar__strip" data-tauri-drag-region />
-          <div className="sidebar__body scroller">
-            <Sidebar view={view} />
-          </div>
-          <CostSummary />
-        </aside>
+        <SidebarShell footer={<CostSummary />}>
+          <Sidebar view={view} />
+        </SidebarShell>
       )}
       {!sidebarHidden && layout && widths && (
-        <PaneSplitter
+        <Splitter
+          axis="x"
           label="Sidebar Width"
-          className="pane-splitter--sidebar"
-          width={widths.sidebar}
-          limits={layout.sidebar}
-          room={sidebarRoom}
+          className="pane-splitter pane-splitter--sidebar"
+          size={widths.sidebar}
+          min={layout.sidebar.min}
+          max={Math.min(layout.sidebar.max, sidebarRoom())}
           onResize={(sidebar) => resize({ sidebar })}
           onCommit={(sidebar) => commit({ sidebar })}
+          onReset={() => commit({ sidebar: layout.sidebar.default })}
         />
       )}
       <div className="shell__content">
@@ -69,14 +67,16 @@ export function Shell({ status }: { status?: ReactNode }) {
             {filesMode && !sessions && <LoadLegend />}
           </section>
           {layout && widths && (
-            <PaneSplitter
+            <Splitter
+              axis="x"
               label="List Width"
-              className="pane-splitter--list"
-              width={widths.list}
-              limits={layout.list}
-              room={listRoom}
+              className="pane-splitter pane-splitter--list"
+              size={widths.list}
+              min={layout.list.min}
+              max={Math.min(layout.list.max, listRoom())}
               onResize={(list) => resize({ list })}
               onCommit={(list) => commit({ list })}
+              onReset={() => commit({ list: layout.list.default })}
             />
           )}
           <section className="pane detail-pane" aria-label="Detail">

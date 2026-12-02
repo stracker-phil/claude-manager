@@ -13,6 +13,8 @@ import "@burrow/ui/modal/modal.css";
 import "@burrow/ui/toasts/toasts.css";
 import "@burrow/ui/menu/menu.css";
 import "@burrow/ui/segmented/segmented.css";
+import "@burrow/ui/splitter/splitter.css";
+import "@burrow/ui/sidebar/sidebar.css";
 import "./metrics.css";
 import "./motion.css";
 import "./shell.css";

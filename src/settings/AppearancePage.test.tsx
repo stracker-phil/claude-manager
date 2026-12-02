@@ -53,6 +53,19 @@ describe("AppearancePage", () => {
     expect(tiles.getAllByRole("button", { pressed: true })).toHaveLength(1);
   });
 
+  it.each([
+    ["Default", ["default"]],
+    ["Automatic", ["light", "dark"]],
+    ["Light", ["light"]],
+    ["Dark", ["dark"]],
+  ])("draws the %s tile in the scheme(s) %j", async (label, schemes) => {
+    renderPage();
+
+    const tile = await screen.findByRole("button", { name: label });
+
+    expect([...tile.querySelectorAll("[data-scheme]")].map((el) => el.getAttribute("data-scheme"))).toEqual(schemes);
+  });
+
   it("describes the mode and that the accent follows macOS", async () => {
     renderPage();
 

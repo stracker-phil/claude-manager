@@ -46,21 +46,8 @@
 .sidebar-row--dimmed:not(.sidebar-row--selected) .sidebar-row__icon,
 .sidebar-row--dimmed:not(.sidebar-row--selected) .sidebar-row__count { color: var(--text-faint); }
 
-/* Sources / Types / Files: equal segments on a track; the current one a raised tile. */
-.mode-switch { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 2px; border-radius: 8px; background: var(--segmented-bg); }
-.mode-switch button {
-  height: 22px;
-  padding: 0 6px;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 12px;
-  white-space: nowrap;
-  transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
-}
-.mode-switch button[aria-pressed="true"] { background: var(--control); box-shadow: var(--control-shadow); color: var(--text); }
-.mode-switch button:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus-ring-color); }
+/* Sources / Types / Files on Burrow's `SegmentedControl`: equal segments on the sidebar's track. */
+.mode-switch.segmented { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--segmented-bg); }
 
 /* The context panel below the groups (docs/ux.md → Context panel): the donut centered above its full-width legend,
    a bar per context window and the model line. The focused category's segment grows into room the ring leaves, the
@@ -71,7 +58,6 @@
   flex-direction: column;
   gap: 12px;
   padding: 12px 12px 14px;
-  border-top: 1px solid var(--hairline);
   animation: fade-in var(--motion-base) var(--ease-out);
 }
 .cost-summary__chart { position: relative; display: flex; justify-content: center; }

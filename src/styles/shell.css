@@ -23,9 +23,9 @@
 }
 .shell--sidebar-hidden { grid-template-columns: minmax(0, 1fr); }
 
-.sidebar { display: flex; flex-direction: column; min-height: 0; }
-.sidebar__strip { flex: none; height: var(--toolbar-height); }
-.sidebar__body { flex: 1; min-height: 0; padding: 0 12px; }
+/* Burrow's `Sidebar` (`@burrow/ui/sidebar/sidebar.css`): the strip as tall as the toolbar; the cost summary fills its foot. */
+.sidebar { --sidebar-strip-h: var(--toolbar-height); }
+.sidebar__footer { display: block; min-height: 0; padding: 0; }
 
 .shell__content { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 
@@ -48,9 +48,9 @@
 }
 .shell--sidebar-hidden .content-panel { margin-left: 8px; }
 /* Default appearance: the light content side runs to the window's edges (ADR 0039). */
-:root[data-scheme="light"][data-chrome="dark"] .content-panel { margin-right: 0; border-radius: 12px 0 0 0; }
-:root[data-scheme="light"][data-chrome="dark"] .shell--sidebar-hidden .content-panel { margin-left: 0; border-radius: 0; }
-:root[data-scheme="light"][data-chrome="dark"] .status-bar { border-top: 1px solid var(--hairline); background: var(--panel-bg); }
+:root[data-scheme="default"] .content-panel { margin-right: 0; border-radius: 12px 0 0 0; }
+:root[data-scheme="default"] .shell--sidebar-hidden .content-panel { margin-left: 0; border-radius: 0; }
+:root[data-scheme="default"] .status-bar { border-top: 1px solid var(--hairline); background: var(--panel-bg); }
 
 .pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .pane__strip { flex: none; display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 16px; }
@@ -60,10 +60,13 @@
 .list-pane { border-right: 1px solid var(--hairline); }
 
 /* The drag handles on the sidebar's and the list's trailing edges: a 6px hit area over the hairline. */
-.pane-splitter { position: absolute; z-index: 3; top: 0; bottom: 0; width: 6px; cursor: col-resize; touch-action: none; }
+/* Burrow's `Splitter` laid over the pane edge, so the panes keep their own borders: a clear grab area that shows an
+   accent line while focused or dragged. */
+.pane-splitter.splitter { position: absolute; z-index: 3; top: 0; bottom: 0; width: 6px; background: transparent; }
+.pane-splitter.splitter::after { content: none; }
+.pane-splitter.splitter:focus-visible, .pane-splitter.splitter[data-dragging] { background: linear-gradient(var(--accent), var(--accent)) center / 1px 100% no-repeat; }
 .pane-splitter--sidebar { left: calc(var(--sidebar-width) - 3px); }
 .pane-splitter--list { left: calc(var(--list-shown-width) - 3px); }
-.is-resizing, .is-resizing * { cursor: col-resize !important; }
 
 /* Empty states wrap and center in their pane (docs/ux.md → Overlays inside a window). */
 .empty-state { margin: 0; padding: 32px 24px; color: var(--text-muted); text-align: center; text-wrap: balance; }

@@ -3,9 +3,10 @@
    the content panel and the status bar below it. */
 :root[data-scheme="light"],
 .scheme-look[data-scheme="light"],
-:root[data-scheme="light"][data-chrome="dark"] .content-panel,
-:root[data-scheme="light"][data-chrome="dark"] .status-bar,
-.scheme-look[data-scheme="light"][data-chrome="dark"] .scheme-tile-content {
+:root[data-scheme="default"],
+:root[data-scheme="default"] .content-panel,
+:root[data-scheme="default"] .status-bar,
+.scheme-look[data-scheme="default"] .scheme-tile-content {
   color-scheme: light;
 
   /* Surfaces */

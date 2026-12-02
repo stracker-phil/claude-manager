@@ -75,7 +75,7 @@ describe("Shell", () => {
   it("shows the cost summary in the sidebar once Rust has answered", async () => {
     renderShell();
 
-    expect(await screen.findByRole("group", { name: "Context usage" })).toBeInTheDocument();
+    expect(sidebar()).toContainElement(await screen.findByRole("group", { name: "Context usage" }));
   });
 
   describe("on the Sessions page", () => {
@@ -244,27 +244,116 @@ describe("Shell", () => {
       expect(shell().style.getPropertyValue("--list-width")).toBe("500px");
     });
 
+    const drag = (handle: HTMLElement, from: number, to: number) =>
+      userEvent.pointer([
+        { keys: "[MouseLeft>]", target: handle, coords: { clientX: from } },
+        { coords: { clientX: to } },
+        { keys: "[/MouseLeft]" },
+      ]);
+
+    it("exposes each edge's width and limits to assistive technology", async () => {
+      renderShell();
+
+      const list = await screen.findByRole("separator", { name: "List Width" });
+      expect(list).toHaveAttribute("aria-valuenow", "420");
+      expect(list).toHaveAttribute("aria-valuemin", "300");
+      expect(list).toHaveAttribute("aria-valuemax", "640");
+      const side = screen.getByRole("separator", { name: "Sidebar Width" });
+      expect(side).toHaveAttribute("aria-valuenow", "248");
+      expect(side).toHaveAttribute("aria-valuemin", "200");
+      expect(side).toHaveAttribute("aria-valuemax", "360");
+    });
+
     it("widens the list by dragging its edge and saves both widths", async () => {
       renderShell();
       const handle = await screen.findByRole("separator", { name: "List Width" });
 
-      await userEvent.pointer([
-        { keys: "[MouseLeft>]", target: handle, coords: { clientX: 700 } },
-        { coords: { clientX: 760 } },
-        { keys: "[/MouseLeft]" },
-      ]);
+      await drag(handle, 700, 760);
 
       expect(mocked.setPaneWidths).toHaveBeenCalledWith({ sidebar: 248, list: 480 });
       await vi.waitFor(() => expect(screen.getByRole("separator", { name: "List Width" })).toHaveAttribute("aria-valuenow", "480"));
     });
 
-    it("puts the default sidebar width back on a double-click of its edge", async () => {
-      mocked.paneLayout.mockResolvedValue({ ...PANE_LAYOUT, widths: { sidebar: 330, list: 420 } });
+    it("resizes the sidebar by dragging its edge", async () => {
+      renderShell();
+      const handle = await screen.findByRole("separator", { name: "Sidebar Width" });
+
+      await drag(handle, 250, 290);
+
+      expect(mocked.setPaneWidths).toHaveBeenCalledWith({ sidebar: 288, list: 420 });
+    });
+
+    it.each([
+      ["list", "List Width", 700, 1700, { sidebar: 248, list: 640 }],
+      ["list", "List Width", 700, 0, { sidebar: 248, list: 300 }],
+      ["sidebar", "Sidebar Width", 250, 900, { sidebar: 360, list: 420 }],
+      ["sidebar", "Sidebar Width", 250, 0, { sidebar: 200, list: 420 }],
+    ])("keeps the %s inside its limits when dragged past them (%s, %i to %i)", async (_pane, name, from, to, saved) => {
       renderShell();
 
-      await userEvent.dblClick(await screen.findByRole("separator", { name: "Sidebar Width" }));
+      await drag(await screen.findByRole("separator", { name }), from, to);
 
-      expect(mocked.setPaneWidths).toHaveBeenCalledWith({ sidebar: 248, list: 420 });
+      expect(mocked.setPaneWidths).toHaveBeenCalledWith(saved);
+    });
+
+    it("limits the list to the room the content panel has", async () => {
+      Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get: () => 500 });
+      renderShell();
+
+      const handle = await screen.findByRole("separator", { name: "List Width" });
+
+      expect(handle).toHaveAttribute("aria-valuemax", "500");
+    });
+
+    it("saves nothing when the edge is pressed and released without moving", async () => {
+      renderShell();
+      const handle = await screen.findByRole("separator", { name: "List Width" });
+
+      await userEvent.pointer([
+        { keys: "[MouseLeft>]", target: handle, coords: { clientX: 700 } },
+        { keys: "[/MouseLeft]" },
+      ]);
+
+      expect(mocked.setPaneWidths).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["sidebar", "Sidebar Width", { sidebar: 330, list: 420 }, { sidebar: 248, list: 420 }],
+      ["list", "List Width", { sidebar: 248, list: 560 }, { sidebar: 248, list: 420 }],
+    ])("puts the default %s width back on a double-click of its edge", async (_pane, name, widths, saved) => {
+      mocked.paneLayout.mockResolvedValue({ ...PANE_LAYOUT, widths });
+      renderShell();
+
+      await userEvent.dblClick(await screen.findByRole("separator", { name }));
+
+      expect(mocked.setPaneWidths).toHaveBeenCalledWith(saved);
+    });
+
+    it.each([
+      ["{ArrowRight}", { sidebar: 248, list: 436 }],
+      ["{ArrowLeft}", { sidebar: 248, list: 404 }],
+    ])("moves the list edge 16px on %s", async (key, saved) => {
+      renderShell();
+      const handle = await screen.findByRole("separator", { name: "List Width" });
+      act(() => handle.focus());
+
+      await userEvent.keyboard(key);
+
+      expect(mocked.setPaneWidths).toHaveBeenCalledWith(saved);
+    });
+
+    it.each([
+      ["{ArrowLeft}", { sidebar: 300, list: 420 }, 300],
+      ["{ArrowRight}", { sidebar: 300, list: 640 }, 640],
+    ])("stops the arrow keys at the list's limits (%s)", async (key, widths, limit) => {
+      mocked.paneLayout.mockResolvedValue({ ...PANE_LAYOUT, widths: { ...widths, list: limit } });
+      renderShell();
+      const handle = await screen.findByRole("separator", { name: "List Width" });
+      act(() => handle.focus());
+
+      await userEvent.keyboard(key);
+
+      expect(mocked.setPaneWidths).toHaveBeenCalledWith({ sidebar: widths.sidebar, list: limit });
     });
 
     it("has no sidebar edge while the sidebar is hidden", async () => {

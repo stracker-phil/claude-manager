@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { applyInitialLook, lookFor, useAppearance, type Appearance } from "./theme";
+import { applyInitialLook, schemeFor, useAppearance, type Appearance } from "./theme";
 
 const originalMatchMedia = window.matchMedia;
 
@@ -25,10 +25,10 @@ function stubSystemScheme(dark: boolean) {
 }
 
 const scheme = () => document.documentElement.dataset.scheme;
-const chrome = () => document.documentElement.dataset.chrome;
 
 beforeEach(() => {
   delete document.documentElement.dataset.scheme;
+  delete document.documentElement.dataset.accent;
   delete document.documentElement.dataset.chrome;
 });
 
@@ -36,29 +36,44 @@ afterEach(() => {
   window.matchMedia = originalMatchMedia;
 });
 
-describe("lookFor", () => {
-  it.each([false, true])("gives Default light content with dark chrome when system dark = %s", (systemDark) => {
-    expect(lookFor("default", systemDark)).toEqual({ scheme: "light", chrome: "dark" });
+describe("schemeFor", () => {
+  it.each([false, true])("gives Default its own scheme when system dark = %s", (systemDark) => {
+    expect(schemeFor("default", systemDark)).toBe("default");
   });
 
-  it.each<[Appearance, boolean, "light" | "dark"]>([
+  it.each<[Appearance, boolean, string]>([
     ["system", false, "light"],
     ["system", true, "dark"],
     ["light", true, "light"],
     ["dark", false, "dark"],
-  ])("with %s appearance and system dark = %s gives %s for content and chrome", (appearance, systemDark, expected) => {
-    expect(lookFor(appearance, systemDark)).toEqual({ scheme: expected, chrome: expected });
+  ])("with %s appearance and system dark = %s gives %s", (appearance, systemDark, expected) => {
+    expect(schemeFor(appearance, systemDark)).toBe(expected);
   });
 });
 
 describe("applyInitialLook", () => {
-  it.each([false, true])("sets light content with dark chrome on the root element when system dark = %s", (dark) => {
+  it.each([false, true])("sets the default scheme on the root element when system dark = %s", (dark) => {
     stubSystemScheme(dark);
 
     applyInitialLook();
 
-    expect(scheme()).toBe("light");
-    expect(chrome()).toBe("dark");
+    expect(scheme()).toBe("default");
+  });
+
+  it("sets the accent to follow macOS", () => {
+    stubSystemScheme(false);
+
+    applyInitialLook();
+
+    expect(document.documentElement.dataset.accent).toBe("system");
+  });
+
+  it("leaves no separate chrome attribute", () => {
+    stubSystemScheme(false);
+
+    applyInitialLook();
+
+    expect(document.documentElement.dataset.chrome).toBeUndefined();
   });
 });
 
@@ -71,23 +86,24 @@ describe("useAppearance", () => {
     expect(scheme()).toBe("dark");
   });
 
-  it("applies the Default look when no appearance is given, whatever macOS shows", () => {
-    stubSystemScheme(true);
+  it.each([false, true])("applies the default scheme when no appearance is given and system dark = %s", (dark) => {
+    stubSystemScheme(dark);
 
     renderHook(() => useAppearance());
 
-    expect(scheme()).toBe("light");
-    expect(chrome()).toBe("dark");
+    expect(scheme()).toBe("default");
   });
 
-  it("applies the same scheme to content and chrome for Light and Dark", () => {
+  it("switches between the default, light and dark schemes when the appearance changes", () => {
     stubSystemScheme(false);
-    const { rerender } = renderHook(({ appearance }) => useAppearance(appearance), { initialProps: { appearance: "dark" as Appearance } });
-    expect([scheme(), chrome()]).toEqual(["dark", "dark"]);
+    const { rerender } = renderHook(({ appearance }) => useAppearance(appearance), { initialProps: { appearance: "default" as Appearance } });
+    expect(scheme()).toBe("default");
+
+    rerender({ appearance: "dark" });
+    expect(scheme()).toBe("dark");
 
     rerender({ appearance: "light" });
-
-    expect([scheme(), chrome()]).toEqual(["light", "light"]);
+    expect(scheme()).toBe("light");
   });
 
   it("ignores a macOS change while the appearance is Default", () => {
@@ -96,7 +112,7 @@ describe("useAppearance", () => {
 
     system.set(true);
 
-    expect([scheme(), chrome()]).toEqual(["light", "dark"]);
+    expect(scheme()).toBe("default");
   });
 
   it("follows macOS while the appearance is Automatic", () => {

@@ -1,18 +1,14 @@
 import type { MouseEvent, ReactNode } from "react";
 import { History, LayoutDashboard } from "lucide-react";
 import type { ListView, SidebarGroup, SidebarMode, SidebarSelection } from "../api";
-import { openContextMenu } from "@burrow/ui";
+import { openContextMenu, SegmentedControl } from "@burrow/ui";
 import { GlyphIcon } from "../lib/icons";
 import { useList } from "../list/state";
 import { openPluginRemoval } from "../operations/removal";
 import { groupTerm, tooltip } from "../navigation/glossary";
 import { useGlossary } from "../queries/useNavigation";
 
-const MODES: { mode: SidebarMode; label: string }[] = [
-  { mode: "sources", label: "Sources" },
-  { mode: "types", label: "Types" },
-  { mode: "files", label: "Files" },
-];
+const MODES: readonly SidebarMode[] = ["sources", "types", "files"];
 
 function sameSelection(a: SidebarSelection, b: SidebarSelection): boolean {
   return a.kind === b.kind && (a.kind !== "group" || (b.kind === "group" && a.key === b.key));
@@ -51,13 +47,7 @@ function ModeSwitch() {
   const mode = useList((s) => s.mode);
   const setMode = useList((s) => s.setMode);
   return (
-    <div className="mode-switch" role="group" aria-label="List items by">
-      {MODES.map((option) => (
-        <button key={option.mode} type="button" aria-pressed={mode === option.mode} onClick={() => setMode(option.mode)}>
-          {option.label}
-        </button>
-      ))}
-    </div>
+    <SegmentedControl className="mode-switch" label="List items by" options={MODES} value={mode} onChange={setMode} />
   );
 }
 

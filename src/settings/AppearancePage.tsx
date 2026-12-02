@@ -1,5 +1,5 @@
 import { api, type Appearance } from "../api";
-import { lookFor, type Look } from "../lib/theme";
+import { schemeFor } from "../lib/theme";
 import { useSettings } from "../queries/useSettings";
 import type { SettingsRow } from "../registry/settingsPages";
 import { attempt } from "../state/attempt";
@@ -13,9 +13,9 @@ const MODES: { id: Appearance; label: string }[] = [
 ];
 
 /** A miniature window in one look: the sidebar on the chrome beside the content panel. */
-function MiniWindow({ look, className = "" }: { look: Look; className?: string }) {
+function MiniWindow({ scheme, className = "" }: { scheme: string; className?: string }) {
   return (
-    <span className={`scheme-look scheme-tile-window ${className}`} data-scheme={look.scheme} data-chrome={look.chrome}>
+    <span className={`scheme-look scheme-tile-window ${className}`} data-scheme={scheme}>
       <span className="scheme-tile-sidebar">
         <span className="scheme-tile-entry" />
       </span>
@@ -33,8 +33,8 @@ function ModePicker({ value, onChange }: { value: Appearance | null; onChange: (
       {MODES.map(({ id, label }) => (
         <button key={id} type="button" className="scheme-option" aria-pressed={value === id} onClick={() => onChange(id)}>
           <span className="scheme-tile" aria-hidden="true">
-            <MiniWindow look={lookFor(id, false)} />
-            {id === "system" && <MiniWindow look={lookFor(id, true)} className="scheme-tile-half" />}
+            <MiniWindow scheme={schemeFor(id, false)} />
+            {id === "system" && <MiniWindow scheme={schemeFor(id, true)} className="scheme-tile-half" />}
           </span>
           {label}
         </button>
