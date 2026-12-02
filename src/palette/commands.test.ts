@@ -42,7 +42,7 @@ beforeAll(() => {
       title: "Shortcuts",
       order: -80,
       keywords: ["keys"],
-      rows: [{ id: "shortcut:app:quit", title: "Quit" }],
+      rows: [{ id: "app:quit", title: "Quit" }],
     }),
   );
 });

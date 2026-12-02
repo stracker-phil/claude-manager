@@ -30,7 +30,7 @@ beforeAll(async () => {
     { menu: "Edit", label: "Find…", command: "app:find", defaultKey: "Mod+F", key: null },
   ]);
   registerCoreSettingsPages();
-  await vi.waitFor(() => expect(pageRows("shortcuts").map((row) => row.id)).toContain("shortcut:app:quit"));
+  await vi.waitFor(() => expect(pageRows("shortcuts").map((row) => row.id)).toContain("app:quit"));
 });
 
 beforeEach(() => {

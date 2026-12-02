@@ -2,7 +2,7 @@
 import type { MenuShortcut } from "../../api";
 import { MAIN_COMMANDS } from "../../commands/mainCommands";
 import type { BindingOverrides } from "@burrow/ui";
-import { resolveBinding, type PageCommand } from "../../commands/registry";
+import { resolveBinding, storedBinding, type PageCommand } from "../../commands/registry";
 import { SETTINGS_COMMANDS } from "../../commands/settingsCommands";
 
 /** Where a key works: a menu key in every window, a page key only in its own. */
@@ -28,9 +28,6 @@ const PAGE_GROUPS: { title: string; scope: ShortcutScope; commands: PageCommand[
   { title: "In the main window", scope: "main", commands: MAIN_COMMANDS },
   { title: "In the Settings window", scope: "settings", commands: SETTINGS_COMMANDS },
 ];
-
-/** The id a row is opened and found by in Settings. */
-export const rowAnchor = (id: string) => `shortcut:${id}`;
 
 function menuRows(menu: MenuShortcut[]): ShortcutRow[] {
   return menu.map((item) => ({
@@ -77,7 +74,8 @@ export function groupRows(rows: ShortcutRow[]): { title: string; rows: ShortcutR
 /** Menu keys work in every window, page keys only in their own. */
 const sharesWindow = (a: ShortcutRow, b: ShortcutRow) => a.scope === "menu" || b.scope === "menu" || a.scope === b.scope;
 
-/** The other row that already has `key` where `row` would use it. */
-export function conflictFor(rows: ShortcutRow[], row: ShortcutRow, key: string): ShortcutRow | undefined {
-  return rows.find((other) => other.id !== row.id && other.key === key && sharesWindow(row, other));
+/** The other rows that already have `key` where `row` would use it. */
+export function holdersOf(rows: ShortcutRow[], row: ShortcutRow, key: string): ShortcutRow[] {
+  const wanted = storedBinding(key);
+  return rows.filter((other) => other.id !== row.id && storedBinding(other.key) === wanted && sharesWindow(row, other));
 }

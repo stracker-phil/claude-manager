@@ -6,7 +6,7 @@ import { APPEARANCE_ROWS, AppearancePage } from "./AppearancePage";
 import { CLAUDE_CODE_ROWS, ClaudeCodePage } from "./ClaudeCodePage";
 import { PRIVACY_ROWS, PrivacyPage } from "./privacy/PrivacyPage";
 import { PROFILES_ROWS, ProfilesPage } from "./ProfilesPage";
-import { rowAnchor, shortcutRows } from "./shortcuts/rows";
+import { shortcutRows } from "./shortcuts/rows";
 import { ShortcutsPage } from "./shortcuts/ShortcutsPage";
 import { STATUS_ROWS, StatusPage } from "./StatusPage";
 
@@ -20,7 +20,7 @@ function registerShortcutsPage(menu: MenuShortcut[]) {
     icon: <Keyboard size={14} />,
     order: 6,
     keywords: ["keys", "keyboard"],
-    rows: shortcutRows(menu, {}).map((row) => ({ id: rowAnchor(row.id), title: row.title })),
+    rows: shortcutRows(menu, {}).map((row) => ({ id: row.id, title: row.title })),
     component: ShortcutsPage,
   });
 }

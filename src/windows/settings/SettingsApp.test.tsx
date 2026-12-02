@@ -82,7 +82,7 @@ describe("SettingsApp", () => {
 
   it.each([
     ["Appearance", () => screen.findByRole("radiogroup", { name: "Mode" })],
-    ["Shortcuts", () => screen.findByRole("searchbox", { name: "Search commands" })],
+    ["Shortcuts", () => screen.findByRole("searchbox", { name: "Search shortcuts" })],
     ["Status", () => screen.findByRole("region", { name: "Folders" })],
     ["Privacy & Data", () => screen.findByRole("button", { name: "Show Data Folder" })],
     ["About", () => screen.findByRole("button", { name: "Open Log Folder" })],

@@ -2,45 +2,6 @@
 /* A page's notice when its read failed. */
 .settings-empty { margin: 0; color: var(--text-muted); }
 
-/* Settings → Shortcuts: the search, then each row's reset and remove buttons, which keep their slots, and the
-   recorder, which keeps its width in every state. */
-.settings-search {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 8px;
-  border-radius: 8px;
-  background: var(--settings-field);
-  box-shadow: inset 0 0 0 1px var(--settings-field-line);
-  color: var(--settings-text-tertiary);
-}
-.settings-search:focus-within { box-shadow: inset 0 0 0 1px var(--settings-field-line), 0 0 0 3px var(--settings-focus-ring); }
-.settings-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--settings-text); font-size: 13px; }
-.settings-search input::placeholder { color: var(--settings-text-tertiary); }
-.shortcut-control { display: flex; flex: none; align-items: center; gap: 4px; }
-.slot-hidden { visibility: hidden; }
-.shortcut-field {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 7rem;
-  height: 24px;
-  border: none;
-  border-radius: 6px;
-  background: var(--settings-field);
-  box-shadow: inset 0 0 0 1px var(--settings-field-line);
-  color: var(--settings-text);
-  font-size: 12px;
-  white-space: nowrap;
-  transition: box-shadow var(--motion-fast) var(--ease-out);
-}
-.shortcut-field:focus-visible,
-.shortcut-field.recording { outline: none; box-shadow: inset 0 0 0 1px var(--settings-field-line), 0 0 0 3px var(--settings-focus-ring); }
-.shortcut-field.recording { color: var(--settings-text-tertiary); }
-.shortcut-field.unbound { color: var(--settings-text-tertiary); font-style: italic; }
-
 /* Settings → Claude Code: a token count with its unit. */
 .settings-number { display: grid; grid-template-columns: 96px auto; align-items: center; gap: 0 6px; }
 .settings-number input { height: 24px; text-align: right; }

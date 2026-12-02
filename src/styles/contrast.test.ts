@@ -112,12 +112,9 @@ describe.each(SCHEMES)("%s palette contrast", (scheme) => {
     expect(ratio(fg, bg)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it.each(["--settings-text", "--settings-text-secondary", "--text-strong"])(
-    "%s reads at 4.5:1 on the settings background",
-    (fg) => {
-      expect(ratio(fg, "--settings-bg")).toBeGreaterThanOrEqual(4.5);
-    },
-  );
+  it.each(["--text", "--text-secondary", "--text-muted"])("%s reads at 4.5:1 on the settings background", (fg) => {
+    expect(ratio(fg, "--settings-bg")).toBeGreaterThanOrEqual(4.5);
+  });
 
   it.each(["--window-bg", "--panel-bg"])("--warning-text reads at 3:1 on %s", (bg) => {
     expect(ratio("--warning-text", bg)).toBeGreaterThanOrEqual(3);
@@ -133,9 +130,5 @@ describe.each(SCHEMES)("%s palette contrast", (scheme) => {
     it.each(["--panel-bg", "--field"])("reads at 4.5:1 on %s", (bg) => {
       expect(ratio(fg, bg)).toBeGreaterThanOrEqual(4.5);
     });
-  });
-
-  it.each(["--settings-bg", "--window-bg"])("--settings-text-tertiary reads at 3:1 on %s", (bg) => {
-    expect(ratio("--settings-text-tertiary", bg)).toBeGreaterThanOrEqual(3);
   });
 });

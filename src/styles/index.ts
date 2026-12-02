@@ -30,6 +30,6 @@ import "./operations.css";
 import "./overview.css";
 import "./sessions.css";
 import "./overlays.css";
-import "./palette.css";
+import "@burrow/ui/palette/palette.css";
 import "./icons.css";
 import "./settings.css";

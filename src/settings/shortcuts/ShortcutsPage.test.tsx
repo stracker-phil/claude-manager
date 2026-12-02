@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../../test/apiMock")).createApiMock() }));
 
 import { api, type MenuShortcut } from "../../api";
-import { ConfirmHost, Toasts } from "@burrow/ui";
+import { ConfirmHost, resetToasts, Toasts } from "@burrow/ui";
 import { createQueryClient } from "../../queries/queryClient";
 import { resetStore } from "../../state/store";
 import { DEFAULT_SETTINGS } from "../../test/apiMock";
@@ -41,7 +41,7 @@ function renderPage() {
 
 const group = (name: string) => within(screen.getByRole("region", { name }));
 const recorder = (title: string) => screen.findByRole("button", { name: `Record shortcut for ${title}` });
-const searchField = () => screen.getByRole("searchbox", { name: "Search commands" });
+const searchField = () => screen.getByRole("searchbox", { name: "Search shortcuts" });
 
 /** The elements before a row's recorder: the reset and remove buttons, or the placeholders keeping their places. */
 const slotsOf = (recorderButton: HTMLElement) => Array.from(recorderButton.parentElement?.children ?? []).filter((el) => el !== recorderButton);
@@ -54,6 +54,8 @@ async function record(title: string, keys: string) {
 beforeEach(() => {
   vi.clearAllMocks();
   resetStore();
+  resetToasts();
+  for (const call of [mocked.setShortcut, mocked.resetShortcut, mocked.reassignShortcut, mocked.pauseMenuKeys]) call.mockResolvedValue(undefined);
   mocked.menuShortcuts.mockResolvedValue(MENU);
   mocked.getSettings.mockResolvedValue(DEFAULT_SETTINGS);
 });
@@ -65,12 +67,18 @@ describe("ShortcutsPage", () => {
 
       await recorder("Print");
 
-      expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
+      expect(screen.getAllByRole("region").map((r) => r.getAttribute("aria-label"))).toEqual([
         "In every window",
         "In the main window",
         "In the Settings window",
       ]);
-      expect(screen.queryByRole("region", { name: /^(File|Edit|View)$/ })).not.toBeInTheDocument();
+    });
+
+    it("anchors each row at its command id so the Settings search can reveal it", async () => {
+      renderPage();
+
+      expect((await recorder("Print")).closest("[data-anchor]")).toHaveAttribute("data-anchor", "app:print");
+      expect((await recorder("Command Palette")).closest("[data-anchor]")).toHaveAttribute("data-anchor", "palette.open");
     });
 
     it("lists every menu item in menu order under In every window, with its key and without a trailing ellipsis", async () => {
@@ -181,7 +189,7 @@ describe("ShortcutsPage", () => {
 
       await userEvent.click(await screen.findByRole("button", { name: "Reset Search Settings" }));
 
-      expect(mocked.resetShortcut).toHaveBeenCalledWith("settings.search");
+      expect(mocked.resetShortcut).toHaveBeenCalledWith("settings.search", undefined);
     });
 
     it("restores the default of a command with the owner's key", async () => {
@@ -191,7 +199,7 @@ describe("ShortcutsPage", () => {
 
       await userEvent.click(await screen.findByRole("button", { name: "Reset Print" }));
 
-      expect(mocked.resetShortcut).toHaveBeenCalledWith("app:print");
+      expect(mocked.resetShortcut).toHaveBeenCalledWith("app:print", undefined);
     });
 
     describe("when another command now holds the default key", () => {
@@ -229,7 +237,7 @@ describe("ShortcutsPage", () => {
 
       await userEvent.click(await screen.findByRole("button", { name: "Reset Print" }));
 
-      expect(await screen.findByRole("alert")).toHaveTextContent("Could not reset the shortcut: Disk full");
+      expect(await screen.findByRole("alert")).toHaveTextContent("Could not change the shortcut: Disk full");
     });
   });
 
@@ -311,7 +319,7 @@ describe("ShortcutsPage", () => {
 
       await userEvent.type(searchField(), "zzz");
 
-      expect(screen.getByText("No matching commands.")).toBeInTheDocument();
+      expect(screen.getByRole("status")).toHaveTextContent("No matching commands.");
       expect(screen.queryByRole("button", { name: /Record shortcut for/ })).not.toBeInTheDocument();
     });
 
@@ -323,7 +331,7 @@ describe("ShortcutsPage", () => {
       await userEvent.keyboard("{Escape}");
 
       expect(searchField()).toHaveValue("");
-      expect(screen.queryByText("No matching commands.")).not.toBeInTheDocument();
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Record shortcut for Print" })).toBeInTheDocument();
     });
   });
@@ -338,6 +346,15 @@ describe("ShortcutsPage", () => {
       expect(mocked.pauseMenuKeys).toHaveBeenLastCalledWith(true);
       await userEvent.keyboard("{Meta>}j{/Meta}");
       await waitFor(() => expect(mocked.pauseMenuKeys).toHaveBeenLastCalledWith(false));
+    });
+
+    it("shows a toast when the menu's keys cannot be paused", async () => {
+      mocked.pauseMenuKeys.mockRejectedValue({ kind: "io", message: "Menu busy", code: null });
+      renderPage();
+
+      await userEvent.click(await recorder("Print"));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("Could not pause the menu's shortcuts: Menu busy");
     });
 
     it("saves the recorded key", async () => {
@@ -390,7 +407,7 @@ describe("ShortcutsPage", () => {
 
       await record("Print", "{Meta>}p{/Meta}");
 
-      await waitFor(() => expect(mocked.resetShortcut).toHaveBeenCalledWith("app:print"));
+      await waitFor(() => expect(mocked.resetShortcut).toHaveBeenCalledWith("app:print", undefined));
       expect(mocked.setShortcut).not.toHaveBeenCalled();
     });
 
@@ -401,7 +418,7 @@ describe("ShortcutsPage", () => {
 
       await record("Print", "{Meta>}p{/Meta}");
 
-      await waitFor(() => expect(mocked.resetShortcut).toHaveBeenCalledWith("app:print"));
+      await waitFor(() => expect(mocked.resetShortcut).toHaveBeenCalledWith("app:print", undefined));
       expect(mocked.setShortcut).not.toHaveBeenCalled();
     });
 
@@ -434,6 +451,7 @@ describe("ShortcutsPage", () => {
 
       expect(await screen.findByRole("alert")).toHaveTextContent("J can't be a menu shortcut: it needs ⌘ or ⌃.");
       expect(mocked.setShortcut).not.toHaveBeenCalled();
+      expect(mocked.reassignShortcut).not.toHaveBeenCalled();
     });
 
     it("accepts a letter alone for a page command", async () => {
@@ -452,11 +470,33 @@ describe("ShortcutsPage", () => {
       await record("Print", "{Meta>}z{/Meta}");
 
       expect(await screen.findByRole("alertdialog", { name: "⌘Z is used by “Undo”" })).toHaveAccessibleDescription(
-        "Give it to “Print” instead? “Undo” is left without a shortcut.",
+        "Reassign it to “Print”? “Undo” will have no shortcut.",
       );
       await userEvent.click(screen.getByRole("button", { name: "Reassign" }));
       await waitFor(() => expect(mocked.reassignShortcut).toHaveBeenCalledWith("app:print", "Mod+Z", "edit:undo"));
       expect(mocked.setShortcut).not.toHaveBeenCalled();
+    });
+
+    it("clears every further holder before reassigning from the first", async () => {
+      mocked.menuShortcuts.mockResolvedValue([...MENU, item("Edit", "Redo", "edit:redo", "Mod+Z", "Mod+Shift+Z")]);
+      renderPage();
+
+      await record("Print", "{Meta>}z{/Meta}");
+
+      expect(await screen.findByRole("alertdialog", { name: "⌘Z is used by “Undo” and “Redo”" })).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Reassign" }));
+      await waitFor(() => expect(mocked.reassignShortcut).toHaveBeenCalledWith("app:print", "Mod+Z", "edit:undo"));
+      expect(mocked.setShortcut).toHaveBeenCalledWith("edit:redo", null);
+    });
+
+    it("shows an error toast when reassigning fails", async () => {
+      mocked.reassignShortcut.mockRejectedValue({ kind: "io", message: "Disk full", code: null });
+      renderPage();
+      await record("Print", "{Meta>}z{/Meta}");
+
+      await userEvent.click(await screen.findByRole("button", { name: "Reassign" }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("Could not change the shortcut: Disk full");
     });
 
     it("changes nothing when the question is cancelled", async () => {

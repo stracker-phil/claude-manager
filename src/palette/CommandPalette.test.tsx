@@ -44,7 +44,7 @@ async function openPalette() {
 
 const field = () => screen.getByRole("combobox");
 const selected = () => screen.getByRole("option", { selected: true });
-/** Each row's text: label, then its menu while searching, then its key. */
+/** Each row's text: title, note, meta (the section while searching), then its key caps. */
 const rows = () => screen.getAllByRole("option").map((option) => option.textContent);
 const dialogShown = () => screen.queryByRole("dialog", { name: "Command palette" }) !== null;
 
@@ -76,17 +76,27 @@ describe("CommandPalette", () => {
       registerPageCommands([{ id: "view.toggleSidebar", title: "Toggle Sidebar", run: vi.fn() }]);
       await openPalette();
 
-      expect(within(screen.getByRole("region", { name: "File" })).getAllByRole("option")).toHaveLength(2);
-      expect(screen.getByRole("region", { name: "View" })).toHaveTextContent("Toggle Sidebar");
-      expect(screen.getByRole("region", { name: "Settings" })).toHaveTextContent("Settings: Look");
+      expect(within(screen.getByRole("group", { name: "File" })).getAllByRole("option")).toHaveLength(2);
+      expect(screen.getByRole("group", { name: "View" })).toHaveTextContent("Toggle Sidebar");
+      expect(screen.getByRole("group", { name: "Settings" })).toHaveTextContent("Settings: Look");
       expect(rows()).toEqual(["Open Folder⌘O", "Close Window⌘W", "Toggle Sidebar⌃⌘S", "Settings: Look", "Settings: Data"]);
     });
 
-    it("shows the key of each command that has one", async () => {
+    it("shows the binding of each command that has one as key caps", async () => {
       await openPalette();
 
-      expect(screen.getByRole("option", { name: /Open Folder/ })).toHaveTextContent("⌘O");
+      const open = within(screen.getByRole("option", { name: /Open Folder/ }));
+      expect(open.getByText("⌘")).toBeInTheDocument();
+      expect(open.getByText("O")).toBeInTheDocument();
       expect(screen.getByRole("option", { name: /Settings: Look/ })).toHaveTextContent(/^Settings: Look$/);
+    });
+
+    it("highlights only the first row and gives plain commands no checked state", async () => {
+      await openPalette();
+
+      expect(screen.getAllByRole("option", { selected: true })).toHaveLength(1);
+      expect(screen.getByRole("option", { name: /Close Window/ })).toHaveAttribute("aria-selected", "false");
+      expect(screen.getByRole("option", { name: /Close Window/ })).not.toHaveAttribute("aria-checked");
     });
 
     it("leaves out a page command that is not registered", async () => {
@@ -109,11 +119,11 @@ describe("CommandPalette", () => {
 
       await userEvent.type(field(), "side");
 
-      const results = screen.getByRole("region", { name: "Commands" });
+      const results = screen.getByRole("group", { name: "Commands" });
       expect(within(results).getAllByRole("option")).toHaveLength(1);
       expect(results).toHaveTextContent("Toggle Sidebar");
       expect(results).toHaveTextContent("View");
-      expect(screen.queryByRole("region", { name: "File" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("group", { name: "File" })).not.toBeInTheDocument();
     });
 
     it("ranks a label starting with the text before one that only contains it", async () => {
@@ -149,7 +159,7 @@ describe("CommandPalette", () => {
       await userEvent.type(field(), ">");
 
       expect(rows()).toEqual(["Open Folder⌘O", "Close Window⌘W"]);
-      expect(screen.queryByRole("region", { name: "Settings" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("group", { name: "Settings" })).not.toBeInTheDocument();
     });
 
     it("searches only the menu commands after it", async () => {
@@ -188,9 +198,9 @@ describe("CommandPalette", () => {
 
       await userEvent.type(field(), "r");
 
-      const items = await screen.findByRole("region", { name: "Items" });
+      const items = await screen.findByRole("group", { name: "Items" });
       expect(within(items).getByRole("option", { name: /Release Notes/ })).toBeInTheDocument();
-      const projects = await screen.findByRole("region", { name: "Projects" });
+      const projects = await screen.findByRole("group", { name: "Projects" });
       expect(within(projects).getByRole("option", { name: /northwind-notes/ })).toBeInTheDocument();
       expect(within(projects).getByRole("option", { name: /orchard-api/ })).toBeInTheDocument();
     });
@@ -206,10 +216,19 @@ describe("CommandPalette", () => {
   });
 
   describe("the footer's prefix buttons", () => {
-    it("offers one button per prefix", async () => {
+    it("offers one button per prefix with its character as a key cap, none pressed", async () => {
       await openPalette();
 
-      expect(["Commands", "Items", "Projects"].map((name) => screen.getByRole("button", { name: new RegExp(name) }))).toHaveLength(3);
+      const buttons = ["Commands", "Items", "Projects"].map((name) => screen.getByRole("button", { name: new RegExp(name) }));
+      expect(buttons.map((button) => button.querySelector(".keycap")?.textContent)).toEqual([">", "@", ":"]);
+      buttons.forEach((button) => expect(button).toHaveAttribute("aria-pressed", "false"));
+    });
+
+    it("hints at Return and Escape", async () => {
+      await openPalette();
+
+      expect(screen.getByText("↩ open")).toBeInTheDocument();
+      expect(screen.getByText("esc close")).toBeInTheDocument();
     });
 
     it("types @ and lists the items when Items is clicked", async () => {
@@ -219,7 +238,7 @@ describe("CommandPalette", () => {
 
       expect(field()).toHaveValue("@");
       expect(field()).toHaveAttribute("placeholder", "Go to an item");
-      expect(await screen.findByRole("region", { name: "Recently Opened" })).toHaveTextContent("Release Notes");
+      expect(await screen.findByRole("group", { name: "Recently Opened" })).toHaveTextContent("Release Notes");
     });
 
     it("switches from one prefix to another", async () => {
@@ -239,9 +258,9 @@ describe("CommandPalette", () => {
     it("opens with @ typed, the recently opened items first", async () => {
       renderPalette();
 
-      expect(await screen.findByRole("region", { name: "Recently Opened" })).toHaveTextContent("Release Notes");
+      expect(await screen.findByRole("group", { name: "Recently Opened" })).toHaveTextContent("Release Notes");
       expect(field()).toHaveValue("@");
-      expect(within(screen.getByRole("region", { name: "Items" })).getAllByRole("option")).toHaveLength(1);
+      expect(within(screen.getByRole("group", { name: "Items" })).getAllByRole("option")).toHaveLength(1);
     });
 
     it("shows an item's slug, type and source", async () => {
@@ -279,12 +298,12 @@ describe("CommandPalette", () => {
     it("lists the recent projects with the open one checked, then No Project and Open Project", async () => {
       renderPalette();
 
-      const recent = await screen.findByRole("region", { name: "Recent Projects" });
+      const recent = await screen.findByRole("group", { name: "Recent Projects" });
 
       expect(within(recent).getAllByRole("option")).toHaveLength(2);
-      expect(within(screen.getByRole("region", { name: "Project" })).getAllByRole("option").map((o) => o.textContent)).toEqual(["No Project", "Open Project"]);
-      await vi.waitFor(() => expect(within(recent).getByRole("option", { name: /northwind-notes/ })).toHaveAttribute("aria-current", "true"));
-      expect(within(recent).getByRole("option", { name: /orchard-api/ })).not.toHaveAttribute("aria-current");
+      expect(within(screen.getByRole("group", { name: "Project" })).getAllByRole("option").map((o) => o.textContent)).toEqual(["No Project", "Open Project"]);
+      await vi.waitFor(() => expect(within(recent).getByRole("option", { name: /northwind-notes/ })).toHaveAttribute("aria-checked", "true"));
+      expect(within(recent).getByRole("option", { name: /orchard-api/ })).toHaveAttribute("aria-checked", "false");
     });
 
     it("checks No Project once the environment has no project", async () => {
@@ -293,8 +312,8 @@ describe("CommandPalette", () => {
       await screen.findByRole("option", { name: /northwind-notes/ });
 
       await vi.waitFor(() => expect(mocked.getEnvironment).toHaveBeenCalled());
-      expect(await screen.findByRole("option", { name: /No Project/ })).toHaveAttribute("aria-current", "true");
-      expect(screen.getByRole("option", { name: /northwind-notes/ })).not.toHaveAttribute("aria-current");
+      expect(await screen.findByRole("option", { name: /No Project/ })).toHaveAttribute("aria-checked", "true");
+      expect(screen.getByRole("option", { name: /northwind-notes/ })).toHaveAttribute("aria-checked", "false");
     });
 
     it("opens the chosen project", async () => {
@@ -308,8 +327,9 @@ describe("CommandPalette", () => {
 
     it("closes the project on No Project", async () => {
       renderPalette();
+      await screen.findByRole("option", { name: /northwind-notes/ });
 
-      await userEvent.click(await screen.findByRole("option", { name: /No Project/ }));
+      await userEvent.click(screen.getByRole("option", { name: /No Project/ }));
 
       await vi.waitFor(() => expect(mocked.selectProject).toHaveBeenCalledWith(null));
     });
@@ -318,9 +338,9 @@ describe("CommandPalette", () => {
       mocked.menuCommands.mockResolvedValue([...MENU, { menu: "File", label: "Open Project…", command: "project:open", key: "Mod+Shift+O" }]);
       renderPalette();
 
-      const option = await screen.findByRole("option", { name: /Open Project/ });
-      await vi.waitFor(() => expect(option).toHaveTextContent("⇧⌘O"));
-      await userEvent.click(option);
+      await screen.findByRole("option", { name: /northwind-notes/ });
+      await vi.waitFor(() => expect(screen.getByRole("option", { name: /Open Project/ })).toHaveTextContent("⇧⌘O"));
+      await userEvent.click(screen.getByRole("option", { name: /Open Project/ }));
 
       expect(mocked.runCommand).toHaveBeenCalledWith("project:open");
     });
@@ -429,7 +449,7 @@ describe("CommandPalette", () => {
       expect(dialogShown()).toBe(false);
     });
 
-    it("closes when the dimmed window around the palette is clicked", async () => {
+    it("closes when a press lands beside the panel", async () => {
       await openPalette();
 
       await userEvent.click(screen.getByRole("dialog", { name: "Command palette" }).parentElement!);

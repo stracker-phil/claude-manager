@@ -107,7 +107,6 @@
   --shadow-raised: 0 2px 8px rgba(0, 0, 0, 0.16);
   --shadow-panel: 0 0 0 0.5px rgba(0, 0, 0, 0.1), 0 8px 24px rgba(0, 0, 0, 0.12);
   --shadow-popover: 0 0 0 0.5px rgba(0, 0, 0, 0.14), 0 8px 24px rgba(0, 0, 0, 0.16);
-  --shadow-palette: 0 0 0 0.5px rgba(0, 0, 0, 0.14), 0 24px 64px rgba(0, 0, 0, 0.24);
 
   /* Tooltip: small and dark in both schemes */
   --tooltip-bg: #27272a;
@@ -116,13 +115,7 @@
 
   /* Settings window (System Settings layout) */
   --settings-bg: #ffffff;
-  --settings-text: #262626;
   --text-strong: #000000;
-  --settings-text-secondary: rgba(38, 38, 38, 0.68);
-  --settings-text-tertiary: rgba(38, 38, 38, 0.52);
-  --settings-field: #ffffff;
-  --settings-field-line: rgba(0, 0, 0, 0.16);
   --knob: #ffffff;
-  --settings-focus-ring: color-mix(in srgb, var(--accent) 45%, transparent);
   /* Checked switches, primary buttons and the current page while another window is in front. */
 }

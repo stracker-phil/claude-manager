@@ -119,6 +119,7 @@ describe("registerCoreSettingsPages", () => {
     const quit = () => search("quit").filter((m) => m.row?.title === "Quit");
     await vi.waitFor(() => expect(quit()).toHaveLength(1));
     expect(quit()[0].page.id).toBe("shortcuts");
+    expect(quit()[0].row?.id).toBe("app:quit");
   });
 
   it("finds a menu command by its title, without its trailing ellipsis, but not by the name of its menu", async () => {
