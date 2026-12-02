@@ -27,3 +27,6 @@ one JSON line, prints the reply (`--json` for machines) and exits. `show`, `open
 
 - One implementation of every action; the CLI and the window agree.
 - `--json` output that a sibling reads is a contract (ADR 0011).
+- The lock, the handoff and the socket's framing come from Burrow (`burrow_core::instance`, `burrow_core::ipc`);
+  the messages, the `{ kind, message }` error and the printing stay the app's. A line the app cannot read is
+  answered with an "unknown request" error instead of no answer.

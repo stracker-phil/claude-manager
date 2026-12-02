@@ -38,8 +38,10 @@ These rules hold everywhere in the code. Keep them when you change things.
 - One process holds the window(s); the same binary is the CLI. The first process binds `claude-manager.sock` and
   holds `claude-manager.lock` in the config dir; a second one hands its request over and exits
   ([ADR 0009](adr/0009-the-cli-asks-the-running-app.md)). A launch that cannot take the lock at all fails instead of
-  running unlocked beside the owner. The socket serves at most 32 connections at once and logs a malformed
-  message by its error class only, a peer's error text sanitized.
+  running unlocked beside the owner. The lock, handoff and socket are Burrow's (`burrow_core::instance`,
+  `burrow_core::ipc`): the socket is bound before the app is built, serves at most 32 connections at once, answers
+  a malformed line with `IpcError::unknown_request()` and logs it by its error class only, a peer's error text
+  sanitized.
 - Logging is Burrow's (`burrow_tauri::log`): `private_log_dir()` makes the log folder 0700 and its `.log` files
   0600 before `log_plugin()` opens `<product name>.log` (5 MB, three older files as `<name>.1.log` …, local time,
   tao/wry at Warn); `init_logging` then applies `--log-level`.
@@ -78,7 +80,9 @@ One line per module, added with the code.
 - `app.rs`: the Tauri builder, plugins, window events, setup and the run loop.
 - `cli/`: argv parsing (`parse` → `CliOutcome`, `values.rs`), the reading subcommands' replies (`report.rs`) and
   `reply` with `text.rs` (text for people, `--json` as is) ([cli.md](cli.md)).
-- `ipc/`: the socket protocol, server and client; `instance.rs`: handoff to a running app and the instance lock.
+- `ipc/`: the app's side of the socket protocol (`IpcMessage`, `IpcError`, the timeouts); `instance.rs`: handoff to a
+  running app and the instance lock over `burrow_core::instance`, and `ask` over `burrow_core::ipc::request`;
+  `remote::Remote` is the `burrow_core::ipc::Handler` that `app.rs` serves.
 - `remote/`: handles each `IpcMessage` from another process: `places.rs` moves the window (`open`, `item`, `file`),
   `views.rs` answers the lists, `session` and `environment`.
 - `launch.rs`: launch events queued until the page takes them.

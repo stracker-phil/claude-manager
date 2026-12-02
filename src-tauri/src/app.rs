@@ -1,23 +1,29 @@
 //! The Tauri app: managed state, plugins, window and menu events, setup and the run loop.
 
-use std::path::{Path, PathBuf};
+use std::io;
+use std::os::unix::net::UnixListener;
+use std::path::Path;
 
+use burrow_core::instance::InstanceLock;
 use tauri::{AppHandle, Manager, RunEvent, WindowEvent};
 use tauri_plugin_deep_link::DeepLinkExt;
 
 use crate::cli::LogLevel;
 use crate::handlers::handlers;
-use crate::ipc::IpcMessage;
+use crate::ipc::{IpcMessage, TIMEOUT};
 use crate::state::AppState;
-use crate::{bus, environment, ipc, menu, remote, window};
+use crate::{bus, environment, menu, remote, window};
 
 pub fn start(
     state: AppState,
-    socket: PathBuf,
+    socket: &Path,
+    instance_lock: &InstanceLock,
     initial: IpcMessage,
     log_level: LogLevel,
     hidden: bool,
 ) {
+    // Bound before the app is built, so a client connecting meanwhile waits instead of finding no instance.
+    let listener = burrow_core::ipc::bind(socket, instance_lock);
     tauri::Builder::default()
         .manage(state)
         .manage(commands_bus())
@@ -45,7 +51,7 @@ pub fn start(
             take_initial(app.handle(), initial);
             #[cfg(debug_assertions)]
             apply_dev_frame(app);
-            start_ipc(app.handle().clone(), &socket);
+            serve_ipc(app.handle().clone(), listener);
             listen_for_links(app.handle());
             // The window starts invisible (tauri.conf.json), so a hidden start never flashes it.
             if !hidden {
@@ -110,15 +116,15 @@ fn apply_dev_frame(app: &tauri::App) {
 }
 
 /// Without the socket the app still runs, only without single-instance handoff.
-fn start_ipc(handle: AppHandle, socket: &Path) {
-    let listener = match ipc::bind(socket) {
-        Ok(listener) => listener,
-        Err(e) => {
-            log::warn!("Cannot listen on {}: {e}", socket.display());
-            return;
+fn serve_ipc(handle: AppHandle, listener: io::Result<UnixListener>) {
+    match listener {
+        Ok(listener) => {
+            tauri::async_runtime::spawn(burrow_core::ipc::serve(
+                listener,
+                remote::Remote(handle),
+                TIMEOUT,
+            ));
         }
-    };
-    tauri::async_runtime::spawn(ipc::serve(listener, move |message| {
-        remote::handle(handle.clone(), message)
-    }));
+        Err(e) => log::warn!("Cannot listen on the IPC socket: {:?}", e.kind()),
+    }
 }

@@ -13,7 +13,7 @@ the subagents for tests, suites and reviews. Every new name-, path- or platform-
 | Binary and CLI | `claude-manager` | the same, called by path | Cargo package name (also the self dev-dependency), `cli/` |
 | Installed links | `~/Applications/Claude Manager.app`, `~/.local/bin/claude-manager` | never installed | `scripts/install.sh` |
 | URL scheme | `claude-manager://` | `claude-manager-debug://` | both configs and `lib.rs` `LINK_SCHEME` (tested) |
-| Socket and lock | `claude-manager.sock`, `claude-manager.lock` in the config dir | its own | `lib.rs`, `instance.rs`, `scripts/dev/js.sh` |
+| Socket and lock | `claude-manager.sock`, `claude-manager.lock` in the config dir | its own | `lib.rs`, `instance.rs` (`LOCK_NAME`), `scripts/dev/js.sh` |
 | Config dir | `~/Library/Application Support/<identifier>/` | its own | `lib.rs` `config_dir()` |
 | Logs | `~/Library/Logs/<identifier>/<product name>.log` | its own | Tauri `app_log_dir`, `burrow_tauri::log` |
 | Signing | `CLAUDE_MANAGER_SIGN_IDENTITY`, else Apple Development, else `Claude Manager Local Signing` | same | `scripts/sign-app.sh` |

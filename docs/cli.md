@@ -88,8 +88,10 @@ never the release app.
 - `cli/report.rs`: the replies of the reading subcommands (`ListReport`, `ItemReport`, `SessionReport`,
   `EnvironmentReport`, `OpenReport`, `LaunchReport`), built from `ListView`, `ItemDetail`, `SessionPreview` and
   `Overview`; they are the `--json` output. `reply.rs` turns a reply into text through `text.rs`.
-- `ipc/protocol.rs`: `IpcMessage` (tagged `type`, camelCase: `{"type":"item","itemType":"skill","name":"…","edit":false}`).
-- `remote/mod.rs` dispatches each message; `remote/places.rs` moves the window (`open`, `item`, `file`),
+- `ipc/protocol.rs`: `IpcMessage` (tagged `type`, camelCase: `{"type":"item","itemType":"skill","name":"…","edit":false}`)
+  and `IpcError` (`{ kind, message }`); Burrow's `ipc` frames them on the socket. A line the running app cannot read
+  gets `IpcError::unknown_request()`.
+- `remote/mod.rs` dispatches each message (`Remote` is the socket's `Handler`); `remote/places.rs` moves the window (`open`, `item`, `file`),
   `remote/views.rs` answers `sources|types|files`, `session` and `environment`.
 - `navigation/lookup.rs`: the pure lookups (`item_named`, `file_row`, `file_target`, `list_query`) and `RowTarget`, the row the
   window selects. The page gets it as `LaunchEvent::Select { target, mode, edit }` (`launch.rs`), queued until it

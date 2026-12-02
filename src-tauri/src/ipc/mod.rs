@@ -1,17 +1,9 @@
-//! Single-instance handoff: a second `claude-manager` process sends its request over a Unix socket
-//! (mode 0600, same user only) to the running app and exits.
-//!
-//! One JSON line per connection. A bare `IpcMessage` (the one-way form) is acknowledged with
-//! the line `ok` before it is handled; an `IpcRequest` is answered with an `IpcReply` line
-//! once it is handled.
+//! The messages a second `claude-manager` process sends the running app, and their answers. The socket
+//! itself (binding, serving, forwarding, asking) is Burrow's `ipc`; `instance.rs` and `remote/` use it.
 
-mod client;
 mod protocol;
-mod server;
 
-pub use client::{Forward, request, try_forward};
-pub use protocol::{HandlerResult, IpcError, IpcMessage, IpcReply, IpcRequest, MAX_MESSAGE_BYTES};
-pub use server::{bind, serve};
+pub use protocol::{HandlerResult, IpcError, IpcMessage, REQUEST_TIMEOUT, TIMEOUT};
 
 #[cfg(test)]
 mod tests;

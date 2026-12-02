@@ -179,7 +179,7 @@ pub fn run() {
     let socket = socket_path(&config_dir);
 
     let (message, log_level, hidden) = dispatch(&socket);
-    let _instance_lock = instance::forward_or_lock(&config_dir, &socket, &message);
+    let instance_lock = instance::forward_or_lock(&config_dir, &socket, &message);
     #[cfg(debug_assertions)]
     if !dev::real_claude() {
         test_support::demo::seed_first_run(&config_dir);
@@ -187,7 +187,8 @@ pub fn run() {
     let state = AppState::open(&config_dir, sources(&config_dir, &home_dir()));
     app::start(
         state,
-        socket,
+        &socket,
+        &instance_lock,
         message,
         log_level.unwrap_or_default(),
         hidden,
