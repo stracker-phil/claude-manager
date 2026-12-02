@@ -30,7 +30,7 @@ cd claude-manager
 bun install
 scripts/create-signing-cert.sh   # once per Mac without an Apple Development certificate ([ADR 0019](docs/adr/0019-builds-are-signed-with-an-apple-development-certificate.md))
 bun run build:app                # debug bundle: src-tauri/target/debug/bundle/macos/Claude Manager (Debug).app
-bun run release                  # release bundle, installed to ~/Applications and ~/.local/bin
+bun run release patch            # the maintainer's release: bumps, builds, installs, commits and tags
 ```
 
 Debug builds are never installed; call them by path or start them with `scripts/dev/launch.sh`. They keep

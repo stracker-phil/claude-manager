@@ -5,11 +5,11 @@ safely. It resolves an environment (a profile such as `~/.claude`, optionally a 
 and managed settings), lists every item it brings (CLAUDE.md files, rules, skills, agents, hooks, MCP servers,
 output styles, settings) by source, type or file, estimates each item's every-session and when-used cost,
 previews the session's context, and edits items through reviewed plans. It does not run Claude, call any API or
-sync anything. The Glaze prototype it replaces was a mockup, not a spec; the feature spec, the prototype's
-screenshots and the step plan live in `docs/plan/` (gitignored). Build only what the current step asks for.
+sync anything. The step plan lives in `docs/plan/` (gitignored); build only what the current step asks for.
 
 Claude Manager is part of the owner's family of macOS apps and inherits its architecture, process and look from the
-family catalog (the user-level `app-blueprint` skill). The sibling apps (leave out this app's own entry):
+family catalog (the `burrow` plugin's `app-blueprint` skill, `../burrow`). Shared code comes from Burrow by tag,
+never as a copy. The sibling apps (leave out this app's own entry):
 
 - **Taskboard** (`../taskboard`): the newest decisions, scripts and process
 - **Daybook** (`../daybook`): the command bus, extra windows, the menu bar
@@ -17,12 +17,12 @@ family catalog (the user-level `app-blueprint` skill). The sibling apps (leave o
 - **DataBee** (`../databee`): plugins and ports, plan-review-apply writes
 - **Launcher** (`../project-launcher`): Settings search and Shortcuts; it opens projects here through the CLI
 
-Read them; never write to them. Claude Manager differs only where its job differs; each deviation has an ADR.
+Read them and Burrow; never write to them. Claude Manager differs only where its job differs; each deviation has an ADR.
 
 ## Rules
 
-- Every session or step ends in a commit, so it can be reverted. Commit each finished part of a step as soon as
-  it is green, not only at the end.
+- Every step ends in a commit, so it can be reverted. Commit each finished part of a step as soon as it is
+  green, not only at the end.
 - Never push. Only commit locally.
 - Write unit tests for every change and run them (through the `ci` agent) before every commit; tests and
   lint must be green.
@@ -34,14 +34,16 @@ Read them; never write to them. Claude Manager differs only where its job differ
 - Demo data only: code, docs, tests, commits and screenshots never contain the owner's real data
   (`.claude/rules/demo-data.md`). The debug build runs on its own data folder with the demo seed.
 - UI changes follow `docs/ux.md` and `.claude/rules/stable-controls.md`.
-- The implementation plan lives in `docs/plan/` (gitignored). Work one step per session; set its status from
-  PENDING to DONE when it is committed.
-- Changes to the family catalog go through the owner (`app-blueprint`, mode `record`); never edit it from here.
+- New code follows `.claude/rules/robustness.md` (threads, files, outside content, the page).
+- The implementation plan lives in `docs/plan/` (gitignored) and holds only what is still to do; its layout
+  and cleanup are in `.claude/rules/plan.md`. Each step stands on its own, so any session can pick it up,
+  and a session may work through several steps in a row.
+- Changes to the family catalog go through the owner (`burrow:app-blueprint`, mode `record`); never edit it from here.
 
 ## Docs
 Technical docs live in `docs/` (index: `docs/README.md`). Read `docs/architecture.md` and the page of the
 layer you change before changing it; `docs/ux.md` is the design language; `docs/adapting.md` lists everything
-macOS- or name-specific. Decisions are in `docs/adr/` (never edited once accepted; a new record supersedes).
+macOS- or name-specific. Decisions are in `docs/adr/`, one record per decision, updated when it changes.
 Update the affected docs page in the same commit when behavior, commands, files or extension points change.
 Document by file and symbol, never by line number.
 

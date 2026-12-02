@@ -12,6 +12,8 @@
 - UI: `*.test.tsx` next to the component; mock the `src/api` module with `createApiMock()` (`src/test/apiMock.ts`),
   never components or the store.
 - Test data is made up ([demo-data.md](demo-data.md)).
+- A fix for a race, a lock order or a permission gets a test where a seam exists (a file's mode, a second
+  writer, a late answer); where none exists, the report says the fix is untested.
 
 ## Delegation
 

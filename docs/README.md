@@ -31,14 +31,17 @@ The rules in [`.claude/rules/`](../.claude/rules/) are binding for changes:
 - [`testing.md`](../.claude/rules/testing.md)
 - [`commits.md`](../.claude/rules/commits.md)
 - [`demo-data.md`](../.claude/rules/demo-data.md)
+- [`robustness.md`](../.claude/rules/robustness.md)
+- [`plan.md`](../.claude/rules/plan.md)
 - [`stable-controls.md`](../.claude/rules/stable-controls.md)
 - [`rust-test-conventions.md`](../.claude/rules/rust-test-conventions.md)
 - [`ts-test-conventions.md`](../.claude/rules/ts-test-conventions.md)
 
-## Sibling apps
+## Sibling apps and Burrow
 
 Claude Manager is one app of the owner's family and shares their stack, process and look (family catalog: the
-user-level `app-blueprint` skill). When this repo has no answer yet, look there (read-only):
+`burrow` plugin's `app-blueprint` skill, `../burrow`; shared code comes from Burrow by tag). When this repo has
+no answer yet, look there (read-only):
 
 | App | Path | Take from it |
 |---|---|---|

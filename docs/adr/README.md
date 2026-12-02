@@ -2,10 +2,13 @@
 
 Why Claude Manager is built the way it is. One record per decision, in Nygard format, at most one page.
 
-- An accepted record is never edited. A changed decision gets a new record that supersedes the old one; the
-  old one's Status only gains "Superseded by NNNN". A dated amendment under Status may fix facts that changed.
+- One record per decision, always the current one. When a decision changes or gains an exception, update its
+  record: the old choice moves to Rejected with the reason it was left, and Status gains a dated line saying
+  what changed. The number stays; the title follows the decision. A new record is only for a new topic.
+  Existing supersede chains fold into one record when their decision next changes. New records start from
+  [0000-template.md](0000-template.md).
 - Status is dated. The Decision names the alternatives it rejected.
-- Records taken from the family catalog (the `app-blueprint` skill) say so under Status, with the slug and the
+- Records taken from the family catalog (the `burrow` plugin's `app-blueprint` skill) say so under Status, with the slug and the
   sibling record that implements it; they state the decision as it holds for Claude Manager.
 
 | ADR | Decision | Status |

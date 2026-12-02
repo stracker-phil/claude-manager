@@ -19,8 +19,8 @@ Read `.claude/rules/testing.md`, `docs/testing.md` and the docs page of the laye
 
 1. Read the code under test and its existing `mod tests`. Identify the public functions and types, and what
    needs real files (a temp folder).
-2. Map behaviors: outputs per input, error variants, limits, edge cases (empty input, spans crossing midnight, DST
-   days, open spans, overlaps, oversized input).
+2. Map behaviors: outputs per input, error variants, limits, edge cases (empty input, date boundaries, overlaps,
+   oversized input).
 3. Decide where each test goes (see below), then write it following the conventions.
 4. Report what was written and what it covers. Do not run the tests; the caller verifies them with the `ci`
    agent.
@@ -35,7 +35,7 @@ Read `.claude/rules/testing.md`, `docs/testing.md` and the docs page of the laye
   in the module or as integration tests in `src-tauri/tests/` (`#[ignore]` when slow). Never touch the user's
   config folder or data.
 
-## Conventions (match the existing suite)
+## Conventions
 
 - **Names are behavior sentences in snake_case**, no `test_` prefix: `idle_minutes_are_clamped_to_the_allowed_range`,
   `an_unknown_accent_resets_to_the_default`.
@@ -62,10 +62,10 @@ Read `.claude/rules/testing.md`, `docs/testing.md` and the docs page of the laye
 
 1. **Happy path** of the public function.
 2. **Branches and rules**: each error variant, each rule, each mode variant.
-3. **Edge cases**: empty, NULL, midnight and DST boundaries, limits (sizes, counts).
+3. **Edge cases**: empty, NULL, date boundaries, limits (sizes, counts).
 4. **Contracts with the frontend**: serde field names (camelCase) and tags of types sent to the page.
 
-Skip sqlx, Tauri and serde internals, and trivial getters.
+Skip database-driver, Tauri and serde internals, and trivial getters.
 
 ## Anti-patterns (hard no)
 

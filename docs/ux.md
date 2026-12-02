@@ -1,6 +1,6 @@
 # Claude Manager design language
 
-The family design language (from the `app-blueprint` catalog) plus Claude Manager's own windows. The full
+The family design language (from the `burrow:app-blueprint` catalog) plus Claude Manager's own windows. The full
 token lists and CSS rules are in Taskboard's `docs/ux.md` and `src/styles/`; copy from there and record Claude
 Manager's values here as they land. The Glaze prototype is the owner-approved mockup for the main window: the
 main window follows its layout, colors and density (not its pixels), while Settings, menus, overlays and behavior

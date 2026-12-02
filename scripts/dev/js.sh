@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Runs JavaScript in the running debug app without focusing it (dev builds only).
 # Usage: scripts/dev/js.sh 'document.querySelector("[aria-label=\"Settings\"]").click()'
-# Another window: a first line `@<label>`, e.g. $'@timer\nlocation.reload()'.
+# Another window: a first line `@<label>`, e.g. $'@settings\nlocation.reload()'.
 SOCK="$HOME/Library/Application Support/com.philippstracker.claude-manager.debug/claude-manager.sock"
 python3 -I - "$SOCK" "$1" <<'PY'
 import json, socket, sys
