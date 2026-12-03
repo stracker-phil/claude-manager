@@ -18,11 +18,12 @@ the subagents for tests, suites and reviews. Every new name-, path- or platform-
 | Logs | `~/Library/Logs/<identifier>/<product name>.log` | its own | Tauri `app_log_dir`, `burrow_tauri::log` |
 | Signing | `CLAUDE_MANAGER_SIGN_IDENTITY`, else Apple Development, else `Claude Manager Local Signing` | same | `scripts/sign-app.sh` |
 | Env vars | `CLAUDE_MANAGER_SIGN_IDENTITY` | adds `CLAUDE_MANAGER_WINDOW_FRAME`, `CLAUDE_MANAGER_BACKGROUND`, `CLAUDE_MANAGER_ALLOW_FOCUS`, `CLAUDE_MANAGER_DEV_TERMINAL`, `CLAUDE_MANAGER_REAL_CLAUDE`, `CLAUDE_MANAGER_REAL_LAUNCH`, `CLAUDE_MANAGER_STAND_IN_MCP_DELAY_MS` | `dev.rs` (`PREFIX`, passed to `burrow_tauri::dev`), `scripts/dev/` |
-| Dev store | — | `window.claudeManager` (`VITE_DEV_HOOKS=1`) | `src/main.tsx`, `src/windows/settings/main.tsx` |
+| Dev store | none | `window.claudeManager` (`VITE_DEV_HOOKS=1`) | `src/main.tsx`, `src/windows/settings/main.tsx` |
 | Data | the owner's | the demo seed | `src-tauri/src/test_support/` |
 | Claude Code roots | `~/.claude`, `~/.claude.json`, `/Library/Application Support/ClaudeCode/` | `<config dir>/demo-world/home/` (shown as `~`) | `src-tauri/src/claude_paths/` |
 | `claude` binary | `~/.local/bin`, `~/.claude/local`, `/opt/homebrew/bin`, `/usr/local/bin`, else a zsh login shell's `command -v claude` | the stand-in | `src-tauri/src/connectors/` |
-| Recorded launches | — | `launches.jsonl` in the config dir | `src-tauri/src/test_support/fakes/` |
+| Recorded launches | none | `launches.jsonl` in the config dir | `src-tauri/src/test_support/fakes/` |
+| Removed items | the Mac's Trash | `Trash/` in the config dir | `state.rs` `trash_bin`, `edits/writer/trash.rs` ([ADR 0047](adr/0047-removed-items-go-to-the-trash.md)) |
 | Author, license | Philipp Stracker <info@philippstracker.com>, MIT | | `Cargo.toml`, `LICENSE` |
 
 ## Network hosts
@@ -51,7 +52,8 @@ None: the app has no network code; unit tests check `Cargo.toml` and the depende
 - Launch Claude Code: a temporary `.command` script opened in the chosen terminal app (Terminal, iTerm,
   Ghostty, Warp) with `open -a` (Ghostty: `open -na … --args -e`); the apps are found by their bundles in the
   applications folders (`terminal/apps.rs`, `terminal/system.rs`, [launch.md](launch.md)).
-- `NSDateFormatter` for dates (`locale` module).
+- `NSDateFormatter` for dates in the Mac's region format (`time_format.rs`, through `objc2-foundation`).
+- Moving removed items to the Trash with `NSFileManager` (`edits/writer/trash.rs`, through `objc2-foundation`).
 - Reveal in Finder (`detail/commands.rs`, `tauri-plugin-opener`'s `reveal_item_in_dir`) and the Item menu's
   Finder wording.
 
@@ -60,7 +62,7 @@ None: the app has no network code; unit tests check `Cargo.toml` and the depende
 | Goal | Start here |
 |---|---|
 | A new command or shortcut | `src-tauri/src/bus/`, the menu table in `src-tauri/src/menu/items.rs`, page commands in `src/commands/`, [commands.md](commands.md) |
-| A new setting | the `Settings` model in `src-tauri/src/store/settings/`, a page registered in `src/settings/pages.tsx` |
+| A new setting | the `Settings` model in `src-tauri/src/store/settings/`, a page in `src/settings/` registered in `src/settings/pages.tsx` (`registerSettingsPage`, `src/registry/settingsPages.ts`) |
 | A new Tauri command | the feature's `commands.rs`, `handlers.rs`, `src/api/index.ts`, `src/test/apiMock.ts` |
 | A new CLI subcommand | `src-tauri/src/cli/`, `src-tauri/src/remote/` |
 | A new color | a token in every palette under `src/styles/palettes/` |
@@ -76,4 +78,4 @@ None: the app has no network code; unit tests check `Cargo.toml` and the depende
 - No color literal outside the palettes; the native look of `ux.md`.
 - Tests through public interfaces only; test code written and run by the agents.
 - Debug is a separate app on demo data; nothing in the repo carries real data.
-- Docs by file and symbol, never by line number; an ADR for every decision, never edited once accepted.
+- Docs by file and symbol, never by line number; one ADR per decision, updated when it changes.

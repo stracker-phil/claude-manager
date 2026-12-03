@@ -9,7 +9,7 @@ stay out of the main context ([`.claude/rules/testing.md`](../.claude/rules/test
 | Command | Runs |
 |---|---|
 | `bun run test` | Vitest UI tests (`test:ui`), then the Rust tests (`test:rust`) |
-| `cargo test --manifest-path src-tauri/Cargo.toml -- --ignored` | the slow `#[ignore]` tests on temp folders or a temp database; the `ci` agent's integration suite |
+| `cargo test --manifest-path src-tauri/Cargo.toml -- --ignored` | the slow `#[ignore]` tests (on temp folders, a large generated environment, the system fonts); the `ci` agent's integration suite |
 | `bun run lint` | regenerates the IPC types and fails when `src/api/types.gen.ts` changed, then `tsc --noEmit`, `eslint .` and `cargo clippy --lib --bins -- -D warnings` (production code only) |
 | `cargo fmt --manifest-path src-tauri/Cargo.toml` | Rust formatting (run before lint) |
 
@@ -50,7 +50,8 @@ step.
   event inside `act`); fixtures in `src/test/`.
 - Testing Library queries by role or text, `userEvent` for interactions.
 - Guards: `src/test/boundary.test.ts` (Tauri imports only in `api.ts` files), `src/styles/colors.test.ts`
-  (no color literal outside the palettes, matching palettes, every token of Burrow's `PALETTE_TOKENS`), `src/styles/contrast.test.ts`.
+  (no color literal outside the palettes, matching palettes, every token of Burrow's `PALETTE_TOKENS`), `src/styles/contrast.test.ts`,
+  `src/styles/scrollRules.test.ts` (Burrow's `scrollRuleProblems` over every stylesheet, [ADR 0027](adr/0027-native-overlay-scrollbars.md)).
 
 ## Demo data
 
@@ -95,6 +96,7 @@ The scripts are macOS-only (zsh, Swift, `python3`; `screencapture` for overlays)
 | `scripts/dev/screens.sh [dir]` | reseeds the demo world and captures the README screenshots (main window, Environment page, session preview, Markdown editor, review sheet in the Default look, Types in Dark, Settings) into `docs/screens/` at the screen's pixel density; the window stays in the background, every path reads `~` ([ADR 0042](adr/0042-the-demo-world-lives-under-its-home.md)), quits the app |
 | `scripts/dev/screenshot-looks.sh <dir>` | captures the running debug window in each palette (`default.png`, `light.png`, `dark.png`), whatever macOS is set to, then reloads the page |
 | `scripts/dev/e2e.sh` | clicks controls twice and fails when the panel, toolbar, first row or the control moved |
+| `scripts/stop-app.sh <debug CLI path>` | quits the debug (or release) app the path names and waits until it is gone (`scripts/app-pids.sh`); whoever launched the debug app for a check runs it when done |
 
 ## Signing
 

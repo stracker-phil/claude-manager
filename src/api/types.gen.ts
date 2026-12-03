@@ -475,7 +475,7 @@ export type HistoryEntry = { id: string,
  */
 time: number, 
 /**
- * `17 Nov 2026, 14:05`, in the Mac's time zone.
+ * `Nov 17, 2026, 14:05`, as the Mac's region writes it (`time_format::date_time`).
  */
 when: string, 
 /**

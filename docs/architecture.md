@@ -23,15 +23,23 @@ These rules hold everywhere in the code. Keep them when you change things.
 6. **No color literal outside `src/styles/palettes/`** ([ADR 0025](adr/0025-every-color-is-a-palette-token.md)). A Vitest scan enforces it.
 7. **The main window follows the approved prototype; Settings stays native** ([ADR 0037](adr/0037-the-main-window-follows-the-prototype.md),
    [ADR 0040](adr/0040-default-appearance-dark-chrome-light-content.md), [ux.md](ux.md)).
-8. **One write path into the data** ([ADR 0007](adr/0007-one-write-path-for-app-data-and-claude-code-files.md)). Every change goes through the data layer's one
-   write function, which validates, saves and announces it as an event. No other code writes the data.
+8. **One write path into the data** ([ADR 0007](adr/0007-one-write-path-for-app-data-and-claude-code-files.md)). App data changes only through its store's
+   `update` (Burrow's `JsonStore`), Claude Code's files only through `edits::writer::FileWriter` applying a reviewed
+   plan ([ADR 0015](adr/0015-edits-are-planned-reviewed-and-applied-by-id.md)); each validates, saves and announces the change as an event. No other
+   code writes either.
 9. **Commands live in Rust** ([ADR 0008](adr/0008-commands-live-in-rust.md)). Menus, shortcuts, the palette, the CLI and links run
    commands of one bus by id.
 10. **Small feature modules** ([ADR 0006](adr/0006-small-feature-modules.md)): by feature, pure cores, ports only where a
     swap is real, files under ~400 lines.
 11. **Debug is a separate app on demo data** ([ADR 0022](adr/0022-the-debug-build-is-a-separate-app-on-demo-data.md)); nothing in the repo carries
     real data ([`demo-data.md`](../.claude/rules/demo-data.md)).
-12. **Local first** ([ADR 0016](adr/0016-claude-manager-has-no-network-code.md)): offline, with no network code at all.
+12. **Local first** ([ADR 0016](adr/0016-claude-manager-has-no-network-code.md)): offline, with no network code at all, and no secrets to keep.
+13. **The main thread only dispatches.** Commands that touch files, a subprocess or a menu are `async`
+    and block on the blocking pool; menu and window calls run on the main thread and never under a lock.
+14. **Logs carry no content:** kinds, ids, counts and lengths only.
+15. **Outside input is narrow:** links only bring the window forward, commands take the narrowest argument, and
+    files from folders the owner did not write (a cloned project, a plugin) are read with a cap and run nothing
+    ([`robustness.md`](../.claude/rules/robustness.md)).
 
 ## Process model
 
@@ -39,34 +47,58 @@ These rules hold everywhere in the code. Keep them when you change things.
   holds `claude-manager.lock` in the config dir; a second one hands its request over and exits
   ([ADR 0009](adr/0009-the-cli-asks-the-running-app.md)). A launch that cannot take the lock at all fails instead of
   running unlocked beside the owner. The lock, handoff and socket are Burrow's (`burrow_core::instance`,
-  `burrow_core::ipc`): the socket is bound before the app is built, serves at most 32 connections at once, answers
-  a malformed line with `IpcError::unknown_request()` and logs it by its error class only, a peer's error text
-  sanitized.
-- Logging is Burrow's (`burrow_tauri::log`): `private_log_dir()` makes the log folder 0700 and its `.log` files
-  0600 before `log_plugin()` opens `<product name>.log` (5 MB, three older files as `<name>.1.log` …, local time,
-  tao/wry at Warn); `init_logging` then applies `--log-level`.
+  `burrow_core::ipc`, limits such as `MAX_CONNECTIONS` in Burrow's `docs/crates.md`): the socket is bound before the
+  app is built (`serve_ipc` in `app.rs`, with the app's `ipc::TIMEOUT`); `remote::Remote` answers a malformed line
+  with `IpcError::unknown_request()` and logs it by its error class only, a peer's error text sanitized.
+- Logging is Burrow's (`burrow_tauri::log`, registered in `app.rs`): `private_log_dir()` makes the log folder 0700
+  and its `.log` files 0600 before `log_plugin()` opens `<product name>.log` with the family's rotation (Burrow's
+  `docs/crates.md`); `init_logging` then applies `--log-level`.
 - Windows are declared `visible: false` and shown by Rust, so `--hidden` never flashes them. Closing hides;
   only Quit ends the app.
 - Launch requests wait in Rust until the page listens (`launch_listen`), then reach it as `launch` events with
   the `LaunchEvent` as payload, so does the row `claude-manager item` / `file` selects (`LaunchEvent::Select`). The CLI's subcommands: [cli.md](cli.md).
-- `claude-manager://` links arrive through `tauri-plugin-deep-link` and run an allowlist of commands.
+- `claude-manager://` links arrive through `tauri-plugin-deep-link` and only bring the main window forward
+  (`listen_for_links` in `app.rs`, [ADR 0008](adr/0008-commands-live-in-rust.md)); none writes, runs or prefills.
 - The file watcher (FSEvents) watches the folders of the open environment, is re-armed on every switch, and
   emits `environment_changed` with what changed (`selection`, `files`, `reload`); scans run on blocking threads
   ([environment.md](environment.md)).
+- Background work: the socket server (`burrow_core::ipc::serve`, a tokio task), the watcher's debounce thread,
+  the one login-shell lookup of `claude` (`connectors/locate.rs`, its own thread at start), menu commands run by
+  `bus::spawn`, and the tasks that follow a switched environment (`menu::follow::follow_environment`,
+  `preview::commands::follow_environment`), which drop their result when another environment opened meanwhile.
+  `claude mcp list` and every other subprocess run through Burrow's `process::Run` with a timeout
+  ([scan.md](scan.md#claude-mcp-list)).
+
+### Timers
+
+Every debounce and delay, in Rust and in the page. Nothing runs on an interval and nothing polls: the file
+watcher reports changes, so a hidden window has nothing to stop.
+
+| Timer | Period | Runs while | Does |
+|---|---|---|---|
+| Watcher debounce (`environment/watcher.rs`) | `DEBOUNCE`, at most `MAX_WAIT` ([environment.md](environment.md)) | an environment is open and a watched file changed | folds a burst of FSEvents into one `environment_changed` |
+| Quit after reply (`remote/mod.rs`) | `QUIT_DELAY` (200 ms) | after `claude-manager quit` | lets the reply reach the CLI before the app exits |
+| Search (`list/useCurrentListView.ts`) | `SEARCH_DELAY_MS` ([ux.md](ux.md)) | the owner types in the list's search | asks for the list once typing pauses (Burrow's `useDebounced`) |
+| UI state save (`list/useUiStateSync.ts`) | `SAVE_DELAY_MS` (300 ms) | the main window's selection, mode or filters change | saves `ui.json` once the changes settle |
+| Opened item (`navigation/useNavigationSync.ts`) | `OPENED_AFTER_MS` ([navigation.md](navigation.md)) | a row stays selected | tells Rust which item was opened, for Go To |
+| Draft check (`editing/ItemEditor.tsx`) | `CHECK_DELAY_MS` ([editing.md](editing.md)) | the editor's draft changes | asks Rust for the draft's issues and cost change |
+| Sheet check (`operations/OperationsHost.tsx`) | `CHECK_DELAY_MS` ([file-operations.md](file-operations.md)) | an operation sheet's request changes | asks Rust to check the request; an older answer is dropped |
 
 ## Data
 
 - **Input:** Claude Code's own files, read in place: the profile (`~/.claude` or another `CLAUDE_CONFIG_DIR`),
   managed settings, the project's `CLAUDE.md`, `CLAUDE.local.md` and `.claude/`, and plugin folders. In debug
   builds they all point into the demo world.
-- **App data:** JSON files in the config dir through `JsonStore` (atomic, 0600 in a 0700 dir, defaults for
-  missing files, unparsable files moved aside): `settings.json`, `keybindings.json`, `recents.json`, `recent-items.json`,
+- **App data:** JSON files in the config dir through Burrow's `JsonStore` (atomic with a random temp name, 0600
+  in a 0700 dir, defaults for missing files, unparsable files moved aside by the app's own process only; the CLI
+  opens no store, it asks the running app): `settings.json`, `keybindings.json`, `recents.json`, `recent-items.json`,
   `ui.json`, `environment.json`, and `history/` with the before-content of each applied plan
   ([history.md](history.md)).
 - **Writes:** `edits::plan` builds a plan held by id; applying it checks the planned-against hashes and writes
   through `edits::writer::FileWriter` (per-file serialization, temp + rename, `conflict` on change, `read_only`
   for managed, plugin and synced files; every change pre-checked before the first write), records it in the
-  history (`history::apply_recorded`), then emits `environment_changed` (`applied`). Details: [data.md](data.md),
+  history (`history::apply_recorded`), then emits `environment_changed` (`applied`). A removed file goes to the
+  writer's `TrashBin` ([ADR 0047](adr/0047-removed-items-go-to-the-trash.md)). Details: [data.md](data.md),
   [editing.md](editing.md).
 
 ## Shared code from Burrow
@@ -110,9 +142,9 @@ One line per module, added with the code.
   navigation guard that keeps webviews on app pages is `burrow_tauri::navigation::guard()`, registered in `app.rs`.
 - `status.rs`: Settings → Status (`app_status`); `folders.rs`: Open Log Folder and Show Data Folder.
 - `commands.rs` + `handlers.rs`: core Tauri commands and the list of every command.
-- `store/`: private dirs, `JsonFile`, `JsonStore` and `lenient` re-exported from Burrow (`burrow_core`); `store/settings/` the settings
+- `store/`: private dirs, `JsonStore` and `lenient` re-exported from Burrow (`burrow_core`); `store/settings/` the settings
   (`settings.json`, `keybindings.json` on Burrow's `KeybindingsStore`) and their Tauri commands, which announce `settings_changed`;
-  `recents.rs`, `recent_items.rs`, `ui.rs`, `open_environment.rs` ([data.md](data.md)).
+  `recents.rs`, `recent_items.rs`, `ui.rs` with the pane widths in `panes.rs`, `open_environment.rs` ([data.md](data.md)).
 - `claude_paths/`: every Claude Code location (profiles, managed settings, project files, memory, plugins,
   synced items, item folders); the demo world in debug builds.
 - `scan/`: the item model and type table, frontmatter with the bundled schema, imports, one scanner per source
@@ -129,7 +161,7 @@ One line per module, added with the code.
   notes), Files mode's locations and folder trees (`files.rs`), counts that follow the filters, the status bar's
   summary of the selection (`summary.rs`, `selection_summary`), the header (`header.rs`), the rows' second lines
   (`lines.rs`) and file roles (`roles.rs`); `list_view`, `get_ui_state`, `save_ui_state`, `pane_layout`,
-  `set_pane_widths` ([environment.md](environment.md#the-list)).
+  `set_pane_widths` ([environment.md](environment.md#the-list-src-taurisrclist)).
 - `detail/`: the detail pane's content for a list row (`for_row`): title, lead, property table, the Markdown body
   as a block tree (`markdown.rs`, `blocks.rs`), readable settings with what each known key does (`setting_keys.rs`), MCP servers and hooks with secrets masked, imports,
   the raw source, a file's text; `item_detail`, `reveal_in_finder` ([reading.md](reading.md)).
@@ -155,8 +187,8 @@ One line per module, added with the code.
 - `cost/`: the token estimate per content kind, each item's every-session / when-used cost, the totals by
   category with the core share and the context-window shares, measured against the `Budget` from Settings
   (`budget.rs`).
-- `edits/writer/`: `FileWriter`, the one write path into Claude Code's files, with `Fingerprint` conflicts and
-  `WritePolicy` for read-only places.
+- `edits/writer/`: `FileWriter`, the one write path into Claude Code's files, with `Fingerprint` conflicts,
+  `WritePolicy` for read-only places and `TrashBin` for removed files (`trash.rs`).
 - `edits/ops/`: New Item (templates per type), New File, Duplicate, Move, Rename, Convert to Skill and Remove as plans;
   the places items may go (`places.rs`), the item an operation starts from (`source.rs`), names (`names.rs`), the
   Tauri commands ([file-operations.md](file-operations.md)).
@@ -167,8 +199,11 @@ One line per module, added with the code.
   (`store.rs`), a file's history and Show Changes (`view.rs`), Revert as a plan (`revert.rs`), the Tauri commands
   ([history.md](history.md)).
 - `connectors/`: `McpList` and `ClaudeCli` (`claude mcp list`, with a timeout, as in a fresh terminal),
-  `listing.rs` parses its output, `locate.rs` finds `claude` through a login shell once, Burrow's `process::Run` runs both in a process group with a timeout and an output cap; `terminal/`: `TerminalLauncher`, `SystemTerminal` and its `.command` script, the terminal apps, `claude:launch`
-  ([launch.md](launch.md)).
+  `listing.rs` parses its output, `locate.rs` finds `claude` through a login shell once, Burrow's `process::Run` runs both in a process group with a timeout and an output cap.
+- `terminal/`: `TerminalLauncher`, `SystemTerminal` and its `.command` script (`script.rs`, `system.rs`), the terminal
+  apps (`apps.rs`), `claude:launch` ([launch.md](launch.md)).
+- `time_format.rs`: dates and times in the Mac's region format (`NSDateFormatter`), one fixed form in tests
+  ([ADR 0010](adr/0010-rust-formats-time-and-dates.md)).
 - `state.rs`: `AppState` and `Sources` (real or faked outside sources, picked in `lib.rs` `sources`).
 - `error.rs` (`From<SaveError>` maps a failed store save), `events.rs`; `lock` is `burrow_core::lock`.
 - `dev.rs` (debug only): `burrow_tauri::dev` under the `CLAUDE_MANAGER` prefix (window frame, background launch,
@@ -192,13 +227,13 @@ One line per module, added with the code.
   `WindowShares.tsx`) and `links.tsx` (rows that select their list row); `preview/`: Sessions → Preview's
   detail (`SessionPreviewView.tsx`), a block's text (`BlockText.tsx`) and its folded blocks (`state.ts`) ([overview.md](overview.md));
   `sessions/`: the Sessions page: `SessionList.tsx` (the list pane's strip and list, Preview first), `SessionView.tsx`
-  (a past session's detail) and `state.ts` (`useSessions`: the selected session, `null` for Preview); the context
+  (a past session's detail), `ExportSheet.tsx` (a range of turns exported, with its preview) and `state.ts` (`useSessions`: the selected session, `null` for Preview); the context
   panel shows the selected session's donut and panel (`queries/useSessions.ts`).
 - `list/`: the list pane: `state.ts` (the `useList` store: mode, sidebar selection, selected row, filter, sort,
   search, folded folders), `useUiStateSync.ts` (restores and saves `ui.json`), `rows.ts` (pure: folding, the
   rows ↑↓ move through, the selection after a mode switch, the query), `ItemList.tsx`, `ListRowView.tsx` (two-line
   rows), `ListStrip.tsx` (the header: title, subtitle, New, Search, the toggles), `LoadDot.tsx` (Files mode's dots and
-  legend), Burrow's `useListKeys` (↑↓, type-to-select, ↵ edits), `useCurrentListView.ts` (the search waits 120ms for the next
+  legend), Burrow's `useListKeys` (↑↓, type-to-select, ↵ edits), `useCurrentListView.ts` (the search waits `SEARCH_DELAY_MS` for the next
   keystroke, Burrow's `useDebounced`); a row's right-click opens its reading actions. `shell/Shell.tsx` draws the
   sidebar's and the list's drag handles with Burrow's `Splitter`; `shell/usePaneLayout.ts` keeps their widths in
   `ui.json` (limits from Rust).
@@ -213,7 +248,10 @@ One line per module, added with the code.
 - `operations/`: the operation sheets ([file-operations.md](file-operations.md)): `state.ts` (`useOperations`),
   `actions.ts` (open, check, review, apply, select the result or Show), `NewItemSheet.tsx`, `NewFileSheet.tsx`,
   `TransferSheet.tsx`, `SheetParts.tsx`, `OperationsHost.tsx` (the sheet or its review), `offers.ts` (which
-  operations Rust offers on a row), `rows.ts` (the row menu's entries).
+  operations Rust offers on a row), `rows.ts` (the row menu's entries), `removal.ts` + `RemovalHost.tsx` (Remove…
+  and its review).
+- `issues/`: the shown item's issues for Next Issue (`state.ts`, `useIssues`), published by the shown view and
+  revealed at their field (`reveal.ts`, `places.ts`).
 - `detail/`: the detail pane ([reading.md](reading.md)): `DetailPane.tsx` (the shown row's detail or the empty
   state), `DetailStrip.tsx` (Edit, Outline, Show Source, Show History, Reveal in Finder), `ItemDetailView.tsx`, `DetailHeader.tsx`,
   `PropertyTable.tsx`, `ScopeView.tsx` (a sidebar group's summary), `ImportList.tsx`, `MarkdownView.tsx` + `Inlines.tsx` (the block tree), `folding.ts`,
@@ -230,7 +268,8 @@ One line per module, added with the code.
 - `registry/settingsPages.ts`: Settings pages by id (Burrow's `SettingsPage` with a group and an order).
 - `settings/`: the pages (Claude Code, Profiles, Appearance, Shortcuts, Status, Privacy & Data, About;
   `pages.tsx` registers them), mostly on Burrow's page parts (`AboutPage`, `AppearanceRow`, `ShortcutsPage`,
-  `DataFolderRow`, `StatusValue`); `ClaudeCodePage.tsx` keeps its own `TokensField`.
+  `DataFolderRow`, `StatusValue`); `shortcuts/` (the rows from the menu and the page commands), `privacy/` (Privacy &
+  Data with Clear History); `ClaudeCodePage.tsx` keeps its own `TokensField`.
 - `windows/settings/`: the Settings window's entry (`index.html`, `SettingsApp.tsx` on Burrow's `SettingsWindow`).
 - `queries/`: TanStack Query reads (`useEnvironment`, `useProfiles`, `useRecentProjects`, `useGoToItems`,
   `useGlossary`, `useListView`, `useSelectionSummary`, `useStatusHints`,
