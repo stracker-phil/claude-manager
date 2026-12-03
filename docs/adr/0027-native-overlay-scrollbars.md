@@ -2,8 +2,7 @@
 
 ## Status
 
-Accepted (2026-11-16). Inherited from the family catalog (app-blueprint: `overlay-scrollbars`); reference
-implementation: DataBee ADR 0032.
+Accepted (2026-11-16). Inherited from the family catalog (app-blueprint: `overlay-scrollbars`).
 
 ## Context
 
@@ -12,8 +11,8 @@ The prototype's sticky group headers hid the scrollbar behind them.
 ## Decision
 
 No `::-webkit-scrollbar` rule and no `scrollbar-gutter`. Every user-scrollable box has `.scroller` (`overflow:
-auto; isolation: isolate`) and starts below its title row; sticky group headers sit inside the scroller's
-content; menus and modals portal to `<body>`.
+auto; isolation: isolate`) and starts below its title row; sticky group headers sit inside the scroller's content;
+menus and modals portal to `<body>`.
 
 - Rejected: styled bars.
 - Rejected: JS-faded bars.
@@ -22,4 +21,4 @@ content; menus and modals portal to `<body>`.
 ## Consequences
 
 - Bars appear only while scrolling, as on the Mac.
-- An exception needs its own record.
+- An exception updates this record.

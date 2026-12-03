@@ -22,7 +22,7 @@ These rules hold everywhere in the code. Keep them when you change things.
    poison-tolerant helpers in `lock` (re-exported from `burrow_core::lock`).
 6. **No color literal outside `src/styles/palettes/`** ([ADR 0025](adr/0025-every-color-is-a-palette-token.md)). A Vitest scan enforces it.
 7. **The main window follows the approved prototype; Settings stays native** ([ADR 0037](adr/0037-the-main-window-follows-the-prototype.md),
-   [ADR 0039](adr/0039-default-appearance-dark-chrome-light-content.md), [ux.md](ux.md)).
+   [ADR 0040](adr/0040-default-appearance-dark-chrome-light-content.md), [ux.md](ux.md)).
 8. **One write path into the data** ([ADR 0007](adr/0007-one-write-path-for-app-data-and-claude-code-files.md)). Every change goes through the data layer's one
    write function, which validates, saves and announces it as an event. No other code writes the data.
 9. **Commands live in Rust** ([ADR 0008](adr/0008-commands-live-in-rust.md)). Menus, shortcuts, the palette, the CLI and links run

@@ -47,7 +47,7 @@
   box-shadow: var(--shadow-panel);
 }
 .shell--sidebar-hidden .content-panel { margin-left: 8px; }
-/* Default appearance: the light content side runs to the window's edges (ADR 0039). */
+/* Default appearance: the light content side runs to the window's edges (ADR 0040). */
 :root[data-scheme="default"] .content-panel { margin-right: 0; border-radius: 12px 0 0 0; }
 :root[data-scheme="default"] .shell--sidebar-hidden .content-panel { margin-left: 0; border-radius: 0; }
 :root[data-scheme="default"] .status-bar { border-top: 1px solid var(--hairline); background: var(--panel-bg); }

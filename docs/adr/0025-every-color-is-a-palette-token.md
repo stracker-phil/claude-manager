@@ -2,8 +2,7 @@
 
 ## Status
 
-Accepted (2026-11-16). Inherited from the family catalog (app-blueprint: `color-palettes`); reference
-implementation: Taskboard ADR 0007.
+Accepted (2026-11-16). Inherited from the family catalog (app-blueprint: `color-palettes`).
 
 ## Context
 
@@ -12,10 +11,10 @@ look.
 
 ## Decision
 
-Every color is a CSS custom property in `src/styles/palettes/`; palettes define the same tokens; everything
-else uses `var()`, `color-mix()` or relative OKLCH. Item-type and cost colors are named Apple system hues.
-`src/styles/colors.test.ts` fails on a stray literal or a missing token, `contrast.test.ts` on text below
-4.5:1 (body) or 3:1 (meta and large text).
+Every color is a CSS custom property in `src/styles/palettes/`; palettes define the same tokens; everything else
+uses `var()`, `color-mix()` or relative OKLCH. Item-type and cost colors are named Apple system hues.
+`src/styles/colors.test.ts` fails on a stray literal or a missing token, `contrast.test.ts` on text below 4.5:1
+(body) or 3:1 (meta and large text).
 
 - Rejected: Tailwind color classes.
 - Rejected: free hex per component.

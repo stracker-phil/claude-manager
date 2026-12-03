@@ -191,7 +191,7 @@ Costs are estimates and show with ≈ where they appear as totals; no "~".
 Pages, under two captions ([ADR 0034](adr/0034-settings-is-its-own-window.md)): App (Claude Code, Profiles, Appearance, Shortcuts) and System
 (Status, Privacy & Data, About); there is no General page, Claude Code holds the app's own settings. 880×720 (min 760×560), page list 190px; the current page is
 filled with `--settings-fill-strong` (no accent choice). Appearance offers Default / Automatic / Light / Dark as
-miniature windows ([ADR 0039](adr/0039-default-appearance-dark-chrome-light-content.md)); Default, the setting of a new install, draws the main window's
+miniature windows ([ADR 0040](adr/0040-default-appearance-dark-chrome-light-content.md)); Default, the setting of a new install, draws the main window's
 chrome (toolbar strip, sidebar with the cost summary) dark beside the light content panel and status bar. Claude Code offers the terminal app as a segmented control (apps that aren't installed are
 off), the core share and Warn above (the every-session total above which the status bar and the overview turn
 amber, 30k by default) as number fields, and Context window as a segmented single choice (200k, 1M; used when no recent session shows the window). Profiles lists every profile with its folder and where it was
@@ -235,6 +235,10 @@ estimate in the status bar, Imports and Applies to in the detail.
 - Nothing jumps, things move: fade in, glide (`useGlide`, `useListGlide`), animate height
   (`useHeightGlide`). A window resize may move things at once.
 - Folding into "…" follows the window width only.
+- Stable in time too: a view of one entity is keyed by it, so a draft, a scroll position or an open editor
+  never shows under another entity; the previous search's results stay while the next load; an error leaves
+  with the thing it was about; a selection leaves with its rows.
+- One action, one run: a double click, a held key or the same action from button, key and palette writes once.
 - Before finishing a UI change: click every new or changed control twice and run `scripts/dev/e2e.sh`.
 
 ## Text and controls never wrap
@@ -300,7 +304,9 @@ animates, rows fade, what's below glides (`useGlide`).
 
 ## Scrollbars
 None are styled; every scroll box has `.scroller` (`isolation: isolate`) and starts below its title row;
-menus and modals portal to `<body>` (`overlay-scrollbars`).
+menus and modals portal to `<body>` (`overlay-scrollbars`). No other selector sets `overflow: auto` or
+`scroll`: a sideways strip adds `.scroller--x`, one without a bar `.scroller--bare`; `scrollRules.test.ts`
+checks with Burrow's `scrollRuleProblems`.
 
 ## Menus (`menus-in-the-page`)
 Burrow's menu (`MenuHost`, `openMenu`, `openContextMenu`, `PopUpButton`): `--radius-lg`, `--border`,
@@ -315,11 +321,11 @@ command keys are off while a menu has focus. Long lists get a search field. ARIA
 ## Tooltips (`tooltip-host`)
 One host per window; `title` becomes `data-tooltip` (icon-only controls keep `aria-label`); 450ms, instant
 within 600ms, on focus; below or above, ≤420px, line breaks kept; ends with the current binding
-("Only mine (⌘⇧M)").
+("Only mine (⇧⌘M)").
 
 ## Overlays inside a window
 Toasts bottom right, self-dismissing (success 2.5s, info 4s, error 8s, with an action 10s), repeats count up
-(×3); errors read "Something went wrong" with Details. Sheets (`Modal`) over `--scrim` take Esc first,
+(×3), and the time runs only while the window shows; errors read "Something went wrong" with Details. Sheets (`Modal`) over `--scrim` take Esc first,
 trap Tab and return focus; a press on the scrim leaves them open (`src/components/Modal.tsx` passes
 `dismissOnScrim={false}` to Burrow's `Modal`), so a draft or a plan is never lost by a stray click. Anything that loses the owner's setup asks first in a
 `ConfirmSheet` that names what goes and what stays; Cancel and Esc keep it. The content never blanks: it
@@ -332,7 +338,8 @@ why in few words and offer one button per narrowing to clear it. Reverting a rem
 `--palette-top` (110px) from the top, over `--scrim`; input row `--palette-input-h` (56px) with a
 `--palette-input-fs` (17px) field; rows `--palette-row-h` (36px), the active one `--palette-highlight`
 (`--fill-hover`); footer `--palette-footer-h` (38px); prefixes shown as footer buttons; recent searches; rows show the current key and a check for
-checked options; ↑↓ wrap, ↩ runs, Esc closes.
+checked options at the row's end beside its icon; ↑↓ wrap, ↩ runs, Esc closes. "No results" shows only for a
+typed query.
 
 ## Settings (`settings-window`)
 Own window in System Settings layout: 190px page list on `--settings-chrome` with drag strip and search;
@@ -343,8 +350,10 @@ in apps with an accent choice, else `--settings-fill-strong`. The search lists m
 hit as two lines (the page, then the row's title); a hit opens its page scrolled to the row and washes it in
 the accent once. Controls: TextField, NumberField, DraftField with Rust's field error in red below,
 Segmented, switches; destructive buttons ask in an alertdialog sheet. With another window in front,
-switches, primary buttons and the list turn gray (`window-blurred`). Generic pages: Appearance, Shortcuts
-(rows grouped by where the key works), Status (values only, an icon only for ok, warning and error; a click copies
+switches, primary buttons and the list turn gray (`window-blurred`). Generic pages: Appearance (Default, Automatic, Light,
+Dark; the accent follows macOS), Shortcuts (rows grouped by where the key works, a filter on top
+that never reorders, Reset and Remove in fixed slots; a key another command holds asks "Reassign?" naming who
+loses it, a key that can't be used says why on the row; while a key is recorded the menu bar's keys rest), Status (values only, an icon only for ok, warning and error; a click copies
 a value with a toast, and a clipboard icon shows on hover where the tone icon was), About (version, Show Data
 Folder, Open Log Folder), Privacy & Data.
 
@@ -354,7 +363,10 @@ in Mac order (App, File, Edit, View, Go, List, Preview, Item, Window, Help); Vie
 between modes and types, List holds the list toolbar's actions, Preview the session preview's sources as check items
 and Reset Preview, Item the selected row's reading actions; Help holds Keyboard Shortcuts… (⇧⌘K, Settings → Shortcuts), Open Log Folder and Show Data Folder. Bare keys
 never fire in text fields (only ⌘/⌃ combinations and Esc); plain letters stay off menu items; one binding per
-command.
+command. The owner's key for a command always wins: one a menu item can't carry is not replaced by the
+default, the item shows it after its label. While a palette, sheet or menu is open the window's own keys
+rest; a held key never repeats an action that writes; Return that confirms composed text (IME) is not a
+command; Esc closes the topmost overlay only.
 
 ## Palette checks
 `colors.test.ts` keeps literals in palettes and token sets equal; `contrast.test.ts` enforces the contrast

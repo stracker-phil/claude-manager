@@ -2,20 +2,19 @@
 
 ## Status
 
-Accepted (2026-11-16). Inherited from the family catalog (app-blueprint: `rust-formats-time-and-dates`);
-reference implementation: TimeTracker ADR 0011.
+Accepted (2026-11-16). Inherited from the family catalog (app-blueprint: `rust-formats-time-and-dates`).
 
 ## Context
 
-The app shows when files were modified, how old memory notes are ("stale after 60 days") and when an edit in
-the history was applied.
+The app shows when an edit in the history was applied and prunes the history by age; file times are kept as
+timestamps.
 
 ## Decision
 
-Timestamps are UTC milliseconds (`i64`). Age rules (stale memory, history pruning) are Rust. Dates are
-formatted by the platform: Rust with the macOS region (`NSDateFormatter`) for absolute dates; the page may use
-the built-in `Intl` for relative times that tick ("5 min ago"). No date library in the page and no hand-
-written formatting.
+Timestamps are UTC milliseconds (`i64`). Age rules (history pruning, `history::store::MAX_AGE`) are Rust. Rust
+formats every date the page shows (`history::view::format_time`, in the Mac's time zone); the family's form is the
+macOS region format (`NSDateFormatter`), which the app does not use yet. The page may use the built-in `Intl` for
+relative times that tick ("5 min ago"). No date library in the page.
 
 - Rejected: moment/date-fns/dayjs.
 - Rejected: hand-rolled formatting.

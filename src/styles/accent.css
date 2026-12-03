@@ -1,4 +1,4 @@
-/* The macOS accent color (ADR 0039). The palettes' own accent stands in where `AccentColor` can't resolve (the
+/* The macOS accent color (ADR 0040). The palettes' own accent stands in where `AccentColor` can't resolve (the
    contrast tests); the accent as text stays in each palette's lightness range so it reads on its panels. Under
    the Default appearance the dark chrome takes the dark range, its content panel and status bar the light one again. */
 :root[data-scheme="light"],

@@ -2,18 +2,17 @@
 
 ## Status
 
-Accepted (2026-11-16). Inherited from the family catalog (app-blueprint: `ipc-in-api-files`); reference
-implementation: Taskboard ADR 0002.
+Accepted (2026-11-16). Inherited from the family catalog (app-blueprint: `ipc-in-api-files`).
 
 ## Context
 
-The prototype called `invoke` from a shared `lib/api.ts` but read notifications in components, so a UI test
-had to know the bridge. Modules could not be removed as a folder.
+The prototype called `invoke` from a shared `lib/api.ts` but read notifications in components, so a UI test had to
+know the bridge. Modules could not be removed as a folder.
 
 ## Decision
 
-Only `src/api/index.ts` and `src/<module>/api.ts` import `@tauri-apps/*`; everything else imports the `api`
-object. UI tests mock exactly that object (`createApiMock()` in `src/test/apiMock.ts`), and
+Only `src/api/index.ts` and `src/<module>/api.ts` import `@tauri-apps/*`; everything else imports the `api` object.
+UI tests mock exactly that object (`createApiMock()` in `src/test/apiMock.ts`, on Burrow's `mockApi`), and
 `src/test/boundary.test.ts` fails on any other import of `@tauri-apps/*`.
 
 - Rejected: `invoke`/`listen` scattered through components.

@@ -31,7 +31,7 @@ socket: string, commandLine: CommandLine, };
 
 /**
  * Default puts a dark chrome beside light content; Automatic follows macOS; Light and Dark are fixed
- * (ADR 0039).
+ * (ADR 0040).
  */
 export type Appearance = "default" | "system" | "light" | "dark";
 

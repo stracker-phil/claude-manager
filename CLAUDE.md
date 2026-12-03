@@ -8,16 +8,10 @@ previews the session's context, and edits items through reviewed plans. It does 
 sync anything. The step plan lives in `docs/plan/` (gitignored); build only what the current step asks for.
 
 Claude Manager is part of the owner's family of macOS apps and inherits its architecture, process and look from the
-family catalog (the `burrow` plugin's `app-blueprint` skill, `../burrow`). Shared code comes from Burrow by tag,
-never as a copy. The sibling apps (leave out this app's own entry):
-
-- **Taskboard** (`../taskboard`): the newest decisions, scripts and process
-- **Daybook** (`../daybook`): the command bus, extra windows, the menu bar
-- **TimeTracker** (`../timetracker`): SQLite with sqlx, undo, seeds, MCP
-- **DataBee** (`../databee`): plugins and ports, plan-review-apply writes
-- **Launcher** (`../project-launcher`): Settings search and Shortcuts; it opens projects here through the CLI
-
-Read them and Burrow; never write to them. Claude Manager differs only where its job differs; each deviation has an ADR.
+family catalog (the `burrow` plugin's `app-blueprint` skill, `../burrow`). The sibling apps and what each is
+the reference for are in the skill's `references/apps.md`; they are sibling folders (`../<app>`). Shared code
+comes from Burrow by tag, never as a copy. Read the siblings and Burrow; never write to them. Claude Manager
+differs only where its job differs; each deviation has an ADR.
 
 ## Rules
 
@@ -69,7 +63,7 @@ Document by file and symbol, never by line number.
   only through `edits::writer` ([ADR 0007](docs/adr/0007-one-write-path-for-app-data-and-claude-code-files.md)).
 - Every write is planned in Rust, reviewed as a diff and applied by id ([ADR 0015](docs/adr/0015-edits-are-planned-reviewed-and-applied-by-id.md)).
 - Page reads go through TanStack Query; the file watcher's events invalidate them ([ADR 0014](docs/adr/0014-page-reads-go-through-tanstack-query.md)).
-- Appearance Default (dark chrome, light content) / Automatic / Light / Dark ([ADR 0039](docs/adr/0039-default-appearance-dark-chrome-light-content.md)).
+- Appearance Default (dark chrome, light content) / Automatic / Light / Dark ([ADR 0040](docs/adr/0040-default-appearance-dark-chrome-light-content.md)).
 - No network code at all; costs are local estimates ([ADR 0016](docs/adr/0016-claude-manager-has-no-network-code.md)).
 - A Dock app that keeps running when its window closes ([ADR 0035](docs/adr/0035-a-dock-app-that-keeps-running.md)), with a status bar
   for the selection, the total and key hints ([ADR 0038](docs/adr/0038-the-status-bar-shows-the-selection-and-key-hints.md)).

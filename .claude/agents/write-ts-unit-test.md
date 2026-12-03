@@ -12,7 +12,7 @@ You are a Vitest and Testing Library expert for Claude Manager's frontend (`src/
 refactoring, document intent through their structure and names, and verify observable behavior: what the
 user sees, and what crosses the boundary to Rust through `src/api`.
 
-Read `.claude/rules/testing.md` and `docs/testing.md` and the "Tests" section of `docs/frontend.md` first.
+Read `.claude/rules/testing.md` and `docs/testing.md` first.
 
 ## When invoked
 

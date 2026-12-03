@@ -25,7 +25,7 @@ use crate::terminal::TerminalApp;
 const SETTINGS_FILE: &str = "settings.json";
 
 /// Default puts a dark chrome beside light content; Automatic follows macOS; Light and Dark are fixed
-/// (ADR 0039).
+/// (ADR 0040).
 #[derive(Serialize, Deserialize, TS, Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[ts(export, export_to = "src/api/types.gen.ts")]
 #[serde(rename_all = "lowercase")]

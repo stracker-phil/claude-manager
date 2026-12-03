@@ -42,15 +42,8 @@ The rules in [`.claude/rules/`](../.claude/rules/) are binding for changes:
 Claude Manager is one app of the owner's family and shares their stack, process and look (family catalog: the
 `burrow` plugin's `app-blueprint` skill, `../burrow`). Shared code comes from Burrow v0.5.0 by tag, never as a
 copy ([ADR 0049](adr/0049-shared-code-comes-from-burrow.md)); upgrading follows Burrow's `docs/adopting.md` →
-Upgrading ([architecture.md](architecture.md#upgrading-burrow)). When this repo has no answer yet, look at the
-siblings for how a decision plays out (read-only; take code from Burrow, not from them):
-
-| App | Path | Take from it |
-|---|---|---|
-| Taskboard | `../taskboard` | the newest decisions: scripts, ship-step, demo seed, menus, palette, motion, tooltips, Settings window, status bar, CSP and navigation guard, network gateway, rusqlite |
-| Daybook | `../daybook` | the Rust command bus (`docs/commands.md`), extra windows on a native layer, menu-bar app, global shortcuts, local HTTP API, JSON stores with repair |
-| TimeTracker | `../timetracker` | SQLite through sqlx, undo as ops, the seeds and showcase, performance tests, socket `watch`, the MCP server |
-| DataBee | `../databee` | plans reviewed and applied by id, ports with fakes, inline plugins |
-| Launcher | `../project-launcher` | Settings search over every row, Settings → Shortcuts, the CLI contract tests |
+Upgrading ([architecture.md](architecture.md#upgrading-burrow)). When this repo has no answer yet, look in the
+family catalog: its `references/apps.md` lists the sibling apps (`../<app>`) and what each is the reference for.
+Read them; never write to them, and take code from Burrow, not from them.
 
 Launcher calls Claude Manager: `claude-manager open <folder>` ([cli.md](cli.md#the-launcher-contract), [ADR 0011](adr/0011-launcher-opens-projects-through-the-cli.md)). Claude Manager calls no sibling.

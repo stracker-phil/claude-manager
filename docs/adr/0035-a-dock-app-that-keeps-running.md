@@ -2,8 +2,7 @@
 
 ## Status
 
-Accepted (2026-11-16). Inherited from the family catalog (app-blueprint: `closing-keeps-running`); reference
-implementation: Taskboard ADR 0016.
+Accepted (2026-11-16). Inherited from the family catalog (app-blueprint: `closing-keeps-running`).
 
 ## Context
 
@@ -12,9 +11,10 @@ prototype was a regular Dock app.
 
 ## Decision
 
-Closing a window (red button, ⌘W) hides it; only Quit ends the app; `RunEvent::ExitRequested` without a code
-is ignored. Windows are declared `visible: false` and shown by Rust. No tray; the Dock icon, `show` or `focus`
-brings the window back. Launch requests wait in Rust until the page listens (`launch_listen`), then arrive as `launch` events.
+Closing a window (red button, ⌘W) hides it; only Quit ends the app; `RunEvent::ExitRequested` without a code is
+ignored. Windows are declared `visible: false` and shown by Rust. No tray; the Dock icon, `show` or `focus` brings
+the window back. Launch requests wait in Burrow's `LaunchQueue` (`src-tauri/src/launch.rs`) until the page listens
+(`launch_listen`), then arrive as `launch` events (`useLaunchEvents`).
 
 - Rejected: a menu-bar app with a tray icon and launch at login.
 - Rejected: quitting on last window close.

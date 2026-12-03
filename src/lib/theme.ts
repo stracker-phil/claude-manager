@@ -4,7 +4,7 @@ import type { Appearance } from "../api";
 /** The appearance setting (`settings.appearance`): Default, or Automatic following macOS, or Light or Dark. */
 export type { Appearance } from "../api";
 
-/** Default (ADR 0039) is a scheme of its own, the same in both macOS modes: dark chrome around light content. */
+/** Default (ADR 0040) is a scheme of its own, the same in both macOS modes: dark chrome around light content. */
 function schemeChoice(appearance: Appearance): SchemeChoice {
   return appearance === "default" ? { light: "default", dark: "default" } : appearance;
 }
