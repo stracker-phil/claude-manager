@@ -4,11 +4,11 @@
 
 pub mod listing;
 pub mod locate;
-mod run;
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::time::Duration;
+
+use burrow_core::process::{Run, RunError};
 
 use crate::claude_paths::Profile;
 use crate::error::{AppError, AppResult};
@@ -28,6 +28,10 @@ const PATH_ABSOLUTE: &[&str] = &[
     "/usr/sbin",
     "/sbin",
 ];
+/// Captured output stops growing here.
+const MAX_OUTPUT: usize = 512 * 1024;
+/// Drops inherited variables before it starts `claude` (`in_fresh_environment`).
+const ENV: &str = "/usr/bin/env";
 /// `claude mcp list` health-checks every server, which can take a while; after this it is stopped.
 const LIST_TIMEOUT: Duration = Duration::from_secs(90);
 
@@ -121,39 +125,56 @@ impl McpList for ClaudeCli {
     /// and `node`, and the user and home Claude Code finds its login in the Keychain by.
     fn list(&self, profile: &Profile, project: Option<&Path>) -> AppResult<String> {
         let program = self.program()?;
-        let mut command = Command::new(&program);
         // Listing checks each server, which starts the commands the folder's own `.mcp.json` names.
         let folder = project
             .filter(|project| is_trusted(profile, project))
             .unwrap_or(&self.home);
-        command.args(["mcp", "list"]).current_dir(folder);
-        for (name, _) in std::env::vars_os() {
-            if name.to_str().is_some_and(is_inherited) {
-                command.env_remove(name);
-            }
-        }
+        let mut env = vec![
+            ("PATH", lossy(&self.path_for(&program))),
+            ("NO_COLOR", "1".into()),
+        ];
         if let Some(dir) = profile.config_dir_env() {
-            command.env("CLAUDE_CONFIG_DIR", dir);
+            env.push(("CLAUDE_CONFIG_DIR", lossy(dir.as_os_str())));
         }
-        command
-            .env("PATH", self.path_for(&program))
-            .env("NO_COLOR", "1");
         if std::env::var_os("HOME").is_none() {
-            command.env("HOME", &self.home);
+            env.push(("HOME", lossy(self.home.as_os_str())));
         }
+        let user_from_home = self.home.file_name().map(lossy);
         if std::env::var_os("USER").is_none()
-            && let Some(user) = self.home.file_name()
+            && let Some(user) = &user_from_home
         {
-            command.env("USER", user);
+            env.push(("USER", user.clone()));
         }
         if std::env::var_os("LOGNAME").is_none() {
-            let user = std::env::var_os("USER").or_else(|| self.home.file_name().map(Into::into));
+            let user = std::env::var("USER").ok().or(user_from_home);
             if let Some(user) = user {
-                command.env("LOGNAME", user);
+                env.push(("LOGNAME", user));
             }
         }
-        run_with_timeout(command, self.timeout)
+        let run = in_fresh_environment(&env, &program)
+            .args(["mcp", "list"])
+            .cwd(folder);
+        run_with_timeout(run, self.timeout)
     }
+}
+
+/// `program` through `env(1)`, which drops what a parent Claude session passed down and then sets `env`:
+/// `Run` can add variables but not remove inherited ones.
+fn in_fresh_environment(env: &[(&str, String)], program: &Path) -> Run {
+    let dropped = std::env::vars_os()
+        .filter_map(|(name, _)| name.into_string().ok())
+        .filter(|name| is_inherited(name))
+        .flat_map(|name| ["-u".to_string(), name]);
+    let assigned = env.iter().map(|(name, value)| format!("{name}={value}"));
+    Run::program(ENV)
+        .args(dropped)
+        .args(["--".to_string()])
+        .args(assigned)
+        .args([lossy(program.as_os_str())])
+}
+
+fn lossy(text: &std::ffi::OsStr) -> String {
+    text.to_string_lossy().into_owned()
 }
 
 /// Whether the owner accepted Claude Code's trust dialog for `project` or a folder above it, as the profile's
@@ -177,22 +198,20 @@ fn is_trusted(profile: &Profile, project: &Path) -> bool {
     })
 }
 
-/// Runs `command` for at most `timeout` (`run::capture`); its stdout when it succeeded.
-fn run_with_timeout(command: Command, timeout: Duration) -> AppResult<String> {
-    let ran = run::capture(command, timeout)?;
-    if ran.timed_out {
-        return Err(AppError::Io(format!(
+/// Runs `run` for at most `timeout`; its stdout when it succeeded.
+fn run_with_timeout(run: Run, timeout: Duration) -> AppResult<String> {
+    match run.max_output(MAX_OUTPUT).timeout(timeout).run() {
+        Ok(output) if output.success => Ok(output.stdout),
+        Ok(output) => Err(AppError::Io(format!(
+            "`claude mcp list` failed: {}",
+            output.stderr.trim()
+        ))),
+        Err(RunError::TimedOut { .. }) => Err(AppError::Io(format!(
             "`claude mcp list` didn't answer within {} seconds",
             timeout.as_secs()
-        )));
+        ))),
+        Err(RunError::Spawn { source, .. } | RunError::Wait { source, .. }) => Err(source.into()),
     }
-    if !ran.ok() {
-        return Err(AppError::Io(format!(
-            "`claude mcp list` failed: {}",
-            ran.stderr.trim()
-        )));
-    }
-    Ok(ran.stdout)
 }
 
 #[cfg(test)]

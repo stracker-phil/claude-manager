@@ -3,6 +3,7 @@
 use std::path::Path;
 
 use burrow_core::paths::tilde;
+use burrow_core::status::CliLink as LinkState;
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 use ts_rs::TS;
@@ -54,9 +55,9 @@ pub fn cli_link(link: &Path, exe: &Path, debug: bool) -> CliLink {
     if debug {
         return CliLink::NotApplicable;
     }
-    match (link.canonicalize(), exe.canonicalize()) {
-        (Ok(target), Ok(resolved)) if target == resolved => CliLink::Installed,
-        _ => CliLink::NotInstalled,
+    match LinkState::of(link, exe) {
+        LinkState::Installed => CliLink::Installed,
+        LinkState::Missing | LinkState::Elsewhere(_) => CliLink::NotInstalled,
     }
 }
 
@@ -167,6 +168,17 @@ mod tests {
             cli_link(&exe, &dir.path().join("no-such-exe"), false),
             CliLink::NotInstalled
         );
+    }
+
+    #[test]
+    fn a_regular_file_where_the_link_should_be_is_not_installed() {
+        let dir = tempfile::tempdir().unwrap();
+        let exe = dir.path().join("claude-manager-bin");
+        std::fs::write(&exe, "").unwrap();
+        let link = dir.path().join("claude-manager");
+        std::fs::write(&link, "").unwrap();
+
+        assert_eq!(cli_link(&link, &exe, false), CliLink::NotInstalled);
     }
 
     #[test]

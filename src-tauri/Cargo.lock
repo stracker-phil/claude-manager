@@ -733,7 +733,6 @@ dependencies = [
  "chrono",
  "clap",
  "claude-manager",
- "libc",
  "log",
  "notify",
  "objc2",

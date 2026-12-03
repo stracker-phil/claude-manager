@@ -2,15 +2,15 @@
 //! thread and the answer is kept until Reload.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::{Condvar, LazyLock, Mutex, PoisonError};
 use std::thread;
 use std::time::Duration;
 
+use burrow_core::process::Run;
+
 use crate::lock::MutexExt;
 
-/// The shell asked, and how long it may take (it reads the owner's shell profile).
-const LOGIN_SHELL: &str = "/bin/zsh";
+/// What the login shell is asked, and how long it may take (it reads the owner's shell profile).
 const LOOKUP: &str = "command -v claude";
 const LOOKUP_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -106,9 +106,7 @@ pub fn found_waiting() -> Option<PathBuf> {
 
 /// The last line `command -v claude` prints in a login shell, when it is an absolute path to a file.
 fn ask_login_shell() -> Option<PathBuf> {
-    let mut shell = Command::new(LOGIN_SHELL);
-    shell.args(["-l", "-c", LOOKUP]);
-    let output = super::run_with_timeout(shell, LOOKUP_TIMEOUT).ok()?;
+    let output = super::run_with_timeout(Run::login_shell(LOOKUP), LOOKUP_TIMEOUT).ok()?;
     located_in(&output)
 }
 

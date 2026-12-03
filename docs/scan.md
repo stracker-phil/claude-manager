@@ -99,8 +99,8 @@ item, on the importing file. Files in a cloned project name what is read, so eve
 ## `claude mcp list`
 
 `ClaudeCli` (`connectors/mod.rs`) stops the command after 90 seconds (`with_timeout` for another limit),
-reading its output meanwhile up to 512 KiB. `connectors/run.rs` `capture` (as Launcher's) runs it in its own
-process group, so stopping it (SIGTERM, SIGKILL after 2 seconds) also stops the servers it started, and waits
+reading its output meanwhile up to 512 KiB. Burrow's `process::Run` runs it in its own
+process group, through `/usr/bin/env -u` (`in_fresh_environment`) so it inherits none of a parent Claude session's `CLAUDE_*`, `ANTHROPIC_*` or `ENABLE_CLAUDEAI_*` variables,, so stopping it (SIGTERM, SIGKILL after 2 seconds) also stops the servers it started, and waits
 for its output only 500 ms once it ended, since a server it left running can hold the pipes open. `parse_mcp_list` reads `name: target - <symbol> Status[ — issue]` lines,
 strips terminal colors, finds the status at the last ` - ` followed by a status symbol, tells transports
 apart (` (HTTP)`, ` (SSE)`, a bare URL is a claude.ai connector, else a command) and health (connected, needs

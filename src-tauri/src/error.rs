@@ -1,6 +1,7 @@
 //! The app's error type and its JSON shape across the Tauri boundary (`{ kind, message, field? }`, ADR 0003).
 
 use burrow_core::bus::BusError;
+use burrow_core::error::{Classified, ErrorClass};
 use burrow_core::json_file::SaveError;
 use burrow_core::keybindings::KeyError;
 use serde::{Deserialize, Serialize, Serializer};
@@ -104,15 +105,19 @@ impl From<std::io::Error> for AppError {
     }
 }
 
-/// A store that was not saved. Burrow's message is kept (`<path> could not be read or moved aside, …`).
-impl From<SaveError> for AppError {
-    fn from(e: SaveError) -> Self {
-        match e {
-            SaveError::ReadOnly(_) => AppError::ReadOnly(e.to_string()),
-            SaveError::Unreadable(_) | SaveError::Io(_) => AppError::Io(e.to_string()),
-        }
+/// What each class of Burrow error is to the page, in Burrow's own words (`<path> could not be read or moved
+/// aside, …`); an unavailable store is a read-only one.
+fn from_burrow(class: ErrorClass, message: String) -> AppError {
+    match class {
+        ErrorClass::Io => AppError::Io(message),
+        ErrorClass::InvalidInput => AppError::Invalid(message),
+        ErrorClass::NotFound => AppError::NotFound(message),
+        ErrorClass::Unavailable => AppError::ReadOnly(message),
+        ErrorClass::Internal => AppError::Internal(message),
     }
 }
+
+burrow_core::from_burrow_errors!(AppError, from_burrow; SaveError);
 
 /// A key change Burrow refused or didn't save; a text that names no single key is a `shortcut` field error.
 impl From<KeyError> for AppError {
@@ -128,12 +133,13 @@ impl From<KeyError> for AppError {
     }
 }
 
-/// The bus's refusals, in its own words (`Unknown command “…”.`, `“…” isn't available right now.`).
+/// The bus's refusals, in its own words (`Unknown command “…”.`, `“…” isn't available right now.`); unlike a
+/// read-only store, a disabled command is `invalid` to the page.
 impl From<BusError> for AppError {
     fn from(e: BusError) -> Self {
         match e {
-            BusError::Unknown(_) => AppError::NotFound(e.to_string()),
             BusError::Disabled(_) => AppError::Invalid(e.to_string()),
+            BusError::Unknown(_) => from_burrow(e.class(), e.to_string()),
         }
     }
 }
@@ -246,6 +252,19 @@ mod tests {
             )))
             .kind(),
             ErrorKind::ReadOnly
+        );
+    }
+
+    #[test]
+    fn an_unreadable_file_is_an_io_error_in_burrows_words() {
+        let err = AppError::from(SaveError::Unreadable("notes.json".into()));
+
+        assert_eq!(err.kind(), ErrorKind::Io);
+        assert_eq!(
+            err,
+            AppError::Io(
+                "notes.json could not be read or moved aside, so it is not overwritten".into()
+            )
         );
     }
 
