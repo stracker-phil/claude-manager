@@ -61,9 +61,9 @@
 
 /* The drag handles on the sidebar's and the list's trailing edges: Burrow's `Splitter` laid over the pane edge, so the
    panes keep their own borders; a 6px grab area that shows an accent line while focused or dragged. */
-.pane-splitter.splitter { position: absolute; z-index: 3; top: 0; bottom: 0; width: 6px; background: transparent; }
-.pane-splitter.splitter::after { content: none; }
-.pane-splitter.splitter:focus-visible, .pane-splitter.splitter[data-dragging] { background: linear-gradient(var(--accent), var(--accent)) center / 1px 100% no-repeat; }
+.pane-splitter { position: absolute; z-index: 3; top: 0; bottom: 0; width: 6px; background: transparent; }
+.pane-splitter::after { content: none; }
+.pane-splitter:focus-visible, .pane-splitter[data-dragging] { background: linear-gradient(var(--accent), var(--accent)) center / 1px 100% no-repeat; }
 .pane-splitter--sidebar { left: calc(var(--sidebar-width) - 3px); }
 .pane-splitter--list { left: calc(var(--list-shown-width) - 3px); }
 

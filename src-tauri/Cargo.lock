@@ -478,23 +478,25 @@ checksum = "87a0cf66fd1eb2fb7b822cb78370d82303750809bc6ba855f3f58e517d3238db"
 
 [[package]]
 name = "burrow-core"
-version = "0.3.2"
-source = "git+https://github.com/stracker-phil/burrow?tag=v0.3.2#c1b7c7b568f1674251c201baf93425375645ef3c"
+version = "0.5.0"
+source = "git+https://github.com/stracker-phil/burrow?tag=v0.5.0#723b13361c9d88c428cba21e4c58258b8c38e583"
 dependencies = [
  "chrono",
  "libc",
  "log",
+ "security-framework",
  "serde",
  "serde_json",
  "tempfile",
  "tokio",
  "uuid",
+ "zeroize",
 ]
 
 [[package]]
 name = "burrow-tauri"
-version = "0.3.2"
-source = "git+https://github.com/stracker-phil/burrow?tag=v0.3.2#c1b7c7b568f1674251c201baf93425375645ef3c"
+version = "0.5.0"
+source = "git+https://github.com/stracker-phil/burrow?tag=v0.5.0#723b13361c9d88c428cba21e4c58258b8c38e583"
 dependencies = [
  "burrow-core",
  "log",
@@ -3831,6 +3833,29 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
 
 [[package]]
+name = "security-framework"
+version = "3.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b7f4bc775c73d9a02cde8bf7b2ec4c9d12743edf609006c7facc23998404cd1d"
+dependencies = [
+ "bitflags 2.13.2",
+ "core-foundation",
+ "core-foundation-sys",
+ "libc",
+ "security-framework-sys",
+]
+
+[[package]]
+name = "security-framework-sys"
+version = "2.17.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6ce2691df843ecc5d231c0b14ece2acc3efb62c0a398c7e1d875f3983ce020e3"
+dependencies = [
+ "core-foundation-sys",
+ "libc",
+]
+
+[[package]]
 name = "selectors"
 version = "0.38.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6120,6 +6145,12 @@ dependencies = [
  "syn 3.0.10",
  "synstructure",
 ]
+
+[[package]]
+name = "zeroize"
+version = "1.9.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "85ccff8a4805aba1eaa4cd4afcd49f7557dd2cf5fd79ffc37f8959466effc5aa"
 
 [[package]]
 name = "zerotrie"
