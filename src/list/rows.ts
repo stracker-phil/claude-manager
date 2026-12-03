@@ -73,13 +73,3 @@ export function listQuery(state: {
     sortByCost: state.sortByCost,
   };
 }
-
-/** The first row after `from` whose name starts with `prefix` (ignoring case), wrapping; type-to-select. */
-export function rowStartingWith(rows: ListRow[], prefix: string, from: number): ListRow | null {
-  const wanted = prefix.toLowerCase();
-  for (let step = 0; step < rows.length; step++) {
-    const row = rows[(from + step) % rows.length];
-    if (row.name.toLowerCase().startsWith(wanted)) return row;
-  }
-  return null;
-}

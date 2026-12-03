@@ -1,10 +1,10 @@
 import { PopUpButton, SegmentedControl } from "@burrow/ui";
 import { useId, useState, type ReactNode } from "react";
-import { api, toAppError, type DetailLevel, type ExportFormat, type ExportPreview, type ExportRequest, type Redaction, type TurnBlock } from "../api";
+import { api, type DetailLevel, type ExportFormat, type ExportPreview, type ExportRequest, type Redaction, type TurnBlock } from "../api";
 import { Modal } from "../components/Modal";
 import { useSessionExport } from "../queries/useSessions";
 import { useSessions } from "./state";
-import { toast } from "../lib/feedback";
+import { fail, toast } from "../lib/feedback";
 
 const FORMATS: readonly ExportFormat[] = ["markdown", "html", "svg", "png"];
 const FORMAT_LABELS: Partial<Record<ExportFormat, string>> = { html: "HTML", svg: "SVG", png: "PNG" };
@@ -57,7 +57,7 @@ export function ExportSheet({ id, turns, onClose }: { id: string; turns: TurnBlo
         toast("success", `Exported to ${path}`);
         onClose();
       },
-      (e: unknown) => toast("error", `Could not export the session: ${toAppError(e).message}`),
+      (e: unknown) => fail(e, "Could not export the session"),
     );
 
   return (

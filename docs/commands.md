@@ -59,7 +59,7 @@ command row) and Remove… (a row Rust marks `removable`; no key, so ⌘⌫ keep
 its reading actions, and a folder row's offers New File….
 
 Editing is page commands in the Item menu too (`src/commands/editCommands.ts`, [editing.md](editing.md)): Edit
-(⌘E; ↵ in the list runs it too while the selected row's detail says it can be edited, `useListKeys`), Save (⌘S) and Show Changes (⇧⌘D). Show History… (`src/commands/historyCommands.ts`, [history.md](history.md))
+(⌘E; ↵ in the list runs it too while the selected row's detail says it can be edited, Burrow's `useListKeys` in `ItemList.tsx`), Save (⌘S) and Show Changes (⇧⌘D). Show History… (`src/commands/historyCommands.ts`, [history.md](history.md))
 follows them, on while a file's row is selected and not edited. Three page commands without menu items answer Rust when the window closes,
 Open Project… runs or the environment switches (Open Recent, Close Project, Profile) while the page has unsaved
 changes: `editor.confirmClose`, `editor.confirmOpenProject`, `editor.confirmSwitch`.

@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type MouseEvent } from "react";
 import type { ListRow, ListView } from "../api";
-import { openContextMenu, runPageCommand, useListGlide } from "@burrow/ui";
+import { openContextMenu, runPageCommand, useListGlide, useListKeys } from "@burrow/ui";
 import { rowMenu } from "../detail/actions";
 import { operationEntries } from "../operations/rows";
 import { useItemDetail } from "../queries/useItemDetail";
 import { ListRowView } from "./ListRowView";
 import { findRow, selectableRows, shownSections } from "./rows";
 import { useList } from "./state";
-import { useListKeys } from "./useListKeys";
+
+const rowId = (row: ListRow) => row.id;
+const rowName = (row: ListRow) => row.name;
 
 function EmptyList({ view }: { view: ListView }) {
   const setSearch = useList((s) => s.setSearch);
@@ -56,7 +58,7 @@ export function ItemList({ view }: { view: ListView | undefined }) {
   const edit = useCallback(() => {
     if (editable) runPageCommand("item.edit");
   }, [editable]);
-  useListKeys(list, rows, selected, select, edit);
+  useListKeys({ list, rows, selected, idOf: rowId, textOf: rowName, select, onEnter: edit });
   useListGlide(list);
 
   // A right-click selects what it opens the menu for, as Finder does; a folder only folds, so it stays unselected.

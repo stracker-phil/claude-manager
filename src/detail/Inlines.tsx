@@ -1,6 +1,6 @@
 import { Image } from "lucide-react";
 import { api, type Inline } from "../api";
-import { attempt } from "../state/attempt";
+import { attempt } from "../lib/feedback";
 
 /** Inline Markdown from Rust's block tree (ADR 0018): https links open in the browser, other links show their
  *  target, images show their alt text and path and are never loaded. */

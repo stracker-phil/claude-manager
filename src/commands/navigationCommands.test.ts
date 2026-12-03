@@ -1,6 +1,6 @@
-import { getPageCommand, registerPageCommands, runPageCommand } from "@burrow/ui";
+import { emptyHistory, getPageCommand, registerPageCommands, runPageCommand } from "@burrow/ui";
 import { beforeEach, describe, expect, it } from "vitest";
-import { EMPTY_HISTORY, resetHistory, useHistory, type Place } from "../navigation/history";
+import { resetHistory, useHistory, type Place } from "../navigation/travel";
 import { resetList, useList } from "../list/state";
 import { resetStore, useStore } from "../state/store";
 import { NAVIGATION_COMMANDS } from "./navigationCommands";
@@ -32,7 +32,7 @@ describe("navigation commands", () => {
 
     it("go back to the place before and forward again", () => {
       resetList({ restored: true, ...place("b") });
-      useHistory.setState({ ...EMPTY_HISTORY, back: [place("a")], current: place("b") }, true);
+      useHistory.setState({ ...emptyHistory<Place>(), back: [place("a")], current: place("b") }, true);
 
       runPageCommand("history.back");
       expect(useList.getState().selected).toBe("a");

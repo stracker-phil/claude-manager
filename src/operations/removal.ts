@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { api, toAppError, type PlanView } from "../api";
 import { selectedRow } from "../detail/actions";
 import { useList } from "../list/state";
-import { toast } from "../lib/feedback";
+import { fail, toast } from "../lib/feedback";
 
 /** Remove…: the reviewed plan Rust made; UI only. */
 interface RemovalState {
@@ -40,7 +40,7 @@ async function openReview(plan: () => Promise<PlanView>, emptiedGroup: string | 
     useRemoval.setState({ review: await plan(), busy: false, emptiedGroup });
   } catch (e) {
     useRemoval.setState({ busy: false });
-    toast("error", `Can't remove this: ${toAppError(e).message}`);
+    fail(e, "Can't remove this");
   }
 }
 

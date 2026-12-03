@@ -5,9 +5,9 @@ import { api, type DetailLevel, type SessionDetail, type Turn } from "../api";
 import { DetailHead } from "../detail/DetailHead";
 import { CategoryDot } from "../lib/categories";
 import { useSessionDetail } from "../queries/useSessions";
-import { attempt } from "../state/attempt";
 import { ExportSheet } from "./ExportSheet";
 import { useSessions } from "./state";
+import { attempt } from "../lib/feedback";
 
 /** A past session: its facts, what it started with (measured from its log) and the conversation as turns. */
 export function SessionView({ id }: { id: string }) {

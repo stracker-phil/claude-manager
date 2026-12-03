@@ -1,5 +1,5 @@
 import { api } from "../api";
-import { attempt } from "../state/attempt";
+import { attempt } from "../lib/feedback";
 
 /** Shows Claude Manager's data folder in the Finder (`app:data`). */
 export function showDataFolder() {

@@ -5,14 +5,13 @@ import { openMenu, type MenuEntry, type MenuItem } from "@burrow/ui";
 import { leaveEditing } from "../editing/actions";
 import { GlyphIcon } from "../lib/icons";
 import { shortcutLabel, withKey } from "../lib/withKey";
-import { useHistory } from "../navigation/history";
-import { canGoBack, canGoForward, goBack, goForward } from "../navigation/travel";
+import { canGoBack, canGoForward, goBack, goForward, useHistory } from "../navigation/travel";
 import { OPEN_PROJECT_COMMAND, PROJECTS_SECTION, projectChoices, type ProjectChoice } from "../palette/goTo";
 import { useEnvironment, useProfiles, useRecentProjects } from "../queries/useEnvironment";
 import { useLaunchUnavailable } from "../queries/useLaunch";
 import { useMenuShortcuts } from "../queries/useMenuShortcuts";
-import { attempt } from "../state/attempt";
 import { openPalette } from "../state/store";
+import { attempt } from "../lib/feedback";
 
 /** Back and Forward through the window's selections; each turns off rather than going away. */
 function HistoryButtons({ shortcuts }: { shortcuts: MenuShortcut[] | undefined }) {
@@ -71,7 +70,7 @@ function profileMenu(profiles: ProfileInfo[], open: string | undefined): MenuEnt
   const choices: MenuEntry[] = profiles.map((profile) => ({
     text: profile.name,
     checked: profile.path === open,
-    run: () => void leaveEditing().then((left) => left && attempt(api.selectProfile(profile.path), "Could not open the profile")),
+    run: () => void leaveEditing().then((left) => (left ? attempt(api.selectProfile(profile.path), "Could not open the profile") : null)),
   }));
   return [
     ...choices,

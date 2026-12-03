@@ -3,8 +3,8 @@ import { api, toAppError } from "../../api";
 import { hasCommandOrControl, storedBinding } from "../../commands/registry";
 import { useMenuShortcuts } from "../../queries/useMenuShortcuts";
 import { useSettings } from "../../queries/useSettings";
-import { attempt } from "../../state/attempt";
 import { groupRows, holdersOf, shortcutRows, type ShortcutRow } from "./rows";
+import { attempt } from "../../lib/feedback";
 
 const SAVE_FAILED = "Could not change the shortcut";
 

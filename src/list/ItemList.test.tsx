@@ -373,6 +373,35 @@ describe("ItemList", () => {
       expect(option("reviewer")).toHaveAttribute("aria-selected", "true");
     });
 
+    it.each(["{ArrowDown}", "{ArrowUp}"])("focuses the Items list when %s moves the selection", async (key) => {
+      resetList({ selected: SKILL_ID });
+      render(<ItemList view={listView()} />);
+
+      await userEvent.keyboard(key);
+
+      expect(screen.getByRole("listbox", { name: "Items" })).toHaveFocus();
+    });
+
+    it("selects a row by typed letters without regard to accents", async () => {
+      const rows = [row({ id: "a", name: "Alpha" }), row({ id: "b", name: "Café Menu" })];
+      render(<ItemList view={listView({ sections: [section({ rows })] })} />);
+      await userEvent.tab();
+
+      await userEvent.keyboard("cafe");
+
+      expect(option("Café Menu")).toHaveAttribute("aria-selected", "true");
+    });
+
+    it("matches typed letters against the row name, not its detail", async () => {
+      const rows = [row({ id: "a", name: "Alpha", detail: "zeta-file" }), row({ id: "b", name: "Beta" })];
+      render(<ItemList view={listView({ sections: [section({ rows })] })} />);
+      await userEvent.tab();
+
+      await userEvent.keyboard("zeta");
+
+      expect(useList.getState().selected).toBeNull();
+    });
+
     it("selects nothing for typed letters while the list does not have the focus", async () => {
       render(<ItemList view={listView()} />);
 

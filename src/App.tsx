@@ -1,15 +1,23 @@
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
-import { useCallback } from "react";
-import { type LaunchEvent } from "./api";
+import { api, toAppError, type LaunchEvent } from "./api";
 import { useMainCommands } from "./commands";
-import { ConfirmHost, ErrorBoundary, MenuHost, setFocusFallback, Toasts, TooltipHost, useWindowErrors } from "@burrow/ui";
+import {
+  ConfirmHost,
+  ErrorBoundary,
+  MenuHost,
+  setFocusFallback,
+  Toasts,
+  TooltipHost,
+  useLaunchEvents,
+  useWindowErrors,
+  type LaunchEventsOptions,
+} from "@burrow/ui";
 import { ReviewHost } from "./editing/ReviewHost";
 import { HistoryHost } from "./history/HistoryHost";
 import { OperationsHost } from "./operations/OperationsHost";
 import { RemovalHost } from "./operations/RemovalHost";
 import { useEditorSync } from "./editing/useEditorSync";
 import { useAppearance } from "./lib/theme";
-import { useLaunchEvents } from "./lib/useLaunchEvents";
 import { useUiStateSync } from "./list/useUiStateSync";
 import { selectFromLaunch } from "./navigation/travel";
 import { useNavigationSync } from "./navigation/useNavigationSync";
@@ -27,6 +35,17 @@ const windowClient = createQueryClient();
 
 setFocusFallback(focusList);
 
+/** What a launch, a second launch or the command line asks of the main window. */
+const LAUNCH_EVENTS: LaunchEventsOptions<LaunchEvent> = {
+  listen: (handler) => api.on("launch", handler),
+  ready: () => api.launchListen(),
+  handle: (event) => {
+    if (event.type === "error") toast("error", event.message);
+    if (event.type === "select") selectFromLaunch(event.target, event.mode, event.edit);
+  },
+  onError: (e) => void api.logError(`A launch event failed: ${toAppError(e).message}`).catch(() => {}),
+};
+
 function MainRoot() {
   const { data: settings } = useSettings();
   useAppearance(settings?.appearance);
@@ -37,11 +56,7 @@ function MainRoot() {
   useEditorSync();
   useClaudeLaunched();
   useWindowErrors(reportError);
-  const onLaunch = useCallback((event: LaunchEvent) => {
-    if (event.type === "error") toast("error", event.message);
-    if (event.type === "select") selectFromLaunch(event.target, event.mode, event.edit);
-  }, []);
-  useLaunchEvents(onLaunch);
+  useLaunchEvents(LAUNCH_EVENTS);
   return (
     <>
       <ErrorBoundary onCrash={logCrash} onOpenLog={openLogFolder}>

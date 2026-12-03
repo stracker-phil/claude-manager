@@ -1,7 +1,7 @@
 import { api, type Icon, type MenuCommand } from "../api";
 import { commandOf, runMenuCommand } from "../commands/registry";
 import { settingsPages, type SettingsPage } from "../registry/settingsPages";
-import { attempt } from "../state/attempt";
+import { attempt } from "../lib/feedback";
 
 /** A row of the palette. */
 export interface PaletteCommand {

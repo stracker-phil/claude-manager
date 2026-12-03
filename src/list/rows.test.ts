@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { SidebarMode, SidebarSelection } from "../api";
 import { listView, row, section } from "../test/listView";
-import { findRow, listQuery, modeSwitch, rowStartingWith, selectableRows, shownSections, unfoldedRows } from "./rows";
+import { findRow, listQuery, modeSwitch, selectableRows, shownSections, unfoldedRows } from "./rows";
 
 const folder = (id: string, depth: number) => row({ id, kind: "folder", name: id, depth });
 const file = (id: string, depth: number) => row({ id, kind: "file", name: id, depth });
@@ -132,25 +132,5 @@ describe("listQuery", () => {
 
   it("asks for everything while the session preview is selected", () => {
     expect(listQuery({ ...state, sidebar: { kind: "sessionPreview" } }).group).toBeNull();
-  });
-});
-
-describe("rowStartingWith", () => {
-  const rows = [row({ id: "1", name: "Agents" }), row({ id: "2", name: "rules" }), row({ id: "3", name: "Release Notes" })];
-
-  it("finds the first row from the start index whose name starts with the prefix, ignoring case", () => {
-    expect(rowStartingWith(rows, "RU", 0)?.id).toBe("2");
-  });
-
-  it("wraps around past the end", () => {
-    expect(rowStartingWith(rows, "a", 1)?.id).toBe("1");
-  });
-
-  it("starts the search at the given row", () => {
-    expect(rowStartingWith(rows, "r", 2)?.id).toBe("3");
-  });
-
-  it("finds nothing when no name starts with the prefix", () => {
-    expect(rowStartingWith(rows, "z", 0)).toBeNull();
   });
 });

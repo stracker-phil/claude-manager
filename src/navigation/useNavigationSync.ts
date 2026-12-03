@@ -1,8 +1,7 @@
 import { useEffect } from "react";
 import { api } from "../api";
 import { useList } from "../list/state";
-import { resetHistory, useHistory, visit } from "./history";
-import { currentPlace } from "./travel";
+import { currentPlace, resetHistory, useHistory, visitPlace } from "./travel";
 
 /** How long an item has to stay selected to count as opened (↑↓ passes rows by). */
 const OPENED_AFTER_MS = 500;
@@ -21,7 +20,7 @@ export function useNavigationSync() {
     let noted: string | null = null;
     const record = () => {
       if (!useList.getState().restored) return;
-      useHistory.setState((history) => visit(history, currentPlace(), Date.now()), true);
+      useHistory.setState((history) => visitPlace(history, currentPlace(), Date.now()), true);
       const item = openedItem();
       if (item === noted) return;
       clearTimeout(timer);
@@ -38,7 +37,7 @@ export function useNavigationSync() {
       if (change !== "selection") return;
       noted = null;
       resetHistory();
-      useHistory.setState(visit(useHistory.getState(), currentPlace(), Date.now()), true);
+      useHistory.setState(visitPlace(useHistory.getState(), currentPlace(), Date.now()), true);
     });
     return () => {
       clearTimeout(timer);

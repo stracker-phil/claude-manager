@@ -45,7 +45,9 @@ step.
   clipboard, pretends to be a Mac (`Mod` is ⌘), and after each test resets the state `@burrow/ui` keeps
   per window (open menu, toasts, questions, overlays, page commands, focus fallback). Vitest compiles `@burrow/ui`
   from source (`server.deps.inline` in `vite.config.ts`).
-- Only `src/api` is mocked, with `createApiMock()` (`src/test/apiMock.ts`); fixtures in `src/test/`.
+- Only `src/api` is mocked, with `createApiMock()` (`src/test/apiMock.ts`: Burrow's `mockApi<Api>` over the
+  defaults, so every function is a `vi.fn`, and `createEventHub<EventPayloads>()` behind `on`; `emit` plays an
+  event inside `act`); fixtures in `src/test/`.
 - Testing Library queries by role or text, `userEvent` for interactions.
 - Guards: `src/test/boundary.test.ts` (Tauri imports only in `api.ts` files), `src/styles/colors.test.ts`
   (no color literal outside the palettes, matching palettes, every token of Burrow's `PALETTE_TOKENS`), `src/styles/contrast.test.ts`.

@@ -4,7 +4,7 @@ import { api, toAppError, type ContextWindowChoice, type TerminalApp, type Termi
 import { useTerminals } from "../queries/useLaunch";
 import { useSettings } from "../queries/useSettings";
 import type { SettingsRow } from "../registry/settingsPages";
-import { attempt } from "../state/attempt";
+import { attempt } from "../lib/feedback";
 
 export const CLAUDE_CODE_ROWS: SettingsRow[] = [
   { id: "terminal", title: "Terminal", keywords: ["launch", "iterm", "ghostty", "warp", "shell"] },

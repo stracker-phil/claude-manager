@@ -1,7 +1,47 @@
+import { emptyHistory, stepBack, stepForward, visit, type History as BurrowHistory, type HistoryRules } from "@burrow/ui";
+import { create } from "zustand";
 import type { RowTarget, SidebarMode, SidebarSelection } from "../api";
 import { startEditing } from "../editing/actions";
 import { useList, type ListState } from "../list/state";
-import { stepBack, stepForward, useHistory, type History, type Place } from "./history";
+
+/** Where the window was: the mode, the sidebar selection and the selected row. */
+export interface Place {
+  mode: SidebarMode;
+  sidebar: SidebarSelection;
+  selected: string | null;
+}
+
+export type History = BurrowHistory<Place>;
+
+/** The history keeps at most this many places behind the current one. */
+export const MAX_BACK = 100;
+/** Selections within this long of the last one, in the same mode and sidebar group, replace it (↑↓ through the
+ *  list is one step back, not one per row). */
+export const SETTLE_MS = 800;
+
+function sameSidebar(a: SidebarSelection, b: SidebarSelection): boolean {
+  return a.kind === b.kind && (a.kind !== "group" || (b.kind === "group" && a.key === b.key));
+}
+
+const PLACE_RULES: HistoryRules<Place> = {
+  same: (a, b) => a.mode === b.mode && a.selected === b.selected && sameSidebar(a.sidebar, b.sidebar),
+  settles: (from, to) => from.mode === to.mode && sameSidebar(from.sidebar, to.sidebar),
+  settleMs: SETTLE_MS,
+  maxBack: MAX_BACK,
+};
+
+/** The history after the window moved to `place` at `now` (Burrow's `visit` with the main window's rules). */
+export function visitPlace(history: History, place: Place, now: number): History {
+  return visit(history, place, now, PLACE_RULES);
+}
+
+/** The main window's back and forward history (⌘[ ⌘]); view state, so it lives in the page (ADR 0001). */
+export const useHistory = create<History>()(() => emptyHistory<Place>());
+
+/** Restores the empty history; for tests and when another environment opens. */
+export function resetHistory() {
+  useHistory.setState(emptyHistory<Place>(), true);
+}
 
 /** The window's place now. */
 export function currentPlace(): Place {

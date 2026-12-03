@@ -1,3 +1,4 @@
+import { emptyHistory } from "@burrow/ui";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
@@ -8,14 +9,30 @@ import { resetList, useList } from "../list/state";
 import { DEFAULT_UI } from "../test/apiMock";
 import { goToItem as goToDemoItem } from "../test/goTo";
 import { row } from "../test/listView";
-import { EMPTY_HISTORY, resetHistory, useHistory, visit, type Place } from "./history";
-import { canGoBack, canGoForward, currentPlace, goBack, goForward, goToItem, goToPlace, selectFromLaunch } from "./travel";
+import {
+  canGoBack,
+  canGoForward,
+  currentPlace,
+  goBack,
+  goForward,
+  goToItem,
+  goToPlace,
+  MAX_BACK,
+  resetHistory,
+  selectFromLaunch,
+  SETTLE_MS,
+  useHistory,
+  visitPlace,
+  type History,
+  type Place,
+} from "./travel";
 
 const mocked = vi.mocked(api, true);
 
 const place = (patch: Partial<Place> = {}): Place => ({ mode: "sources", sidebar: { kind: "group", key: "user" }, selected: null, ...patch });
 const list = () => useList.getState();
 const history = () => useHistory.getState();
+const EMPTY_HISTORY = emptyHistory<Place>();
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -219,7 +236,7 @@ describe("goToItem", () => {
     useHistory.setState({ ...EMPTY_HISTORY, current: place({ selected: "claude-md:user" }), visitedAt: Date.now() }, true);
 
     goToItem(skill);
-    const next = visit(history(), currentPlace(), Date.now());
+    const next = visitPlace(history(), currentPlace(), Date.now());
 
     expect(next.back).toEqual([place({ selected: "claude-md:user" })]);
   });
@@ -275,5 +292,79 @@ describe("selectFromLaunch", () => {
     await Promise.resolve();
     expect(mocked.itemDraft).not.toHaveBeenCalled();
     expect(useEditor.getState().form).toBeNull();
+  });
+});
+
+const rowAt = (selected: string) => place({ selected });
+
+describe("visitPlace", () => {
+  it("only sets the current place on the first visit", () => {
+    const history = visitPlace(EMPTY_HISTORY, rowAt("a"), 1000);
+
+    expect(history).toMatchObject({ back: [], current: rowAt("a"), forward: [] });
+  });
+
+  it("changes nothing when the place is the current one", () => {
+    const first = visitPlace(EMPTY_HISTORY, rowAt("a"), 1000);
+
+    expect(visitPlace(first, rowAt("a"), 5000)).toBe(first);
+  });
+
+  it("pushes the current place and clears forward when the sidebar group changes", () => {
+    const start: History = { back: [], current: rowAt("a"), forward: [rowAt("z")], visitedAt: 1000 };
+
+    const next = visitPlace(start, place({ sidebar: { kind: "group", key: "project" }, selected: "a" }), 1100);
+
+    expect(next.back).toEqual([rowAt("a")]);
+    expect(next.forward).toEqual([]);
+  });
+
+  it("pushes the current place when the mode changes", () => {
+    const start = visitPlace(EMPTY_HISTORY, rowAt("a"), 1000);
+
+    const next = visitPlace(start, place({ mode: "types", selected: "a" }), 1100);
+
+    expect(next.back).toEqual([rowAt("a")]);
+  });
+
+  it("pushes the current place when the sidebar moves from a group to the environment", () => {
+    const start = visitPlace(EMPTY_HISTORY, rowAt("a"), 1000);
+
+    const next = visitPlace(start, place({ sidebar: { kind: "environment" } }), 1100);
+
+    expect(next.back).toEqual([rowAt("a")]);
+  });
+
+  it("replaces the current place when the row changes quickly in the same group", () => {
+    const first = visitPlace(EMPTY_HISTORY, rowAt("a"), 1000);
+
+    const next = visitPlace(first, rowAt("b"), 1000 + SETTLE_MS - 1);
+
+    expect(next).toMatchObject({ back: [], current: rowAt("b") });
+  });
+
+  it("pushes the current place when the row changes after the settle time", () => {
+    const first = visitPlace(EMPTY_HISTORY, rowAt("a"), 1000);
+
+    const next = visitPlace(first, rowAt("b"), 1000 + SETTLE_MS);
+
+    expect(next).toMatchObject({ back: [rowAt("a")], current: rowAt("b") });
+  });
+
+  it("measures the settle time from the last replaced place", () => {
+    let history = visitPlace(EMPTY_HISTORY, rowAt("a"), 0);
+    history = visitPlace(history, rowAt("b"), SETTLE_MS - 1);
+    history = visitPlace(history, rowAt("c"), 2 * SETTLE_MS - 2);
+
+    expect(history).toMatchObject({ back: [], current: rowAt("c") });
+  });
+
+  it("keeps at most MAX_BACK places behind the current one and drops the oldest", () => {
+    let history = visitPlace(EMPTY_HISTORY, rowAt("row-0"), 0);
+    for (let i = 1; i <= MAX_BACK + 5; i++) history = visitPlace(history, rowAt(`row-${i}`), i * SETTLE_MS);
+
+    expect(history.back).toHaveLength(MAX_BACK);
+    expect(history.back[0]).toEqual(rowAt("row-5"));
+    expect(history.back.at(-1)).toEqual(rowAt(`row-${MAX_BACK + 4}`));
   });
 });

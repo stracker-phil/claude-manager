@@ -81,7 +81,7 @@ describe("App", () => {
     renderApp();
 
     await screen.findByRole("region", { name: "Items" });
-    await vi.waitFor(() => expect(mocked.logError).toHaveBeenCalledWith("Listening for launch events failed: Lock poisoned"));
+    await vi.waitFor(() => expect(mocked.logError).toHaveBeenCalledWith("A launch event failed: Lock poisoned"));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
@@ -114,6 +114,20 @@ describe("App", () => {
 
       expect(await screen.findByRole("article", { name: "Editing Release Notes" })).toBeInTheDocument();
       expect(mocked.itemDraft).toHaveBeenCalledWith(SKILL_ID);
+    });
+
+    it("handles two events emitted back to back in order, so the later one stays selected", async () => {
+      const first = goToItem({ id: "claude-md:user", places: { sources: "user", types: null, files: null, item: "claude-md:user", file: null } });
+      launchesOnListen(
+        { type: "select", target: first, mode: null, edit: false },
+        { type: "select", target, mode: null, edit: false },
+      );
+
+      renderApp();
+
+      await vi.waitFor(() => expect(useList.getState().selected).toBe(SKILL_ID));
+      await screen.findByRole("option", { name: "Release Notes" });
+      expect(useList.getState().selected).toBe(SKILL_ID);
     });
 
     it("selects the item when the event arrives after the page has mounted", async () => {

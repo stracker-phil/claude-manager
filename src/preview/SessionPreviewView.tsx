@@ -7,9 +7,9 @@ import { useHeightGlide } from "@burrow/ui";
 import { DetailHead } from "../detail/DetailHead";
 import { LinkRow, useLinkRow, type RowOf } from "../overview/links";
 import { useSessionPreview } from "../queries/useOverview";
-import { attempt } from "../state/attempt";
 import { BlockText } from "./BlockText";
 import { usePreview } from "./state";
+import { attempt } from "../lib/feedback";
 
 /** The bus commands that switch the preview; the Preview menu and the palette run the same ones. */
 const INCLUDE_PREFIX = "preview:include:";

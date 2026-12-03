@@ -2,8 +2,8 @@ import { api, type GoToItem, type ProjectInfo } from "../api";
 import { leaveEditing } from "../editing/actions";
 import { focusList } from "../lib/focus";
 import { goToItem } from "../navigation/travel";
-import { attempt } from "../state/attempt";
 import type { PaletteCommand } from "./commands";
+import { attempt } from "../lib/feedback";
 
 export const RECENT_ITEMS_SECTION = "Recently Opened";
 export const ITEMS_SECTION = "Items";
@@ -49,7 +49,7 @@ export const OPEN_PROJECT_COMMAND = "project:open";
 
 export function projectChoices(projects: ProjectInfo[], open: string | null): ProjectChoices {
   const select = (path: string | null) => () =>
-    void leaveEditing().then((left) => left && attempt(api.selectProject(path), "Could not open the project"));
+    void leaveEditing().then((left) => (left ? attempt(api.selectProject(path), "Could not open the project") : null));
   return {
     recent: projects.map((project) => ({
       id: `switch:${project.path}`,

@@ -1,5 +1,4 @@
-import { useHistory } from "../navigation/history";
-import { canGoBack, canGoForward, goBack, goForward } from "../navigation/travel";
+import { canGoBack, canGoForward, goBack, goForward, useHistory } from "../navigation/travel";
 import { openPalette } from "../state/store";
 import type { PageCommand } from "./registry";
 

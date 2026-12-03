@@ -4,7 +4,7 @@ import { leaveEditing } from "../editing/actions";
 import { useList } from "../list/state";
 import { goToItem } from "../navigation/travel";
 import { useOperations, type OperationSheet } from "./state";
-import { toast } from "../lib/feedback";
+import { fail, toast } from "../lib/feedback";
 
 /** New Item (⌘N): the sheet, preselected from the selected row and the sidebar group. */
 export async function openNewItem() {
@@ -14,7 +14,7 @@ export async function openNewItem() {
     const request = { type: form.type, place: form.place, name: "", description: "", paths: [] };
     useOperations.getState().open({ kind: "newItem", form, request }, form.check);
   } catch (e) {
-    toast("error", `Can't make a new item: ${toAppError(e).message}`);
+    fail(e, "Can't make a new item");
   }
 }
 
@@ -25,7 +25,7 @@ export async function openNewFile(row = selectedRow()?.id) {
     const form = await api.newFileForm(row);
     useOperations.getState().open({ kind: "newFile", form, request: { row, name: "" } }, form.check);
   } catch (e) {
-    toast("error", `Can't make a file there: ${toAppError(e).message}`);
+    fail(e, "Can't make a file there");
   }
 }
 
@@ -44,7 +44,7 @@ export async function openTransfer(operation: Operation, id = selectedRow()?.id)
     const request = { operation, id, place: form.place, name: form.name };
     useOperations.getState().open({ kind: "transfer", form, request }, form.check, ["name"]);
   } catch (e) {
-    toast("error", `${FAILURE[operation]}: ${toAppError(e).message}`);
+    fail(e, FAILURE[operation]);
   }
 }
 
@@ -134,7 +134,7 @@ export async function selectLanding(path: string) {
     }
     useList.setState({ mode: row.mode, sidebar: row.sidebar, selected: row.selected, selectedRow: null, search: "" });
   } catch (e) {
-    toast("error", `Can't show it: ${toAppError(e).message}`);
+    fail(e, "Can't show it");
   }
 }
 
@@ -144,7 +144,7 @@ export async function showLanding(landing: Landing) {
   try {
     await api.selectEnvironment(landing.profile, landing.project);
   } catch (e) {
-    toast("error", `Can't open ${landing.label}: ${toAppError(e).message}`);
+    fail(e, `Can't open ${landing.label}`);
     return;
   }
   await selectLanding(landing.path);

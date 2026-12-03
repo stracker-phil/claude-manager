@@ -9,7 +9,7 @@ import { api, type MenuShortcut } from "../api";
 import { ConfirmHost, MenuHost, shownToasts } from "@burrow/ui";
 import { resetEditor } from "../editing/state";
 import { resetList, useList } from "../list/state";
-import { resetHistory, useHistory } from "../navigation/history";
+import { resetHistory, useHistory } from "../navigation/travel";
 import { createQueryClient } from "../queries/queryClient";
 import { resetStore, useStore } from "../state/store";
 import { editForm, skillDraft } from "../test/editing";

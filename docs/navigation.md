@@ -9,10 +9,10 @@ Getting around the main window: Back and Forward, Go To and the project switcher
 The history is view state, so it lives in the page, one per window ([ADR 0001](adr/0001-rust-owns-the-logic.md) leaves view state
 to the page). A `Place` is the mode, the sidebar selection and the selected row.
 
-- `history.ts` is pure: `visit(history, place, now)` puts the current place on `back` and drops `forward`; a move
-  within `SETTLE_MS` of the last one that keeps the mode and the sidebar group replaces the current place instead
-  (↑↓ through the list is one step). `stepBack` / `stepForward` move one place; `back` keeps at most `MAX_BACK`.
-  `useHistory` holds it.
+- The history itself is Burrow's (`visit`, `stepBack`, `stepForward`, `emptyHistory`, `History<P>`); `travel.ts`
+  gives it the app's place and rules: `visitPlace(history, place, now)` puts the current place on `back` and drops
+  `forward`; a move within `SETTLE_MS` of the last one that keeps the mode and the sidebar group replaces the
+  current place instead (↑↓ through the list is one step); `back` keeps at most `MAX_BACK`. `useHistory` holds it.
 - `travel.ts`: `goBack` / `goForward` set the history first, then the list (`useList`), so recording the move
   changes nothing. `goToPlace` / `goToItem` are Go To; `goToItem` takes a `RowTarget` (id, places, every session) and
   an optional mode, so `claude-manager item` and `file` select through it too (`LaunchEvent::Select`, [cli.md](cli.md)).

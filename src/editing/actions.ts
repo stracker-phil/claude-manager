@@ -1,7 +1,7 @@
 import { api, toAppError, type ReviewLayout } from "../api";
 import { closeWindow } from "../commands/closeWindow";
 import { isDirty, useEditor } from "./state";
-import { toast, confirm } from "../lib/feedback";
+import { confirm, fail, toast } from "../lib/feedback";
 
 /** Edit (⌘E): opens the editor on the row `id`; a row that can't be edited says why. Unsaved changes stay: opening
  *  would replace them, also when the request comes from outside (`claude-manager item --edit`). */
@@ -10,7 +10,7 @@ export async function startEditing(id: string) {
   try {
     useEditor.getState().open(await api.itemDraft(id));
   } catch (e) {
-    toast("error", `Can't edit this: ${toAppError(e).message}`);
+    fail(e, "Can't edit this");
   }
 }
 

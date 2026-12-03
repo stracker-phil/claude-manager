@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api } from "../api";
-import { confirm, toast } from "./feedback";
+import { attempt, confirm, fail, toast } from "./feedback";
 
 const mocked = vi.mocked(api, true);
 
@@ -47,6 +47,40 @@ describe("toast", () => {
     toast("success", "Duplicate Release Notes", { label: "Show", run: () => {} });
 
     expect(shownToasts()).toMatchObject([{ action: { label: "Show" } }]);
+  });
+});
+
+describe("attempt", () => {
+  it("resolves to the value of a call that succeeded without a toast", async () => {
+    await expect(attempt(Promise.resolve("done"), "Could not save")).resolves.toBe("done");
+
+    expect(shownToasts()).toEqual([]);
+  });
+
+  it("resolves to null and shows the failure with its reason as an error toast", async () => {
+    mocked.clearHistory.mockRejectedValueOnce({ kind: "io", message: "Disk full", code: null });
+
+    const result = await attempt(api.clearHistory(), "Could not save");
+
+    expect(result).toBeNull();
+    expect(shownToasts()).toMatchObject([{ kind: "error", message: "Could not save: Disk full" }]);
+  });
+
+  it("logs the failure through api.logError", async () => {
+    mocked.clearHistory.mockRejectedValueOnce({ kind: "io", message: "Disk full", code: null });
+
+    await attempt(api.clearHistory(), "Could not save");
+
+    expect(mocked.logError).toHaveBeenCalledWith("Could not save: Disk full");
+  });
+});
+
+describe("fail", () => {
+  it("shows the failure with its reason as an error toast and logs it", () => {
+    fail({ kind: "not_found", message: "No such folder", code: null }, "Could not open");
+
+    expect(shownToasts()).toMatchObject([{ kind: "error", message: "Could not open: No such folder" }]);
+    expect(mocked.logError).toHaveBeenCalledWith("Could not open: No such folder");
   });
 });
 

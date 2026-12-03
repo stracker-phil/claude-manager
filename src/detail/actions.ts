@@ -2,10 +2,9 @@ import { api, type ItemDetail, type ListRow } from "../api";
 import { openMenu, type MenuEntry } from "@burrow/ui";
 import { useList } from "../list/state";
 import { goToItem } from "../navigation/travel";
-import { attempt } from "../state/attempt";
 import { headingsAbove } from "./folding";
 import { useDetail } from "./state";
-import { toast } from "../lib/feedback";
+import { attempt, toast } from "../lib/feedback";
 
 /** The selected row while the list shows it (folders fold rather than select). */
 export function selectedRow(): ListRow | null {

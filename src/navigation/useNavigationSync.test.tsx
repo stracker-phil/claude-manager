@@ -7,7 +7,7 @@ import { api } from "../api";
 import { resetList, useList } from "../list/state";
 import { row } from "../test/listView";
 import type { createApiMock } from "../test/apiMock";
-import { resetHistory, useHistory } from "./history";
+import { resetHistory, useHistory } from "./travel";
 import { useNavigationSync } from "./useNavigationSync";
 
 const mocked = vi.mocked(api, true);

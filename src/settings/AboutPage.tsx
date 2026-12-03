@@ -3,8 +3,8 @@ import appIcon from "../../src-tauri/icons/128x128@2x.png";
 import { useAppStatus } from "../queries/useAppStatus";
 import type { SettingsRow } from "../registry/settingsPages";
 import { api } from "../api";
-import { attempt } from "../state/attempt";
 import { showDataFolder } from "./showDataFolder";
+import { attempt } from "../lib/feedback";
 
 export const ABOUT_ROWS: SettingsRow[] = [
   { id: "about-version", title: "Version" },
