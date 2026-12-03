@@ -40,7 +40,7 @@ The rules in [`.claude/rules/`](../.claude/rules/) are binding for changes:
 ## Sibling apps and Burrow
 
 Claude Manager is one app of the owner's family and shares their stack, process and look (family catalog: the
-`burrow` plugin's `app-blueprint` skill, `../burrow`). Shared code comes from Burrow v0.3.2 by tag, never as a
+`burrow` plugin's `app-blueprint` skill, `../burrow`). Shared code comes from Burrow v0.5.0 by tag, never as a
 copy ([ADR 0049](adr/0049-shared-code-comes-from-burrow.md)); upgrading follows Burrow's `docs/adopting.md` →
 Upgrading ([architecture.md](architecture.md#upgrading-burrow)). When this repo has no answer yet, look at the
 siblings for how a decision plays out (read-only; take code from Burrow, not from them):

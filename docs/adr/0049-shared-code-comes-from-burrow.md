@@ -16,15 +16,17 @@ plumbing as a versioned library.
 
 ## Decision
 
-Claude Manager takes its shared code from Burrow v0.3.2, pinned by tag in both places:
+Claude Manager takes its shared code from Burrow v0.5.0, pinned by tag in both places:
 
 - Rust: `burrow-core` (lock, `instance`, `ipc`, `bus`, `json_file`, `json_store`, `lenient`, `fs`, `keys`,
-  `keybindings`, `launch`, `no_network`) and `burrow-tauri` (`menu`, `settings_window`, `navigation`, `log`, `dev`)
+  `keybindings`, `launch`, `no_network`, `error`, `process`, `status`) and `burrow-tauri` (`menu`, `settings_window`, `navigation`, `log`, `dev`)
   in `src-tauri/Cargo.toml`; `test-util` turns on `burrow-core/test-util`.
 - TypeScript: `@burrow/ui` in `package.json` (hosts, `Modal`, `ConfirmSheet`, `Toasts`, `TooltipHost`, menus and
   `PopUpButton`, `SegmentedControl`, `Sidebar`, `Splitter`, `Palette`, `SettingsWindow` and its pages and rows,
-  the page-command registry and key routing, motion hooks, `ranked`, the query helpers) and its stylesheets,
-  imported in `src/styles/index.ts` after the app's palettes. The app's palettes define every token of Burrow's
+  the page-command registry and key routing, motion hooks, `ranked`, the query helpers, `useListKeys`, back/forward history, `useLaunchEvents`,
+  `createRequestHelpers`) and its stylesheets, imported whole (`@burrow/ui/styles.css`, in the `burrow` cascade
+  layer, so the app's own rules win) in `src/styles/index.ts` after the app's palettes; tests use
+  `@burrow/ui/testing` (`mockApi`, `createEventHub`). The app's palettes define every token of Burrow's
   contract (`PALETTE_TOKENS`); `src/styles/metrics.css` overrides a few of its metrics.
 
 Where the app needs its own texts or behavior it keeps one thin wrapper; nothing of Burrow is copied into the
@@ -41,6 +43,8 @@ repo. What stays the app's own, and why:
   `go.location.<key>`): Burrow's registry knows single ids. `runMenuCommand` runs a menu's `page:` item through
   Burrow's `runPageCommand` without `fromMenuBar`, so a sheet, the palette or a menu holds it back unless the
   command is `aboveOverlays`.
+- `in_fresh_environment` (`src-tauri/src/connectors/mod.rs`): Burrow's `process::Run` can't remove inherited
+  variables, so `claude mcp list` runs through `/usr/bin/env -u … --`.
 - `TokensField` (`src/settings/ClaudeCodePage.tsx`): Burrow's `NumberField` needs `min`/`max` up front, while
   the token limits live in Rust and come back as the save's refusal.
 - `EXTRA_NETWORK_CRATES` in `src-tauri/src/lib.rs`: server crates (tiny_http, axum, actix-web, warp) checked on
