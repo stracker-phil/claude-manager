@@ -818,7 +818,7 @@ mod tests {
                 (
                     2,
                     "docs/deep.md",
-                    "Not loaded: Claude Code follows imports only 4 deep",
+                    "Not loaded: Claude Code follows imports only 5 deep",
                     "",
                     true
                 ),

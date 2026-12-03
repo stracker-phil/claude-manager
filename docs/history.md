@@ -65,7 +65,7 @@ an entry of its own (reverting that redoes the change).
 
 | Tauri command | Does |
 |---|---|
-| `file_history(path)` | `HistoryEntry[]` for the entries that touched the file (as target or source), newest first: id, `time`, `when` (`17 Nov 2026, 14:05`, the Mac's time zone, [ADR 0010](adr/0010-rust-formats-time-and-dates.md)), summary, what it did to this file (`change`: `Saved`, `Created`, `Moved here from ~/…`) and how many other files it touched |
+| `file_history(path)` | `HistoryEntry[]` for the entries that touched the file (as target or source), newest first: id, `time`, `when` (`Nov 17, 2026, 14:05` in the Mac's region format and time zone, `time_format::date_time`, [ADR 0010](adr/0010-rust-formats-time-and-dates.md)), summary, what it did to this file (`change`: `Saved`, `Created`, `Moved here from ~/…`) and how many other files it touched |
 | `history_changes(id, path)` | `FileDiff` of what the file held before the entry and what it holds now (empty before for a file the entry made) |
 | `plan_revert(id)` | The revert's `PlanView`, held by id; `conflict` when a file changed since, `not_found` once the entry is gone |
 | `history_info()` | `HistoryInfo { entries, text }`: `12 changes kept · the last 200, for 30 days` |

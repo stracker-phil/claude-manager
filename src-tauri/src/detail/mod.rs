@@ -719,7 +719,7 @@ mod tests {
 
         assert_eq!(
             hand.detail("memory/memory/MEMORY.md").properties,
-            [text_row("modified", "Updated", "15 Nov 2023")]
+            [text_row("modified", "Updated", "Nov 15, 2023")]
         );
     }
 
@@ -789,7 +789,7 @@ mod tests {
                     reference: "docs/deep.md".into(),
                     display_path: "~/.claude/docs/deep.md".into(),
                     depth: 0,
-                    problem: Some("Not loaded: Claude Code follows imports only 4 deep".into()),
+                    problem: Some("Not loaded: Claude Code follows imports only 5 deep".into()),
                     figure: String::new(),
                 },
             ]

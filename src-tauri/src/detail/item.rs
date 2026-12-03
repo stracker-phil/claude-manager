@@ -21,6 +21,7 @@ use crate::environment::profiles::tildify;
 use crate::environment::{EnvItem, ItemState};
 use crate::list::{file_id, import_problem, nested_imports, state_reason, type_icon};
 use crate::scan::{Import, Item, ItemType, type_info};
+use crate::time_format;
 
 /// The scanned item with id `id`.
 pub fn scanned<'a>(context: &DetailContext<'a>, id: &str) -> Option<&'a Item> {
@@ -160,10 +161,7 @@ fn properties(item: &Item) -> Vec<Property> {
 
 fn updated_row(item: &Item) -> Option<Property> {
     let updated = item.modified.and_then(DateTime::from_timestamp_millis)?;
-    let date = updated
-        .with_timezone(&Local)
-        .format("%-d %b %Y")
-        .to_string();
+    let date = time_format::date(updated.with_timezone(&Local));
     Some(Property::new(
         "modified",
         "Updated",

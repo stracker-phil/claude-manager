@@ -14,6 +14,7 @@ use crate::edits::plan::diff::{FileDiff, file_diff};
 use crate::edits::plan::noted;
 use crate::environment::profiles::tildify;
 use crate::error::{AppError, AppResult};
+use crate::time_format;
 
 /// One applied change of a file.
 #[derive(Serialize, TS, Debug, Clone, PartialEq, Eq)]
@@ -24,7 +25,7 @@ pub struct HistoryEntry {
     /// When it was applied, in UTC milliseconds.
     #[ts(type = "number")]
     pub time: i64,
-    /// `17 Nov 2026, 14:05`, in the Mac's time zone.
+    /// `Nov 17, 2026, 14:05`, as the Mac's region writes it (`time_format::date_time`).
     pub when: String,
     /// The plan's summary: `Save Release notes`.
     pub summary: String,
@@ -134,14 +135,10 @@ fn change_text(record: &FileRecord, path: &Path, home: &Path) -> String {
     }
 }
 
-/// `17 Nov 2026, 14:05` in the Mac's time zone.
+/// `Nov 17, 2026, 14:05` as the Mac's region writes it, in its time zone.
 pub fn format_time(millis: i64) -> String {
     DateTime::from_timestamp_millis(millis)
-        .map(|time| {
-            time.with_timezone(&Local)
-                .format("%-d %b %Y, %H:%M")
-                .to_string()
-        })
+        .map(|time| time_format::date_time(time.with_timezone(&Local)))
         .unwrap_or_default()
 }
 
@@ -432,7 +429,7 @@ mod tests {
     fn the_time_is_shown_in_the_local_zone_to_the_minute() {
         let at = Utc.with_ymd_and_hms(2026, 11, 17, 14, 5, 0).unwrap();
         let shown = format_time(at.timestamp_millis());
-        let parsed = NaiveDateTime::parse_from_str(&shown, "%-d %b %Y, %H:%M").unwrap();
+        let parsed = NaiveDateTime::parse_from_str(&shown, "%b %-d, %Y, %H:%M").unwrap();
         assert_eq!(
             Local.from_local_datetime(&parsed).earliest().unwrap(),
             at.with_timezone(&Local)
@@ -449,7 +446,7 @@ mod tests {
         let entry = HistoryEntry {
             id: "1731852300000-0a1b2c3d".into(),
             time: BASE,
-            when: "17 Nov 2026, 14:05".into(),
+            when: "Nov 17, 2026, 14:05".into(),
             summary: "Save a".into(),
             change: "Saved".into(),
             others: 1,
@@ -459,7 +456,7 @@ mod tests {
             json!({
                 "id": "1731852300000-0a1b2c3d",
                 "time": BASE,
-                "when": "17 Nov 2026, 14:05",
+                "when": "Nov 17, 2026, 14:05",
                 "summary": "Save a",
                 "change": "Saved",
                 "others": 1,

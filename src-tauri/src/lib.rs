@@ -36,6 +36,7 @@ pub mod store;
 pub mod terminal;
 #[cfg(any(test, debug_assertions, feature = "test-util"))]
 pub mod test_support;
+pub mod time_format;
 pub mod window;
 
 use std::path::{Path, PathBuf};

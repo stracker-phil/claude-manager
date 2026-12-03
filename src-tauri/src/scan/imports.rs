@@ -1,5 +1,5 @@
 //! `@path` imports of CLAUDE.md files, rules and memory notes, resolved the way Claude Code follows them: relative
-//! to the importing file, `~/` from the home folder, at most four hops deep, never in a circle.
+//! to the importing file, `~/` from the home folder, at most `MAX_IMPORT_HOPS` deep, never in a circle.
 
 use std::io;
 use std::path::{Component, Path, PathBuf};
@@ -9,7 +9,7 @@ use super::files::read_file;
 use super::item::{Import, ImportState, Problem, ProblemKind};
 
 /// Claude Code follows imports this many hops deep.
-pub const MAX_IMPORT_HOPS: usize = 4;
+pub const MAX_IMPORT_HOPS: usize = 5;
 
 /// Files read below one starting file. Files that import each other multiply with every hop; past this the rest
 /// is left unread.

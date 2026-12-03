@@ -5,6 +5,7 @@ use chrono::{DateTime, Local};
 
 use crate::cost::{Budget, CONTEXT_WINDOWS, compact, format_tokens};
 use crate::sessions::Observed;
+use crate::time_format;
 
 /// How Claude Code marks a model that runs with the large window: `sonnet[1m]`.
 const LARGE_WINDOW_SUFFIX: &str = "[1m]";
@@ -164,7 +165,7 @@ fn sessions_or_settings(large_window: bool, budget: &Budget) -> (u32, WindowFrom
 fn day(timestamp: &str) -> Option<String> {
     DateTime::parse_from_rfc3339(timestamp)
         .ok()
-        .map(|time| time.with_timezone(&Local).format("%b %-d").to_string())
+        .map(|time| time_format::day(time.with_timezone(&Local)))
 }
 
 #[cfg(test)]

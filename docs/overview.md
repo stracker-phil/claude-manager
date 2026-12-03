@@ -69,7 +69,7 @@ the model, the output style and MCP approvals. A key no layer has is ignored. No
   tildified path, its amount, a `Link` to the import's row and its own segments, so imports nest). Instructions
   files reach the session as written: `$ARGUMENTS` and !`command` are only filled in or run in a skill or command
   that runs, so they stay text. Fenced blocks are skipped; imports also skip code spans, as `scan::imports` does.
-  A reference that is missing, repeated, circular or more than `MAX_IMPORT_HOPS` (4) deep stays text. The memory
+  A reference that is missing, repeated, circular or more than `MAX_IMPORT_HOPS` (5) deep stays text. The memory
   index stops after `MEMORY_INDEX_LINES` lines or `MEMORY_INDEX_BYTES` (25 KB, `scan::memory_head`) with a `note`
   on the lines left out. A listing's text is one line per item as the tool lists it: `- name: description` (a
   command with its `/`; a skill's or command's description cut at `MAX_LISTED_DESCRIPTION`, 1 536 characters).

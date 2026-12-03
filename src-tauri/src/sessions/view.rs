@@ -13,6 +13,7 @@ use crate::cost::{self, Budget, Category, Cost};
 use crate::environment::Measure;
 use crate::overview::{ContextPanel, DonutSegment, context_panel, donut_of};
 use crate::scan::ItemType;
+use crate::time_format;
 
 /// How long Claude Code keeps a session log without `cleanupPeriodDays`.
 pub const DEFAULT_KEPT_DAYS: i64 = 30;
@@ -173,8 +174,8 @@ fn when(log: &SessionLog, now: DateTime<Local>) -> String {
     let day = match (now.date_naive() - started.date_naive()).num_days() {
         0 => "Today".to_string(),
         1 => "Yesterday".to_string(),
-        _ if started.year() == now.year() => started.format("%b %-d").to_string(),
-        _ => started.format("%b %-d, %Y").to_string(),
+        _ if started.year() == now.year() => time_format::day(started),
+        _ => time_format::date(started),
     };
     let length = parse(log.ended.as_deref())
         .map(|ended| ended - started)
@@ -188,7 +189,7 @@ fn when(log: &SessionLog, now: DateTime<Local>) -> String {
             }
         })
         .unwrap_or_default();
-    format!("{day}, {}{length}", started.format("%H:%M"))
+    format!("{day}, {}{length}", time_format::clock(started))
 }
 
 /// A past session to read: `large_window` tells whether a recent session on its model needed the large window.
@@ -255,7 +256,7 @@ pub fn session_detail(
         facts.push(fact("Branch", branch.clone()));
     }
     if let Some(until) = kept_until.filter(|until| *until > now) {
-        facts.push(fact("Kept until", until.format("%b %-d").to_string()));
+        facts.push(fact("Kept until", time_format::day(until)));
     }
     SessionDetail {
         id: id.into(),
@@ -279,7 +280,7 @@ pub fn session_detail(
 /// What an export shows above the turns: the title, and the day it started and its model.
 pub fn heading(log: &SessionLog) -> Heading {
     let day = parse(log.started.as_deref())
-        .map(|started| started.format("%b %-d, %Y").to_string())
+        .map(time_format::date)
         .unwrap_or_default();
     Heading {
         title: title(log),
