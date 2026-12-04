@@ -162,7 +162,7 @@ impl Default for SettingsStore {
     fn default() -> Self {
         Self {
             settings: JsonStore::in_memory(SettingsFile::default()),
-            keybindings: Keybindings::in_temp_dir(),
+            keybindings: Keybindings::in_memory(),
         }
     }
 }

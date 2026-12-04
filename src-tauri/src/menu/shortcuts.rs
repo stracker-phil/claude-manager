@@ -10,7 +10,7 @@ use super::plan_now;
 use crate::error::{AppError, AppResult};
 
 /// A menu item whose key the owner can change; keys in the page's notation (`Mod+Shift+K`). The page's mirror of
-/// Burrow's `MenuShortcut`, which has no IPC type.
+/// Burrow's `MenuShortcut`, which serializes but has no ts-rs type.
 #[derive(Serialize, Clone, Debug, PartialEq, Eq, TS)]
 #[ts(export, export_to = "src/api/types.gen.ts")]
 #[serde(rename_all = "camelCase")]

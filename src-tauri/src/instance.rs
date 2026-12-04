@@ -42,7 +42,7 @@ pub fn ask(socket: &Path, message: &IpcMessage, json: bool) -> Option<i32> {
         match ipc::request::<_, serde_json::Value, IpcError>(socket, message, REQUEST_TIMEOUT) {
             Ok(Some(outcome)) => outcome,
             Ok(None) => return None,
-            Err(e) => fail(&format!("Could not reach the running Claude Manager: {e}")),
+            Err(e) => fail(&request_failure(&e)),
         };
     match outcome {
         Ok(result) => {
@@ -53,6 +53,15 @@ pub fn ask(socket: &Path, message: &IpcMessage, json: bool) -> Option<i32> {
             print_error(&error, json);
             Some(1)
         }
+    }
+}
+
+/// Why a request to the running app failed: an answer that is no reply to it comes from an older copy.
+pub fn request_failure(e: &std::io::Error) -> String {
+    if ipc::is_unusable_reply(e) {
+        "The running Claude Manager is older than this command; quit it and start it again".into()
+    } else {
+        format!("Could not reach the running Claude Manager: {e}")
     }
 }
 
@@ -80,5 +89,54 @@ fn print_result(message: &IpcMessage, result: &serde_json::Value, json: bool) {
         Ok(Some(text)) => print_line(&text),
         Ok(None) => {}
         Err(e) => fail(&e),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{self, BufRead, BufReader};
+    use std::os::unix::net::UnixListener;
+
+    #[test]
+    fn a_reply_with_another_id_says_the_running_app_is_older() {
+        let dir = tempfile::tempdir().unwrap();
+        let socket = dir.path().join("s.sock");
+        let listener = UnixListener::bind(&socket).unwrap();
+        let server = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            let mut line = String::new();
+            BufReader::new(&stream).read_line(&mut line).unwrap();
+            (&stream)
+                .write_all(b"{\"id\":\"other\",\"ok\":true,\"result\":null}\n")
+                .unwrap();
+        });
+
+        let error = ipc::request::<_, serde_json::Value, IpcError>(
+            &socket,
+            &IpcMessage::Activate { hidden: false },
+            TIMEOUT,
+        )
+        .expect_err("a reply with another id is no reply");
+        server.join().unwrap();
+
+        assert_eq!(
+            request_failure(&error),
+            "The running Claude Manager is older than this command; quit it and start it again"
+        );
+    }
+
+    #[test]
+    fn other_io_errors_say_the_running_app_could_not_be_reached() {
+        for error in [
+            io::Error::from(io::ErrorKind::ConnectionRefused),
+            io::Error::new(io::ErrorKind::InvalidData, "bad"),
+        ] {
+            assert_eq!(
+                request_failure(&error),
+                format!("Could not reach the running Claude Manager: {error}"),
+                "{error:?}"
+            );
+        }
     }
 }

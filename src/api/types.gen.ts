@@ -928,7 +928,7 @@ checked?: boolean, };
 
 /**
  * A menu item whose key the owner can change; keys in the page's notation (`Mod+Shift+K`). The page's mirror of
- * Burrow's `MenuShortcut`, which has no IPC type.
+ * Burrow's `MenuShortcut`, which serializes but has no ts-rs type.
  */
 export type MenuShortcut = { menu: string, label: string, command: string, defaultKey: string | null, 
 /**

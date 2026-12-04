@@ -16,9 +16,6 @@ const KEYBINDINGS_FILE: &str = "keybindings.json";
 pub(super) struct Keybindings {
     store: KeybindingsStore,
     defaults: KeyDefaults,
-    /// The folder of a test store, removed with it.
-    #[cfg(test)]
-    _dir: Option<tempfile::TempDir>,
 }
 
 impl Keybindings {
@@ -26,18 +23,16 @@ impl Keybindings {
         Self {
             store: KeybindingsStore::open(dir.join(KEYBINDINGS_FILE), &[]),
             defaults: menu_defaults(),
-            #[cfg(test)]
-            _dir: None,
         }
     }
 
-    /// A store in a folder of its own: Burrow's `KeybindingsStore` has no in-memory form.
+    /// A store that never touches the disk, without overrides.
     #[cfg(test)]
-    pub(super) fn in_temp_dir() -> Self {
-        let dir = crate::test_support::temp_config_dir();
-        let mut keybindings = Self::open(dir.path());
-        keybindings._dir = Some(dir);
-        keybindings
+    pub(super) fn in_memory() -> Self {
+        Self {
+            store: KeybindingsStore::in_memory(Shortcuts::default()),
+            defaults: menu_defaults(),
+        }
     }
 
     pub(super) fn get(&self) -> Shortcuts {

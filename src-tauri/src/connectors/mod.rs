@@ -30,8 +30,6 @@ const PATH_ABSOLUTE: &[&str] = &[
 ];
 /// Captured output stops growing here.
 const MAX_OUTPUT: usize = 512 * 1024;
-/// Drops inherited variables before it starts `claude` (`in_fresh_environment`).
-const ENV: &str = "/usr/bin/env";
 /// `claude mcp list` health-checks every server, which can take a while; after this it is stopped.
 const LIST_TIMEOUT: Duration = Duration::from_secs(90);
 
@@ -158,19 +156,23 @@ impl McpList for ClaudeCli {
     }
 }
 
-/// `program` through `env(1)`, which drops what a parent Claude session passed down and then sets `env`:
-/// `Run` can add variables but not remove inherited ones.
+/// `program` without what a parent Claude session passed down, with `env` set.
 fn in_fresh_environment(env: &[(&str, String)], program: &Path) -> Run {
-    let dropped = std::env::vars_os()
-        .filter_map(|(name, _)| name.into_string().ok())
+    let dropped = inherited_names(std::env::vars_os().map(|(name, _)| name));
+    let run = dropped
+        .into_iter()
+        .fold(Run::program(program), Run::env_remove);
+    env.iter()
+        .fold(run, |run, (name, value)| run.env(*name, value.as_str()))
+}
+
+/// The variables of `names` a parent Claude session passes down, so `claude` must not inherit them.
+fn inherited_names(names: impl IntoIterator<Item = std::ffi::OsString>) -> Vec<String> {
+    names
+        .into_iter()
+        .filter_map(|name| name.into_string().ok())
         .filter(|name| is_inherited(name))
-        .flat_map(|name| ["-u".to_string(), name]);
-    let assigned = env.iter().map(|(name, value)| format!("{name}={value}"));
-    Run::program(ENV)
-        .args(dropped)
-        .args(["--".to_string()])
-        .args(assigned)
-        .args([lossy(program.as_os_str())])
+        .collect()
 }
 
 fn lossy(text: &std::ffi::OsStr) -> String {
@@ -436,6 +438,50 @@ mod tests {
             err,
             AppError::Io("`claude mcp list` failed: not logged in".into())
         );
+    }
+
+    #[test]
+    fn only_the_variables_a_parent_claude_session_passes_down_are_dropped_in_input_order() {
+        let names = [
+            "CLAUDECODE",
+            "CLAUDE_CODE_ENTRYPOINT",
+            "ANTHROPIC_API_KEY",
+            "ENABLE_CLAUDEAI_MCP_SERVERS",
+            "CLAUDE_CONFIG_DIR",
+            "PATH",
+            "HOME",
+            "NO_COLOR",
+        ];
+
+        let dropped = inherited_names(names.iter().map(std::ffi::OsString::from));
+
+        assert_eq!(
+            dropped,
+            [
+                "CLAUDECODE",
+                "CLAUDE_CODE_ENTRYPOINT",
+                "ANTHROPIC_API_KEY",
+                "ENABLE_CLAUDEAI_MCP_SERVERS",
+                "CLAUDE_CONFIG_DIR",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_command_that_cannot_be_started_is_an_io_error() {
+        let home = home_with_claude("");
+        let missing = home.path().join("no-such-interpreter");
+        let script = home.path().join(".local/bin/claude");
+        fs::write(&script, format!("#!{}\n", missing.display())).unwrap();
+        let profile = ClaudePaths::real(home.path()).default_profile();
+
+        let err = ClaudeCli::new(home.path())
+            .list(&profile, None)
+            .unwrap_err();
+
+        let reason = std::io::Error::from_raw_os_error(2);
+        assert_eq!(err.to_string(), format!("File error: {reason}"));
+        assert_eq!(err, AppError::Io(reason.to_string()));
     }
 
     #[test]
