@@ -54,7 +54,7 @@ These rules hold everywhere in the code. Keep them when you change things.
   and its `.log` files 0600 before `log_plugin()` opens `<product name>.log` with the family's rotation (Burrow's
   `docs/crates.md`); `init_logging` then applies `--log-level`.
 - Startup order (`run` in `lib.rs`, `start` in `app.rs`): parse the command line, take the instance lock or hand
-  off, bind the socket, then build the app. `AppState` is opened by the `app-state` plugin (`state_plugin` in
+  off, bind the socket, then build the app. `AppState` opens in `burrow_tauri::log::after_logging` (in
   `app.rs`), registered after the log plugins: plugins set up in order during `build`, before the first window
   or command, so a store file Burrow moves aside or repairs at launch logs its warning. A CLI request never
   reaches this point and opens no store.

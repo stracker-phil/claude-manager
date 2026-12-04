@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import type { MenuShortcut } from "@burrow/ui";
 import type {
   AppError,
   AppStatus,
@@ -24,7 +25,6 @@ import type {
   ListQuery,
   ListView,
   MenuCommand,
-  MenuShortcut,
   NewFileForm,
   NewFileRequest,
   NewItemForm,
@@ -124,7 +124,6 @@ export type {
   ListView,
   Load,
   MenuCommand,
-  MenuShortcut,
   NewFileForm,
   NewFileRequest,
   NewItemForm,
@@ -188,6 +187,7 @@ export type {
   WidthLimits,
   WindowShare,
 } from "./types.gen";
+export type { MenuShortcut };
 
 /** Every event Rust emits to the page (`src-tauri/src/events.rs`), with its payload. */
 export type EventPayloads = {

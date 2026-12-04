@@ -1,40 +1,16 @@
 //! The menu items' keys for Settings → Shortcuts, and the check a new key passes before it is stored; both read
 //! the planned menu bar (`Plan::shortcuts`, `Plan::check_key`).
 
-use burrow_tauri::menu::{KeyRefusal, Plan, PlanOptions};
-use serde::Serialize;
+use burrow_tauri::menu::{KeyRefusal, MenuShortcut, Plan, PlanOptions};
 use tauri::AppHandle;
-use ts_rs::TS;
 
 use super::plan_now;
 use crate::error::{AppError, AppResult};
 
-/// A menu item whose key the owner can change; keys in the page's notation (`Mod+Shift+K`). The page's mirror of
-/// Burrow's `MenuShortcut`, which serializes but has no ts-rs type.
-#[derive(Serialize, Clone, Debug, PartialEq, Eq, TS)]
-#[ts(export, export_to = "src/api/types.gen.ts")]
-#[serde(rename_all = "camelCase")]
-pub struct MenuShortcut {
-    pub menu: String,
-    pub label: String,
-    pub command: String,
-    pub default_key: Option<String>,
-    /// Effective key, including the owner's override.
-    pub key: Option<String>,
-}
-
-/// Every item that takes a key, enabled or not, in menu order.
+/// Every item that takes a key, enabled or not, in menu order; the page types them with `@burrow/ui`'s
+/// `MenuShortcut`.
 pub fn listed(plan: &Plan) -> Vec<MenuShortcut> {
     plan.shortcuts()
-        .into_iter()
-        .map(|shortcut| MenuShortcut {
-            menu: shortcut.menu,
-            label: shortcut.label,
-            command: shortcut.command,
-            default_key: shortcut.default_key,
-            key: shortcut.key,
-        })
-        .collect()
 }
 
 /// The key to store for a command: a menu item's key must have ⌘ or ⌃ (or be a function key) and is stored

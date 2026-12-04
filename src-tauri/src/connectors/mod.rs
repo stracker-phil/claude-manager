@@ -5,6 +5,7 @@
 pub mod listing;
 pub mod locate;
 
+use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -70,7 +71,7 @@ impl ClaudeCli {
     }
 
     /// `PATH` for `claude`: its own folder (where npm or nvm put `node` too), the usual places, then the app's.
-    fn path_for(&self, program: &Path) -> std::ffi::OsString {
+    fn path_for(&self, program: &Path) -> OsString {
         let own = program.parent().map(Path::to_path_buf);
         let in_home = PATH_IN_HOME.iter().map(|dir| self.home.join(dir));
         let absolute = PATH_ABSOLUTE.iter().map(PathBuf::from);
@@ -127,24 +128,22 @@ impl McpList for ClaudeCli {
         let folder = project
             .filter(|project| is_trusted(profile, project))
             .unwrap_or(&self.home);
-        let mut env = vec![
-            ("PATH", lossy(&self.path_for(&program))),
-            ("NO_COLOR", "1".into()),
-        ];
+        let mut env: Vec<(&str, OsString)> =
+            vec![("PATH", self.path_for(&program)), ("NO_COLOR", "1".into())];
         if let Some(dir) = profile.config_dir_env() {
-            env.push(("CLAUDE_CONFIG_DIR", lossy(dir.as_os_str())));
+            env.push(("CLAUDE_CONFIG_DIR", dir.as_os_str().to_owned()));
         }
         if std::env::var_os("HOME").is_none() {
-            env.push(("HOME", lossy(self.home.as_os_str())));
+            env.push(("HOME", self.home.as_os_str().to_owned()));
         }
-        let user_from_home = self.home.file_name().map(lossy);
+        let user_from_home = self.home.file_name().map(OsStr::to_owned);
         if std::env::var_os("USER").is_none()
             && let Some(user) = &user_from_home
         {
             env.push(("USER", user.clone()));
         }
         if std::env::var_os("LOGNAME").is_none() {
-            let user = std::env::var("USER").ok().or(user_from_home);
+            let user = std::env::var_os("USER").or(user_from_home);
             if let Some(user) = user {
                 env.push(("LOGNAME", user));
             }
@@ -157,26 +156,22 @@ impl McpList for ClaudeCli {
 }
 
 /// `program` without what a parent Claude session passed down, with `env` set.
-fn in_fresh_environment(env: &[(&str, String)], program: &Path) -> Run {
+fn in_fresh_environment(env: &[(&str, OsString)], program: &Path) -> Run {
     let dropped = inherited_names(std::env::vars_os().map(|(name, _)| name));
     let run = dropped
         .into_iter()
         .fold(Run::program(program), Run::env_remove);
     env.iter()
-        .fold(run, |run, (name, value)| run.env(*name, value.as_str()))
+        .fold(run, |run, (name, value)| run.env(name, value))
 }
 
 /// The variables of `names` a parent Claude session passes down, so `claude` must not inherit them.
-fn inherited_names(names: impl IntoIterator<Item = std::ffi::OsString>) -> Vec<String> {
+fn inherited_names(names: impl IntoIterator<Item = OsString>) -> Vec<String> {
     names
         .into_iter()
         .filter_map(|name| name.into_string().ok())
         .filter(|name| is_inherited(name))
         .collect()
-}
-
-fn lossy(text: &std::ffi::OsStr) -> String {
-    text.to_string_lossy().into_owned()
 }
 
 /// Whether the owner accepted Claude Code's trust dialog for `project` or a folder above it, as the profile's
@@ -453,7 +448,7 @@ mod tests {
             "NO_COLOR",
         ];
 
-        let dropped = inherited_names(names.iter().map(std::ffi::OsString::from));
+        let dropped = inherited_names(names.iter().map(OsString::from));
 
         assert_eq!(
             dropped,

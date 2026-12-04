@@ -39,9 +39,7 @@ Its own code where Burrow has no fit, each a candidate for Burrow once a second 
 - Thin wrappers: `src/components/Modal.tsx` (no dismiss on the scrim), page-command families and `runMenuCommand`
   (`src/commands/registry.ts`).
 - Smaller gaps: `usePaneLayout`, the toolbar's pop-up buttons (`src/shell/Toolbar.tsx`: `PopUpButton` offers only
-  choices, while their menus also hold Open Project…, Switch Project…, Manage Profiles… and key hints) and the
-  `MenuShortcut` mirror (Burrow's type serializes but has no ts-rs type
-  for `types.gen.ts`).
+  choices, while their menus also hold Open Project…, Switch Project…, Manage Profiles… and key hints).
 
 - Rejected: copying modules from a sibling app (the earlier practice); copies drift and fixes don't travel.
 - Rejected: patching Burrow from here; a module that doesn't fit goes back to Burrow as a change and a new tag.
