@@ -5,7 +5,7 @@
     "": {
       "name": "claude-manager",
       "dependencies": {
-        "@burrow/ui": "github:stracker-phil/burrow#v0.6.0",
+        "@burrow/ui": "github:stracker-phil/burrow#v0.7.0",
         "@codemirror/commands": "6.11.1",
         "@codemirror/lang-markdown": "6.5.2",
         "@codemirror/language": "6.13.1",
@@ -84,7 +84,7 @@
 
     "@bramus/specificity": ["@bramus/specificity@2.4.3", "", { "dependencies": { "css-tree": "^3.2.1" }, "bin": { "specificity": "bin/cli.js" } }, "sha512-0GEz8qJWokkUVYQYRukmkSHIFNoBH8QTreeHrAFbvz1XFYc3Y+puhMs8PQ5x8GNugiC2l5jvDBXKLbBIByeSBw=="],
 
-    "@burrow/ui": ["@burrow/ui@github:stracker-phil/burrow#5e0a59e", { "peerDependencies": { "@tanstack/react-query": "^5", "lucide-react": "^1.57.0", "react": "^19.1.0", "react-dom": "^19.1.0", "vitest": ">=3" }, "optionalPeers": ["@tanstack/react-query", "vitest"] }, "stracker-phil-burrow-5e0a59e", "sha512-WrU9KcBv6qyTVHMsCTkQbENTPtIouhFrFFjj4T6lZckukG+rY+YfQftW7OK4eHwIwR0+bCt9WPOBKBwr9wqROg=="],
+    "@burrow/ui": ["@burrow/ui@github:stracker-phil/burrow#2ac138c", { "peerDependencies": { "@tanstack/react-query": "^5", "lucide-react": "^1.57.0", "react": "^19.1.0", "react-dom": "^19.1.0", "vitest": ">=3" }, "optionalPeers": ["@tanstack/react-query", "vitest"] }, "stracker-phil-burrow-2ac138c", "sha512-151H4SL4BdHDSx08em3+US6Mqv2NWtGkdNQjhZjzMc5XR20XrimJoWD/qA3A/aVds4QE0FH19wjQ8TVB/k/4GQ=="],
 
     "@cacheable/memory": ["@cacheable/memory@2.2.0", "", { "dependencies": { "@cacheable/utils": "^2.5.0", "@keyv/bigmap": "^1.3.1", "hookified": "^1.15.1", "keyv": "^5.6.0" } }, "sha512-CTLKqLItRCEixEAewD3/j9DB3/o96gpTPD4eJ1v+DGOlxZRZncRQkGYqqnAGCscYd6RNeXfGeiuCphsPtqyIfQ=="],
 
