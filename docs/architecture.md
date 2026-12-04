@@ -53,6 +53,11 @@ These rules hold everywhere in the code. Keep them when you change things.
 - Logging is Burrow's (`burrow_tauri::log`, registered in `app.rs`): `private_log_dir()` makes the log folder 0700
   and its `.log` files 0600 before `log_plugin()` opens `<product name>.log` with the family's rotation (Burrow's
   `docs/crates.md`); `init_logging` then applies `--log-level`.
+- Startup order (`run` in `lib.rs`, `start` in `app.rs`): parse the command line, take the instance lock or hand
+  off, bind the socket, then build the app. `AppState` is opened by the `app-state` plugin (`state_plugin` in
+  `app.rs`), registered after the log plugins: plugins set up in order during `build`, before the first window
+  or command, so a store file Burrow moves aside or repairs at launch logs its warning. A CLI request never
+  reaches this point and opens no store.
 - Windows are declared `visible: false` and shown by Rust, so `--hidden` never flashes them. Closing hides;
   only Quit ends the app.
 - Launch requests wait in Rust until the page listens (`launch_listen`), then reach it as `launch` events with
@@ -103,7 +108,7 @@ watcher reports changes, so a hidden window has nothing to stop.
 
 ## Shared code from Burrow
 
-The family's shared code comes from Burrow v0.5.0, pinned by tag: `burrow-core` and `burrow-tauri` in
+The family's shared code comes from Burrow v0.6.0, pinned by tag: `burrow-core` and `burrow-tauri` in
 `src-tauri/Cargo.toml`, `@burrow/ui` in `package.json` ([ADR 0049](adr/0049-shared-code-comes-from-burrow.md)). Nothing
 of it is copied into the repo; where the app needs its own texts or behavior it keeps one thin wrapper. What
 each module does is in Burrow's `docs/crates.md` and `docs/ui.md`; the map below names where the app uses it.

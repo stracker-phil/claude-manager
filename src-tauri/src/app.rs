@@ -5,8 +5,9 @@ use std::os::unix::net::UnixListener;
 use std::path::Path;
 
 use burrow_core::instance::InstanceLock;
+use tauri::plugin::TauriPlugin;
 use tauri::webview::PageLoadEvent;
-use tauri::{AppHandle, Manager, RunEvent, WindowEvent};
+use tauri::{AppHandle, Manager, RunEvent, WindowEvent, Wry};
 use tauri_plugin_deep_link::DeepLinkExt;
 
 use crate::cli::LogLevel;
@@ -17,7 +18,7 @@ use crate::state::AppState;
 use crate::{bus, environment, menu, remote, window};
 
 pub fn start(
-    state: AppState,
+    open_state: impl FnOnce() -> AppState + Send + 'static,
     socket: &Path,
     instance_lock: &InstanceLock,
     initial: IpcMessage,
@@ -27,13 +28,13 @@ pub fn start(
     // Bound before the app is built, so a client connecting meanwhile waits instead of finding no instance.
     let listener = burrow_core::ipc::bind(socket, instance_lock);
     tauri::Builder::default()
-        .manage(state)
         .manage(commands_bus())
         .manage(burrow_tauri::menu::MenuBar::new())
         .manage(menu::MenuLists::default())
         .plugin(burrow_tauri::log::private_log_dir())
         .plugin(burrow_tauri::log::log_plugin())
         .plugin(burrow_tauri::log::init_logging(log_level.into()))
+        .plugin(state_plugin(open_state))
         .plugin(tauri_plugin_opener::init())
         .plugin(burrow_tauri::navigation::guard())
         .plugin(tauri_plugin_deep_link::init())
@@ -94,6 +95,17 @@ fn take_initial(app: &AppHandle, initial: IpcMessage) {
             crate::launch::queue(&app, IpcMessage::Error { message: e.message });
         }
     });
+}
+
+/// Opens the state once the logger runs, so a store file moved aside at launch leaves its warning in the log.
+/// Plugins set up in `build`, in order, before the first window opens or a command runs.
+fn state_plugin(open_state: impl FnOnce() -> AppState + Send + 'static) -> TauriPlugin<Wry> {
+    tauri::plugin::Builder::new("app-state")
+        .setup(move |app, _| {
+            app.manage(open_state());
+            Ok(())
+        })
+        .build()
 }
 
 fn commands_bus() -> bus::Bus {

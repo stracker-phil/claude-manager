@@ -19,7 +19,7 @@ versioned library.
 
 ## Decision
 
-Claude Manager takes its shared code from Burrow v0.5.0, pinned by tag in both places:
+Claude Manager takes its shared code from Burrow v0.6.0, pinned by tag in both places:
 
 - Rust: `burrow-core` (`lock`, `instance`, `ipc`, `bus`, `json_file`, `json_store`, `lenient`, `fs`, `keys`,
   `keybindings`, `launch`, `no_network`, `error`, `process`, `status`) and `burrow-tauri` (`menu`,

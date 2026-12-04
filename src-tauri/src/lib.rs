@@ -185,9 +185,9 @@ pub fn run() {
     if !dev::real_claude() {
         test_support::demo::seed_first_run(&config_dir);
     }
-    let state = AppState::open(&config_dir, sources(&config_dir, &home_dir()));
+    let open_state = move || AppState::open(&config_dir, sources(&config_dir, &home_dir()));
     app::start(
-        state,
+        open_state,
         &socket,
         &instance_lock,
         message,
