@@ -34,8 +34,8 @@ notify = "8"
 pulldown-cmark = { version = "0.13.6", default-features = false }
 sha2 = "0.10"
 tempfile = { version = "3", optional = true }
-burrow-core = { git = "https://github.com/stracker-phil/burrow", tag = "v0.5.0" }
-burrow-tauri = { git = "https://github.com/stracker-phil/burrow", tag = "v0.5.0" }
+burrow-core = { git = "https://github.com/stracker-phil/burrow", tag = "v0.6.0" }
+burrow-tauri = { git = "https://github.com/stracker-phil/burrow", tag = "v0.6.0" }
 # Native calls of the debug build's `dev snapshot` (src/dev/snapshot.rs), the Trash (src/edits/writer/trash.rs) and the region's date format (src/time_format.rs); Tauri already builds these crates.
 objc2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSAffineTransform", "NSData", "NSDate", "NSDateFormatter", "NSDictionary", "NSError", "NSFileManager", "NSFormatter", "NSGeometry", "NSLocale", "NSString", "NSURL"] }

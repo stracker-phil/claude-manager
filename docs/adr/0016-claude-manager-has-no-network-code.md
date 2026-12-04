@@ -3,9 +3,9 @@
 ## Status
 
 Accepted (2026-11-16). Inherited from the family catalog (app-blueprint: `network-policy`). Changed 2026-12-03: the
-crate check comes from Burrow (`burrow_core::no_network`); the server crates stay the app's
-(`EXTRA_NETWORK_CRATES`), no longer a copy of the sibling's code ([ADR
-0049](0049-shared-code-comes-from-burrow.md)).
+crate check comes from Burrow (`burrow_core::no_network`), no longer a copy of the sibling's code ([ADR
+0049](0049-shared-code-comes-from-burrow.md)). Changed 2026-12-04: Burrow 0.6.0 lists the server crates too, so
+the app's own list is gone.
 
 ## Context
 

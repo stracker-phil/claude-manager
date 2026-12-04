@@ -200,10 +200,6 @@ pub fn run() {
 mod tests {
     use super::*;
     use burrow_core::no_network;
-    use std::process::Command;
-
-    /// Server crates on top of Burrow's `NETWORK_CRATES`, which lists only clients and plugins.
-    const EXTRA_NETWORK_CRATES: [&str; 4] = ["tiny_http", "axum", "actix-web", "warp"];
 
     fn configs() -> (serde_json::Value, serde_json::Value) {
         let release = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
@@ -280,35 +276,13 @@ mod tests {
         );
     }
 
-    /// The extra network crates in the resolved tree of normal dependencies for Apple Silicon.
-    fn resolved_extra_network_crates(manifest: &Path) -> Vec<String> {
-        let output = Command::new(env!("CARGO"))
-            .args(["tree", "--prefix", "none", "-e", "normal", "--offline"])
-            .args(["--target", "aarch64-apple-darwin", "--manifest-path"])
-            .arg(manifest)
-            .output()
-            .expect("run cargo tree");
-        assert!(
-            output.status.success(),
-            "cargo tree failed: {}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        let tree = String::from_utf8_lossy(&output.stdout);
-        tree.lines()
-            .filter_map(|line| line.split_whitespace().next())
-            .filter(|name| EXTRA_NETWORK_CRATES.contains(name))
-            .map(str::to_string)
-            .collect()
-    }
-
     #[test]
     fn no_network_crate_is_compiled_for_macos() {
         let manifest = Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
         let resolved = no_network::resolved_network_crates(&manifest).expect("cargo tree");
-        let extra = resolved_extra_network_crates(&manifest);
         assert!(
-            resolved.is_empty() && extra.is_empty(),
-            "network crates compiled for macOS (ADR 0016): {resolved:?} {extra:?}"
+            resolved.is_empty(),
+            "network crates compiled for macOS (ADR 0016): {resolved:?}"
         );
     }
 
@@ -316,15 +290,9 @@ mod tests {
     fn cargo_manifest_names_no_network_crate() {
         let manifest = include_str!("../Cargo.toml");
         let declared = no_network::declared_network_dependencies(manifest);
-        let extra: Vec<&str> = manifest
-            .lines()
-            .filter_map(|line| line.split(['=', ' ']).next())
-            .map(|name| name.trim().trim_matches('"'))
-            .filter(|name| EXTRA_NETWORK_CRATES.contains(name))
-            .collect();
         assert!(
-            declared.is_empty() && extra.is_empty(),
-            "Cargo.toml depends on network crates (ADR 0016): {declared:?} {extra:?}"
+            declared.is_empty(),
+            "Cargo.toml depends on network crates (ADR 0016): {declared:?}"
         );
     }
 }

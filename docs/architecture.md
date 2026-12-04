@@ -122,8 +122,7 @@ One line per module, added with the code.
 
 **`src-tauri/src/`**
 - `lib.rs`: identity consts (`IDENTIFIER`, `APP_NAME`, `LINK_SCHEME`, tested against both Tauri configs),
-  `config_dir()`, `run()`; the no-network tests (`burrow_core::no_network` plus the app's server crates,
-  `EXTRA_NETWORK_CRATES`).
+  `config_dir()`, `run()`; the no-network tests (`burrow_core::no_network`).
 - `app.rs`: the Tauri builder, plugins, window events, setup and the run loop.
 - `cli/`: argv parsing (`parse` → `CliOutcome`, `values.rs`), the reading subcommands' replies (`report.rs`) and
   `reply` with `text.rs` (text for people, `--json` as is) ([cli.md](cli.md)).

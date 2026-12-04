@@ -33,7 +33,7 @@ Its own code where Burrow has no fit, each a candidate for Burrow once a second 
   sheet (`edits::plan`, `src/review/`), the terminal launcher (`src-tauri/src/terminal/`) (ADRs 0007, 0015).
 - Thin wrappers: `src/components/Modal.tsx` (no dismiss on the scrim), page-command families and `runMenuCommand`
   (`src/commands/registry.ts`), `in_fresh_environment` (`src-tauri/src/connectors/mod.rs`), `TokensField`
-  (`src/settings/ClaudeCodePage.tsx`), `EXTRA_NETWORK_CRATES` (`src-tauri/src/lib.rs`, ADR 0016).
+  (`src/settings/ClaudeCodePage.tsx`).
 - Smaller gaps: the terminal picker's segmented control, `usePaneLayout`, `withKey`, the toolbar's pop-up buttons,
   the New Item Location `<select>` and the `MenuShortcut` mirror.
 
