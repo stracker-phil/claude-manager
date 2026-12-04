@@ -52,7 +52,7 @@ Document by file and symbol, never by line number.
   `invoke`/`listen` ([ADR 0002](docs/adr/0002-ipc-goes-through-the-api-files.md)).
 - Errors cross the boundary as `{ kind, message }` ([ADR 0003](docs/adr/0003-errors-are-kinds-not-messages.md)). IPC types are generated with
   ts-rs ([ADR 0004](docs/adr/0004-ipc-types-are-generated-from-rust.md)).
-- Commands live in a Rust bus; menus, shortcuts, palette, CLI and links run them by id
+- Commands live in a Rust bus; menus, shortcuts, palette and CLI run them by id; links only show the window
   ([ADR 0008](docs/adr/0008-commands-live-in-rust.md)).
 - The CLI is the same binary and asks the running app over a Unix socket ([ADR 0009](docs/adr/0009-the-cli-asks-the-running-app.md)).
 - No color literal outside `src/styles/palettes/` ([ADR 0025](docs/adr/0025-every-color-is-a-palette-token.md)); the main window follows

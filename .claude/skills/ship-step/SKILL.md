@@ -13,8 +13,8 @@ description: Finish a development step in Claude Manager - clean up and review t
    still in flight). If the change touches a module with
    `#[ignore]` integration tests, also run "Integration". Fix failures (test fixes go back to the
    `write-*-unit-test` agent) and run `ci` again until green.
-4. `bun run build:app`, then `scripts/dev/launch.sh [flags]` (flags only: a subcommand makes the process
-   look like a CLI call to `scripts/app-pids.sh`). This restarts the debug app on the user's
+4. `bun run build:app`, then `scripts/dev/launch.sh [args]` (flags or what the app starts with, such as
+   `open <folder>`; a CLI client subcommand such as `status` never becomes the app, `scripts/app-pids.sh`). This restarts the debug app on the user's
    terminal screen without taking focus; never use `open` (it steals focus on the user's
    other screen). The debug app is never installed: call its CLI by path
    (`src-tauri/target/debug/bundle/macos/Claude Manager (Debug).app/Contents/MacOS/claude-manager`), not `claude-manager`.

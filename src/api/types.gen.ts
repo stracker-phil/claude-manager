@@ -927,16 +927,6 @@ key: string | null,
 checked?: boolean, };
 
 /**
- * A menu item whose key the owner can change; keys in the page's notation (`Mod+Shift+K`). The page's mirror of
- * Burrow's `MenuShortcut`, which serializes but has no ts-rs type.
- */
-export type MenuShortcut = { menu: string, label: string, command: string, defaultKey: string | null, 
-/**
- * Effective key, including the owner's override.
- */
-key: string | null, };
-
-/**
  * What the New File sheet starts from.
  */
 export type NewFileForm = { row: string, folder: string, 
