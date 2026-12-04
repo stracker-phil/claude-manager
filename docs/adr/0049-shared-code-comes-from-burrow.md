@@ -4,6 +4,11 @@
 
 Accepted (2026-12-03). Inherited from the family catalog (the `burrow` plugin's `app-blueprint` skill; Burrow's
 `docs/adopting.md`).
+Updated (2026-12-04): `in_fresh_environment` left the kept-own list, since Burrow's `Run::env_remove` drops the
+inherited variables.
+Updated (2026-12-04): the terminal picker, `withKey`, the New Item Location `<select>` and `TokensField` left the
+kept-own list for Burrow 0.6.0's `SegmentedControl` `disabledOptions`, `setMenuKeys`, `PopUpOption.disabled` and
+`NumberField` without limits; the toolbar's pop-up buttons stay (their menus hold actions and key hints).
 
 ## Context
 
@@ -32,10 +37,11 @@ Its own code where Burrow has no fit, each a candidate for Burrow once a second 
 - Claude Code's files: `edits::writer` (`FileWriter`, `WritePolicy`), `history/store.rs`, plans and the review
   sheet (`edits::plan`, `src/review/`), the terminal launcher (`src-tauri/src/terminal/`) (ADRs 0007, 0015).
 - Thin wrappers: `src/components/Modal.tsx` (no dismiss on the scrim), page-command families and `runMenuCommand`
-  (`src/commands/registry.ts`), `in_fresh_environment` (`src-tauri/src/connectors/mod.rs`), `TokensField`
-  (`src/settings/ClaudeCodePage.tsx`).
-- Smaller gaps: the terminal picker's segmented control, `usePaneLayout`, `withKey`, the toolbar's pop-up buttons,
-  the New Item Location `<select>` and the `MenuShortcut` mirror.
+  (`src/commands/registry.ts`).
+- Smaller gaps: `usePaneLayout`, the toolbar's pop-up buttons (`src/shell/Toolbar.tsx`: `PopUpButton` offers only
+  choices, while their menus also hold Open Project…, Switch Project…, Manage Profiles… and key hints) and the
+  `MenuShortcut` mirror (Burrow's type serializes but has no ts-rs type
+  for `types.gen.ts`).
 
 - Rejected: copying modules from a sibling app (the earlier practice); copies drift and fixes don't travel.
 - Rejected: patching Burrow from here; a module that doesn't fit goes back to Burrow as a change and a new tag.

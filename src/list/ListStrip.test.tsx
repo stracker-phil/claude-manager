@@ -1,12 +1,12 @@
-import { registerPageCommands } from "@burrow/ui";
+import { registerPageCommands, setMenuKeys, withKey } from "@burrow/ui";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
-import { api, type ListView, type MenuShortcut } from "../api";
+import { api, type ListView } from "../api";
 import { OPERATION_COMMANDS } from "../commands/operationCommands";
 import { resetOperations } from "../operations/state";
 import { createQueryClient } from "../queries/queryClient";
@@ -18,7 +18,7 @@ import { resetList, useList } from "./state";
 const mocked = vi.mocked(api, true);
 const searchField = () => screen.getByRole("searchbox", { name: "Search" });
 const searchButton = () => screen.getByRole("button", { name: "Search" });
-const shortcut = (command: string, key: string): MenuShortcut => ({ menu: "List", label: command, command, defaultKey: key, key });
+const tooltip = (el: HTMLElement) => withKey(el.getAttribute("title") ?? "", el.getAttribute("data-command") ?? "");
 
 const renderStrip = (view?: ListView) =>
   render(
@@ -29,7 +29,6 @@ const renderStrip = (view?: ListView) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocked.menuShortcuts.mockResolvedValue([]);
   registerPageCommands(OPERATION_COMMANDS);
   resetStore();
   resetOperations();
@@ -171,19 +170,34 @@ describe("ListStrip", () => {
   });
 
   describe("tooltips", () => {
-    it("name each button and end with its key once known", async () => {
-      mocked.menuShortcuts.mockResolvedValue([
-        shortcut("page:list.search", "Mod+F"),
-        shortcut("page:list.sortByCost", "Mod+J"),
-        shortcut("page:item.new", "Mod+N"),
-      ]);
+    it.each([
+      ["Search", "Search this list", "page:list.search"],
+      ["Every Session Only", "Every Session Only", "page:list.everySessionOnly"],
+      ["Sort by Cost", "Sort by Cost", "page:list.sortByCost"],
+      ["New Item…", "Create a skill, agent, rule or other item", "page:item.new"],
+    ])("name the %s button plainly and its menu command", (name, title, command) => {
+      renderStrip();
+
+      expect(screen.getByRole("button", { name })).toHaveAttribute("title", title);
+      expect(screen.getByRole("button", { name })).toHaveAttribute("data-command", command);
+    });
+
+    it("name the New File button and its menu command in Files mode", () => {
+      resetList({ mode: "files" });
 
       renderStrip();
 
-      await waitFor(() => expect(searchButton()).toHaveAttribute("title", "Search this list (⌘F)"));
-      expect(screen.getByRole("button", { name: "Sort by Cost" })).toHaveAttribute("title", "Sort by Cost (⌘J)");
-      expect(screen.getByRole("button", { name: "New Item…" })).toHaveAttribute("title", "Create a skill, agent, rule or other item (⌘N)");
-      expect(screen.getByRole("button", { name: "Every Session Only" })).toHaveAttribute("title", "Every Session Only");
+      expect(screen.getByRole("button", { name: "New File…" })).toHaveAttribute("title", "Create a file in the selected file's folder");
+      expect(screen.getByRole("button", { name: "New File…" })).toHaveAttribute("data-command", "page:file.new");
+    });
+
+    it("end with the menu's key once known", () => {
+      renderStrip();
+      act(() => setMenuKeys({ "page:list.search": "Mod+F", "page:list.sortByCost": "Mod+J" }));
+
+      expect(tooltip(searchButton())).toBe("Search this list (⌘F)");
+      expect(tooltip(screen.getByRole("button", { name: "Sort by Cost" }))).toBe("Sort by Cost (⌘J)");
+      expect(tooltip(screen.getByRole("button", { name: "Every Session Only" }))).toBe("Every Session Only");
     });
   });
 });

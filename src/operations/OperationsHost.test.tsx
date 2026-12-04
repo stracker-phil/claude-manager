@@ -1,5 +1,5 @@
 import { MenuHost } from "@burrow/ui";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -20,6 +20,12 @@ const mocked = vi.mocked(api, true);
 const nameError = { field: "name", message: "Give it a name" };
 const create = () => screen.getByRole("button", { name: "Create" });
 const field = (name: string) => screen.getByRole("textbox", { name });
+const location = () => screen.getByRole("button", { name: "Location" });
+/** Opens the Location pop-up and returns its menu. */
+const openLocations = async () => {
+  await userEvent.click(location());
+  return within(screen.getByRole("menu", { name: "Location" }));
+};
 const renderHost = () =>
   render(
     <>
@@ -53,15 +59,18 @@ describe("OperationsHost", () => {
     };
 
     it("lists the types and places and keeps Create off until the check is clean", async () => {
+      mocked.checkNewItem.mockResolvedValue(operationCheck({ errors: [nameError] }));
       await open();
 
       expect(screen.getByRole("dialog", { name: "New Item" })).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Type" })).toHaveTextContent("Skill");
-      expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
+      const places = await openLocations();
+      expect(places.getAllByRole("menuitemradio").map((o) => o.textContent)).toEqual([
         "User · Default",
         "Project · northwind-notes",
         "Project (Only You) · northwind-notes",
       ]);
+      await userEvent.keyboard("{Escape}");
       await userEvent.click(screen.getByRole("button", { name: "Type" }));
       const menu = within(screen.getByRole("menu", { name: "Type" }));
       expect(menu.getAllByRole("menuitemradio").map((o) => [o.textContent, o.getAttribute("aria-checked")])).toEqual([
@@ -71,6 +80,8 @@ describe("OperationsHost", () => {
         ["Output Style", "false"],
         ["CLAUDE.md", "false"],
       ]);
+      await waitFor(() => expect(mocked.checkNewItem).toHaveBeenCalled());
+      await act(async () => {});
       expect(create()).toBeDisabled();
     });
 
@@ -90,7 +101,7 @@ describe("OperationsHost", () => {
       await open(newItemForm({ check: operationCheck({ errors: [{ field: "place", message: "Plugin folders are read-only" }] }) }));
 
       expect(screen.getByRole("alert")).toHaveTextContent("Plugin folders are read-only");
-      expect(screen.getByRole("combobox", { name: "Location" })).toBeInvalid();
+      expect(location()).toHaveAttribute("aria-invalid", "true");
     });
 
     it("shows the target and the warning Rust reports and enables Create", async () => {
@@ -122,14 +133,16 @@ describe("OperationsHost", () => {
 
       expect(field("Name")).toBeDisabled();
       expect(field("Description")).toBeDisabled();
-      expect(screen.getByRole("option", { name: "Project (Only You) · northwind-notes" })).toBeEnabled();
+      const places = await openLocations();
+      expect(places.getByRole("menuitemradio", { name: "Project (Only You) · northwind-notes" })).not.toHaveAttribute("aria-disabled");
     });
 
     it("keeps the CLAUDE.md-only place off for other types", async () => {
       await open();
 
-      expect(screen.getByRole("option", { name: "Project (Only You) · northwind-notes" })).toBeDisabled();
-      expect(screen.getByRole("option", { name: "Project · northwind-notes" })).toBeEnabled();
+      const places = await openLocations();
+      expect(places.getByRole("menuitemradio", { name: "Project (Only You) · northwind-notes" })).toHaveAttribute("aria-disabled", "true");
+      expect(places.getByRole("menuitemradio", { name: "Project · northwind-notes" })).not.toHaveAttribute("aria-disabled");
     });
 
     it("asks for the globs a rule applies to instead of a description", async () => {
@@ -142,7 +155,8 @@ describe("OperationsHost", () => {
     it("chooses another place", async () => {
       await open();
 
-      await userEvent.selectOptions(screen.getByRole("combobox", { name: "Location" }), "Project · northwind-notes");
+      const places = await openLocations();
+      await userEvent.click(places.getByRole("menuitemradio", { name: "Project · northwind-notes" }));
 
       expect(useOperations.getState().sheet?.request).toMatchObject({ place: PROJECT_PLACE });
     });
@@ -200,16 +214,17 @@ describe("OperationsHost", () => {
       await open("duplicate");
 
       expect(screen.getByRole("dialog", { name: "Duplicate Release Notes" })).toBeInTheDocument();
-      expect(screen.getByRole("combobox", { name: "Location" })).toHaveValue(`user:${USER_PLACE.root}`);
       expect(field("Name")).toHaveValue("release-notes-copy");
       expect(screen.getByText("Copies to")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Duplicate" })).toBeEnabled();
+      const places = await openLocations();
+      expect(places.getByRole("menuitemradio", { name: "User · Default" })).toHaveAttribute("aria-checked", "true");
     });
 
     it("Move keeps the name and offers only the place", async () => {
       await open("move");
 
-      expect(screen.getByRole("combobox", { name: "Location" })).toBeInTheDocument();
+      expect(location()).toBeInTheDocument();
       expect(screen.queryByRole("textbox", { name: "Name" })).not.toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Move" })).toBeInTheDocument();
     });
@@ -220,7 +235,7 @@ describe("OperationsHost", () => {
     ] as const)("%s offers only the name", async (operation, action, verb) => {
       await open(operation, { check: operationCheck({ target: "~/.claude/skills/x/SKILL.md" }) });
 
-      expect(screen.queryByRole("combobox", { name: "Location" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Location" })).not.toBeInTheDocument();
       expect(field("Name")).toHaveValue("release-notes");
       expect(screen.getByText(verb)).toBeInTheDocument();
       expect(screen.getByRole("button", { name: action })).toBeEnabled();

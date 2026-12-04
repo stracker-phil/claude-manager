@@ -1,7 +1,7 @@
-import { toAppError, type CommandLine } from "../api";
+import { toAppError, type AppStatus, type CommandLine } from "../api";
 import { useAppStatus } from "../queries/useAppStatus";
 import type { SettingsRow } from "../registry/settingsPages";
-import { Group, Row, StatusValue } from "@burrow/ui";
+import { DiagnosticsGroups, type DiagnosticGroup } from "@burrow/ui";
 
 function commandLineText({ link, path }: CommandLine): string {
   switch (link) {
@@ -25,6 +25,33 @@ export const STATUS_ROWS: SettingsRow[] = [
   { id: "cli", title: "Command", keywords: ["command line", "cli", "claude-manager"] },
 ];
 
+/** The page's groups: what this copy is, its folders and the command line; each row is a search hit. */
+function statusGroups(data: AppStatus): DiagnosticGroup[] {
+  return [
+    {
+      title: data.name,
+      rows: [
+        { label: "Version", value: data.version, anchor: "version" },
+        { label: "Build", value: data.debug ? "Debug" : "Release", anchor: "build" },
+      ],
+    },
+    {
+      title: "Folders",
+      rows: [
+        { label: "Data folder", value: data.dataFolder, anchor: "data" },
+        { label: "Log folder", value: data.logFolder, anchor: "logs" },
+      ],
+    },
+    {
+      title: "Command line",
+      rows: [
+        { label: "Socket", value: data.socket, anchor: "socket" },
+        { label: "Command", value: commandLineText(data.commandLine), anchor: "cli" },
+      ],
+    },
+  ];
+}
+
 /** Settings → Status: what this copy is and where it keeps its files; a click copies a value. */
 export function StatusPage() {
   const { data, error } = useAppStatus();
@@ -36,32 +63,5 @@ export function StatusPage() {
     );
   }
   if (!data) return null;
-  return (
-    <>
-      <Group title={data.name}>
-        <Row label="Version" anchor="version">
-          <StatusValue label="Version" value={data.version} />
-        </Row>
-        <Row label="Build" anchor="build">
-          <StatusValue label="Build" value={data.debug ? "Debug" : "Release"} />
-        </Row>
-      </Group>
-      <Group title="Folders">
-        <Row label="Data folder" description="Claude Manager's settings." anchor="data">
-          <StatusValue label="Data folder" value={data.dataFolder} />
-        </Row>
-        <Row label="Log folder" anchor="logs">
-          <StatusValue label="Log folder" value={data.logFolder} />
-        </Row>
-      </Group>
-      <Group title="Command line">
-        <Row label="Socket" description="The command line asks the running app through it." anchor="socket">
-          <StatusValue label="Socket" value={data.socket} />
-        </Row>
-        <Row label="Command" description="Lets the shell and Launcher open projects here." anchor="cli">
-          <StatusValue label="Command" value={commandLineText(data.commandLine)} />
-        </Row>
-      </Group>
-    </>
-  );
+  return <DiagnosticsGroups groups={statusGroups(data)} />;
 }

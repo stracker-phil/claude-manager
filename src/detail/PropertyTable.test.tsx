@@ -87,6 +87,7 @@ describe("PropertyTable", () => {
       if (checked) expect(flag).toBeChecked();
       else expect(flag).not.toBeChecked();
       expect(flag).toBeDisabled();
+      expect(flag).toHaveAttribute("aria-readonly", "true");
     });
 
     it("shows a swatch value with its color and name", () => {

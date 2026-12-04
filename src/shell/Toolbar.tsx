@@ -1,28 +1,26 @@
 import { ChevronDown, ChevronLeft, ChevronRight, SquareTerminal } from "lucide-react";
 import type { MouseEvent } from "react";
-import { api, type MenuShortcut, type ProfileInfo, type ProjectInfo } from "../api";
-import { openMenu, type MenuEntry, type MenuItem } from "@burrow/ui";
+import { api, type ProfileInfo, type ProjectInfo } from "../api";
+import { openMenu, useBindingLabel, type MenuEntry, type MenuItem } from "@burrow/ui";
 import { leaveEditing } from "../editing/actions";
 import { GlyphIcon } from "../lib/icons";
-import { shortcutLabel, withKey } from "../lib/withKey";
 import { canGoBack, canGoForward, goBack, goForward, useHistory } from "../navigation/travel";
 import { OPEN_PROJECT_COMMAND, PROJECTS_SECTION, projectChoices, type ProjectChoice } from "../palette/goTo";
 import { useEnvironment, useProfiles, useRecentProjects } from "../queries/useEnvironment";
 import { useLaunchUnavailable } from "../queries/useLaunch";
-import { useMenuShortcuts } from "../queries/useMenuShortcuts";
 import { openPalette } from "../state/store";
 import { attempt } from "../lib/feedback";
 
 /** Back and Forward through the window's selections; each turns off rather than going away. */
-function HistoryButtons({ shortcuts }: { shortcuts: MenuShortcut[] | undefined }) {
+function HistoryButtons() {
   const back = useHistory(canGoBack);
   const forward = useHistory(canGoForward);
   return (
     <div className="toolbar__history" role="group" aria-label="History">
-      <button type="button" className="icon-btn toolbar__btn" aria-label="Back" title={withKey(shortcuts, "Back", "page:history.back")} disabled={!back} onClick={goBack}>
+      <button type="button" className="icon-btn toolbar__btn" aria-label="Back" title="Back" data-command="page:history.back" disabled={!back} onClick={goBack}>
         <ChevronLeft size={18} aria-hidden />
       </button>
-      <button type="button" className="icon-btn toolbar__btn" aria-label="Forward" title={withKey(shortcuts, "Forward", "page:history.forward")} disabled={!forward} onClick={goForward}>
+      <button type="button" className="icon-btn toolbar__btn" aria-label="Forward" title="Forward" data-command="page:history.forward" disabled={!forward} onClick={goForward}>
         <ChevronRight size={18} aria-hidden />
       </button>
     </div>
@@ -33,7 +31,7 @@ const LAUNCH_COMMAND = "claude:launch";
 
 /** Launch Claude Code at the trailing end; off with the reason in its tooltip while it can't run. The outcome shows
  *  as a toast (`useClaudeLaunched`). */
-function LaunchButton({ shortcuts }: { shortcuts: MenuShortcut[] | undefined }) {
+function LaunchButton() {
   const { data: unavailable } = useLaunchUnavailable();
   const label = "Launch Claude Code";
   return (
@@ -41,7 +39,8 @@ function LaunchButton({ shortcuts }: { shortcuts: MenuShortcut[] | undefined }) 
       type="button"
       className="icon-btn toolbar__btn toolbar__launch"
       aria-label={label}
-      title={unavailable ? `${label}: ${unavailable}` : withKey(shortcuts, label, LAUNCH_COMMAND)}
+      title={unavailable ? `${label}: ${unavailable}` : label}
+      data-command={unavailable ? undefined : LAUNCH_COMMAND}
       disabled={!!unavailable}
       onClick={() => void attempt(api.runCommand(LAUNCH_COMMAND), "Could not launch Claude Code")}
     >
@@ -50,16 +49,24 @@ function LaunchButton({ shortcuts }: { shortcuts: MenuShortcut[] | undefined }) 
   );
 }
 
+const SWITCH_PROJECT_COMMAND = "page:palette.projects";
+
+/** The keys the project pop-up's menu shows beside Open Project… and Switch Project…. */
+interface ProjectMenuKeys {
+  open: string;
+  switch: string;
+}
+
 /** The project pop-up's menu, in the palette's `:` order. */
-function projectMenu(projects: ProjectInfo[], open: string | null, shortcuts: MenuShortcut[] | undefined): MenuEntry[] {
+function projectMenu(projects: ProjectInfo[], open: string | null, keys: ProjectMenuKeys): MenuEntry[] {
   const { recent, noProject, openProject } = projectChoices(projects, open);
   const entry = ({ label, checked, run }: ProjectChoice): MenuItem => ({ text: label, checked, run });
   return [
     ...(recent.length > 0 ? [{ caption: PROJECTS_SECTION }, ...recent.map(entry), "separator" as const] : []),
     entry(noProject),
     "separator",
-    { ...entry(openProject), hint: shortcutLabel(shortcuts, OPEN_PROJECT_COMMAND) },
-    { text: "Switch Project…", hint: shortcutLabel(shortcuts, "page:palette.projects"), run: () => openPalette(":") },
+    { ...entry(openProject), hint: keys.open || undefined },
+    { text: "Switch Project…", hint: keys.switch || undefined, run: () => openPalette(":") },
   ];
 }
 
@@ -83,25 +90,26 @@ const NO_PROJECT_NOTE = "Only the profile's items load";
 
 /** The main window's toolbar (docs/ux.md → Main window). */
 export function Toolbar() {
-  const { data: shortcuts } = useMenuShortcuts();
+  const keys = { open: useBindingLabel(OPEN_PROJECT_COMMAND), switch: useBindingLabel(SWITCH_PROJECT_COMMAND) };
   const { data: environment } = useEnvironment();
   const { data: projects } = useRecentProjects();
   const { data: profiles } = useProfiles();
   const project = environment?.project ?? null;
   const profile = environment?.profile;
   const openProjects = (e: MouseEvent<HTMLButtonElement>) =>
-    openMenu(projectMenu(projects ?? [], project?.path ?? null, shortcuts), e.currentTarget, "Project");
+    openMenu(projectMenu(projects ?? [], project?.path ?? null, keys), e.currentTarget, "Project");
   const openProfiles = (e: MouseEvent<HTMLButtonElement>) => openMenu(profileMenu(profiles ?? [], profile?.path), e.currentTarget, "Profile");
   const path = project?.displayPath ?? NO_PROJECT_NOTE;
   return (
     <>
-      <HistoryButtons shortcuts={shortcuts} />
+      <HistoryButtons />
       <button
         type="button"
         className="toolbar__popup toolbar__project"
         aria-label="Project"
         aria-haspopup="menu"
-        title={withKey(shortcuts, "Switch Project", "page:palette.projects")}
+        title="Switch Project"
+        data-command={SWITCH_PROJECT_COMMAND}
         onClick={openProjects}
       >
         <GlyphIcon icon="project" size={18} />
@@ -112,7 +120,7 @@ export function Toolbar() {
         {path}
       </span>
       <div className="toolbar__spacer" data-tauri-drag-region />
-      <LaunchButton shortcuts={shortcuts} />
+      <LaunchButton />
       <button
         type="button"
         className="toolbar__popup toolbar__profile"

@@ -5,8 +5,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
-import { api, type MenuShortcut } from "../api";
-import { ConfirmHost, MenuHost, shownToasts } from "@burrow/ui";
+import { api } from "../api";
+import { ConfirmHost, MenuHost, setMenuKeys, shownToasts, withKey } from "@burrow/ui";
 import { resetEditor } from "../editing/state";
 import { resetList, useList } from "../list/state";
 import { resetHistory, useHistory } from "../navigation/travel";
@@ -21,7 +21,7 @@ const mocked = vi.mocked(api, true);
 const OTHER_PROJECT = { path: "/Users/demo/work/orchard-api", name: "orchard-api", displayPath: "~/work/orchard-api" };
 const OTHER_PROFILE = { path: "/Users/demo/.claude-work", name: "Work", displayPath: "~/.claude-work", isDefault: false };
 
-const shortcut = (command: string, label: string, key: string): MenuShortcut => ({ menu: "Go", label, command, defaultKey: key, key });
+const tooltip = (el: HTMLElement) => withKey(el.getAttribute("title") ?? "", el.getAttribute("data-command") ?? "");
 
 function renderToolbar() {
   render(
@@ -56,7 +56,6 @@ beforeEach(() => {
   resetList({ restored: true });
   resetHistory();
   resetEditor();
-  mocked.menuShortcuts.mockResolvedValue([]);
   mocked.getEnvironment.mockResolvedValue(environment());
   mocked.recentProjects.mockResolvedValue([DEMO_PROJECT, OTHER_PROJECT]);
   mocked.listProfiles.mockResolvedValue([DEMO_PROFILE, OTHER_PROFILE]);
@@ -100,19 +99,21 @@ describe("Toolbar", () => {
       expect(useList.getState().mode).toBe("sources");
     });
 
-    it("show their key in the tooltip", async () => {
-      mocked.menuShortcuts.mockResolvedValue([shortcut("page:history.back", "Back", "Mod+["), shortcut("page:history.forward", "Forward", "Mod+]")]);
-
+    it("name their menu command, so the tooltip ends with its key", () => {
       renderToolbar();
+      act(() => setMenuKeys({ "page:history.back": "Mod+[", "page:history.forward": "Mod+]" }));
 
-      await waitFor(() => expect(back()).toHaveAttribute("title", "Back (⌘[)"));
-      expect(forward()).toHaveAttribute("title", "Forward (⌘])");
+      expect(back()).toHaveAttribute("data-command", "page:history.back");
+      expect(forward()).toHaveAttribute("data-command", "page:history.forward");
+      expect(tooltip(back())).toBe("Back (⌘[)");
+      expect(tooltip(forward())).toBe("Forward (⌘])");
     });
 
     it("show just their name in the tooltip while no key is known", () => {
       renderToolbar();
 
       expect(back()).toHaveAttribute("title", "Back");
+      expect(tooltip(back())).toBe("Back");
     });
   });
 
@@ -134,29 +135,25 @@ describe("Toolbar", () => {
       expect(projectButton()).toHaveTextContent("No Project");
     });
 
-    it("shows Switch Project with its key in the tooltip", async () => {
-      mocked.menuShortcuts.mockResolvedValue([shortcut("page:palette.projects", "Switch Project…", "Mod+Ctrl+P")]);
-
+    it("shows Switch Project with its key in the tooltip", () => {
       renderToolbar();
+      act(() => setMenuKeys({ "page:palette.projects": "Mod+Ctrl+P" }));
 
-      await waitFor(() => expect(projectButton()).toHaveAttribute("title", "Switch Project (⌃⌘P)"));
+      expect(projectButton()).toHaveAttribute("data-command", "page:palette.projects");
+      expect(tooltip(projectButton())).toBe("Switch Project (⌃⌘P)");
     });
 
     it("shows just Switch Project in the tooltip while no key is known", () => {
       renderToolbar();
 
       expect(projectButton()).toHaveAttribute("title", "Switch Project");
+      expect(tooltip(projectButton())).toBe("Switch Project");
     });
 
     it("lists the recent projects with the open one checked, then No Project, Open Project and Switch Project", async () => {
-      mocked.menuShortcuts.mockResolvedValue([
-        shortcut("page:history.back", "Back", "Mod+["),
-        shortcut("project:open", "Open Project…", "Mod+O"),
-        shortcut("page:palette.projects", "Switch Project…", "Mod+Ctrl+P"),
-      ]);
       renderToolbar();
+      act(() => setMenuKeys({ "project:open": "Mod+O", "page:palette.projects": "Mod+Ctrl+P" }));
       await screen.findByText(DEMO_PROJECT.name);
-      await waitFor(() => expect(back()).toHaveAttribute("title", "Back (⌘[)"));
       await userEvent.click(projectButton());
       const menu = screen.getByRole("menu", { name: "Project" });
 
@@ -248,12 +245,13 @@ describe("Toolbar", () => {
 
   describe("the launch button", () => {
     it("is enabled with its key in the tooltip while Claude Code can run", async () => {
-      mocked.menuShortcuts.mockResolvedValue([shortcut("claude:launch", "Launch Claude Code", "Mod+Shift+L")]);
-
       renderToolbar();
+      act(() => setMenuKeys({ "claude:launch": "Mod+Shift+L" }));
+      await waitFor(() => expect(mocked.launchUnavailable).toHaveBeenCalled());
 
-      await waitFor(() => expect(launchButton()).toHaveAttribute("title", "Launch Claude Code (⇧⌘L)"));
       expect(launchButton()).toBeEnabled();
+      expect(launchButton()).toHaveAttribute("data-command", "claude:launch");
+      expect(tooltip(launchButton())).toBe("Launch Claude Code (⇧⌘L)");
     });
 
     it("shows just its name in the tooltip while no key is known", async () => {
@@ -261,6 +259,7 @@ describe("Toolbar", () => {
       await waitFor(() => expect(mocked.launchUnavailable).toHaveBeenCalled());
 
       expect(launchButton()).toHaveAttribute("title", "Launch Claude Code");
+      expect(tooltip(launchButton())).toBe("Launch Claude Code");
     });
 
     it("is off with the reason in its tooltip while Claude Code can't run", async () => {
@@ -270,6 +269,7 @@ describe("Toolbar", () => {
 
       await waitFor(() => expect(launchButton()).toBeDisabled());
       expect(launchButton()).toHaveAttribute("title", "Launch Claude Code: Claude Code isn't installed");
+      expect(launchButton()).not.toHaveAttribute("data-command");
     });
 
     it("runs Launch Claude Code on the Rust bus when clicked", async () => {

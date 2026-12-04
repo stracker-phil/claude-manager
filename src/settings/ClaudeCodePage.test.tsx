@@ -24,7 +24,7 @@ function renderPage() {
 }
 
 const picker = async () => within(await screen.findByRole("group", { name: "Terminal" }));
-const coreField = async () => screen.findByRole("textbox", { name: "Claude Code core" });
+const coreField = async () => screen.findByRole("spinbutton", { name: "Claude Code core" });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -36,6 +36,24 @@ beforeEach(() => {
 });
 
 describe("ClaudeCodePage", () => {
+  it("shows no rows until the settings have arrived, then all four", async () => {
+    let arrive: (value: typeof DEFAULT_SETTINGS) => void = () => {};
+    mocked.getSettings.mockReturnValue(new Promise((resolve) => (arrive = resolve)));
+
+    renderPage();
+
+    await vi.waitFor(() => expect(mocked.getSettings).toHaveBeenCalled());
+    expect(screen.queryByRole("group", { name: "Terminal" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("spinbutton")).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Context window" })).not.toBeInTheDocument();
+
+    arrive(DEFAULT_SETTINGS);
+
+    expect(await screen.findByRole("group", { name: "Terminal" })).toBeInTheDocument();
+    expect(screen.getAllByRole("spinbutton")).toHaveLength(2);
+    expect(screen.getByRole("group", { name: "Context window" })).toBeInTheDocument();
+  });
+
   describe("the terminal", () => {
     it("offers one segment per terminal app", async () => {
       renderPage();
@@ -130,16 +148,26 @@ describe("ClaudeCodePage", () => {
       expect(mocked.setCoreTokens).toHaveBeenCalledWith(12000);
     });
 
-    it.each(["many", "12.5", "-3", ""])("asks for a whole number instead of saving %j", async (text) => {
+    it.each(["12.5", "-3"])("asks for a whole number instead of saving %j", async (text) => {
       renderPage();
       await screen.findByDisplayValue("16000");
 
       await userEvent.clear(await coreField());
-      if (text) await userEvent.type(await coreField(), text);
-      await userEvent.keyboard("{Enter}");
+      await userEvent.type(await coreField(), `${text}{Enter}`);
 
       expect(await screen.findByText("Enter a whole number of tokens")).toBeInTheDocument();
       expect(await coreField()).toBeInvalid();
+      expect(mocked.setCoreTokens).not.toHaveBeenCalled();
+    });
+
+    it("brings the saved number back instead of saving an emptied field", async () => {
+      renderPage();
+      await screen.findByDisplayValue("16000");
+
+      await userEvent.clear(await coreField());
+      await userEvent.keyboard("{Enter}");
+
+      expect(await coreField()).toHaveValue(16000);
       expect(mocked.setCoreTokens).not.toHaveBeenCalled();
     });
 
@@ -181,7 +209,7 @@ describe("ClaudeCodePage", () => {
       renderPage();
       await screen.findByDisplayValue("16000");
       await userEvent.clear(await coreField());
-      await userEvent.type(await coreField(), "many{Enter}");
+      await userEvent.type(await coreField(), "12.5{Enter}");
       await screen.findByText("Enter a whole number of tokens");
 
       await userEvent.clear(await coreField());
@@ -193,7 +221,7 @@ describe("ClaudeCodePage", () => {
   });
 
   describe("the warning threshold", () => {
-    const warnField = () => screen.findByRole("textbox", { name: "Warn above" });
+    const warnField = () => screen.findByRole("spinbutton", { name: "Warn above" });
 
     it("shows the setting in tokens", async () => {
       mocked.getSettings.mockResolvedValue({ ...DEFAULT_SETTINGS, warnAbove: 45000 });
@@ -213,12 +241,12 @@ describe("ClaudeCodePage", () => {
       expect(mocked.setCoreTokens).not.toHaveBeenCalled();
     });
 
-    it("asks for a whole number instead of saving text", async () => {
+    it("asks for a whole number instead of saving a fraction", async () => {
       renderPage();
       await screen.findByDisplayValue("30000");
 
       await userEvent.clear(await warnField());
-      await userEvent.type(await warnField(), "high{Enter}");
+      await userEvent.type(await warnField(), "2.5{Enter}");
 
       expect(await screen.findByText("Enter a whole number of tokens")).toBeInTheDocument();
       expect(mocked.setWarnAbove).not.toHaveBeenCalled();

@@ -11,6 +11,7 @@ import {
   useLaunchEvents,
   useWindowErrors,
   type LaunchEventsOptions,
+  type LaunchStage,
 } from "@burrow/ui";
 import { ReviewHost } from "./editing/ReviewHost";
 import { HistoryHost } from "./history/HistoryHost";
@@ -35,6 +36,9 @@ const windowClient = createQueryClient();
 
 setFocusFallback(focusList);
 
+/** What the main window was doing when a launch event failed, for the log. */
+const LAUNCH_STAGE_TEXT: Record<LaunchStage, string> = { listen: "listening", ready: "asking for held events", handle: "handling it" };
+
 /** What a launch, a second launch or the command line asks of the main window. */
 const LAUNCH_EVENTS: LaunchEventsOptions<LaunchEvent> = {
   listen: (handler) => api.on("launch", handler),
@@ -43,7 +47,7 @@ const LAUNCH_EVENTS: LaunchEventsOptions<LaunchEvent> = {
     if (event.type === "error") toast("error", event.message);
     if (event.type === "select") selectFromLaunch(event.target, event.mode, event.edit);
   },
-  onError: (e) => void api.logError(`A launch event failed: ${toAppError(e).message}`).catch(() => {}),
+  onError: (e, stage) => void api.logError(`A launch event failed while ${LAUNCH_STAGE_TEXT[stage]}: ${toAppError(e).message}`).catch(() => {}),
 };
 
 function MainRoot() {

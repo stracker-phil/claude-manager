@@ -258,7 +258,8 @@ One line per module, added with the code.
 - `commands/`: each window's page commands, registered in Burrow's page-command registry with its key routing
   (`installPageKeys`, `registerPageCommands` in `index.ts`); `registry.ts` adds the command families
   (`registerFamilies`) and `runMenuCommand` (a menu's `page:` item, held back while a sheet, the palette or a menu
-  is open); `useShortcutOverrides.ts` hands the owner's keys to Burrow (`setBindingOverrides`).
+  is open); `useShortcutOverrides.ts` hands the owner's keys to Burrow (`setBindingOverrides`), `useMenuKeys.ts` the native
+  menu's (`setMenuKeys`, for `data-command` tooltips and `useBindingLabel`).
 - `palette/`: the ⌘K palette (`CommandPalette.tsx` on Burrow's `Palette`), its rows from the menus and Settings pages (`commands.ts`),
   Go To's items and the projects (`goTo.ts`), the sections per prefix (`sections.ts`), prefixes.
 - `navigation/`: the back and forward history (Burrow's `visit`/`stepBack`/`stepForward` with the app's `Place`, rules
@@ -267,8 +268,8 @@ One line per module, added with the code.
 - `registry/settingsPages.ts`: Settings pages by id (Burrow's `SettingsPage` with a group and an order).
 - `settings/`: the pages (Claude Code, Profiles, Appearance, Shortcuts, Status, Privacy & Data, About;
   `pages.tsx` registers them), mostly on Burrow's page parts (`AboutPage`, `AppearanceRow`, `ShortcutsPage`,
-  `DataFolderRow`, `StatusValue`); `shortcuts/` (the rows from the menu and the page commands), `privacy/` (Privacy &
-  Data with Clear History); `ClaudeCodePage.tsx` keeps its own `TokensField`.
+  `DataFolderRow`, `DiagnosticsGroups`, `NumberField`); `shortcuts/` (the rows from the menu and the page commands), `privacy/` (Privacy &
+  Data with Clear History).
 - `windows/settings/`: the Settings window's entry (`index.html`, `SettingsApp.tsx` on Burrow's `SettingsWindow`).
 - `queries/`: TanStack Query reads (`useEnvironment`, `useProfiles`, `useRecentProjects`, `useGoToItems`,
   `useGlossary`, `useListView`, `useSelectionSummary`, `useStatusHints`,
@@ -282,7 +283,7 @@ One line per module, added with the code.
   `toast` and `confirm`.
 - `lib/`: `icons.tsx` (the lucide icon for each `Icon` Rust names, item types tinted with `--type-*`), `categories.tsx`
   (each cost category's `--chart-*` token), `theme.ts` (the content's and the chrome's scheme from the appearance, over Burrow's `applyAppearance`), `focus.ts`,
-  `withKey.ts` (a tooltip's key), `feedback.ts` (the toast that also logs errors, and `attempt` / `fail` from Burrow's
+  `feedback.ts` (the toast that also logs errors, and `attempt` / `fail` / `succeeded` from Burrow's
   `createRequestHelpers`: "<failure>: <reason>"). Glides and presence, ranking (`ranked`), window focus
   (`trackWindowFocus`) and the launch events (`useLaunchEvents`, mounted in `App.tsx`) are Burrow's.
 - `state/store.ts` (UI-only zustand state: sidebar, palette).

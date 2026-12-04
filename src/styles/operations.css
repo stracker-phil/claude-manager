@@ -6,7 +6,6 @@
 .operation-row { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: start; column-gap: 12px; }
 .operation-row__label { padding-top: 5px; color: var(--text-secondary); text-align: right; white-space: nowrap; }
 .operation-row__control { min-width: 0; }
-.operation-row__control select.edit-control { width: 100%; }
 .operation-row__control input.edit-control { height: 24px; }
 .sheet .operation-row__value { overflow: hidden; padding-top: 5px; color: var(--text); font-family: var(--font-mono); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .sheet .operation-row__error { min-height: 16px; margin: 2px 0 0; color: var(--danger-text); font-size: 11px; line-height: 16px; }

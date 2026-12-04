@@ -25,13 +25,23 @@ describe("Switch", () => {
     expect(onChange).toHaveBeenCalledWith(false);
   });
 
-  it("is disabled and does nothing when it has no handler", async () => {
+  it("is live, not read-only, when it has a handler", () => {
+    render(<Switch on label="Auto Compact" onChange={() => {}} />);
+
+    const toggle = screen.getByRole("switch");
+
+    expect(toggle).toBeEnabled();
+    expect(toggle).not.toHaveAttribute("aria-readonly");
+  });
+
+  it("is read-only and does nothing when it has no handler", async () => {
     render(<Switch on={false} label="Auto Compact" />);
     const toggle = screen.getByRole("switch");
 
     await userEvent.click(toggle);
 
     expect(toggle).toBeDisabled();
+    expect(toggle).toHaveAttribute("aria-readonly", "true");
     expect(toggle).not.toBeChecked();
   });
 });

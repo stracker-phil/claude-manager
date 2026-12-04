@@ -13,8 +13,9 @@ The prototype explained terms with "?" glossary tooltips and showed shortcuts in
 ## Decision
 
 One `TooltipHost` (`@burrow/ui`) per window takes over every `title`: after 450ms, instantly within 600ms of the
-last, on keyboard focus and for ellipsized text; up to 420px. Tooltips end with the current binding (`withKey` in
-`src/lib/withKey.ts`). Glossary explanations are tooltips on the term, not separate "?" buttons.
+last, on keyboard focus and for ellipsized text; up to 420px. Tooltips end with the current binding: a control
+names its menu command in `data-command`, and the host adds the key the native menu has
+(`src/commands/useMenuKeys.ts` hands those to Burrow's `setMenuKeys`). Glossary explanations are tooltips on the term, not separate "?" buttons.
 
 - Rejected: native `title`.
 - Rejected: a `<Tooltip>` wrapper per control.

@@ -8,8 +8,9 @@ export function toast(kind: ToastKind, message: string, action?: ToastAction) {
 }
 
 /** `attempt(call, failure)` awaits a call and `fail(error, failure)` reports one: a failure shows as an error toast
- *  "<failure>: <reason>", which also reaches the log. `attempt` resolves to null when the call failed. */
-export const { attempt, fail } = createRequestHelpers({
+ *  "<failure>: <reason>", which also reaches the log. `attempt` resolves to null when the call failed, `succeeded`
+ *  (for a call without a value) to whether it went through. */
+export const { attempt, fail, succeeded } = createRequestHelpers({
   messageOf: (error) => toAppError(error).message,
   report: (text) => toast("error", text),
 });

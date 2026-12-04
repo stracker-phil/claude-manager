@@ -1,3 +1,4 @@
+import { PopUpButton } from "@burrow/ui";
 import { AlertTriangle } from "lucide-react";
 import { useId, type FormEvent, type ReactNode } from "react";
 import type { PlaceInfo, PlaceRef } from "../api";
@@ -5,7 +6,7 @@ import { Modal } from "../components/Modal";
 import { closeSheet, reviewSheet } from "./actions";
 import { canReview, useOperations } from "./state";
 
-/** A place as a `<select>` value. */
+/** A place as a pop-up value. */
 const placeKey = (place: PlaceRef | null) => (place ? `${place.kind}:${place.root}` : "");
 
 /** An operation's sheet: the title, its rows, the file it makes and what to know, Cancel (Esc) and the button that
@@ -74,7 +75,7 @@ export function SheetRow({ label, error, children }: { label: string; error?: st
   );
 }
 
-/** The places as a menu; places only a CLAUDE.md file goes to are off for other types. */
+/** The places as a pop-up; places only a CLAUDE.md file goes to are listed but off for other types. */
 export function PlaceSelect({ places, value, claudeMd, invalid, onChange }: {
   places: PlaceInfo[];
   value: PlaceRef | null;
@@ -83,21 +84,17 @@ export function PlaceSelect({ places, value, claudeMd, invalid, onChange }: {
   onChange: (place: PlaceRef) => void;
 }) {
   return (
-    <select
-      className={`edit-control${invalid ? " edit-control--invalid" : ""}`}
+    <PopUpButton
+      className="edit-popup"
       aria-label="Location"
-      aria-invalid={invalid || undefined}
+      aria-invalid={invalid}
       value={placeKey(value)}
-      onChange={(e) => {
-        const chosen = places.find((info) => placeKey(info.place) === e.target.value);
+      placeholder="Choose a location"
+      options={places.map((info) => ({ value: placeKey(info.place), label: info.label, disabled: info.claudeMdOnly && !claudeMd }))}
+      onChange={(key) => {
+        const chosen = places.find((info) => placeKey(info.place) === key);
         if (chosen) onChange(chosen.place);
       }}
-    >
-      {places.map((info) => (
-        <option key={placeKey(info.place)} value={placeKey(info.place)} disabled={info.claudeMdOnly && !claudeMd} title={info.displayPath}>
-          {info.label}
-        </option>
-      ))}
-    </select>
+    />
   );
 }

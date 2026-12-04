@@ -5,12 +5,14 @@ import { LIST_FAMILIES } from "./listCommands";
 import { MAIN_COMMANDS } from "./mainCommands";
 import { registerFamilies, runMenuCommand } from "./registry";
 import { SETTINGS_COMMANDS } from "./settingsCommands";
+import { useMenuKeys } from "./useMenuKeys";
 import { useShortcutOverrides } from "./useShortcutOverrides";
 
-/** Installs the main window's page commands: registers them, routes their keys (with the owner's overrides) and
- *  runs the menus' `page:<id>` items (`page_command`). */
+/** Installs the main window's page commands: registers them, routes their keys (with the owner's overrides), runs
+ *  the menus' `page:<id>` items (`page_command`) and hands the menus' keys to the tooltips. */
 export function useMainCommands() {
   useShortcutOverrides();
+  useMenuKeys();
   useEffect(installPageKeys, []);
   useEffect(() => {
     const unregister = registerPageCommands(MAIN_COMMANDS);

@@ -1,5 +1,4 @@
-import { Group, Row, SegmentedControl } from "@burrow/ui";
-import { useEffect, useState, type FormEvent } from "react";
+import { Group, NumberField, Row, SegmentedControl } from "@burrow/ui";
 import { api, toAppError, type ContextWindowChoice, type TerminalApp, type TerminalInfo } from "../api";
 import { useTerminals } from "../queries/useLaunch";
 import { useSettings } from "../queries/useSettings";
@@ -14,71 +13,53 @@ export const CLAUDE_CODE_ROWS: SettingsRow[] = [
 ];
 
 /** One segment per terminal app; one that isn't installed is off, unless it is the chosen one. */
-function TerminalPicker({ terminals, value }: { terminals: TerminalInfo[]; value: TerminalApp | undefined }) {
+function TerminalPicker({ terminals, value }: { terminals: TerminalInfo[]; value: TerminalApp }) {
   const choose = (app: TerminalApp) => void attempt(api.setTerminal(app), "Could not change the terminal");
+  const missing = terminals.filter((terminal) => !terminal.installed);
   return (
-    <div className="segmented" role="group" aria-label="Terminal">
-      {terminals.map(({ app, name, installed }) => (
-        <button
-          key={app}
-          type="button"
-          className="segmented__btn"
-          aria-pressed={value === app}
-          disabled={!installed && value !== app}
-          title={installed ? undefined : `${name} isn't installed`}
-          onClick={() => choose(app)}
-        >
-          {name}
-        </button>
-      ))}
-    </div>
+    <SegmentedControl
+      label="Terminal"
+      options={terminals.map((terminal) => terminal.app)}
+      labels={Object.fromEntries(terminals.map((terminal) => [terminal.app, terminal.name]))}
+      titles={Object.fromEntries(missing.map((terminal) => [terminal.app, `${terminal.name} isn't installed`]))}
+      disabledOptions={missing.map((terminal) => terminal.app).filter((app) => app !== value)}
+      value={value}
+      onChange={choose}
+    />
   );
 }
 
-/** A whole number of tokens, saved on Enter or when the field loses the focus; Rust's limit shows below it. */
-function TokensField({ value, label, onSave }: { value: number | undefined; label: string; onSave: (tokens: number) => Promise<void> }) {
-  const [text, setText] = useState(value === undefined ? "" : String(value));
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    if (value !== undefined) setText(String(value));
-  }, [value]);
-  const save = () => {
-    const trimmed = text.trim();
-    if (!/^\d+$/.test(trimmed)) {
-      setError("Enter a whole number of tokens");
-      return;
-    }
-    const tokens = Number(trimmed);
-    if (tokens === value) {
-      setError(null);
-      return;
-    }
-    onSave(tokens).then(
-      () => setError(null),
-      (e: unknown) => {
-        const error = toAppError(e);
-        setError(error.field?.message ?? error.message);
-      },
-    );
-  };
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    save();
-  };
+/** Rust's refusal of a token count: its message for the field, else the error's. */
+async function saveTokens(save: (tokens: number) => Promise<void>, tokens: number): Promise<string | null> {
+  try {
+    await save(tokens);
+    return null;
+  } catch (e) {
+    const error = toAppError(e);
+    return error.field?.message ?? error.message;
+  }
+}
+
+/** A whole number of tokens; the limits are Rust's, so its refusal shows below the field. `min` only keeps out
+ *  negatives, which the `u32` behind the command can't carry. */
+function TokensRow({ label, anchor, description, value, save }: {
+  label: string;
+  anchor: string;
+  description: string;
+  value: number;
+  save: (tokens: number) => Promise<void>;
+}) {
   return (
-    <form className="settings-number" onSubmit={submit}>
-      <input
-        className={`edit-control${error ? " edit-control--invalid" : ""}`}
-        aria-label={label}
-        aria-invalid={error ? true : undefined}
-        inputMode="numeric"
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        onBlur={save}
-      />
-      <span className="settings-number-unit">tokens</span>
-      {error && <p className="edit-error">{error}</p>}
-    </form>
+    <NumberField
+      label={label}
+      anchor={anchor}
+      description={description}
+      value={value}
+      min={0}
+      suffix="tokens"
+      texts={{ whole: "Enter a whole number of tokens" }}
+      onCommit={(tokens) => saveTokens(save, tokens)}
+    />
   );
 }
 
@@ -100,6 +81,7 @@ function WindowPicker({ choices }: { choices: ContextWindowChoice[] }) {
 export function ClaudeCodePage() {
   const { data: settings } = useSettings();
   const { data: terminals } = useTerminals();
+  if (!settings) return null;
   return (
     <Group>
       <Row
@@ -107,28 +89,28 @@ export function ClaudeCodePage() {
         anchor="terminal"
         description="Launch Claude Code opens it in the project, on the open profile. Apps that aren't installed are off."
       >
-        <TerminalPicker terminals={terminals ?? []} value={settings?.terminal} />
+        <TerminalPicker terminals={terminals ?? []} value={settings.terminal} />
       </Row>
-      <Row
+      <TokensRow
         label="Claude Code core"
         anchor="core-tokens"
         description="Claude Code's system prompt and built-in tools, counted in every session's estimate. Used until a session of the project has been measured."
-      >
-        <TokensField value={settings?.coreTokens} label="Claude Code core" onSave={api.setCoreTokens} />
-      </Row>
-      <Row
+        value={settings.coreTokens}
+        save={api.setCoreTokens}
+      />
+      <TokensRow
         label="Warn above"
         anchor="warn-above"
         description="The every-session total turns amber in the status bar and the overview above this many tokens."
-      >
-        <TokensField value={settings?.warnAbove} label="Warn above" onSave={api.setWarnAbove} />
-      </Row>
+        value={settings.warnAbove}
+        save={api.setWarnAbove}
+      />
       <Row
         label="Context window"
         anchor="context-window"
         description="Used when no recent session shows which window the model gets. A [1m] model, or a session that held more than 200k tokens, means 1M."
       >
-        <WindowPicker choices={settings?.contextWindows ?? []} />
+        <WindowPicker choices={settings.contextWindows ?? []} />
       </Row>
     </Group>
   );
