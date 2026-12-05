@@ -235,6 +235,9 @@ estimate in the status bar, Imports and Applies to in the detail.
 - Nothing jumps, things move: fade in, glide (`useGlide`, `useListGlide`), animate height
   (`useHeightGlide`). A window resize may move things at once.
 - Folding into "…" follows the window width only.
+- Hovering never moves anything: hover changes color only, never layout, scroll position or order. One
+  variation: the overview's ring segment grows 3px outward on hover, into room the ring leaves free, so nothing
+  beside it moves; the growth points at the category the center then names.
 - Stable in time too: a view of one entity is keyed by it, so a draft, a scroll position or an open editor
   never shows under another entity; the previous search's results stay while the next load; an error leaves
   with the thing it was about; a selection leaves with its rows.
