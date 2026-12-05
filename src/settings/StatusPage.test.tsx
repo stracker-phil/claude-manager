@@ -45,6 +45,15 @@ describe("StatusPage", () => {
     expect(screen.getByText("~/Library/Application Support/com.example.claude-manager/cli.sock")).toBeInTheDocument();
   });
 
+  it.each(["Claude Manager's settings.", "The command line asks the running app through it.", "Lets the shell and Launcher open projects here."])(
+    "explains the row with the description %j",
+    async (description) => {
+      renderPage();
+
+      expect(await screen.findByText(description)).toBeInTheDocument();
+    },
+  );
+
   it("names a debug build in the heading and shows it as Debug", async () => {
     mocked.appStatus.mockResolvedValue(status({ name: "Claude Manager (Debug)", debug: true }));
     renderPage();

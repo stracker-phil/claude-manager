@@ -85,6 +85,18 @@ describe("OperationsHost", () => {
       expect(create()).toBeDisabled();
     });
 
+    it("shows each place's folder as the tooltip of its row", async () => {
+      await open();
+
+      const places = await openLocations();
+
+      expect(places.getAllByRole("menuitemradio").map((o) => [o.textContent, o.getAttribute("title")])).toEqual([
+        ["User · Default", "~/.claude"],
+        ["Project · northwind-notes", "~/work/northwind-notes"],
+        ["Project (Only You) · northwind-notes", "~/work/northwind-notes"],
+      ]);
+    });
+
     it("hides the name error until the name was touched, then shows it", async () => {
       await open();
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();

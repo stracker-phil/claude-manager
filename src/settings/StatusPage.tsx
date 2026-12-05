@@ -38,15 +38,15 @@ function statusGroups(data: AppStatus): DiagnosticGroup[] {
     {
       title: "Folders",
       rows: [
-        { label: "Data folder", value: data.dataFolder, anchor: "data" },
+        { label: "Data folder", description: "Claude Manager's settings.", value: data.dataFolder, anchor: "data" },
         { label: "Log folder", value: data.logFolder, anchor: "logs" },
       ],
     },
     {
       title: "Command line",
       rows: [
-        { label: "Socket", value: data.socket, anchor: "socket" },
-        { label: "Command", value: commandLineText(data.commandLine), anchor: "cli" },
+        { label: "Socket", description: "The command line asks the running app through it.", value: data.socket, anchor: "socket" },
+        { label: "Command", description: "Lets the shell and Launcher open projects here.", value: commandLineText(data.commandLine), anchor: "cli" },
       ],
     },
   ];

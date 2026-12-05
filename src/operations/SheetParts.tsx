@@ -90,7 +90,7 @@ export function PlaceSelect({ places, value, claudeMd, invalid, onChange }: {
       aria-invalid={invalid}
       value={placeKey(value)}
       placeholder="Choose a location"
-      options={places.map((info) => ({ value: placeKey(info.place), label: info.label, disabled: info.claudeMdOnly && !claudeMd }))}
+      options={places.map((info) => ({ value: placeKey(info.place), label: info.label, title: info.displayPath, disabled: info.claudeMdOnly && !claudeMd }))}
       onChange={(key) => {
         const chosen = places.find((info) => placeKey(info.place) === key);
         if (chosen) onChange(chosen.place);
