@@ -27,8 +27,8 @@ These rules hold everywhere in the code. Keep them when you change things.
    `update` (Burrow's `JsonStore`), Claude Code's files only through `edits::writer::FileWriter` applying a reviewed
    plan ([ADR 0015](adr/0015-edits-are-planned-reviewed-and-applied-by-id.md)); each validates, saves and announces the change as an event. No other
    code writes either.
-9. **Commands live in Rust** ([ADR 0008](adr/0008-commands-live-in-rust.md)). Menus, shortcuts, the palette, the CLI and links run
-   commands of one bus by id.
+9. **Commands live in Rust** ([ADR 0008](adr/0008-commands-live-in-rust.md)). Menus, shortcuts, the palette and the CLI run
+   commands of one bus by id; links only bring the window forward (rule 15).
 10. **Small feature modules** ([ADR 0006](adr/0006-small-feature-modules.md)): by feature, pure cores, ports only where a
     swap is real, files under ~400 lines.
 11. **Debug is a separate app on demo data** ([ADR 0022](adr/0022-the-debug-build-is-a-separate-app-on-demo-data.md)); nothing in the repo carries

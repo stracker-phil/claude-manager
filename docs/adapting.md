@@ -4,6 +4,11 @@ Everything that is specific to the name, to macOS or to the owner's setup, for r
 `CLAUDE.md` points to `.claude/rules/`; the `ship-step` skill runs after every step; `.claude/agents/` hold
 the subagents for tests, suites and reviews. Every new name-, path- or platform-specific place gets a row here.
 
+## Family catalog
+
+Last aligned with the catalog: 2026-12-05. The next adoption or upgrade checks each entry of the catalog's
+`references/log.md` after this date and moves the date forward when its plan is done.
+
 ## Identity
 
 | What | Release | Debug | Where |
