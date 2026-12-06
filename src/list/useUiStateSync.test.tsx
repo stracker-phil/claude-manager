@@ -99,6 +99,59 @@ describe("useUiStateSync", () => {
       expect(mocked.saveUiState).not.toHaveBeenCalled();
     });
 
+    it("saves while changes keep coming faster than the pause", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      renderHook(() => useUiStateSync());
+      await waitFor(() => expect(useList.getState().restored).toBe(true));
+
+      for (let i = 0; i < 14; i++) {
+        act(() => useList.getState().selectSidebar({ kind: "group", key: `k${i}` }));
+        await act(() => vi.advanceTimersByTimeAsync(200));
+      }
+
+      expect(mocked.saveUiState).toHaveBeenCalled();
+      const saved = mocked.saveUiState.mock.calls.at(-1)![0];
+      expect(saved.sidebarSelection).toMatchObject({ kind: "group", key: expect.stringMatching(/^k([6-9]|1[0-3])$/) });
+    });
+
+    it("tries a failed save again with the next change", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      mocked.saveUiState.mockRejectedValueOnce({ kind: "io", message: "Disk full", code: null }).mockResolvedValue(undefined);
+      renderHook(() => useUiStateSync());
+      await waitFor(() => expect(useList.getState().restored).toBe(true));
+
+      act(() => useList.getState().toggleSortByCost());
+      await act(() => vi.advanceTimersByTimeAsync(500));
+      act(() => useList.getState().selectSidebar({ kind: "group", key: "user" }));
+      await act(() => vi.advanceTimersByTimeAsync(500));
+
+      expect(mocked.saveUiState).toHaveBeenLastCalledWith({ ...DEFAULT_UI, sortByCost: true, sidebarSelection: { kind: "group", key: "user" } });
+    });
+
+    it("saves nothing when a change goes back to the state already saved", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      renderHook(() => useUiStateSync());
+      await waitFor(() => expect(useList.getState().restored).toBe(true));
+
+      act(() => useList.getState().toggleSortByCost());
+      await act(() => vi.advanceTimersByTimeAsync(100));
+      act(() => useList.getState().toggleSortByCost());
+      await act(() => vi.advanceTimersByTimeAsync(500));
+
+      expect(mocked.saveUiState).not.toHaveBeenCalled();
+    });
+
+    it("does not save the defaults it starts with when the saved state cannot be read", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      mocked.getUiState.mockRejectedValue({ kind: "io", message: "Disk full", code: null });
+      renderHook(() => useUiStateSync());
+      await waitFor(() => expect(useList.getState().restored).toBe(true));
+
+      await act(() => vi.advanceTimersByTimeAsync(2500));
+
+      expect(mocked.saveUiState).not.toHaveBeenCalled();
+    });
+
     it("saves nothing before the saved state has been read", async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       mocked.getUiState.mockReturnValue(new Promise(() => {}));

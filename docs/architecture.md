@@ -84,7 +84,7 @@ watcher reports changes, so a hidden window has nothing to stop.
 | Watcher debounce (`environment/watcher.rs`) | `DEBOUNCE`, at most `MAX_WAIT` ([environment.md](environment.md)) | an environment is open and a watched file changed | folds a burst of FSEvents into one `environment_changed` |
 | Quit after reply (`remote/mod.rs`) | `QUIT_DELAY` (200 ms) | after `claude-manager quit` | lets the reply reach the CLI before the app exits |
 | Search (`list/useCurrentListView.ts`) | `SEARCH_DELAY_MS` ([ux.md](ux.md)) | the owner types in the list's search | asks for the list once typing pauses (Burrow's `useDebounced`) |
-| UI state save (`list/useUiStateSync.ts`) | `SAVE_DELAY_MS` (300 ms) | the main window's selection, mode or filters change | saves `ui.json` once the changes settle |
+| UI state save (`list/useUiStateSync.ts`, `@burrow/ui` `useAutosave`) | `SAVE_DELAY_MS` (300 ms), `SAVE_MAX_WAIT_MS` (2 s) | the main window's selection, mode or filters change | saves `ui.json` once the changes settle, and at least every 2 s while they keep coming |
 | Opened item (`navigation/useNavigationSync.ts`) | `OPENED_AFTER_MS` ([navigation.md](navigation.md)) | a row stays selected | tells Rust which item was opened, for Go To |
 | Draft check (`editing/ItemEditor.tsx`) | `CHECK_DELAY_MS` ([editing.md](editing.md)) | the editor's draft changes | asks Rust for the draft's issues and cost change |
 | Sheet check (`operations/OperationsHost.tsx`) | `CHECK_DELAY_MS` ([file-operations.md](file-operations.md)) | an operation sheet's request changes | asks Rust to check the request; an older answer is dropped |
@@ -108,7 +108,7 @@ watcher reports changes, so a hidden window has nothing to stop.
 
 ## Shared code from Burrow
 
-The family's shared code comes from Burrow v0.7.0, pinned by tag: `burrow-core` and `burrow-tauri` in
+The family's shared code comes from Burrow v0.8.0, pinned by tag: `burrow-core` and `burrow-tauri` in
 `src-tauri/Cargo.toml`, `@burrow/ui` in `package.json` ([ADR 0049](adr/0049-shared-code-comes-from-burrow.md)). Nothing
 of it is copied into the repo; where the app needs its own texts or behavior it keeps one thin wrapper. What
 each module does is in Burrow's `docs/crates.md` and `docs/ui.md`; the map below names where the app uses it.
