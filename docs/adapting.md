@@ -6,7 +6,7 @@ the subagents for tests, suites and reviews. Every new name-, path- or platform-
 
 ## Family catalog
 
-Last aligned with the catalog: 2026-12-11. The next adoption or upgrade checks each entry of the catalog's
+Last aligned with the catalog: 2026-12-15. The next adoption or upgrade checks each entry of the catalog's
 `references/log.md` after this date and moves the date forward when its plan is done.
 
 ## Identity
@@ -24,6 +24,8 @@ Last aligned with the catalog: 2026-12-11. The next adoption or upgrade checks e
 | Signing | `CLAUDE_MANAGER_SIGN_IDENTITY`, else Apple Development, else `Claude Manager Local Signing` | same | `scripts/sign-app.sh` |
 | Env vars | `CLAUDE_MANAGER_SIGN_IDENTITY` | adds `CLAUDE_MANAGER_WINDOW_FRAME`, `CLAUDE_MANAGER_BACKGROUND`, `CLAUDE_MANAGER_ALLOW_FOCUS`, `CLAUDE_MANAGER_DEV_TERMINAL`, `CLAUDE_MANAGER_REAL_CLAUDE`, `CLAUDE_MANAGER_REAL_LAUNCH`, `CLAUDE_MANAGER_STAND_IN_MCP_DELAY_MS` | `dev.rs` (`PREFIX`, passed to `burrow_tauri::dev`), `scripts/dev/` |
 | Dev store | none | `window.claudeManager`, and `window.claudeManagerOverlays` (the open question, prompt or menu) (`VITE_DEV_HOOKS=1`) | `src/main.tsx`, `src/windows/settings/main.tsx` |
+| Signature hue | `--app-hue` pink (`#FF2D55`, Dark `#FF375F`) | the same | `src/styles/palettes/light.css`, `dark.css` ([ADR 0050](adr/0050-a-pink-signature-hue-tints-the-sidebar.md)) |
+| Usage log | `usage/` in the log folder, lines with `"app": "claude-manager"` | its own log folder | `src-tauri/src/usage.rs` `SOURCE` ([ADR 0051](adr/0051-a-usage-log-records-what-the-owner-does.md)) |
 | Data | the owner's | the demo seed | `src-tauri/src/test_support/` |
 | Claude Code roots | `~/.claude`, `~/.claude.json`, `/Library/Application Support/ClaudeCode/` | `<config dir>/demo-world/home/` (shown as `~`) | `src-tauri/src/claude_paths/` |
 | `claude` binary | `~/.local/bin`, `~/.claude/local`, `/opt/homebrew/bin`, `/usr/local/bin`, else a zsh login shell's `command -v claude` | the stand-in | `src-tauri/src/connectors/` |
