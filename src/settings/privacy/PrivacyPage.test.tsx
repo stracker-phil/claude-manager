@@ -108,7 +108,7 @@ describe("PrivacyPage", () => {
       expect(screen.queryByText("Cleared the history")).not.toBeInTheDocument();
     });
 
-    it("shows an error toast and no success when clearing fails", async () => {
+    it("shows the failure inside the sheet, keeps it open and announces no success when clearing fails", async () => {
       mocked.clearHistory.mockRejectedValue({ kind: "io", message: "Disk full", code: null });
       renderPage();
       await screen.findByText(/12 changes kept/);
@@ -116,8 +116,20 @@ describe("PrivacyPage", () => {
 
       await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Clear History" }));
 
-      expect(await screen.findByText("Could not clear the history: Disk full")).toBeInTheDocument();
+      const sheet = screen.getByRole("alertdialog", { name: "Clear the history?" });
+      expect(await within(sheet).findByRole("alert")).toHaveTextContent("Disk full");
       expect(screen.queryByText("Cleared the history")).not.toBeInTheDocument();
+    });
+
+    it("closes the sheet once the clearing succeeds", async () => {
+      renderPage();
+      await screen.findByText(/12 changes kept/);
+      await userEvent.click(await clearButton());
+
+      await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Clear History" }));
+
+      await screen.findByText("Cleared the history");
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     });
   });
 

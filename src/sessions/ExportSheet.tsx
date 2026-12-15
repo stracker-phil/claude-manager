@@ -1,4 +1,4 @@
-import { PopUpButton, SegmentedControl } from "@burrow/ui";
+import { copyWithToast, PopUpButton, SegmentedControl } from "@burrow/ui";
 import { useId, useState, type ReactNode } from "react";
 import { api, type DetailLevel, type ExportFormat, type ExportPreview, type ExportRequest, type Redaction, type TurnBlock } from "../api";
 import { Modal } from "../components/Modal";
@@ -45,10 +45,7 @@ export function ExportSheet({ id, turns, onClose }: { id: string; turns: TurnBlo
 
   const copy = () => {
     if (!preview) return;
-    navigator.clipboard.writeText(preview.text).then(
-      () => toast("success", "Copied the Markdown"),
-      () => toast("error", "Could not copy the Markdown"),
-    );
+    void copyWithToast(preview.text, "Copied the Markdown", "Could not copy the Markdown");
   };
   const save = () =>
     api.saveSessionExport(request).then(

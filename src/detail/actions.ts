@@ -1,10 +1,10 @@
 import { api, type ItemDetail, type ListRow } from "../api";
-import { openMenu, type MenuEntry } from "@burrow/ui";
+import { copyWithToast, openMenu, type MenuEntry } from "@burrow/ui";
 import { useList } from "../list/state";
 import { goToItem } from "../navigation/travel";
 import { headingsAbove } from "./folding";
 import { useDetail } from "./state";
-import { attempt, toast } from "../lib/feedback";
+import { attempt } from "../lib/feedback";
 
 /** The selected row while the list shows it (folders fold rather than select). */
 export function selectedRow(): ListRow | null {
@@ -22,10 +22,7 @@ export function revealInFinder(row: ListRow) {
 }
 
 export function copyPath(path: string) {
-  navigator.clipboard.writeText(path).then(
-    () => toast("success", "Copied the path"),
-    () => toast("error", "Could not copy the path"),
-  );
+  void copyWithToast(path, "Copied the path", "Could not copy the path");
 }
 
 /** An action on a row's file, offered only when the row has a path. */

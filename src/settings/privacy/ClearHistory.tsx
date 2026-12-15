@@ -1,16 +1,16 @@
-import { api } from "../../api";
-import { confirm, succeeded, toast } from "../../lib/feedback";
+import { api, toAppError } from "../../api";
+import { confirm, toast } from "../../lib/feedback";
 
 /** Clear History: after the question, drops every change the history keeps; files stay as they are. */
 export function ClearHistory({ disabled }: { disabled: boolean }) {
   const clear = async () => {
-    const confirmed = await confirm({
+    const cleared = await confirm({
       title: "Clear the history?",
       text: "The changes made so far can no longer be reverted. Claude Code's files stay as they are.",
       action: "Clear History",
+      run: () => api.clearHistory().catch((error: unknown) => Promise.reject(new Error(toAppError(error).message))),
     });
-    if (!confirmed) return;
-    if (await succeeded(api.clearHistory(), "Could not clear the history")) toast("success", "Cleared the history");
+    if (cleared) toast("success", "Cleared the history");
   };
   return (
     <button type="button" className="btn" disabled={disabled} onClick={() => void clear()}>

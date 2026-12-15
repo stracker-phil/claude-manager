@@ -1,5 +1,5 @@
 import React from "react";
-import { installNativeMenuGuard } from "@burrow/ui";
+import { askedConfirmation, askedPrompt, installNativeMenuGuard, shownMenu } from "@burrow/ui";
 import ReactDOM from "react-dom/client";
 import { applyInitialLook } from "../../lib/theme";
 import { registerCoreSettingsPages } from "../../settings/pages";
@@ -11,7 +11,11 @@ registerCoreSettingsPages();
 applyInitialLook();
 installNativeMenuGuard();
 
-if (import.meta.env.VITE_DEV_HOOKS === "1") window.claudeManager = useStore;
+// The dev scripts drive the debug build through the store and the open question, prompt or menu.
+if (import.meta.env.VITE_DEV_HOOKS === "1") {
+  window.claudeManager = useStore;
+  window.claudeManagerOverlays = { askedConfirmation, askedPrompt, shownMenu };
+}
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
