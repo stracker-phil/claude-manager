@@ -9,6 +9,8 @@ use tauri::{AppHandle, Manager};
 use ts_rs::TS;
 
 use crate::error::{AppError, AppResult};
+use crate::state::AppState;
+use crate::store::settings::ResetFile;
 
 /// Where `scripts/install.sh` links the `claude-manager` command.
 const CLI_LINK: &str = ".local/bin/claude-manager";
@@ -27,6 +29,8 @@ pub struct AppStatus {
     /// The socket the command line asks the running app through (ADR 0009).
     pub socket: String,
     pub command_line: CommandLine,
+    /// The owner's files that were broken at launch and replaced by defaults.
+    pub reset_at_launch: Vec<ResetFile>,
 }
 
 /// The `claude-manager` command on the PATH, at `path`.
@@ -71,7 +75,13 @@ pub struct Folders<'a> {
 
 /// The status of this build, from paths already read; without a home folder the command line shows where it
 /// would be linked and counts as not installed.
-pub fn build_status(home: Option<&Path>, exe: &Path, debug: bool, folders: Folders) -> AppStatus {
+pub fn build_status(
+    home: Option<&Path>,
+    exe: &Path,
+    debug: bool,
+    folders: Folders,
+    reset_at_launch: Vec<ResetFile>,
+) -> AppStatus {
     let command_line = match home {
         Some(home) => {
             let link = home.join(CLI_LINK);
@@ -97,6 +107,7 @@ pub fn build_status(home: Option<&Path>, exe: &Path, debug: bool, folders: Folde
         log_folder: tilde(folders.logs, home),
         socket: tilde(folders.socket, home),
         command_line,
+        reset_at_launch,
     }
 }
 
@@ -119,6 +130,7 @@ pub fn app_status(app: AppHandle) -> AppResult<AppStatus> {
             logs: &logs,
             socket: &socket,
         },
+        app.state::<AppState>().settings.reset_at_launch().to_vec(),
     ))
 }
 
@@ -211,7 +223,13 @@ mod tests {
         let logs = home.join("Library/Logs/Claude Manager");
         let socket = data.join("app.sock");
 
-        let status = build_status(Some(&home), &exe, false, folders(&data, &logs, &socket));
+        let status = build_status(
+            Some(&home),
+            &exe,
+            false,
+            folders(&data, &logs, &socket),
+            Vec::new(),
+        );
 
         assert_eq!(
             status,
@@ -226,6 +244,7 @@ mod tests {
                     path: "~/.local/bin/claude-manager".to_string(),
                     link: CliLink::Installed,
                 },
+                reset_at_launch: Vec::new(),
             }
         );
     }
@@ -236,7 +255,13 @@ mod tests {
         let exe = home.path().join("claude-manager-bin");
         let data = home.path().join("data");
 
-        let status = build_status(Some(home.path()), &exe, true, folders(&data, &data, &data));
+        let status = build_status(
+            Some(home.path()),
+            &exe,
+            true,
+            folders(&data, &data, &data),
+            Vec::new(),
+        );
 
         assert!(status.debug);
         assert_eq!(status.command_line.link, CliLink::NotApplicable);
@@ -250,8 +275,14 @@ mod tests {
         let logs = PathBuf::from("/logs");
         let socket = PathBuf::from("/data/app.sock");
 
-        let release = build_status(None, &exe, false, folders(&data, &logs, &socket));
-        let debug = build_status(None, &exe, true, folders(&data, &logs, &socket));
+        let release = build_status(
+            None,
+            &exe,
+            false,
+            folders(&data, &logs, &socket),
+            Vec::new(),
+        );
+        let debug = build_status(None, &exe, true, folders(&data, &logs, &socket), Vec::new());
 
         assert_eq!(release.data_folder, "/data");
         assert_eq!(release.log_folder, "/logs");
@@ -279,6 +310,11 @@ mod tests {
                 path: "~/.local/bin/claude-manager".into(),
                 link: CliLink::NotApplicable,
             },
+            reset_at_launch: vec![ResetFile {
+                label: "Settings".into(),
+                file: "settings.json".into(),
+                kept_as: "settings.json.1.corrupt".into(),
+            }],
         };
 
         assert_eq!(
@@ -294,6 +330,13 @@ mod tests {
                     "path": "~/.local/bin/claude-manager",
                     "link": "notApplicable",
                 },
+                "resetAtLaunch": [
+                    {
+                        "label": "Settings",
+                        "file": "settings.json",
+                        "keptAs": "settings.json.1.corrupt",
+                    },
+                ],
             })
         );
     }

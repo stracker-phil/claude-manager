@@ -73,6 +73,26 @@ describe("StatusPage", () => {
     expect(await screen.findByText(text)).toBeInTheDocument();
   });
 
+  describe("files reset at launch", () => {
+    it("shows a Settings row marked Reset at launch that names the kept file", async () => {
+      mocked.appStatus.mockResolvedValue(
+        status({ resetAtLaunch: [{ file: "settings.json", label: "Settings", keptAs: "settings.json.20260301-090000.corrupt" }] }),
+      );
+      renderPage();
+
+      expect(await screen.findByText("Settings")).toBeInTheDocument();
+      expect(screen.getByText("Reset at launch")).toBeInTheDocument();
+      expect(screen.getByText(/The old file is kept in the data folder as settings\.json\.20260301-090000\.corrupt\./)).toBeInTheDocument();
+    });
+
+    it("shows no Reset at launch text when no file was reset", async () => {
+      renderPage();
+
+      await screen.findByRole("region", { name: "Claude Manager" });
+      expect(screen.queryByText("Reset at launch")).not.toBeInTheDocument();
+    });
+  });
+
   it("shows nothing while the status is loading", () => {
     mocked.appStatus.mockReturnValue(new Promise(() => {}));
     renderPage();

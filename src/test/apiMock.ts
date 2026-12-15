@@ -44,6 +44,7 @@ export const DEFAULT_STATUS: AppStatus = {
   logFolder: "~/Library/Logs/com.example.claude-manager",
   socket: "~/Library/Application Support/com.example.claude-manager/cli.sock",
   commandLine: { path: "~/.local/bin/claude-manager", link: "installed" },
+  resetAtLaunch: [],
 };
 
 /** A fake `api` for UI tests: each function a Vitest mock around its default; `emit` plays an event from Rust to

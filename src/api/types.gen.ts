@@ -27,7 +27,11 @@ name: string, version: string, debug: boolean, dataFolder: string, logFolder: st
 /**
  * The socket the command line asks the running app through (ADR 0009).
  */
-socket: string, commandLine: CommandLine, };
+socket: string, commandLine: CommandLine, 
+/**
+ * The owner's files that were broken at launch and replaced by defaults.
+ */
+resetAtLaunch: Array<ResetFile>, };
 
 /**
  * Default puts a dark chrome beside light content; Automatic follows macOS; Light and Dark are fixed
@@ -1284,6 +1288,16 @@ results: boolean,
  * Email addresses and token-like strings are masked.
  */
 secrets: boolean, };
+
+/**
+ * A file of the owner's that couldn't be read at launch, so the app started from its defaults; the broken file
+ * is kept beside it as `kept_as`. Names only, never a path.
+ */
+export type ResetFile = { 
+/**
+ * What started over: `Settings` or `Keyboard shortcuts`.
+ */
+label: string, file: string, keptAs: string, };
 
 /**
  * How the review shows a change.

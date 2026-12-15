@@ -144,7 +144,7 @@ One line per module, added with the code.
   Burrow's `MenuBar` (`refresh`, `plan_now` in `mod.rs`), Settings → Shortcuts (`shortcuts.rs`), the status bar's key hints (`hints.rs`), the palette's items (`palette.rs`), the Preview menu's sources (`preview.rs`), the lists that follow the environment (`lists.rs`, `follow.rs`: Open Recent, Profile, Go → Source and Location) and `claude-manager commands`' listing (`catalog.rs`).
 - `window/`: showing and hiding windows, ⌘W, `page:<id>` commands; `settings.rs` the Settings window (`burrow_tauri::settings_window::SettingsWindow`). The
   navigation guard that keeps webviews on app pages is `burrow_tauri::navigation::guard()`, registered in `app.rs`.
-- `status.rs`: Settings → Status (`app_status`); `folders.rs`: Open Log Folder and Show Data Folder.
+- `status.rs`: Settings → Status (`app_status`, with the settings files reset at launch); `folders.rs`: Open Log Folder and Show Data Folder.
 - `commands.rs` + `handlers.rs`: core Tauri commands and the list of every command.
 - `store/`: private dirs, `JsonStore` and `lenient` re-exported from Burrow (`burrow_core`); `store/settings/` the settings
   (`settings.json`, `keybindings.json` on Burrow's `KeybindingsStore`) and their Tauri commands, which announce `settings_changed`;

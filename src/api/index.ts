@@ -73,6 +73,7 @@ export type {
   DetailFacts,
   BodyCaption,
   Issue,
+  ResetFile,
   Severity,
   SkillFile,
   WinnerLink,

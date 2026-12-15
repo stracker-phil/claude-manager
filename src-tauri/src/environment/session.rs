@@ -7,7 +7,7 @@ use std::collections::HashSet;
 use std::fs;
 use std::panic::{self, AssertUnwindSafe};
 use std::path::Path;
-use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 
 use serde_json::{Map, Value};
 
@@ -21,7 +21,7 @@ use crate::claude_paths::{ClaudePaths, Profile};
 use crate::connectors::McpList;
 use crate::cost::Budget;
 use crate::error::AppError;
-use crate::lock::MutexExt;
+use crate::lock::{CondvarExt, MutexExt};
 use crate::scan::{self, Scan};
 use crate::sessions::{LogCache, Observed};
 
@@ -265,9 +265,7 @@ impl EnvironmentState {
     }
 
     fn wait_for_scan<'a>(&self, current: MutexGuard<'a, Current>) -> MutexGuard<'a, Current> {
-        self.scanned
-            .wait(current)
-            .unwrap_or_else(PoisonError::into_inner)
+        self.scanned.wait_unpoisoned(current)
     }
 
     /// The files of `selection`, with the Connectors when `claude mcp list` already answered for it.

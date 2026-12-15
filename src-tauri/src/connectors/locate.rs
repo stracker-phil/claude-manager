@@ -2,13 +2,13 @@
 //! thread and the answer is kept until Reload.
 
 use std::path::{Path, PathBuf};
-use std::sync::{Condvar, LazyLock, Mutex, PoisonError};
+use std::sync::{Condvar, LazyLock, Mutex};
 use std::thread;
 use std::time::Duration;
 
 use burrow_core::process::Run;
 
-use crate::lock::MutexExt;
+use crate::lock::{CondvarExt, MutexExt};
 
 /// What the login shell is asked, and how long it may take (it reads the owner's shell profile).
 const LOOKUP: &str = "command -v claude";
@@ -93,14 +93,12 @@ pub fn found() -> Option<PathBuf> {
 /// What the login shell found, waiting for a lookup that is still running.
 pub fn found_waiting() -> Option<PathBuf> {
     let located = &*LOCATED;
-    let mut lookup = located.lookup.lock_unpoisoned();
-    while *lookup == Lookup::Asking {
-        lookup = located
+    let lookup = located.lookup.lock_unpoisoned();
+    drop(
+        located
             .done
-            .wait(lookup)
-            .unwrap_or_else(PoisonError::into_inner);
-    }
-    drop(lookup);
+            .wait_while_unpoisoned(lookup, |lookup| *lookup == Lookup::Asking),
+    );
     found()
 }
 

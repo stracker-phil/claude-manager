@@ -9,6 +9,7 @@ mod windows;
 
 use std::path::{Path, PathBuf};
 
+use burrow_core::json_file::Loaded;
 use burrow_core::keybindings::KeyEdit;
 use serde::{Deserialize, Deserializer, Serialize};
 use ts_rs::TS;
@@ -155,6 +156,19 @@ fn lenient_core_tokens<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u32
 pub struct SettingsStore {
     settings: JsonStore<SettingsFile>,
     keybindings: Keybindings,
+    reset_at_launch: Vec<ResetFile>,
+}
+
+/// A file of the owner's that couldn't be read at launch, so the app started from its defaults; the broken file
+/// is kept beside it as `kept_as`. Names only, never a path.
+#[derive(Serialize, TS, Debug, Clone, PartialEq, Eq)]
+#[ts(export, export_to = "src/api/types.gen.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct ResetFile {
+    /// What started over: `Settings` or `Keyboard shortcuts`.
+    pub label: String,
+    pub file: String,
+    pub kept_as: String,
 }
 
 #[cfg(test)]
@@ -163,17 +177,55 @@ impl Default for SettingsStore {
         Self {
             settings: JsonStore::in_memory(SettingsFile::default()),
             keybindings: Keybindings::in_memory(),
+            reset_at_launch: Vec::new(),
         }
     }
 }
 
+/// Where a broken file was moved, when that is how it loaded.
+fn moved_aside_to(loaded: Loaded) -> Option<PathBuf> {
+    match loaded {
+        Loaded::MovedAside { to } => Some(to),
+        Loaded::Read | Loaded::Missing | Loaded::Broken => None,
+    }
+}
+
+fn reset_file(label: &str, file: &str, kept_path: Option<PathBuf>) -> Option<ResetFile> {
+    let kept_as = kept_path?.file_name()?.to_string_lossy().into_owned();
+    Some(ResetFile {
+        label: label.to_string(),
+        file: file.to_string(),
+        kept_as,
+    })
+}
+
 impl SettingsStore {
-    /// The settings saved in `dir`; missing files load the defaults.
+    /// The settings saved in `dir`; missing files load the defaults, broken ones are moved aside and reported.
     pub fn open(dir: &Path) -> Self {
+        let (settings, loaded) =
+            JsonStore::open_reported(dir.join(SETTINGS_FILE), SettingsFile::repaired);
+        let (keybindings, keys_moved_to) = Keybindings::open(dir);
+        let reset_at_launch = [
+            reset_file("Settings", SETTINGS_FILE, moved_aside_to(loaded)),
+            reset_file(
+                "Keyboard shortcuts",
+                keybindings::KEYBINDINGS_FILE,
+                keys_moved_to,
+            ),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
         Self {
-            settings: JsonStore::open_with(dir.join(SETTINGS_FILE), SettingsFile::repaired),
-            keybindings: Keybindings::open(dir),
+            settings,
+            keybindings,
+            reset_at_launch,
         }
+    }
+
+    /// The owner's files that were broken at launch and replaced by defaults.
+    pub fn reset_at_launch(&self) -> &[ResetFile] {
+        &self.reset_at_launch
     }
 
     pub fn get(&self) -> Settings {
@@ -1103,6 +1155,92 @@ mod tests {
             let corrupt = corrupt_files(dir.path());
             assert_eq!(corrupt.len(), 1);
             assert!(corrupt[0].starts_with("keybindings.json."), "{corrupt:?}");
+        }
+
+        fn assert_reported_as_moved_aside(
+            dir: &Path,
+            reset: &[ResetFile],
+            label: &str,
+            file: &str,
+        ) {
+            assert_eq!(reset.len(), 1, "{reset:?}");
+            assert_eq!(reset[0].label, label);
+            assert_eq!(reset[0].file, file);
+            let kept_as = &reset[0].kept_as;
+            assert!(!kept_as.contains('/'), "{kept_as}");
+            assert!(kept_as.starts_with(&format!("{file}.")), "{kept_as}");
+            assert!(dir.join(kept_as).exists(), "{kept_as}");
+        }
+
+        #[test]
+        fn a_broken_settings_file_is_reported_and_settings_load_as_defaults() {
+            let dir = temp_config_dir();
+            fs::write(dir.path().join("settings.json"), "{ nope").unwrap();
+
+            let store = SettingsStore::open(dir.path());
+
+            assert_reported_as_moved_aside(
+                dir.path(),
+                store.reset_at_launch(),
+                "Settings",
+                "settings.json",
+            );
+            assert_eq!(store.get(), SettingsStore::default().get());
+        }
+
+        #[test]
+        fn a_broken_keybindings_file_is_reported() {
+            let dir = temp_config_dir();
+            fs::write(dir.path().join("keybindings.json"), "{ nope").unwrap();
+
+            let store = SettingsStore::open(dir.path());
+
+            assert_reported_as_moved_aside(
+                dir.path(),
+                store.reset_at_launch(),
+                "Keyboard shortcuts",
+                "keybindings.json",
+            );
+            assert!(store.get().shortcuts.is_empty());
+        }
+
+        #[test]
+        fn missing_files_report_nothing() {
+            let dir = temp_config_dir();
+
+            assert!(SettingsStore::open(dir.path()).reset_at_launch().is_empty());
+        }
+
+        #[test]
+        fn valid_files_report_nothing() {
+            let dir = temp_config_dir();
+            fs::write(dir.path().join("settings.json"), r#"{"appearance":"dark"}"#).unwrap();
+            fs::write(
+                dir.path().join("keybindings.json"),
+                r#"{"demo:quit":"Mod+Q"}"#,
+            )
+            .unwrap();
+
+            assert!(SettingsStore::open(dir.path()).reset_at_launch().is_empty());
+            assert!(corrupt_files(dir.path()).is_empty());
+        }
+
+        #[test]
+        fn a_reset_file_serializes_with_camel_case_fields() {
+            let reset = ResetFile {
+                label: "Settings".into(),
+                file: "settings.json".into(),
+                kept_as: "settings.json.1.corrupt".into(),
+            };
+
+            assert_eq!(
+                serde_json::to_value(&reset).unwrap(),
+                serde_json::json!({
+                    "label": "Settings",
+                    "file": "settings.json",
+                    "keptAs": "settings.json.1.corrupt",
+                })
+            );
         }
 
         #[test]

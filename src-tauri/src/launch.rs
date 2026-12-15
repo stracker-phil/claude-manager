@@ -81,8 +81,8 @@ fn launches(handle: &AppHandle) -> &LaunchQueue {
 }
 
 fn deliver(handle: &AppHandle, event: LaunchEvent) {
-    if let Err(e) = handle.emit_to(window::MAIN, LAUNCH_EVENT, event) {
-        log::warn!("Couldn't hand the page a launch event: {e}");
+    if handle.emit_to(window::MAIN, LAUNCH_EVENT, event).is_err() {
+        log::warn!("Couldn't hand the page a launch event");
     }
 }
 

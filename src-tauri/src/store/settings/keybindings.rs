@@ -3,7 +3,7 @@
 //! form (`Mod+Shift+K`), and a file that is no JSON object is moved aside (ADR 0013). A menu item's key equal to its
 //! default (the menu table) drops the override.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use burrow_core::keybindings::{KeyDefaults, KeyEdit, KeybindingsStore};
 
@@ -11,7 +11,7 @@ use super::Shortcuts;
 use crate::error::AppResult;
 use crate::menu::menu_items;
 
-const KEYBINDINGS_FILE: &str = "keybindings.json";
+pub(super) const KEYBINDINGS_FILE: &str = "keybindings.json";
 
 pub(super) struct Keybindings {
     store: KeybindingsStore,
@@ -19,11 +19,15 @@ pub(super) struct Keybindings {
 }
 
 impl Keybindings {
-    pub(super) fn open(dir: &Path) -> Self {
-        Self {
-            store: KeybindingsStore::open(dir.join(KEYBINDINGS_FILE), &[]),
+    /// The keys saved in `dir`, and where a broken file was moved at launch.
+    pub(super) fn open(dir: &Path) -> (Self, Option<PathBuf>) {
+        let (store, loaded) =
+            KeybindingsStore::open_reported(dir.join(KEYBINDINGS_FILE), &[], |_| true);
+        let keybindings = Self {
+            store,
             defaults: menu_defaults(),
-        }
+        };
+        (keybindings, super::moved_aside_to(loaded))
     }
 
     /// A store that never touches the disk, without overrides.

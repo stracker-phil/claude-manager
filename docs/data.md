@@ -12,6 +12,8 @@ a 0700 dir) and goes through `JsonStore` over `JsonFile`:
   rename it; the temp file has a random name (`<name>.<uuid>.tmp`) and is created new, so nothing planted at a
   predictable name is written through; the folder is synced after the rename. Both come from Burrow
   (`burrow_core::json_file`, `burrow_core::json_store`); a failed save maps to `AppError` (`Io`, or `ReadOnly`).
+- When `settings.json` or `keybindings.json` was moved aside at launch, Settings → Status shows a "Reset at
+  launch" row naming the kept copy (`SettingsStore::reset_at_launch`, `AppStatus.reset_at_launch`).
 - `JsonStore<T>`: the value in memory, each `update` saved before it takes effect (a failed save keeps the old
   value); `open_with` repairs the loaded value; `in_memory` never touches the disk.
 - `lenient` / `lenient_list` (`burrow_core::lenient`, re-exported as `store::lenient`): a field of the wrong shape loads as its default instead of

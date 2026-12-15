@@ -1,7 +1,7 @@
-import { toAppError, type AppStatus, type CommandLine } from "../api";
+import { toAppError, type AppStatus, type CommandLine, type ResetFile } from "../api";
 import { useAppStatus } from "../queries/useAppStatus";
 import type { SettingsRow } from "../registry/settingsPages";
-import { DiagnosticsGroups, type DiagnosticGroup } from "@burrow/ui";
+import { DiagnosticsGroups, type DiagnosticGroup, type DiagnosticRow } from "@burrow/ui";
 
 function commandLineText({ link, path }: CommandLine): string {
   switch (link) {
@@ -25,6 +25,16 @@ export const STATUS_ROWS: SettingsRow[] = [
   { id: "cli", title: "Command", keywords: ["command line", "cli", "claude-manager"] },
 ];
 
+/** A file of the owner's that was broken at launch: what started over and where the old copy is kept. */
+function resetRow({ label, file, keptAs }: ResetFile): DiagnosticRow {
+  return {
+    label,
+    description: `${file} couldn't be read, so Claude Manager started from the defaults. The old file is kept in the data folder as ${keptAs}.`,
+    value: "Reset at launch",
+    tone: "warning",
+  };
+}
+
 /** The page's groups: what this copy is, its folders and the command line; each row is a search hit. */
 function statusGroups(data: AppStatus): DiagnosticGroup[] {
   return [
@@ -40,6 +50,7 @@ function statusGroups(data: AppStatus): DiagnosticGroup[] {
       rows: [
         { label: "Data folder", description: "Claude Manager's settings.", value: data.dataFolder, anchor: "data" },
         { label: "Log folder", value: data.logFolder, anchor: "logs" },
+        ...data.resetAtLaunch.map(resetRow),
       ],
     },
     {
