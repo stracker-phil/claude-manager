@@ -1,11 +1,12 @@
 import { Settings, Zap } from "lucide-react";
 import { useMemo, useState } from "react";
-import { chordLabel, Palette, type PaletteRow, type PaletteSection } from "@burrow/ui";
+import { chordLabel, Palette, recordCommand, runVia, type PaletteRow, type PaletteSection } from "@burrow/ui";
 import { GlyphIcon } from "../lib/icons";
 import { useEnvironment, useRecentProjects } from "../queries/useEnvironment";
 import { useMenuCommands } from "../queries/useMenuCommands";
 import { useGoToItems } from "../queries/useNavigation";
 import { useStore } from "../state/store";
+import { usageIdOf } from "../usage/usageId";
 import { collectCommands, type PaletteCommand } from "./commands";
 import { itemCommands, OPEN_PROJECT_COMMAND, projectCommands } from "./goTo";
 import { parsePrefix, PREFIXES, type Prefix } from "./prefixes";
@@ -98,7 +99,11 @@ function CommandPaletteBody({ start }: { start: string }) {
         const command = byId.get(row.id);
         if (!command) return;
         close();
-        command.run();
+        // A page command records itself; any other row is recorded here, by its family where it names a place.
+        runVia("palette", () => {
+          if (!command.id.startsWith("page:")) recordCommand(usageIdOf(command.id));
+          command.run();
+        });
       }}
       footer={
         <>

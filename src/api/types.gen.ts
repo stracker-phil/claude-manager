@@ -1465,7 +1465,11 @@ contextWindows: Array<ContextWindowChoice>,
 /**
  * The terminal app Launch Claude Code opens.
  */
-terminal: TerminalApp, };
+terminal: TerminalApp, 
+/**
+ * Whether the usage log records (Settings → Privacy & Data).
+ */
+recordUsage: boolean, };
 
 export type Severity = "error" | "warning" | "hint";
 

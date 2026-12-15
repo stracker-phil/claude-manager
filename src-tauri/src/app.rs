@@ -14,6 +14,7 @@ use crate::handlers::handlers;
 use crate::ipc::{IpcMessage, TIMEOUT};
 use crate::launch::LaunchEvent;
 use crate::state::AppState;
+use crate::usage::{self, LaunchHow, UsageEvent, Via, WindowAction};
 use crate::{bus, environment, menu, remote, window};
 
 pub fn start(
@@ -35,7 +36,10 @@ pub fn start(
         .plugin(burrow_tauri::log::init_logging(log_level.into()))
         // State opens once the logger runs, so a store file moved aside at launch leaves its warning in the log.
         .plugin(burrow_tauri::log::after_logging(move |app| {
-            app.manage(open_state());
+            let state = open_state();
+            let record_usage = state.settings.get().record_usage;
+            app.manage(state);
+            usage::manage(app, record_usage);
             Ok(())
         }))
         .plugin(tauri_plugin_opener::init())
@@ -49,6 +53,9 @@ pub fn start(
         })
         .on_menu_event(|app, event| menu::clicked(app, event.id().as_ref()))
         .on_window_event(|window, event| {
+            if let WindowEvent::Focused(true) = event {
+                usage::record_window(window.app_handle(), window.label(), WindowAction::Focus);
+            }
             if let WindowEvent::CloseRequested { api, .. } = event
                 && window::close_requested(window.app_handle(), window.label())
             {
@@ -57,6 +64,8 @@ pub fn start(
         })
         .setup(move |app| {
             log::info!("Claude Manager {} started", env!("CARGO_PKG_VERSION"));
+            let how = launch_how(&initial, hidden);
+            usage::record(app.handle(), UsageEvent::Launch { how });
             menu::refresh(app.handle());
             environment::lifecycle::start(app.handle());
             take_initial(app.handle(), initial);
@@ -79,8 +88,23 @@ pub fn start(
                 code: None, api, ..
             } => api.prevent_exit(),
             RunEvent::Reopen { .. } => window::show_main(app),
+            RunEvent::Exit => {
+                usage::record(app, UsageEvent::Quit);
+                usage::close(app);
+            }
             _ => {}
         });
+}
+
+/// How the app was started: by the CLI with a request, hidden at login, or from the Dock or Finder.
+fn launch_how(initial: &IpcMessage, hidden: bool) -> LaunchHow {
+    if !initial.is_launch() {
+        LaunchHow::Cli
+    } else if hidden {
+        LaunchHow::Login
+    } else {
+        LaunchHow::Dock
+    }
 }
 
 /// A launch for the page waits for it; a request that started the app (`claude-manager open`) runs now, and its
@@ -111,6 +135,8 @@ fn listen_for_links(app: &AppHandle) {
     let handle = app.clone();
     app.deep_link().on_open_url(move |_| {
         log::info!("Opened by a link");
+        let id = "app:show".to_string();
+        usage::record(&handle, UsageEvent::Command { id, via: Via::Link });
         window::show_main(&handle);
     });
 }

@@ -88,6 +88,13 @@ pub async fn set_terminal(app: AppHandle, terminal: TerminalApp) -> AppResult<()
     save(app, move |settings| settings.set_terminal(terminal)).await
 }
 
+/// Whether the usage log records; it starts or stops at once.
+#[tauri::command]
+pub async fn set_record_usage(app: AppHandle, on: bool) -> AppResult<()> {
+    crate::usage::set_enabled(&app, on);
+    save(app, move |settings| settings.set_record_usage(on)).await
+}
+
 /// Runs `change` on a blocking thread (it saves and syncs `settings.json`) and announces it.
 async fn save(
     app: AppHandle,

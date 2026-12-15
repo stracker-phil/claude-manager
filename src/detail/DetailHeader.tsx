@@ -1,6 +1,6 @@
 import { CircleCheck, TriangleAlert } from "lucide-react";
 import type { DetailFacts, ItemDetail, WinnerLink } from "../api";
-import { runPageCommand } from "@burrow/ui";
+import { runPageCommand, runVia } from "@burrow/ui";
 import { ISSUE_PLACE } from "../issues/places";
 import { goToItem } from "../navigation/travel";
 import { KindLine } from "./KindLine";
@@ -24,7 +24,7 @@ function FactRow({ facts, issues }: { facts: DetailFacts; issues: string[] }) {
         </span>
       ))}
       {issues.length > 0 ? (
-        <button type="button" className={className} data-issue-field={ISSUE_PLACE.facts} title={issues.join("\n")} onClick={() => runPageCommand("item.nextIssue")}>
+        <button type="button" className={className} data-issue-field={ISSUE_PLACE.facts} title={issues.join("\n")} onClick={() => runVia("button", () => runPageCommand("item.nextIssue"))}>
           {content}
         </button>
       ) : (

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowDownWideNarrow, Plus, Search, Zap } from "lucide-react";
 import type { ListView } from "../api";
-import { runPageCommand } from "@burrow/ui";
+import { runPageCommand, runVia } from "@burrow/ui";
 import { restoreFocus } from "../lib/focus";
 import { useList } from "./state";
 
@@ -96,7 +96,7 @@ function NewButton() {
       command={`page:${command}`}
       className="list-head__new"
       disabled={files && !offered}
-      onClick={() => runPageCommand(command)}
+      onClick={() => runVia("button", () => runPageCommand(command))}
     >
       <Plus size={16} aria-hidden />
     </HeadButton>

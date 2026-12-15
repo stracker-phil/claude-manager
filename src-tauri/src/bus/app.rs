@@ -17,8 +17,9 @@ pub fn new() -> Bus {
     })
 }
 
-/// Runs a command without waiting for it (menu items).
+/// Runs a command without waiting for it (menu items) and records it as used.
 pub fn spawn(app: &AppHandle, id: &str) {
+    crate::usage::record_command(app, id, crate::usage::Via::Menu);
     let app = app.clone();
     let id = id.to_string();
     tauri::async_runtime::spawn(async move {

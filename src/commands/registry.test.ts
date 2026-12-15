@@ -1,10 +1,11 @@
-import { registerPageCommands, useOverlay, type PageCommand } from "@burrow/ui";
+import { registerPageCommands, runVia, setUsageRecorder, useOverlay, type PageCommand } from "@burrow/ui";
 import { renderHook } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   commandOf,
   hasCommandOrControl,
   registerFamilies,
+  registerRecorded,
   resolveBinding,
   runMenuCommand,
   storedBinding,
@@ -120,6 +121,52 @@ describe("runMenuCommand", () => {
       expect(runMenuCommand("demo.run")).toBe(true);
       expect(run).toHaveBeenCalled();
     });
+  });
+});
+
+describe("the usage log", () => {
+  const recorder = vi.fn();
+
+  beforeEach(() => {
+    recorder.mockReset();
+    setUsageRecorder(recorder);
+  });
+
+  afterEach(() => setUsageRecorder(null));
+
+  it("records a recorded command run by its key", () => {
+    const run = vi.fn();
+    registerRecorded([command({ id: "demo.recorded", run })]);
+
+    runMenuCommand("demo.recorded");
+
+    expect(run).toHaveBeenCalled();
+    expect(recorder).toHaveBeenCalledWith({ event: "command", id: "demo.recorded", via: "key" });
+  });
+
+  it("records where a recorded command came from", () => {
+    registerRecorded([command({ id: "demo.recorded" })]);
+
+    runVia("button", () => runMenuCommand("demo.recorded"));
+
+    expect(recorder).toHaveBeenCalledWith({ event: "command", id: "demo.recorded", via: "button" });
+  });
+
+  it("records nothing for a command the menu already recorded in Rust", () => {
+    registerRecorded([command({ id: "demo.recorded" })]);
+
+    runVia(null, () => runMenuCommand("demo.recorded"));
+
+    expect(recorder).not.toHaveBeenCalled();
+  });
+
+  it("records a family command by its family alone, never its argument", () => {
+    registerFamilies([{ prefix: "go.location.", title: "Location", run: vi.fn() }]);
+
+    runMenuCommand("go.location.~/projects/acme");
+
+    expect(recorder).toHaveBeenCalledWith({ event: "command", id: "go.location", via: "key" });
+    expect(JSON.stringify(recorder.mock.calls)).not.toContain("acme");
   });
 });
 

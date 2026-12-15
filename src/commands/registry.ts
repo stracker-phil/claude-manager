@@ -1,4 +1,4 @@
-import { formatBinding, getPageCommand, overlayTakesKeys, parseBinding, runPageCommand, type BindingOverrides, type PageCommand } from "@burrow/ui";
+import { formatBinding, getPageCommand, overlayTakesKeys, parseBinding, recordCommand, registerPageCommands, runPageCommand, type BindingOverrides, type PageCommand } from "@burrow/ui";
 
 export type { PageCommand } from "@burrow/ui";
 
@@ -11,6 +11,19 @@ export interface PageCommandFamily {
 }
 
 const families = new Map<string, PageCommandFamily>();
+
+/** Registers page commands that record each run in the usage log, with where it came from (`runVia`). */
+export function registerRecorded(commands: readonly PageCommand[]): () => void {
+  return registerPageCommands(
+    commands.map((command) => ({
+      ...command,
+      run: () => {
+        recordCommand(command.id);
+        return command.run();
+      },
+    })),
+  );
+}
 
 /** Adds families and returns the function that takes them out again. */
 export function registerFamilies(list: readonly PageCommandFamily[]): () => void {
@@ -25,7 +38,12 @@ function familyCommand(id: string): PageCommand | undefined {
   const family = [...families.values()].find((f) => id.startsWith(f.prefix) && id.length > f.prefix.length);
   if (!family) return undefined;
   const argument = id.slice(family.prefix.length);
-  return { id, title: family.title, run: () => family.run(argument) };
+  // Recorded by its family alone: the argument is a group's key, such as a folder.
+  const run = () => {
+    recordCommand(family.prefix.replace(/\.$/, ""));
+    return family.run(argument);
+  };
+  return { id, title: family.title, run };
 }
 
 /** The registered command of `id`, else a family's; for the palette's rows. */

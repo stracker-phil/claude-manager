@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { MenuShortcut } from "@burrow/ui";
+import type { MenuShortcut, UsageEvent } from "@burrow/ui";
 import type {
   AppError,
   AppStatus,
@@ -247,6 +247,10 @@ export const api = {
   setContextWindow: (size: number) => invoke<void>("set_context_window", { size }),
   /** The terminal app Launch Claude Code opens. */
   setTerminal: (terminal: TerminalApp) => invoke<void>("set_terminal", { terminal }),
+  /** Whether the usage log records; it starts or stops at once. */
+  setRecordUsage: (on: boolean) => invoke<void>("set_record_usage", { on }),
+  /** Hands one event the page saw to the usage log. */
+  usageRecord: (event: UsageEvent) => invoke<void>("usage_record", { event }),
   /** Every terminal app Launch Claude Code can open, with whether it is installed. */
   listTerminals: () => invoke<TerminalInfo[]>("list_terminals"),
   /** Why Launch Claude Code is off (e.g. `claude` isn't installed); `null` while it can run. */

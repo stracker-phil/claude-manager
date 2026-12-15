@@ -1,9 +1,9 @@
-import { installPageKeys, registerPageCommands } from "@burrow/ui";
+import { installPageKeys, runVia } from "@burrow/ui";
 import { useEffect } from "react";
 import { api } from "../api";
 import { LIST_FAMILIES } from "./listCommands";
 import { MAIN_COMMANDS } from "./mainCommands";
-import { registerFamilies, runMenuCommand } from "./registry";
+import { registerFamilies, registerRecorded, runMenuCommand } from "./registry";
 import { SETTINGS_COMMANDS } from "./settingsCommands";
 import { useMenuKeys } from "./useMenuKeys";
 import { useShortcutOverrides } from "./useShortcutOverrides";
@@ -15,11 +15,12 @@ export function useMainCommands() {
   useMenuKeys();
   useEffect(installPageKeys, []);
   useEffect(() => {
-    const unregister = registerPageCommands(MAIN_COMMANDS);
+    const unregister = registerRecorded(MAIN_COMMANDS);
     const unregisterFamilies = registerFamilies(LIST_FAMILIES);
     let listening = true;
     const stopListening = api.on("page_command", (id) => {
-      if (listening) runMenuCommand(id);
+      // The menus' `page:` items: Rust leaves recording them to the page.
+      if (listening) runVia("menu", () => runMenuCommand(id));
     });
     return () => {
       listening = false;
@@ -34,5 +35,5 @@ export function useMainCommands() {
 export function useSettingsCommands() {
   useShortcutOverrides();
   useEffect(installPageKeys, []);
-  useEffect(() => registerPageCommands(SETTINGS_COMMANDS), []);
+  useEffect(() => registerRecorded(SETTINGS_COMMANDS), []);
 }

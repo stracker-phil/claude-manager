@@ -31,4 +31,5 @@ pub fn open(app: &AppHandle, page: Option<&str>) {
         crate::dev::snapshot::keep_painting(&window);
     }
     super::bring_to_front(&window);
+    crate::usage::record_window(app, LABEL, crate::usage::WindowAction::Open);
 }

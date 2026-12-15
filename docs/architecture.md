@@ -105,6 +105,14 @@ watcher reports changes, so a hidden window has nothing to stop.
   history (`history::apply_recorded`), then emits `environment_changed` (`applied`). A removed file goes to the
   writer's `TrashBin` ([ADR 0047](adr/0047-removed-items-go-to-the-trash.md)). Details: [data.md](data.md),
   [editing.md](editing.md).
+- **Usage log** ([ADR 0051](adr/0051-a-usage-log-records-what-the-owner-does.md)): `<log dir>/usage/usage-YYYY-MM.jsonl` through Burrow's
+  `usage` (`src-tauri/src/usage.rs` wraps it). Rust records the launch (`app.rs` `launch_how`), quit, windows
+  (`window/mod.rs` open and close, `Focused` in `app.rs`, `window/settings.rs`), menu clicks of bus commands
+  (`bus::app::spawn`), CLI requests by kind (`remote::handle`) and links. The page records through
+  `setUsageRecorder(api.usageRecord)` (both window entries): page commands in `commands/registry.ts`
+  (`registerRecorded`, families by prefix), the menus' `page:` items as `menu` (`commands/index.ts`), palette rows
+  as `palette` (`CommandPalette.tsx`, `usage/usageId.ts` `usageIdOf` cuts `goto:` and `switch:` to their family),
+  buttons as `button`, views (`mainRoute`, `settings/<page>`), overlays, and error kinds (`lib/feedback.ts`).
 
 ## Shared code from Burrow
 
@@ -207,6 +215,8 @@ One line per module, added with the code.
 - `terminal/`: `TerminalLauncher`, `SystemTerminal` and its `.command` script (`script.rs`, `system.rs`), the terminal
   apps (`apps.rs`), `claude:launch` ([launch.md](launch.md)).
 - `time_format.rs`: dates and times in the Mac's region format (`NSDateFormatter`), one fixed form in tests
+- `usage.rs`: the usage log on Burrow's `usage` (`manage`, `record_command`, `record_cli`, `record_window`, the
+  `usage_record` command, `show_folder`; [ADR 0051](adr/0051-a-usage-log-records-what-the-owner-does.md))
   ([ADR 0010](adr/0010-rust-formats-time-and-dates.md)).
 - `state.rs`: `AppState` and `Sources` (real or faked outside sources, picked in `lib.rs` `sources`).
 - `error.rs` (`From<SaveError>` maps a failed store save), `events.rs`; `lock` is `burrow_core::lock`.
@@ -265,6 +275,8 @@ One line per module, added with the code.
   (`registerFamilies`) and `runMenuCommand` (a menu's `page:` item, held back while a sheet, the palette or a menu
   is open); `useShortcutOverrides.ts` hands the owner's keys to Burrow (`setBindingOverrides`), `useMenuKeys.ts` the native
   menu's (`setMenuKeys`, for `data-command` tooltips and `useBindingLabel`).
+- `usage/`: `usageId.ts`, what the usage log records of a palette row's id (`usageIdOf`) and the main window's page
+  kind (`mainRoute`)
 - `palette/`: the ⌘K palette (`CommandPalette.tsx` on Burrow's `Palette`), its rows from the menus and Settings pages (`commands.ts`),
   Go To's items and the projects (`goTo.ts`), the sections per prefix (`sections.ts`), prefixes.
 - `navigation/`: the back and forward history (Burrow's `visit`/`stepBack`/`stepForward` with the app's `Place`, rules

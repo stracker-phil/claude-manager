@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ConfirmHost, ErrorBoundary, resolveSettingsTarget, SettingsWindow, Toasts, TooltipHost, trackWindowFocus, useWindowErrors, type SettingsReveal } from "@burrow/ui";
+import { ConfirmHost, ErrorBoundary, resolveSettingsTarget, SettingsWindow, Toasts, TooltipHost, trackWindowFocus, useRecordedOverlays, useRecordedView, useWindowErrors, type SettingsReveal } from "@burrow/ui";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { api } from "../../api";
 import { useSettingsCommands } from "../../commands";
@@ -32,6 +32,9 @@ function SettingsRoot() {
   useSettingsCommands();
   useEffect(trackWindowFocus, []);
   useWindowErrors(reportError);
+  useRecordedOverlays();
+  const shown = place.page || pages[0]?.id;
+  useRecordedView(shown ? `settings/${shown}` : null);
   useEffect(() => {
     const stopListening = api.on("open_settings", open);
     return () => void stopListening.then((stop) => stop());

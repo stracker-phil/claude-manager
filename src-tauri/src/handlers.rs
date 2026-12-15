@@ -35,6 +35,8 @@ pub fn handlers() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         settings::set_warn_above,
         settings::set_context_window,
         settings::set_terminal,
+        settings::set_record_usage,
+        crate::usage::usage_record,
         terminal::list_terminals,
         terminal::launch_unavailable,
         environment::get_environment,

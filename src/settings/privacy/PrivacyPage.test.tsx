@@ -9,6 +9,7 @@ import { api } from "../../api";
 import { ConfirmHost, Toasts } from "@burrow/ui";
 import { createQueryClient } from "../../queries/queryClient";
 import { resetStore } from "../../state/store";
+import { DEFAULT_SETTINGS } from "../../test/apiMock";
 import { historyInfo } from "../../test/history";
 import { PrivacyPage } from "./PrivacyPage";
 
@@ -30,6 +31,8 @@ beforeEach(() => {
   mocked.historyInfo.mockReset().mockResolvedValue(historyInfo());
   mocked.clearHistory.mockReset().mockResolvedValue(undefined);
   mocked.logError.mockReset().mockResolvedValue(undefined);
+  mocked.getSettings.mockReset().mockResolvedValue(DEFAULT_SETTINGS);
+  mocked.setRecordUsage.mockReset().mockResolvedValue(undefined);
   resetStore();
 });
 
@@ -130,6 +133,54 @@ describe("PrivacyPage", () => {
 
       await screen.findByText("Cleared the history");
       expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    });
+  });
+
+  describe("Usage", () => {
+    const usage = () => screen.findByRole("region", { name: "Usage" });
+    /** The switch once the settings have loaded and it is enabled. */
+    const loadedSwitch = async () => {
+      const toggle = await within(await usage()).findByRole("switch", { name: /Record usage/ });
+      await vi.waitFor(() => expect(toggle).toBeEnabled());
+      return toggle;
+    };
+
+    it("shows the Record usage switch on while the setting is on", async () => {
+      renderPage();
+
+      expect(await loadedSwitch()).toBeChecked();
+    });
+
+    it("shows the Record usage switch off while the setting is off", async () => {
+      mocked.getSettings.mockResolvedValue({ ...DEFAULT_SETTINGS, recordUsage: false });
+      renderPage();
+
+      expect(await loadedSwitch()).not.toBeChecked();
+    });
+
+    it("tells Rust to stop recording when the owner turns the switch off", async () => {
+      renderPage();
+
+      await userEvent.click(await loadedSwitch());
+
+      expect(mocked.setRecordUsage).toHaveBeenCalledWith(false);
+    });
+
+    it("runs app:usageLog when Show Usage Log is clicked", async () => {
+      renderPage();
+
+      await userEvent.click(await within(await usage()).findByRole("button", { name: "Show Usage Log" }));
+
+      expect(mocked.runCommand).toHaveBeenCalledWith("app:usageLog");
+    });
+
+    it("shows an error toast when saving the setting fails", async () => {
+      mocked.setRecordUsage.mockRejectedValue({ kind: "io", message: "Disk full", code: null });
+      renderPage();
+
+      await userEvent.click(await loadedSwitch());
+
+      expect(await screen.findByText("Could not save the setting: Disk full")).toBeInTheDocument();
     });
   });
 

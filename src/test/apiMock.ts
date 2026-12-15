@@ -15,7 +15,7 @@ export const PANE_LAYOUT: PaneLayout = {
   list: { min: 300, max: 640, default: 420 },
 };
 
-export const DEFAULT_SETTINGS: Settings = { appearance: "default", shortcuts: {}, coreTokens: 16000, warnAbove: 30000, contextWindows: [{ window: 200000, label: "200k", selected: true }, { window: 1000000, label: "1M", selected: false }], terminal: "terminal" };
+export const DEFAULT_SETTINGS: Settings = { appearance: "default", shortcuts: {}, coreTokens: 16000, warnAbove: 30000, contextWindows: [{ window: 200000, label: "200k", selected: true }, { window: 1000000, label: "1M", selected: false }], terminal: "terminal", recordUsage: true };
 
 /** The terminal apps of a Mac that has only Terminal. */
 export const DEFAULT_TERMINALS: TerminalInfo[] = [
@@ -75,6 +75,8 @@ export function createApiMock(): MockedApi<Api> & Pick<EventHub<EventPayloads>, 
     setWarnAbove: async () => undefined,
     setContextWindow: async () => undefined,
     setTerminal: async () => undefined,
+    setRecordUsage: async () => undefined,
+    usageRecord: async () => undefined,
     listTerminals: async () => DEFAULT_TERMINALS,
     launchUnavailable: async () => null,
     getEnvironment: async () => getEnvironmentValue,

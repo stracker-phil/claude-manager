@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type MouseEvent } from "react";
 import type { ListRow, ListView } from "../api";
-import { openContextMenu, runPageCommand, useListGlide, useListKeys } from "@burrow/ui";
+import { openContextMenu, runPageCommand, runVia, useListGlide, useListKeys } from "@burrow/ui";
 import { rowMenu } from "../detail/actions";
 import { operationEntries } from "../operations/rows";
 import { useItemDetail } from "../queries/useItemDetail";
@@ -56,7 +56,7 @@ export function ItemList({ view }: { view: ListView | undefined }) {
   const { data: detail } = useItemDetail(selected);
   const editable = !!detail && detail.id === selected && !detail.editBlocked;
   const edit = useCallback(() => {
-    if (editable) runPageCommand("item.edit");
+    if (editable) runVia("button", () => runPageCommand("item.edit"));
   }, [editable]);
   useListKeys({ list, rows, selected, idOf: rowId, textOf: rowName, select, onEnter: edit });
   useListGlide(list);

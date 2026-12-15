@@ -8,6 +8,7 @@ use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
 use crate::events::PAGE_COMMAND_EVENT;
 use crate::state::AppState;
+use crate::usage::{WindowAction, record_window};
 
 /// Its debug prefix: `CLAUDE_MANAGER_BACKGROUND=1` keeps it from taking focus.
 const MAIN_WINDOW: MainWindow = MainWindow::new("CLAUDE_MANAGER");
@@ -29,12 +30,14 @@ fn bring_to_front(window: &WebviewWindow) {
 
 /// Shows the hidden or minimized main window and brings it to the front.
 pub fn show_main(app: &AppHandle) {
+    record_window(app, MAIN, WindowAction::Open);
     MAIN_WINDOW.show(app);
 }
 
 /// Shows the main window without bringing the app to the front; its page hears `window_opened` when it was
 /// hidden.
 pub fn show_main_in_background(app: &AppHandle) {
+    record_window(app, MAIN, WindowAction::Open);
     MAIN_WINDOW.show_in_background(app);
 }
 
@@ -56,6 +59,7 @@ pub fn close_requested(app: &AppHandle, label: &str) -> bool {
     }
     let ours = REGULAR.contains(&label);
     if ours {
+        record_window(app, label, WindowAction::Close);
         hide(app, label);
     }
     ours

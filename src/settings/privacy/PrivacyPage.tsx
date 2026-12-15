@@ -3,6 +3,7 @@ import type { SettingsRow } from "../../registry/settingsPages";
 import { DataFolderRow, Group, Row } from "@burrow/ui";
 import { showDataFolder } from "../showDataFolder";
 import { ClearHistory } from "./ClearHistory";
+import { UsageGroup } from "./UsageGroup";
 
 export const PRIVACY_ROWS: SettingsRow[] = [
   { id: "storage", title: "On this Mac", keywords: ["storage"] },
@@ -10,6 +11,9 @@ export const PRIVACY_ROWS: SettingsRow[] = [
   { id: "kept-claude", title: "Claude Code's files", keywords: ["CLAUDE.md", "skills", "read"] },
   { id: "history", title: "History", keywords: ["revert", "undo", "clear history", "changes"] },
   { id: "data-folder", title: "Data folder" },
+  { id: "usage", title: "Usage" },
+  { id: "record-usage", title: "Record usage", keywords: ["usage log", "statistics", "commands"] },
+  { id: "usage-log", title: "Usage log", keywords: ["show usage log"] },
   { id: "network", title: "Network" },
   { id: "no-network", title: "No network code", keywords: ["internet", "api", "tokens", "links"] },
 ];
@@ -36,6 +40,7 @@ export function PrivacyPage() {
         </Row>
         <DataFolderRow anchor="data-folder" texts={{ data: "Data folder" }} onShow={showDataFolder} />
       </Group>
+      <UsageGroup />
       <Group title="Network" anchor="network">
         <Row
           label="No network code"

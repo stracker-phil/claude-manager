@@ -9,6 +9,8 @@ import {
   Toasts,
   TooltipHost,
   useLaunchEvents,
+  useRecordedOverlays,
+  useRecordedView,
   useWindowErrors,
   type LaunchEventsOptions,
   type LaunchStage,
@@ -30,6 +32,8 @@ import { StatusBar } from "./shell/StatusBar";
 import { Shell } from "./shell/Shell";
 import { useClaudeLaunched } from "./shell/useClaudeLaunched";
 import { focusList } from "./lib/focus";
+import { useList } from "./list/state";
+import { mainRoute } from "./usage/usageId";
 import { logCrash, openLogFolder, reportError, toast } from "./lib/feedback";
 
 const windowClient = createQueryClient();
@@ -61,6 +65,8 @@ function MainRoot() {
   useClaudeLaunched();
   useWindowErrors(reportError);
   useLaunchEvents(LAUNCH_EVENTS);
+  useRecordedOverlays();
+  useRecordedView(useList((s) => mainRoute(s.mode, s.sidebar.kind)));
   return (
     <>
       <ErrorBoundary onCrash={logCrash} onOpenLog={openLogFolder}>

@@ -43,6 +43,11 @@ pub fn register(bus: &mut Bus) {
             .run(|app| async move { folders::open_log_folder(&app) }),
     );
     bus.add(
+        Spec::new("app:usageLog", "Show Usage Log")
+            .help("Show the folder of the usage log in Finder")
+            .run(|app| async move { crate::usage::show_folder(&app) }),
+    );
+    bus.add(
         Spec::new("app:data", "Show Data Folder")
             .help("Show the folder with Claude Manager's settings in Finder")
             .run(|app| async move { folders::open_data_folder(&app) }),
@@ -72,6 +77,7 @@ mod tests {
             ("app:quit", "Quit Claude Manager", false),
             ("app:logs", "Open Log Folder", false),
             ("app:data", "Show Data Folder", false),
+            ("app:usageLog", "Show Usage Log", false),
             ("window:close", "Close Window", true),
             ("project:open", "Open Project…", false),
             ("environment:reload", "Reload", false),

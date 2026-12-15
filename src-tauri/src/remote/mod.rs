@@ -59,6 +59,7 @@ impl burrow_core::ipc::Handler for Remote {
 /// Handles one message from another process and returns what its sender prints.
 pub async fn handle(app: AppHandle, message: IpcMessage) -> HandlerResult {
     log::info!("Received {} from another process", message.kind());
+    crate::usage::record_cli(&app, message.kind());
     match message {
         IpcMessage::Show { focus } => {
             if focus {

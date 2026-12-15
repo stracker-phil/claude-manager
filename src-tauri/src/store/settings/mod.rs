@@ -61,6 +61,8 @@ pub struct Settings {
     pub context_windows: Vec<ContextWindowChoice>,
     /// The terminal app Launch Claude Code opens.
     pub terminal: TerminalApp,
+    /// Whether the usage log records (Settings → Privacy & Data).
+    pub record_usage: bool,
 }
 
 impl Default for Settings {
@@ -72,6 +74,7 @@ impl Default for Settings {
             warn_above: WARNING_TOKENS,
             context_windows: window_choices(CONTEXT_WINDOWS[0]),
             terminal: TerminalApp::default(),
+            record_usage: true,
         }
     }
 }
@@ -108,6 +111,8 @@ struct SettingsFile {
     context_window: u32,
     #[serde(deserialize_with = "lenient")]
     terminal: TerminalApp,
+    #[serde(deserialize_with = "lenient_on")]
+    record_usage: bool,
     /// Profile folders added in Settings → Profiles.
     #[serde(deserialize_with = "lenient_list")]
     extra_profile_dirs: Vec<PathBuf>,
@@ -121,6 +126,7 @@ impl Default for SettingsFile {
             warn_above: WARNING_TOKENS,
             context_window: CONTEXT_WINDOWS[0],
             terminal: TerminalApp::default(),
+            record_usage: true,
             extra_profile_dirs: Vec::new(),
         }
     }
@@ -149,6 +155,12 @@ impl SettingsFile {
 fn lenient_core_tokens<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u32, D::Error> {
     let value = serde_json::Value::deserialize(deserializer)?;
     Ok(u32::deserialize(value).unwrap_or(DEFAULT_CORE_TOKENS))
+}
+
+/// Like `lenient`, but a switch of the wrong shape is on, as it starts.
+fn lenient_on<'de, D: Deserializer<'de>>(deserializer: D) -> Result<bool, D::Error> {
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(bool::deserialize(value).unwrap_or(true))
 }
 
 /// The settings every window reads; each edit is saved before it takes effect and returns whether anything
@@ -237,6 +249,7 @@ impl SettingsStore {
             warn_above: file.warn_above,
             context_windows: window_choices(file.context_window),
             terminal: file.terminal,
+            record_usage: file.record_usage,
         }
     }
 
@@ -276,6 +289,17 @@ impl SettingsStore {
             .update(|s| {
                 let changed = s.terminal != terminal;
                 s.terminal = terminal;
+                changed
+            })
+            .map_err(AppError::from)
+    }
+
+    /// Whether it changed.
+    pub fn set_record_usage(&self, on: bool) -> AppResult<bool> {
+        self.settings
+            .update(|s| {
+                let changed = s.record_usage != on;
+                s.record_usage = on;
                 changed
             })
             .map_err(AppError::from)
@@ -408,8 +432,26 @@ mod tests {
                     { "window": 1000000, "label": "1M", "selected": false },
                 ],
                 "terminal": "terminal",
+                "recordUsage": true,
             })
         );
+    }
+
+    #[test]
+    fn the_usage_log_records_by_default() {
+        assert!(SettingsStore::default().get().record_usage);
+    }
+
+    #[test]
+    fn setting_record_usage_reports_whether_it_changed() {
+        let store = SettingsStore::default();
+
+        assert_eq!(store.set_record_usage(true), Ok(false));
+        assert_eq!(store.set_record_usage(false), Ok(true));
+        assert_eq!(store.set_record_usage(false), Ok(false));
+        assert!(!store.get().record_usage);
+        assert_eq!(store.set_record_usage(true), Ok(true));
+        assert!(store.get().record_usage);
     }
 
     #[test]
@@ -854,7 +896,8 @@ mod tests {
                     "warnAbove": 30000,
                     "contextWindow": 200000,
                     "terminal": "terminal",
-                    "extraProfileDirs": []
+                    "extraProfileDirs": [],
+                    "recordUsage": true
                 })
             );
             assert_eq!(keybindings, serde_json::json!({ "demo:quit": "Mod+Q" }));
@@ -968,6 +1011,35 @@ mod tests {
                 SettingsStore::open(dir.path()).get().terminal,
                 TerminalApp::Terminal
             );
+        }
+
+        #[test]
+        fn record_usage_survives_a_reopen() {
+            let dir = temp_config_dir();
+            SettingsStore::open(dir.path())
+                .set_record_usage(false)
+                .unwrap();
+
+            assert!(!SettingsStore::open(dir.path()).get().record_usage);
+        }
+
+        #[test]
+        fn record_usage_loads_from_the_file_and_defaults_to_on() {
+            for (text, expected) in [
+                (r#"{"recordUsage":false}"#, false),
+                (r#"{"recordUsage":true}"#, true),
+                (r#"{"recordUsage":"yes"}"#, true),
+                (r#"{"recordUsage":null}"#, true),
+                (r#"{"appearance":"light"}"#, true),
+            ] {
+                let dir = temp_config_dir();
+                fs::write(dir.path().join("settings.json"), text).unwrap();
+
+                let settings = SettingsStore::open(dir.path()).get();
+
+                assert_eq!(settings.record_usage, expected, "{text}");
+                assert!(corrupt_files(dir.path()).is_empty(), "{text}");
+            }
         }
 
         #[test]

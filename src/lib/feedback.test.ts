@@ -1,8 +1,8 @@
-import { ConfirmHost, shownToasts } from "@burrow/ui";
+import { ConfirmHost, setUsageRecorder, shownToasts } from "@burrow/ui";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createElement } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
@@ -72,6 +72,32 @@ describe("attempt", () => {
     await attempt(api.clearHistory(), "Could not save");
 
     expect(mocked.logError).toHaveBeenCalledWith("Could not save: Disk full");
+  });
+});
+
+describe("a failed request", () => {
+  const recorder = vi.fn();
+
+  beforeEach(() => {
+    recorder.mockReset();
+    setUsageRecorder(recorder);
+  });
+
+  afterEach(() => setUsageRecorder(null));
+
+  it("records the kind of its error in the usage log, never the message", async () => {
+    mocked.clearHistory.mockRejectedValueOnce({ kind: "io", message: "Disk full", code: null });
+
+    await attempt(api.clearHistory(), "Could not save");
+
+    expect(recorder).toHaveBeenCalledWith({ event: "error", kind: "io" });
+    expect(JSON.stringify(recorder.mock.calls)).not.toContain("Disk full");
+  });
+
+  it("records nothing when the call succeeds", async () => {
+    await attempt(Promise.resolve("done"), "Could not save");
+
+    expect(recorder).not.toHaveBeenCalled();
   });
 });
 
