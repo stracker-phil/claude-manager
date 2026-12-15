@@ -266,7 +266,10 @@ Palettes define the same token set (`color-palettes`); groups: Surfaces (`--wind
 `--focus-ring`), Messages (`--banner-{info,warn,error}-*`, `--warning-text`), Charts (`--chart-*`: one per cost category in donut
 order, the core neutral), Types (`--type-<type>`: one per item type with a cost category, the category's chart
 hue), Shadows (`--shadow-{panel,popover,raised}`),
-Hover (`--hover-bg`, `--row-hover-bg`), Settings (`--settings-*`), Tooltip (`--tooltip-bg`). Each palette defines
+Hover (`--hover-bg`, `--row-hover-bg`), Settings (`--settings-*`), Tooltip (`--tooltip-bg`), Signature hue (`--app-hue`,
+Apple's pink, catalog `app-identity`; `--sidebar-bg` and `--settings-nav-bg` mix it into `--window-bg` in OKLCH, 6% in
+Light and 12% in Dark, for the window frame, the status bar and the Settings page list; nothing else takes it,
+[ADR 0050](adr/0050-a-pink-signature-hue-tints-the-sidebar.md)). Each palette defines
 every token of Burrow's contract (`PALETTE_TOKENS`, checked by `colors.test.ts`); Burrow's metrics
 (`--radius-*`, `--menu-*`, `--palette-*`, `--settings-*` sizes) come from `@burrow/ui/styles/metrics.css`, and
 `src/styles/metrics.css` overrides the base text size, the sheet width and the toasts' inset. The text

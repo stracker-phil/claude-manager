@@ -56,3 +56,4 @@ start from [0000-template.md](0000-template.md).
 | [0047](0047-removed-items-go-to-the-trash.md) | Removed items go to the Trash, and entries are cut out as text | Accepted (2026-12-01) |
 | [0048](0048-uninstalling-a-plugin-is-a-plan.md) | Uninstalling a plugin is a plan | Accepted (2026-12-01) |
 | [0049](0049-shared-code-comes-from-burrow.md) | Shared code comes from Burrow by tag, never as a copy | Accepted (2026-12-03) |
+| [0050](0050-a-pink-signature-hue-tints-the-sidebar.md) | A pink signature hue tints the sidebar and the Settings page list | Accepted (2026-12-15) |

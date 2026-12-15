@@ -9,6 +9,11 @@
 .settings-tile__window[data-scheme="default"] .settings-tile__content {
   color-scheme: light;
 
+  /* Signature hue (catalog `app-identity`): Apple's pink, nearest to the red icon; it tints the sidebar and the
+     Settings page list, nothing else. */
+  --app-hue: #ff2d55;
+  --sidebar-bg: color-mix(in oklch, var(--window-bg), var(--app-hue) 6%);
+
   /* Surfaces */
   --window-bg: #f5f5f7;
   --panel-bg: #ffffff;
@@ -114,6 +119,7 @@
 
   /* Settings window (System Settings layout) */
   --settings-bg: #ffffff;
+  --settings-nav-bg: var(--sidebar-bg);
   --text-strong: #000000;
   --knob: #ffffff;
 }

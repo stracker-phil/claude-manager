@@ -6,6 +6,10 @@
 .settings-tile__window[data-scheme="default"] {
   color-scheme: dark;
 
+  /* Signature hue (catalog `app-identity`), see light.css. */
+  --app-hue: #ff375f;
+  --sidebar-bg: color-mix(in oklch, var(--window-bg), var(--app-hue) 12%);
+
   /* Surfaces */
   --window-bg: #161617;
   --panel-bg: #1c1c1e;
@@ -110,6 +114,7 @@
 
   /* Settings window (System Settings layout) */
   --settings-bg: #1e1e1e;
+  --settings-nav-bg: var(--sidebar-bg);
   --text-strong: #ffffff;
   --knob: #e5e5e5;
 }
