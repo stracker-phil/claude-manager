@@ -58,6 +58,7 @@ pub fn cli_link(link: &Path, exe: &Path, debug: bool) -> CliLink {
     match LinkState::of(link, exe) {
         LinkState::Installed => CliLink::Installed,
         LinkState::Missing | LinkState::Elsewhere(_) => CliLink::NotInstalled,
+        LinkState::NotApplicable => CliLink::NotApplicable,
     }
 }
 

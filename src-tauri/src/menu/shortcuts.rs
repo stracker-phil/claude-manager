@@ -34,7 +34,7 @@ pub fn current_plan(app: &AppHandle) -> Plan {
 
 fn refused(refusal: KeyRefusal) -> AppError {
     let message = match refusal {
-        KeyRefusal::TakesNoKey => refusal.to_string(),
+        KeyRefusal::TakesNoKey | KeyRefusal::Reserved(_) => refusal.to_string(),
         KeyRefusal::Unreadable | KeyRefusal::NotOnMenu(_) => {
             "A menu shortcut needs ⌘ or ⌃ and a letter, digit or named key".to_string()
         }
@@ -375,6 +375,16 @@ mod tests {
                 assert_eq!(field_of(&err), Some("shortcut"), "{command} {key:?}");
             }
         }
+    }
+
+    #[test]
+    fn a_key_macos_keeps_for_its_own_menu_is_refused_with_the_reason() {
+        let err = checked("app:settings", Some("Mod+H".to_string())).unwrap_err();
+        assert_eq!(field_of(&err), Some("shortcut"));
+        let AppError::InvalidField { message, .. } = err else {
+            panic!("expected an invalid field error");
+        };
+        assert_eq!(message, "macOS keeps this key for Hide.");
     }
 
     #[test]

@@ -478,8 +478,8 @@ checksum = "87a0cf66fd1eb2fb7b822cb78370d82303750809bc6ba855f3f58e517d3238db"
 
 [[package]]
 name = "burrow-core"
-version = "0.9.1"
-source = "git+https://github.com/stracker-phil/burrow?tag=v0.9.1#53b301735dac104814553e6f949596fffbdad544"
+version = "0.12.0"
+source = "git+https://github.com/stracker-phil/burrow?tag=v0.12.0#efc12c5c59d3657b206a3b0cfc31e94ee4bde1e6"
 dependencies = [
  "chrono",
  "libc",
@@ -489,14 +489,15 @@ dependencies = [
  "serde_json",
  "tempfile",
  "tokio",
+ "ts-rs",
  "uuid",
  "zeroize",
 ]
 
 [[package]]
 name = "burrow-tauri"
-version = "0.9.1"
-source = "git+https://github.com/stracker-phil/burrow?tag=v0.9.1#53b301735dac104814553e6f949596fffbdad544"
+version = "0.12.0"
+source = "git+https://github.com/stracker-phil/burrow?tag=v0.12.0#efc12c5c59d3657b206a3b0cfc31e94ee4bde1e6"
 dependencies = [
  "burrow-core",
  "log",
@@ -504,6 +505,7 @@ dependencies = [
  "tauri",
  "tauri-plugin-autostart",
  "tauri-plugin-log",
+ "ts-rs",
  "url",
 ]
 
