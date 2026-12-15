@@ -54,12 +54,9 @@ pub enum CliLink {
     NotApplicable,
 }
 
-/// Whether `link` resolves to `exe`.
-pub fn cli_link(link: &Path, exe: &Path, debug: bool) -> CliLink {
-    if debug {
-        return CliLink::NotApplicable;
-    }
-    match LinkState::of(link, exe) {
+/// A link elsewhere shows as not installed: the Status page doesn't name the other copy.
+fn status_link(state: LinkState) -> CliLink {
+    match state {
         LinkState::Installed => CliLink::Installed,
         LinkState::Missing | LinkState::Elsewhere(_) => CliLink::NotInstalled,
         LinkState::NotApplicable => CliLink::NotApplicable,
@@ -74,7 +71,7 @@ pub struct Folders<'a> {
 }
 
 /// The status of this build, from paths already read; without a home folder the command line shows where it
-/// would be linked and counts as not installed.
+/// would be linked and, in a release build, counts as not installed.
 pub fn build_status(
     home: Option<&Path>,
     exe: &Path,
@@ -82,22 +79,12 @@ pub fn build_status(
     folders: Folders,
     reset_at_launch: Vec<ResetFile>,
 ) -> AppStatus {
-    let command_line = match home {
-        Some(home) => {
-            let link = home.join(CLI_LINK);
-            CommandLine {
-                path: tilde(&link, Some(home)),
-                link: cli_link(&link, exe, debug),
-            }
-        }
-        None => CommandLine {
-            path: format!("~/{CLI_LINK}"),
-            link: if debug {
-                CliLink::NotApplicable
-            } else {
-                CliLink::NotInstalled
-            },
-        },
+    let link = home.map(|home| home.join(CLI_LINK));
+    let command_line = CommandLine {
+        path: link
+            .as_deref()
+            .map_or_else(|| format!("~/{CLI_LINK}"), |link| tilde(link, home)),
+        link: status_link(LinkState::of_build(link.as_deref(), exe, debug)),
     };
     AppStatus {
         name: crate::APP_NAME.into(),
@@ -143,70 +130,85 @@ mod tests {
         Folders { data, logs, socket }
     }
 
+    /// The link state `build_status` reports for a home folder `home`.
+    fn link_in(home: &Path, exe: &Path, debug: bool) -> CliLink {
+        let data = home.join("data");
+        build_status(
+            Some(home),
+            exe,
+            debug,
+            folders(&data, &data, &data),
+            Vec::new(),
+        )
+        .command_line
+        .link
+    }
+
+    /// The path `build_status` checks for the link, with its folder created.
+    fn link_path(home: &Path) -> PathBuf {
+        let link = home.join(CLI_LINK);
+        std::fs::create_dir_all(link.parent().unwrap()).unwrap();
+        link
+    }
+
     #[test]
     fn a_link_to_this_binary_is_installed() {
-        let dir = tempfile::tempdir().unwrap();
-        let exe = dir.path().join("claude-manager-bin");
+        let home = tempfile::tempdir().unwrap();
+        let exe = home.path().join("claude-manager-bin");
         std::fs::write(&exe, "").unwrap();
-        let link = dir.path().join("claude-manager");
-        std::os::unix::fs::symlink(&exe, &link).unwrap();
+        std::os::unix::fs::symlink(&exe, link_path(home.path())).unwrap();
 
-        assert_eq!(cli_link(&link, &exe, false), CliLink::Installed);
+        assert_eq!(link_in(home.path(), &exe, false), CliLink::Installed);
     }
 
     #[test]
     fn a_missing_link_or_one_to_another_file_is_not_installed() {
-        let dir = tempfile::tempdir().unwrap();
-        let exe = dir.path().join("claude-manager-bin");
-        let other = dir.path().join("other-bin");
-        std::fs::write(&exe, "").unwrap();
-        std::fs::write(&other, "").unwrap();
-        let elsewhere = dir.path().join("elsewhere");
-        std::os::unix::fs::symlink(&other, &elsewhere).unwrap();
-        let dangling = dir.path().join("dangling");
-        std::os::unix::fs::symlink(dir.path().join("gone"), &dangling).unwrap();
+        let exe_name = "claude-manager-bin";
+        for case in ["missing", "elsewhere", "dangling"] {
+            let home = tempfile::tempdir().unwrap();
+            let exe = home.path().join(exe_name);
+            std::fs::write(&exe, "").unwrap();
+            let link = link_path(home.path());
+            match case {
+                "elsewhere" => {
+                    let other = home.path().join("other-bin");
+                    std::fs::write(&other, "").unwrap();
+                    std::os::unix::fs::symlink(&other, &link).unwrap();
+                }
+                "dangling" => {
+                    std::os::unix::fs::symlink(home.path().join("gone"), &link).unwrap();
+                }
+                _ => {}
+            }
 
-        for (link, name) in [
-            (dir.path().join("missing"), "missing"),
-            (elsewhere, "elsewhere"),
-            (dangling, "dangling"),
-        ] {
             assert_eq!(
-                cli_link(&link, &exe, false),
+                link_in(home.path(), &exe, false),
                 CliLink::NotInstalled,
-                "{name}"
+                "{case}"
             );
         }
-        assert_eq!(
-            cli_link(&exe, &dir.path().join("no-such-exe"), false),
-            CliLink::NotInstalled
-        );
     }
 
     #[test]
     fn a_regular_file_where_the_link_should_be_is_not_installed() {
-        let dir = tempfile::tempdir().unwrap();
-        let exe = dir.path().join("claude-manager-bin");
+        let home = tempfile::tempdir().unwrap();
+        let exe = home.path().join("claude-manager-bin");
         std::fs::write(&exe, "").unwrap();
-        let link = dir.path().join("claude-manager");
-        std::fs::write(&link, "").unwrap();
+        std::fs::write(link_path(home.path()), "").unwrap();
 
-        assert_eq!(cli_link(&link, &exe, false), CliLink::NotInstalled);
+        assert_eq!(link_in(home.path(), &exe, false), CliLink::NotInstalled);
     }
 
     #[test]
     fn debug_builds_never_report_an_installed_command_line() {
-        let dir = tempfile::tempdir().unwrap();
-        let exe = dir.path().join("claude-manager-bin");
+        let linked = tempfile::tempdir().unwrap();
+        let exe = linked.path().join("claude-manager-bin");
         std::fs::write(&exe, "").unwrap();
-        let link = dir.path().join("claude-manager");
-        std::os::unix::fs::symlink(&exe, &link).unwrap();
+        std::os::unix::fs::symlink(&exe, link_path(linked.path())).unwrap();
+        let unlinked = tempfile::tempdir().unwrap();
 
-        assert_eq!(cli_link(&link, &exe, true), CliLink::NotApplicable);
-        assert_eq!(
-            cli_link(&dir.path().join("missing"), &exe, true),
-            CliLink::NotApplicable
-        );
+        assert_eq!(link_in(linked.path(), &exe, true), CliLink::NotApplicable);
+        assert_eq!(link_in(unlinked.path(), &exe, true), CliLink::NotApplicable);
     }
 
     #[test]

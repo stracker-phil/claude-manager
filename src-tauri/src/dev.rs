@@ -4,7 +4,7 @@
 
 pub mod snapshot;
 
-const PREFIX: &str = "CLAUDE_MANAGER";
+pub const PREFIX: &str = "CLAUDE_MANAGER";
 
 /// `CLAUDE_MANAGER_WINDOW_FRAME="x,y,width,height"` (logical points) places the main window.
 pub fn apply_window_frame(window: &tauri::WebviewWindow) {

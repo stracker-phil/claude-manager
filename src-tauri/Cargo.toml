@@ -30,18 +30,14 @@ url = "2"
 percent-encoding = "2"
 ts-rs = { version = "12", features = ["serde-compat", "serde-json-impl", "no-serde-warnings"] }
 serde_yaml_ng = "0.10"
-notify = "8"
 pulldown-cmark = { version = "0.13.6", default-features = false }
 sha2 = "0.10"
 tempfile = { version = "3", optional = true }
-burrow-core = { git = "https://github.com/stracker-phil/burrow", tag = "v0.12.0" }
-burrow-tauri = { git = "https://github.com/stracker-phil/burrow", tag = "v0.12.0", features = ["ts"] }
-# Native calls of the debug build's `dev snapshot` (src/dev/snapshot.rs), the Trash (src/edits/writer/trash.rs) and the region's date format (src/time_format.rs); Tauri already builds these crates.
+burrow-core = { git = "https://github.com/stracker-phil/burrow", tag = "v0.12.0", features = ["watch"] }
+burrow-tauri = { git = "https://github.com/stracker-phil/burrow", tag = "v0.12.0", features = ["ts", "webkit"] }
+# Native calls of the Trash (src/edits/writer/trash.rs) and the region's date format (src/time_format.rs); Tauri already builds these crates.
 objc2 = "0.6"
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSAffineTransform", "NSData", "NSDate", "NSDateFormatter", "NSDictionary", "NSError", "NSFileManager", "NSFormatter", "NSGeometry", "NSLocale", "NSString", "NSURL"] }
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "objc2-core-foundation", "NSAffineTransform", "NSBezierPath", "NSBitmapImageRep", "NSButton", "NSControl", "NSGraphics", "NSGraphicsContext", "NSImage", "NSImageRep", "NSResponder", "NSView", "NSWindow"] }
-objc2-web-kit = { version = "0.3", default-features = false, features = ["std", "objc2-app-kit", "block2", "WKWebView", "WKSnapshotConfiguration"] }
-block2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSDate", "NSDateFormatter", "NSError", "NSFileManager", "NSFormatter", "NSLocale", "NSString", "NSURL"] }
 resvg = { version = "0.50.0", default-features = false, features = ["text", "system-fonts", "memmap-fonts"] }
 syntect = { version = "5", default-features = false, features = ["default-syntaxes", "regex-fancy"] }
 

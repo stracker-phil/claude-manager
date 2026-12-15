@@ -2,10 +2,9 @@
 
 /// A `launch::LaunchEvent`, held until the page calls `launch_listen`.
 pub const LAUNCH_EVENT: &str = "launch";
-/// No payload; the hidden main window was shown again.
-pub const WINDOW_OPENED_EVENT: &str = "window_opened";
-/// The id of a page command (`page:<id>` without the prefix) for the main window to run.
-pub const PAGE_COMMAND_EVENT: &str = "page_command";
+/// The id of a page command (`page:<id>` without the prefix) for the main window to run; Burrow's `MainWindow`
+/// also sends `window_opened` (no payload) when the hidden main window shows again.
+pub use burrow_tauri::window::PAGE_COMMAND_EVENT;
 /// The settings page or row (an unknown id shows the first page) for the Settings window to show.
 pub const OPEN_SETTINGS_EVENT: &str = "open_settings";
 /// No payload; the settings changed (`["settings"]`, the menu's keys).

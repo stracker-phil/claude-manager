@@ -81,7 +81,7 @@ watcher reports changes, so a hidden window has nothing to stop.
 
 | Timer | Period | Runs while | Does |
 |---|---|---|---|
-| Watcher debounce (`environment/watcher.rs`) | `DEBOUNCE`, at most `MAX_WAIT` ([environment.md](environment.md)) | an environment is open and a watched file changed | folds a burst of FSEvents into one `environment_changed` |
+| Watcher debounce (`environment/watcher.rs`) | Burrow's `watch::QUIET`, at most `watch::MAX_WAIT` ([environment.md](environment.md)) | an environment is open and a watched file changed | folds a burst of FSEvents into one `environment_changed` |
 | Quit after reply (`remote/mod.rs`) | `QUIT_DELAY` (200 ms) | after `claude-manager quit` | lets the reply reach the CLI before the app exits |
 | Search (`list/useCurrentListView.ts`) | `SEARCH_DELAY_MS` ([ux.md](ux.md)) | the owner types in the list's search | asks for the list once typing pauses (Burrow's `useDebounced`) |
 | UI state save (`list/useUiStateSync.ts`, `@burrow/ui` `useAutosave`) | `SAVE_DELAY_MS` (300 ms), `SAVE_MAX_WAIT_MS` (2 s) | the main window's selection, mode or filters change | saves `ui.json` once the changes settle, and at least every 2 s while they keep coming |
@@ -142,7 +142,7 @@ One line per module, added with the code.
   `run_command` for the page ([commands.md](commands.md)).
 - `menu/`: the `MENUS` table (`items.rs`), Burrow's menu table from it (`bar.rs`), planning and showing it through
   Burrow's `MenuBar` (`refresh`, `plan_now` in `mod.rs`), Settings → Shortcuts (`shortcuts.rs`), the status bar's key hints (`hints.rs`), the palette's items (`palette.rs`), the Preview menu's sources (`preview.rs`), the lists that follow the environment (`lists.rs`, `follow.rs`: Open Recent, Profile, Go → Source and Location) and `claude-manager commands`' listing (`catalog.rs`).
-- `window/`: showing and hiding windows, ⌘W, `page:<id>` commands; `settings.rs` the Settings window (`burrow_tauri::settings_window::SettingsWindow`). The
+- `window/`: showing and hiding windows (`burrow_tauri::window::MainWindow`), ⌘W, `page:<id>` commands; `settings.rs` the Settings window (`burrow_tauri::settings_window::SettingsWindow`). The
   navigation guard that keeps webviews on app pages is `burrow_tauri::navigation::guard()`, registered in `app.rs`.
 - `status.rs`: Settings → Status (`app_status`, with the settings files reset at launch); `folders.rs`: Open Log Folder and Show Data Folder.
 - `commands.rs` + `handlers.rs`: core Tauri commands and the list of every command.
@@ -212,7 +212,7 @@ One line per module, added with the code.
 - `error.rs` (`From<SaveError>` maps a failed store save), `events.rs`; `lock` is `burrow_core::lock`.
 - `dev.rs` (debug only): `burrow_tauri::dev` under the `CLAUDE_MANAGER` prefix (window frame, background launch,
   `eval`), the `CLAUDE_MANAGER_REAL_*` switches, the stand-in MCP delay, `dev seed`;
-  `dev/snapshot.rs`: `dev snapshot`, the in-app window capture (ADR 0041).
+  `dev/snapshot.rs`: `dev snapshot`, the in-app window capture on `burrow_tauri::dev::webkit` (ADR 0041).
 - `test_support/`: fixtures for unit and integration tests, `demo/` (the demo world), `fakes/` (stand-in
   `claude mcp list`, recording terminal launcher), `large.rs` (a generated large environment).
 

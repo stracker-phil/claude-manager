@@ -9,12 +9,14 @@ mod policy;
 mod trash;
 
 use std::collections::HashMap;
-use std::fs::{self, OpenOptions};
-use std::io::{self, Write};
+use std::fs;
+use std::io;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, RwLock};
-use std::time::{SystemTime, UNIX_EPOCH};
+
+use burrow_core::fs::write_new;
+use uuid::Uuid;
 
 pub use fingerprint::Fingerprint;
 pub use policy::{WritePolicy, plain, resolved};
@@ -25,6 +27,9 @@ use crate::lock::{MutexExt, RwLockExt};
 
 /// What Finder leaves in a folder: never copied along, and it doesn't keep a folder from counting as empty.
 pub const FINDER_FILE: &str = ".DS_Store";
+
+/// A new Claude Code file the plan gives no mode: readable by all, writable by the owner.
+const NEW_FILE_MODE: u32 = 0o644;
 
 /// One change to one file, with the content it was planned against.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -289,7 +294,8 @@ fn create_with(path: &Path, content: &[u8], mode: Option<u32>) -> AppResult<()> 
     let dir = path.parent().unwrap_or(Path::new("/"));
     fs::create_dir_all(dir).map_err(io_error(dir))?;
     let tmp = temp_path(path);
-    let landed = write_new(&tmp, content, mode).and_then(|()| fs::hard_link(&tmp, path));
+    let landed = write_new(&tmp, content, mode.unwrap_or(NEW_FILE_MODE))
+        .and_then(|()| fs::hard_link(&tmp, path));
     let _ = fs::remove_file(&tmp);
     match landed {
         Ok(()) => Ok(()),
@@ -303,7 +309,7 @@ fn write(path: &Path, expected: &Fingerprint, content: &str) -> AppResult<()> {
     let meta = ensure_unchanged(&target, expected)?;
     let tmp = temp_path(&target);
     let mode = meta.permissions().mode() & 0o7777;
-    if let Err(e) = write_new(&tmp, content.as_bytes(), Some(mode)) {
+    if let Err(e) = write_new(&tmp, content.as_bytes(), mode) {
         let _ = fs::remove_file(&tmp);
         return Err(io_error(&target)(e));
     }
@@ -365,23 +371,9 @@ fn rename(from: &Path, to: &Path, expected: &Fingerprint) -> AppResult<()> {
     fs::remove_file(from).map_err(io_error(from))
 }
 
-/// Writes and syncs a file that must not exist yet; `mode` sets its permissions.
-fn write_new(path: &Path, content: &[u8], mode: Option<u32>) -> io::Result<()> {
-    let mut file = OpenOptions::new().write(true).create_new(true).open(path)?;
-    if let Some(mode) = mode {
-        file.set_permissions(fs::Permissions::from_mode(mode))?;
-    }
-    file.write_all(content)?;
-    file.sync_all()
-}
-
-/// A hidden sibling, unique per process and moment.
+/// A hidden sibling with a random name, so nothing planted at a predictable name is written through.
 fn temp_path(path: &Path) -> PathBuf {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_nanos();
-    let name = format!(".{}.{}.{nanos}.tmp", name_of(path), std::process::id());
+    let name = format!(".{}.{}.tmp", name_of(path), Uuid::new_v4().simple());
     path.with_file_name(name)
 }
 
@@ -446,6 +438,16 @@ mod tests {
 
         assert_eq!(fs::read_to_string(&path).unwrap(), "hello");
         assert_eq!(names_in(&dir.path().join("a/b")), ["new.md"]);
+    }
+
+    #[test]
+    fn create_gives_the_new_file_mode_644() {
+        let dir = temp_config_dir();
+        let path = dir.path().join("new.md");
+
+        writer().apply(&create(&path, "hello")).unwrap();
+
+        assert_eq!(mode_of(&path), 0o644);
     }
 
     #[test]

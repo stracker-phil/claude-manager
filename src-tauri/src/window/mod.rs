@@ -3,18 +3,20 @@
 
 pub mod settings;
 
+use burrow_tauri::window::{MainWindow, focused_label, hide};
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
-use crate::events::{PAGE_COMMAND_EVENT, WINDOW_OPENED_EVENT};
+use crate::events::PAGE_COMMAND_EVENT;
 use crate::state::AppState;
 
-pub const MAIN: &str = "main";
+/// Its debug prefix: `CLAUDE_MANAGER_BACKGROUND=1` keeps it from taking focus.
+const MAIN_WINDOW: MainWindow = MainWindow::new("CLAUDE_MANAGER");
+pub const MAIN: &str = MAIN_WINDOW.label;
 
 /// Windows that hide instead of closing.
 const REGULAR: [&str; 2] = [MAIN, settings::LABEL];
 
-/// Unminimizes and focuses the window; skipped with `CLAUDE_MANAGER_BACKGROUND=1` in debug builds so
-/// scripts/dev never steal focus.
+/// Unminimizes and focuses Settings; skipped with `CLAUDE_MANAGER_BACKGROUND=1` in debug builds.
 fn bring_to_front(window: &WebviewWindow) {
     #[cfg(debug_assertions)]
     if crate::dev::background() {
@@ -27,30 +29,17 @@ fn bring_to_front(window: &WebviewWindow) {
 
 /// Shows the hidden or minimized main window and brings it to the front.
 pub fn show_main(app: &AppHandle) {
-    show_main_in_background(app);
-    if let Some(window) = app.get_webview_window(MAIN) {
-        bring_to_front(&window);
-    }
+    MAIN_WINDOW.show(app);
 }
 
-/// Shows the main window without bringing the app to the front; emits `WINDOW_OPENED_EVENT` when it
-/// was hidden.
+/// Shows the main window without bringing the app to the front; its page hears `window_opened` when it was
+/// hidden.
 pub fn show_main_in_background(app: &AppHandle) {
-    let opening = !main_visible(app);
-    if let Some(window) = app.get_webview_window(MAIN)
-        && let Err(e) = window.show()
-    {
-        log::warn!("Couldn't show the Claude Manager window: {e}");
-    }
-    if opening && let Err(e) = app.emit(WINDOW_OPENED_EVENT, ()) {
-        log::warn!("Couldn't tell the page the window opened: {e}");
-    }
+    MAIN_WINDOW.show_in_background(app);
 }
 
 pub fn main_visible(app: &AppHandle) -> bool {
-    app.get_webview_window(MAIN)
-        .and_then(|window| window.is_visible().ok())
-        .unwrap_or(false)
+    MAIN_WINDOW.visible(app)
 }
 
 /// The page command that asks whether to discard unsaved changes, then closes the window.
@@ -66,11 +55,8 @@ pub fn close_requested(app: &AppHandle, label: &str) -> bool {
         app.state::<AppState>().editing.plans.clear();
     }
     let ours = REGULAR.contains(&label);
-    if ours
-        && let Some(window) = app.get_webview_window(label)
-        && let Err(e) = window.hide()
-    {
-        log::warn!("Couldn't hide the {label} window: {e}");
+    if ours {
+        hide(app, label);
     }
     ours
 }
@@ -86,29 +72,18 @@ fn asks_page_about_unsaved(app: &AppHandle) -> bool {
     true
 }
 
-fn focused_window(app: &AppHandle) -> Option<WebviewWindow> {
-    app.webview_windows()
-        .into_values()
-        .find(|window| window.is_focused().unwrap_or(false))
-}
-
 /// Hides the window in front, as its close button does.
 pub fn close_focused(app: &AppHandle) {
-    let Some(window) = focused_window(app) else {
+    let Some(label) = focused_label(app) else {
         return;
     };
-    if !close_requested(app, window.label())
-        && let Err(e) = window.hide()
-    {
-        log::warn!("Couldn't hide the {} window: {e}", window.label());
+    if !close_requested(app, &label) {
+        hide(app, &label);
     }
 }
 
 /// Asks the main window's page to run one of its own commands (`page:<id>` from the menus and the palette),
 /// showing the window first.
 pub fn run_page_command(app: &AppHandle, id: &str) {
-    show_main(app);
-    if let Err(e) = app.emit_to(MAIN, PAGE_COMMAND_EVENT, id) {
-        log::warn!("Couldn't ask the window to run {id}: {e}");
-    }
+    MAIN_WINDOW.run_page_command(app, id);
 }

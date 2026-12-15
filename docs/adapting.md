@@ -43,7 +43,7 @@ None: the app has no network code; unit tests check `Cargo.toml` and the depende
 - Dev scripts use zsh, Swift (`CGWindowList`) and `screencapture` (overlays only). Debug builds capture a
   window with WebKit's `takeSnapshotWithConfiguration:completionHandler:` and AppKit drawing, and keep a covered
   window's page visible with WebKit's private `_setWindowOcclusionDetectionEnabled:` (`dev/snapshot.rs`, through
-  the `objc2` crates).
+  Burrow's `burrow_tauri::dev::webkit`).
 - Claude Code's locations: `~/.claude` (or `CLAUDE_CONFIG_DIR`), managed settings under
   `/Library/Application Support/ClaudeCode/`, `~/.claude.json`; one module (`claude_paths`).
 - Finding `claude` outside its fixed places: one login-shell lookup, `/bin/zsh -l -c 'command -v claude'`, on its
@@ -52,7 +52,7 @@ None: the app has no network code; unit tests check `Cargo.toml` and the depende
   launcher's list, `terminal/script.rs` `is_inherited`), with a `PATH` of `claude`'s own folder, `~/.local/bin`,
   `/opt/homebrew/bin`, `/usr/local/bin` and the system folders, and `HOME`/`USER`/`LOGNAME` from the home folder
   when missing.
-- The file watcher relies on FSEvents (`notify`, `environment/watcher.rs`); Open Project… uses the native folder
+- The file watcher relies on FSEvents (Burrow's `FolderWatch`, `environment/watcher.rs`); Open Project… uses the native folder
   panel (`tauri-plugin-dialog`).
 - Launch Claude Code: a temporary `.command` script opened in the chosen terminal app (Terminal, iTerm,
   Ghostty, Warp) with `open -a` (Ghostty: `open -na … --args -e`); the apps are found by their bundles in the

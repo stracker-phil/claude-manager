@@ -484,6 +484,7 @@ dependencies = [
  "chrono",
  "libc",
  "log",
+ "notify",
  "security-framework",
  "serde",
  "serde_json",
@@ -499,8 +500,13 @@ name = "burrow-tauri"
 version = "0.12.0"
 source = "git+https://github.com/stracker-phil/burrow?tag=v0.12.0#efc12c5c59d3657b206a3b0cfc31e94ee4bde1e6"
 dependencies = [
+ "block2",
  "burrow-core",
  "log",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "objc2-web-kit",
  "serde",
  "tauri",
  "tauri-plugin-autostart",
@@ -730,18 +736,14 @@ checksum = "1c133bc6a41be0d194c306b5506d15e6feeea7b1d6604bd3f8310dfb2ca96486"
 name = "claude-manager"
 version = "1.11.2"
 dependencies = [
- "block2",
  "burrow-core",
  "burrow-tauri",
  "chrono",
  "clap",
  "claude-manager",
  "log",
- "notify",
  "objc2",
- "objc2-app-kit",
  "objc2-foundation",
- "objc2-web-kit",
  "percent-encoding",
  "proptest",
  "pulldown-cmark",

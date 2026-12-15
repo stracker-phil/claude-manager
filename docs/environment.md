@@ -142,8 +142,8 @@ Connectors at once. File changes drop the scan but keep the answers; Reload (⌘
 
 ## The watcher (`watcher.rs`)
 
-`EnvWatch` watches the profile, project and managed folders recursively (FSEvents through `notify`) and, after
-`DEBOUNCE` (300 ms) of quiet or `MAX_WAIT` (2 s) into a burst that keeps going, drops the scan and emits
+`EnvWatch` watches the profile, project and managed folders recursively (Burrow's `burrow_core::watch::FolderWatch`,
+FSEvents) and, after 300 ms of quiet or 2 s into a burst that keeps going (`QUIET`, `MAX_WAIT`), drops the scan and emits
 `environment_changed` (`files`). `WatchPlan::is_relevant`
 keeps it from firing on Claude Code's busy files: in the profile only `CLAUDE.md`, `settings.json`, the item
 folders, `plugins/`, `remote-settings.json`, `policy-limits.json` and the project's memory folder; in the

@@ -103,7 +103,7 @@ fn watch(app: &AppHandle) {
     match watch {
         Ok(watch) => state.environment.set_watch(Some(watch)),
         Err(e) => {
-            log::warn!("Can't watch the environment's folders: {e}");
+            log::warn!("Can't watch the environment's folders: {:?}", e.kind());
             state.environment.set_watch(None);
         }
     }

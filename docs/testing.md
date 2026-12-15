@@ -78,7 +78,7 @@ no `open`, `focus`, AppleScript `activate`, clicks or keystrokes. `launch.sh` re
 unless `CLAUDE_MANAGER_ALLOW_FOCUS=1` is set, which is only for when the owner asks for focus.
 
 Captures don't read the screen, because macOS doesn't draw a covered window there. Instead the debug app
-draws the window itself (`claude-manager dev snapshot <png> [--window <label>]`, `dev/snapshot.rs`): WebKit's
+draws the window itself (`claude-manager dev snapshot <png> [--window <label>]`, `dev/snapshot.rs` on Burrow's `dev::webkit`): WebKit's
 snapshot of the web view, with the window's own traffic lights drawn on (inactive, as a background window shows
 them) and its rounded corners, at the screen's pixel density. That works while the window is covered or on
 another Space. A covered window would also stop its page's animation frames, so sheets that fade in and lists
