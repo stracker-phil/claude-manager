@@ -22,9 +22,7 @@ description: Finish a development step in Claude Manager - clean up and review t
    `window.claudeManager`) and check it with `scripts/dev/screenshot.sh <png>`. For UI changes, run
    `scripts/dev/e2e.sh`: it fails when the panel, toolbar, first row or a clicked control moved. Never use
    AppleScript clicks or keystrokes; they need focus. When the checks are done, quit the debug app fully
-   (`scripts/stop-app.sh` with the CLI path above). Where the debug build replaces a
-   real path with a stand-in (a recorder, a fake service), say in the report that the release path was
-   covered by tests only.
+   (`scripts/stop-app.sh` with the CLI path above).
 5. Update the affected `docs/` page if behavior, commands, files or extension points changed (a new module
    goes into the repository map and `CLAUDE.md`; a new timer into the timer list); add an ADR for a new
    decision, or update the ADR of one that changed. Check that no real data slipped into code, docs or screenshots (`.claude/rules/demo-data.md`).
@@ -44,6 +42,5 @@ description: Finish a development step in Claude Manager - clean up and review t
 8. If this step added an ADR that other apps of the family could share, name it in the report as a catalog
    candidate for a Burrow session (the `burrow` plugin's `app-blueprint` skill, mode `record`); never edit the
    catalog from here.
-9. Report to the user: what changed, the `ci` summary, what was checked in the running app and what by
-   tests only, any step that was skipped and why, the open items of `docs/plan/review.md`, and that the release app was
+9. Report to the user: what changed, the `ci` summary, what was checked in the running app, any step that was skipped and why, the open items of `docs/plan/review.md`, and that the release app was
    installed with its new version.
