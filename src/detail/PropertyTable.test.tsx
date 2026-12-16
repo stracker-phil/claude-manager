@@ -86,7 +86,6 @@ describe("PropertyTable", () => {
 
       if (checked) expect(flag).toBeChecked();
       else expect(flag).not.toBeChecked();
-      expect(flag).toBeDisabled();
       expect(flag).toHaveAttribute("aria-readonly", "true");
     });
 

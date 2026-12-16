@@ -40,7 +40,6 @@ describe("Switch", () => {
 
     await userEvent.click(toggle);
 
-    expect(toggle).toBeDisabled();
     expect(toggle).toHaveAttribute("aria-readonly", "true");
     expect(toggle).not.toBeChecked();
   });

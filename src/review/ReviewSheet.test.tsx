@@ -23,7 +23,7 @@ function renderReview(plan: PlanView = planView(), layout: ReviewLayout = "inlin
 
 const toasts = () => shownToasts().map((t) => [t.kind, t.message]);
 const apply = () => screen.getByRole("button", { name: "Apply" });
-const layoutButton = (name: string) => within(screen.getByRole("group", { name: "Layout" })).getByRole("button", { name });
+const layoutButton = (name: string) => within(screen.getByRole("radiogroup", { name: "Layout" })).getByRole("radio", { name });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -108,8 +108,8 @@ describe("ReviewSheet", () => {
     ] as const)("marks %s as chosen when the layout is restored", (layout, chosen, other) => {
       renderReview(planView(), layout);
 
-      expect(layoutButton(chosen)).toHaveAttribute("aria-pressed", "true");
-      expect(layoutButton(other)).toHaveAttribute("aria-pressed", "false");
+      expect(layoutButton(chosen)).toBeChecked();
+      expect(layoutButton(other)).not.toBeChecked();
     });
 
     it("switches to side by side and remembers the choice in Rust", async () => {
@@ -117,7 +117,7 @@ describe("ReviewSheet", () => {
 
       await userEvent.click(layoutButton("Side by Side"));
 
-      expect(layoutButton("Side by Side")).toHaveAttribute("aria-pressed", "true");
+      expect(layoutButton("Side by Side")).toBeChecked();
       expect(mocked.setReviewLayout).toHaveBeenCalledWith("sideBySide");
       expect(within(screen.getByRole("table", { name: /^Changes to/ })).getAllByRole("row")).toHaveLength(3);
     });

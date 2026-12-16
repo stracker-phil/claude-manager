@@ -210,23 +210,23 @@ describe("SessionView", () => {
     });
 
     describe("the Detail switch", () => {
-      const detail = async () => within(await screen.findByRole("group", { name: "Detail" }));
+      const detail = async () => within(await screen.findByRole("radiogroup", { name: "Detail" }));
 
       it("starts on Story", async () => {
         renderView();
 
         const levels = await detail();
 
-        expect(levels.getByRole("button", { name: "Story" })).toHaveAttribute("aria-pressed", "true");
-        expect(levels.getByRole("button", { name: "Steps" })).toHaveAttribute("aria-pressed", "false");
-        expect(levels.getByRole("button", { name: "Full" })).toHaveAttribute("aria-pressed", "false");
+        expect(levels.getByRole("radio", { name: "Story" })).toBeChecked();
+        expect(levels.getByRole("radio", { name: "Steps" })).not.toBeChecked();
+        expect(levels.getByRole("radio", { name: "Full" })).not.toBeChecked();
       });
 
       it("shows the steps of every turn in Steps, with tool calls that cannot be unfolded", async () => {
         showing({ turns: [worked({ activity: "Read 1 file" }), worked({ prompt: "And the changelog.", activity: "Read 3 files" })] });
         renderView();
 
-        await userEvent.click((await detail()).getByRole("button", { name: "Steps" }));
+        await userEvent.click((await detail()).getByRole("radio", { name: "Steps" }));
 
         expect(screen.getAllByText("Let me look at the style guide.")).toHaveLength(2);
         const calls = screen.getAllByRole("button", { name: /^Read\s*docs\/style\.md/ });
@@ -239,7 +239,7 @@ describe("SessionView", () => {
         showing({ turns: [worked()] });
         renderView();
 
-        await userEvent.click((await detail()).getByRole("button", { name: "Steps" }));
+        await userEvent.click((await detail()).getByRole("radio", { name: "Steps" }));
 
         expect(screen.getByText(ACTIVITY)).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: ACTIVITY })).not.toBeInTheDocument();
@@ -248,7 +248,7 @@ describe("SessionView", () => {
       it("lets a tool call show its result in Full", async () => {
         showing({ turns: [worked()] });
         renderView();
-        await userEvent.click((await detail()).getByRole("button", { name: "Full" }));
+        await userEvent.click((await detail()).getByRole("radio", { name: "Full" }));
         const call = screen.getByRole("button", { name: /^Read\s*docs\/style\.md/ });
         expect(call).toBeEnabled();
         expect(screen.queryByText(/Keep headings short\./)).not.toBeInTheDocument();
@@ -262,7 +262,7 @@ describe("SessionView", () => {
       it("hides the result again on a second click", async () => {
         showing({ turns: [worked()] });
         renderView();
-        await userEvent.click((await detail()).getByRole("button", { name: "Full" }));
+        await userEvent.click((await detail()).getByRole("radio", { name: "Full" }));
         const call = screen.getByRole("button", { name: /^Read/ });
 
         await userEvent.click(call);
@@ -276,7 +276,7 @@ describe("SessionView", () => {
         showing({ turns: [worked({ steps: [toolEntry("Bash", "bun run build", "")] })] });
         renderView();
 
-        await userEvent.click((await detail()).getByRole("button", { name: "Full" }));
+        await userEvent.click((await detail()).getByRole("radio", { name: "Full" }));
 
         expect(screen.getByRole("button", { name: /^Bash/ })).toBeDisabled();
       });

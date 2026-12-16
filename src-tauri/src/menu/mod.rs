@@ -40,10 +40,7 @@ pub fn plan_now(app: &AppHandle, options: PlanOptions) -> Plan {
 pub fn refresh(app: &AppHandle) {
     let bar = app.state::<MenuBar>();
     let turn = bar.begin();
-    let options = PlanOptions {
-        keys_paused: bar.keys_paused(),
-    };
-    bar.show(app, turn, plan_now(app, options));
+    bar.show(app, turn, plan_now(app, bar.options()));
 }
 
 /// Takes the menu items' keys off while a key is being recorded, and puts them back after.

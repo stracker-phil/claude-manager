@@ -21,13 +21,13 @@ pub(super) struct Keybindings {
 impl Keybindings {
     /// The keys saved in `dir`, and where a broken file was moved at launch.
     pub(super) fn open(dir: &Path) -> (Self, Option<PathBuf>) {
-        let (store, loaded) =
-            KeybindingsStore::open_reported(dir.join(KEYBINDINGS_FILE), &[], |_| true);
+        let store = KeybindingsStore::open_known(dir.join(KEYBINDINGS_FILE), &[], |_| true);
+        let moved_to = super::moved_aside_to(store.loaded());
         let keybindings = Self {
             store,
             defaults: menu_defaults(),
         };
-        (keybindings, super::moved_aside_to(loaded))
+        (keybindings, moved_to)
     }
 
     /// A store that never touches the disk, without overrides.

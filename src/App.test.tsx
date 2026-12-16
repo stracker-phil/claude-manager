@@ -122,7 +122,7 @@ describe("App", () => {
       renderApp();
 
       await vi.waitFor(() => expect(useList.getState().selected).toBe(SKILL_ID));
-      expect(screen.getByRole("button", { name: "Sources" })).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByRole("radio", { name: "Sources" })).toBeChecked();
       expect(screen.queryByRole("article", { name: "Editing Release Notes" })).not.toBeInTheDocument();
     });
 
@@ -132,7 +132,7 @@ describe("App", () => {
       renderApp();
 
       await vi.waitFor(() => expect(useList.getState().selected).toBe(target.places.file));
-      expect(await screen.findByRole("button", { name: "Files" })).toHaveAttribute("aria-pressed", "true");
+      expect(await screen.findByRole("radio", { name: "Files" })).toBeChecked();
     });
 
     it("opens the item in the editor when it asks to edit", async () => {
@@ -174,7 +174,7 @@ describe("App", () => {
       renderApp();
 
       expect(await screen.findByRole("option", { name: "CLAUDE.md" })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Sources" })).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByRole("radio", { name: "Sources" })).toBeChecked();
     });
 
     it("comes back in the mode and sidebar group it was left in", async () => {
@@ -182,7 +182,7 @@ describe("App", () => {
 
       renderApp();
 
-      expect(await screen.findByRole("button", { name: "Files" })).toHaveAttribute("aria-pressed", "true");
+      expect(await screen.findByRole("radio", { name: "Files" })).toBeChecked();
       expect(await screen.findByRole("button", { name: /^User/ })).toHaveAttribute("aria-current", "true");
       await vi.waitFor(() =>
         expect(mocked.listView).toHaveBeenCalledWith({ mode: "files", group: "user", search: "", everySessionOnly: false, sortByCost: false }),
@@ -256,7 +256,7 @@ describe("App", () => {
 
       await act(async () => mocked.emit("page_command", "view.files"));
 
-      expect(screen.getByRole("button", { name: "Files" })).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByRole("radio", { name: "Files" })).toBeChecked();
     });
 
     it("toggles Every Session Only on the View menu's item", async () => {

@@ -49,7 +49,7 @@ async function renderSheet(turns = TURNS) {
 }
 
 const sheet = () => within(screen.getByRole("dialog", { name: "Export Session" }));
-const group = (name: string) => within(sheet().getByRole("group", { name }));
+const group = (name: string) => within(sheet().getByRole("radiogroup", { name }));
 const pickTurn = async (picker: string, label: string) => {
   await userEvent.click(sheet().getByRole("button", { name: picker }));
   await userEvent.click(await screen.findByRole("menuitemradio", { name: label }));
@@ -85,7 +85,7 @@ describe("ExportSheet", () => {
     await renderSheet();
 
     expect(mocked.sessionExportPreview).toHaveBeenCalledWith({ ...REQUEST, level: "full" });
-    expect(group("Detail").getByRole("button", { name: "Full" })).toHaveAttribute("aria-pressed", "true");
+    expect(group("Detail").getByRole("radio", { name: "Full" })).toBeChecked();
   });
 
   it("shows the Markdown in the preview and the file name", async () => {
@@ -103,10 +103,10 @@ describe("ExportSheet", () => {
     ])("shows an image preview and asks again when %s is chosen", async (label, format) => {
       await renderSheet();
 
-      await userEvent.click(group("Format").getByRole("button", { name: label }));
+      await userEvent.click(group("Format").getByRole("radio", { name: label }));
 
       expect(await sheet().findByRole("img", { name: "Preview of the exported session" })).toBeInTheDocument();
-      expect(group("Format").getByRole("button", { name: label })).toHaveAttribute("aria-pressed", "true");
+      expect(group("Format").getByRole("radio", { name: label })).toBeChecked();
       await requested({ format: format as ExportRequest["format"] });
       expect(sheet().queryByText(/# Tidy the release notes/)).not.toBeInTheDocument();
     });
@@ -116,7 +116,7 @@ describe("ExportSheet", () => {
     it("asks again with the chosen detail", async () => {
       await renderSheet();
 
-      await userEvent.click(group("Detail").getByRole("button", { name: "Steps" }));
+      await userEvent.click(group("Detail").getByRole("radio", { name: "Steps" }));
 
       await requested({ level: "steps" });
     });
@@ -231,7 +231,7 @@ describe("ExportSheet", () => {
       let arrive: (preview: ReturnType<typeof exportPreview>) => void = () => {};
       mocked.sessionExportPreview.mockImplementationOnce(() => new Promise((resolve) => (arrive = resolve)));
 
-      await userEvent.click(group("Detail").getByRole("button", { name: "Steps" }));
+      await userEvent.click(group("Detail").getByRole("radio", { name: "Steps" }));
 
       await waitFor(() => expect(sheet().getByRole("button", { name: "Copy" })).toBeDisabled());
       expect(sheet().getByRole("button", { name: "Save…" })).toBeDisabled();
@@ -270,7 +270,7 @@ describe("ExportSheet", () => {
     it("is disabled for the image formats", async () => {
       await renderSheet();
 
-      await userEvent.click(group("Format").getByRole("button", { name: "HTML" }));
+      await userEvent.click(group("Format").getByRole("radio", { name: "HTML" }));
 
       await sheet().findByRole("img", { name: "Preview of the exported session" });
       expect(sheet().getByRole("button", { name: "Copy" })).toBeDisabled();

@@ -38,7 +38,7 @@ pub enum Appearance {
     Dark,
 }
 
-pub use burrow_core::keybindings::KeyOverrides as Shortcuts;
+pub use burrow_core::keys::KeyOverrides as Shortcuts;
 
 /// Claude Code's system prompt and built-in tools, in tokens, when the owner hasn't set another estimate.
 pub const DEFAULT_CORE_TOKENS: u32 = 16_000;
@@ -195,9 +195,9 @@ impl Default for SettingsStore {
 }
 
 /// Where a broken file was moved, when that is how it loaded.
-fn moved_aside_to(loaded: Loaded) -> Option<PathBuf> {
+fn moved_aside_to(loaded: &Loaded) -> Option<PathBuf> {
     match loaded {
-        Loaded::MovedAside { to } => Some(to),
+        Loaded::MovedAside { to } => Some(to.clone()),
         Loaded::Read | Loaded::Missing | Loaded::Broken => None,
     }
 }
@@ -214,11 +214,10 @@ fn reset_file(label: &str, file: &str, kept_path: Option<PathBuf>) -> Option<Res
 impl SettingsStore {
     /// The settings saved in `dir`; missing files load the defaults, broken ones are moved aside and reported.
     pub fn open(dir: &Path) -> Self {
-        let (settings, loaded) =
-            JsonStore::open_reported(dir.join(SETTINGS_FILE), SettingsFile::repaired);
+        let settings = JsonStore::open_with(dir.join(SETTINGS_FILE), SettingsFile::repaired);
         let (keybindings, keys_moved_to) = Keybindings::open(dir);
         let reset_at_launch = [
-            reset_file("Settings", SETTINGS_FILE, moved_aside_to(loaded)),
+            reset_file("Settings", SETTINGS_FILE, moved_aside_to(settings.loaded())),
             reset_file(
                 "Keyboard shortcuts",
                 keybindings::KEYBINDINGS_FILE,

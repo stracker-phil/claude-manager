@@ -23,7 +23,7 @@ function renderPage() {
   );
 }
 
-const picker = async () => within(await screen.findByRole("group", { name: "Terminal" }));
+const picker = async () => within(await screen.findByRole("radiogroup", { name: "Terminal" }));
 const coreField = async () => screen.findByRole("spinbutton", { name: "Claude Code core" });
 
 beforeEach(() => {
@@ -43,15 +43,15 @@ describe("ClaudeCodePage", () => {
     renderPage();
 
     await vi.waitFor(() => expect(mocked.getSettings).toHaveBeenCalled());
-    expect(screen.queryByRole("group", { name: "Terminal" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("radiogroup", { name: "Terminal" })).not.toBeInTheDocument();
     expect(screen.queryByRole("spinbutton")).not.toBeInTheDocument();
-    expect(screen.queryByRole("group", { name: "Context window" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("radiogroup", { name: "Context window" })).not.toBeInTheDocument();
 
     arrive(DEFAULT_SETTINGS);
 
-    expect(await screen.findByRole("group", { name: "Terminal" })).toBeInTheDocument();
+    expect(await screen.findByRole("radiogroup", { name: "Terminal" })).toBeInTheDocument();
     expect(screen.getAllByRole("spinbutton")).toHaveLength(2);
-    expect(screen.getByRole("group", { name: "Context window" })).toBeInTheDocument();
+    expect(screen.getByRole("radiogroup", { name: "Context window" })).toBeInTheDocument();
   });
 
   describe("the terminal", () => {
@@ -60,31 +60,31 @@ describe("ClaudeCodePage", () => {
 
       const segments = await picker();
 
-      expect(await segments.findByRole("button", { name: "Terminal" })).toBeInTheDocument();
-      expect(segments.getAllByRole("button").map((b) => b.textContent)).toEqual(["Terminal", "iTerm", "Ghostty", "Warp"]);
+      expect(await segments.findByRole("radio", { name: "Terminal" })).toBeInTheDocument();
+      expect(segments.getAllByRole("radio").map((b) => b.textContent)).toEqual(["Terminal", "iTerm", "Ghostty", "Warp"]);
     });
 
-    it("presses only the chosen terminal", async () => {
+    it("checks only the chosen terminal", async () => {
       mocked.getSettings.mockResolvedValue({ ...DEFAULT_SETTINGS, terminal: "iterm" });
       mocked.listTerminals.mockResolvedValue(DEFAULT_TERMINALS.map((t) => ({ ...t, installed: true })));
       renderPage();
 
       const segments = await picker();
 
-      expect(await segments.findByRole("button", { name: "iTerm", pressed: true })).toBeInTheDocument();
-      expect(segments.getAllByRole("button", { pressed: true })).toHaveLength(1);
+      expect(await segments.findByRole("radio", { name: "iTerm", checked: true })).toBeInTheDocument();
+      expect(segments.getAllByRole("radio", { checked: true })).toHaveLength(1);
     });
 
     it("turns off the terminals that are not installed and says so in their tooltip", async () => {
       renderPage();
 
       const segments = await picker();
-      await segments.findByRole("button", { name: "Terminal" });
+      await segments.findByRole("radio", { name: "Terminal" });
 
-      expect(segments.getByRole("button", { name: "Terminal" })).toBeEnabled();
+      expect(segments.getByRole("radio", { name: "Terminal" })).toBeEnabled();
       for (const name of ["iTerm", "Ghostty", "Warp"]) {
-        expect(segments.getByRole("button", { name })).toBeDisabled();
-        expect(segments.getByRole("button", { name })).toHaveAttribute("title", `${name} isn't installed`);
+        expect(segments.getByRole("radio", { name })).toBeDisabled();
+        expect(segments.getByRole("radio", { name })).toHaveAttribute("title", `${name} isn't installed`);
       }
     });
 
@@ -94,7 +94,7 @@ describe("ClaudeCodePage", () => {
 
       const segments = await picker();
 
-      expect(await segments.findByRole("button", { name: "Warp", pressed: true })).toBeEnabled();
+      expect(await segments.findByRole("radio", { name: "Warp", checked: true })).toBeEnabled();
     });
 
     it("saves the terminal that is clicked", async () => {
@@ -102,7 +102,7 @@ describe("ClaudeCodePage", () => {
       renderPage();
       const segments = await picker();
 
-      await userEvent.click(await segments.findByRole("button", { name: "Ghostty" }));
+      await userEvent.click(await segments.findByRole("radio", { name: "Ghostty" }));
 
       expect(mocked.setTerminal).toHaveBeenCalledWith("ghostty");
     });
@@ -113,7 +113,7 @@ describe("ClaudeCodePage", () => {
       renderPage();
       const segments = await picker();
 
-      await userEvent.click(await segments.findByRole("button", { name: "iTerm" }));
+      await userEvent.click(await segments.findByRole("radio", { name: "iTerm" }));
 
       expect(await screen.findByRole("alert")).toHaveTextContent("Could not change the terminal: Disk full");
     });
@@ -266,37 +266,37 @@ describe("ClaudeCodePage", () => {
   });
 
   describe("the context window", () => {
-    const windows = async () => within(await screen.findByRole("group", { name: "Context window" }));
+    const windows = async () => within(await screen.findByRole("radiogroup", { name: "Context window" }));
     const choices = (selected: number) => DEFAULT_SETTINGS.contextWindows.map((choice) => ({ ...choice, selected: choice.window === selected }));
 
-    it("offers one segment per window and presses only the selected one", async () => {
+    it("offers one segment per window and checks only the selected one", async () => {
       mocked.getSettings.mockResolvedValue({ ...DEFAULT_SETTINGS, contextWindows: choices(1000000) });
       renderPage();
 
       const segments = await windows();
 
-      expect(await segments.findByRole("button", { name: "1M", pressed: true })).toBeEnabled();
-      expect(segments.getByRole("button", { name: "200k", pressed: false })).toBeEnabled();
-      expect(segments.getAllByRole("button", { pressed: true })).toHaveLength(1);
+      expect(await segments.findByRole("radio", { name: "1M", checked: true })).toBeEnabled();
+      expect(segments.getByRole("radio", { name: "200k", checked: false })).toBeEnabled();
+      expect(segments.getAllByRole("radio", { checked: true })).toHaveLength(1);
     });
 
     it("hands the clicked window's size to Rust", async () => {
       renderPage();
       const segments = await windows();
 
-      await userEvent.click(await segments.findByRole("button", { name: "1M" }));
+      await userEvent.click(await segments.findByRole("radio", { name: "1M" }));
 
       expect(mocked.setContextWindow).toHaveBeenCalledWith(1000000);
     });
 
-    it("keeps the selected window pressed and sets it again when it is clicked", async () => {
+    it("keeps the selected window checked and sets it again when it is clicked", async () => {
       renderPage();
       const segments = await windows();
 
-      await userEvent.click(await segments.findByRole("button", { name: "200k", pressed: true }));
+      await userEvent.click(await segments.findByRole("radio", { name: "200k", checked: true }));
 
       expect(mocked.setContextWindow).toHaveBeenCalledWith(200000);
-      expect(segments.getByRole("button", { name: "200k", pressed: true })).toBeInTheDocument();
+      expect(segments.getByRole("radio", { name: "200k", checked: true })).toBeInTheDocument();
     });
 
     it("shows an error toast when setting the window fails", async () => {
@@ -304,7 +304,7 @@ describe("ClaudeCodePage", () => {
       renderPage();
       const segments = await windows();
 
-      await userEvent.click(await segments.findByRole("button", { name: "1M" }));
+      await userEvent.click(await segments.findByRole("radio", { name: "1M" }));
 
       expect(await screen.findByRole("alert")).toHaveTextContent("Could not change the context window: Disk full");
     });

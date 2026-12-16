@@ -43,7 +43,9 @@ describe("Sidebar", () => {
       renderSidebar();
 
       const names = screen.getAllByRole("button").map((button) => button.textContent);
-      expect(names.slice(4, 7)).toEqual(["Files", "All Items5", "User4"]);
+      const all = names.indexOf("All Items5");
+      expect(names.slice(all, all + 2)).toEqual(["All Items5", "User4"]);
+      expect(names.slice(0, all)).not.toContain("User4");
       expect(group("All Items")).toHaveTextContent("5");
     });
 
@@ -186,7 +188,7 @@ describe("Sidebar", () => {
     expect(group("Environment")).toBeInTheDocument();
     expect(group("Sessions")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Session Preview/ })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Sources" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Sources" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^User/ })).not.toBeInTheDocument();
   });
 
@@ -221,14 +223,14 @@ describe("Sidebar", () => {
 
   it("shows the current mode as pressed and switches mode on click", async () => {
     renderSidebar();
-    const modes = screen.getByRole("group", { name: "List items by" });
-    expect(within(modes).getAllByRole("button").map((b) => b.textContent)).toEqual(["Sources", "Types", "Files"]);
-    expect(screen.getByRole("button", { name: "Sources" })).toHaveAttribute("aria-pressed", "true");
+    const modes = screen.getByRole("radiogroup", { name: "List items by" });
+    expect(within(modes).getAllByRole("radio").map((b) => b.textContent)).toEqual(["Sources", "Types", "Files"]);
+    expect(screen.getByRole("radio", { name: "Sources" })).toBeChecked();
 
-    await userEvent.click(screen.getByRole("button", { name: "Files" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Files" }));
 
-    expect(screen.getByRole("button", { name: "Files" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: "Sources" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("radio", { name: "Files" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Sources" })).not.toBeChecked();
   });
 
   describe("glossary tooltips", () => {

@@ -150,7 +150,7 @@ describe("Shell", () => {
     renderShell();
     await screen.findByRole("option", { name: "CLAUDE.md" });
 
-    await userEvent.click(screen.getByRole("button", { name: "Types" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Types" }));
     await userEvent.click(screen.getByRole("button", { name: /^User/ }));
 
     await vi.waitFor(() => expect(mocked.listView).toHaveBeenLastCalledWith({ mode: "types", group: "user", search: "", everySessionOnly: false, sortByCost: false }));
