@@ -81,27 +81,9 @@ function fromOklch([L, C, h]: [number, number, number]): Rgb {
   return [r, g, bl];
 }
 
-/** Mixes in OKLCH with the shorter hue arc; `shareB` is B's portion (0..1). A hue is missing where the chroma is ~0. */
-function mixOklch(a: Rgb, b: Rgb, shareB: number): Rgb {
-  const [la, ca, ha] = toOklch(a);
-  const [lb, cb, hb] = toOklch(b);
-  const EPS = 1e-4;
-  let hue: number;
-  if (ca < EPS && cb < EPS) hue = 0;
-  else if (ca < EPS) hue = hb;
-  else if (cb < EPS) hue = ha;
-  else {
-    let delta = hb - ha;
-    if (delta > 180) delta -= 360;
-    else if (delta < -180) delta += 360;
-    hue = (ha + delta * shareB + 360) % 360;
-  }
-  return fromOklch([la + (lb - la) * shareB, ca + (cb - ca) * shareB, hue]);
-}
-
 /**
  * Resolves a palette's tokens to colors: hex, rgba(), var(--x), color-mix(in srgb, A P%, B) and
- * color-mix(in oklch, A, B P%). Mixing in srgb with `transparent` composites A at P% over the background.
+ * oklch(from X L calc(c * P) h). Mixing in srgb with `transparent` composites A at P% over the background.
  * The result is a contrast function with the resolver as `.color`.
  */
 function paletteColors(css: string) {
@@ -117,17 +99,10 @@ function paletteColors(css: string) {
     if (variable) return resolve(token(variable[1]), bg);
     const rgba = value.match(/^rgba\(\s*(\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)$/);
     if (rgba && bg) return over([+rgba[1] / 255, +rgba[2] / 255, +rgba[3] / 255], +rgba[4], bg);
-    const oklch = value.match(/^color-mix\(in oklch,(.*)\)$/);
-    if (oklch) {
-      const [first, second] = splitArgs(oklch[1]);
-      const parse = (arg: string) => {
-        const m = arg.match(/^(.+?)(?:\s+([\d.]+)%)?$/)!;
-        return { color: resolve(m[1], bg), share: m[2] === undefined ? undefined : +m[2] / 100 };
-      };
-      const a = parse(first);
-      const b = parse(second);
-      const shareB = b.share ?? (a.share === undefined ? 0.5 : 1 - a.share);
-      return mixOklch(a.color, b.color, shareB);
+    const relative = value.match(/^oklch\(from\s+(.+?)\s+([\d.]+)\s+calc\(c\s*\*\s*([\d.]+)\)\s+h\)$/);
+    if (relative) {
+      const [, chroma, hue] = toOklch(resolve(relative[1], bg));
+      return fromOklch([+relative[2], chroma * +relative[3], hue]);
     }
     const mix = value.match(/^color-mix\(in srgb,(.*)\)$/);
     if (mix) {
@@ -154,30 +129,32 @@ function paletteColors(css: string) {
   return Object.assign(ratio, { color });
 }
 
-describe("color-mix in oklch", () => {
-  const mixed = (value: string) =>
-    paletteColors(
-      [":root {", "--a: #000000;", "--b: #ffffff;", "--red: #ff0000;", "--blue: #0000ff;", `--m: ${value};`, "}"].join("\n"),
-    ).color("--m");
+describe("relative oklch color", () => {
+  const resolved = (value: string) =>
+    paletteColors([":root {", "--red: #ff0000;", "--teal: #008080;", `--m: ${value};`, "}"].join("\n")).color("--m");
 
-  it("keeps A at 0% and B at 100%", () => {
-    expect(Math.min(...mixed("color-mix(in oklch, var(--a), var(--b) 100%)"))).toBeCloseTo(1, 3);
-    expect(Math.max(...mixed("color-mix(in oklch, var(--a), var(--b) 0%)"))).toBeCloseTo(0, 3);
+  it("takes the lightness it is given", () => {
+    const [L] = toOklch(resolved("oklch(from var(--red) 0.6 calc(c * 0.5) h)"));
+    expect(L).toBeCloseTo(0.6, 2);
   });
 
-  it("mixes black and white to the perceptual mid gray, lighter than the srgb mix", () => {
-    const [r] = mixed("color-mix(in oklch, var(--a), var(--b))");
-    expect(r).toBeCloseTo(0.389, 2);
+  it("scales the source chroma", () => {
+    const [, source] = toOklch(resolved("oklch(from var(--teal) 0.6 calc(c * 1) h)"));
+    const [, half] = toOklch(resolved("oklch(from var(--teal) 0.6 calc(c * 0.5) h)"));
+    expect(half).toBeCloseTo(source * 0.5, 2);
   });
 
-  it("takes B's share from the remainder when only A has a percentage", () => {
-    expect(mixed("color-mix(in oklch, var(--a) 30%, var(--b))")).toEqual(mixed("color-mix(in oklch, var(--a), var(--b) 70%)"));
+  it("keeps the source hue", () => {
+    const [, , source] = toOklch(resolved("#008080"));
+    const [, , tinted] = toOklch(resolved("oklch(from var(--teal) 0.6 calc(c * 0.3) h)"));
+    expect(tinted).toBeCloseTo(source, 0);
   });
 
-  it("interpolates hue along the shorter arc", () => {
-    const [r, g, b] = mixed("color-mix(in oklch, var(--red), var(--blue))");
-    expect(r).toBeGreaterThan(g);
-    expect(b).toBeGreaterThan(g);
+  it("gives a grey at that lightness for a factor of 0", () => {
+    const [r, g, b] = resolved("oklch(from var(--red) 0.6 calc(c * 0) h)");
+    expect(r).toBeCloseTo(g, 3);
+    expect(g).toBeCloseTo(b, 3);
+    expect(toOklch([r, g, b])[0]).toBeCloseTo(0.6, 2);
   });
 });
 
@@ -219,6 +196,12 @@ describe.each(SCHEMES)("%s palette contrast", (scheme) => {
   describe("sidebar background", () => {
     it("is tinted, so it differs from the window background", () => {
       expect(ratio.color("--sidebar-bg")).not.toEqual(ratio.color("--window-bg"));
+    });
+
+    it("has the lightness of the window background", () => {
+      const [sidebar] = toOklch(ratio.color("--sidebar-bg"));
+      const [window] = toOklch(ratio.color("--window-bg"));
+      expect(sidebar).toBeCloseTo(window, 2);
     });
 
     it("reads --text at 4.5:1", () => {

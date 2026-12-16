@@ -8,7 +8,7 @@
 
   /* Signature hue (catalog `app-identity`), see light.css. */
   --app-hue: #ff375f;
-  --sidebar-bg: color-mix(in oklch, var(--window-bg), var(--app-hue) 12%);
+  --sidebar-bg: oklch(from var(--app-hue) 0.2006 calc(c * 0.12) h);
 
   /* Surfaces */
   --window-bg: #161617;

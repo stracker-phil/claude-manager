@@ -6,7 +6,7 @@
 .settings-tile__window[data-scheme="default"] {
   /* Surfaces */
   --window-bg: #1e1e1e;
-  --sidebar-bg: color-mix(in oklch, var(--window-bg), var(--app-hue) 12%);
+  --sidebar-bg: oklch(from var(--app-hue) 0.235 calc(c * 0.12) h);
   --panel-bg: #262626;
   --fill-subtle: #2c2c2c;
   --fill-hover: #333333;
