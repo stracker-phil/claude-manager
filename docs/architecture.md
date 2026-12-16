@@ -106,7 +106,7 @@ watcher reports changes, so a hidden window has nothing to stop.
   writer's `TrashBin` ([ADR 0047](adr/0047-removed-items-go-to-the-trash.md)). Details: [data.md](data.md),
   [editing.md](editing.md).
 - **Usage log** ([ADR 0051](adr/0051-a-usage-log-records-what-the-owner-does.md)): `<log dir>/usage/usage-YYYY-MM.jsonl` through Burrow's
-  `usage` (`src-tauri/src/usage.rs` wraps it). Rust records the launch (`app.rs` `launch_how`), quit, windows
+  `usage` (`src-tauri/src/usage.rs` wraps it; `command_name` names every command by its bus id). Rust records the launch (`app.rs` `launch_how`), quit, windows
   (`window/mod.rs` open and close, `Focused` in `app.rs`, `window/settings.rs`), menu clicks of bus commands
   (`bus::app::spawn`), CLI requests by kind (`remote::handle`) and links. The page records through
   `setUsageRecorder(api.usageRecord)` (both window entries): page commands in `commands/registry.ts`
