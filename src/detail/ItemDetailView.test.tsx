@@ -104,11 +104,11 @@ describe("ItemDetailView", () => {
       ["the issue count, for an issue without a field", null, () => screen.getByRole("button", { name: "1 issues" })],
     ])("washes %s when Next Issue goes to an issue about %s", (_place, field, target) => {
       renderView(detailWithIssues([issueAt(field)]));
-      expect(target()).not.toHaveClass("flash");
+      expect(target()).not.toHaveAttribute("data-flash");
 
       goToNextIssue();
 
-      expect(target()).toHaveClass("flash");
+      expect(target()).toHaveAttribute("data-flash");
     });
 
     it("washes one place per Next Issue, in the issues' order", () => {
@@ -117,11 +117,11 @@ describe("ItemDetailView", () => {
       const caption = () => screen.getByText("Instructions").parentElement!;
 
       goToNextIssue();
-      expect(title()).toHaveClass("flash");
-      expect(caption()).not.toHaveClass("flash");
+      expect(title()).toHaveAttribute("data-flash");
+      expect(caption()).not.toHaveAttribute("data-flash");
 
       goToNextIssue();
-      expect(caption()).toHaveClass("flash");
+      expect(caption()).toHaveAttribute("data-flash");
     });
 
     it("does not replay a Next Issue made before it was mounted", () => {
@@ -130,7 +130,7 @@ describe("ItemDetailView", () => {
 
       renderView(detailWithIssues([issueAt("name")]));
 
-      expect(screen.getByRole("heading", { name: "Release Notes" })).not.toHaveClass("flash");
+      expect(screen.getByRole("heading", { name: "Release Notes" })).not.toHaveAttribute("data-flash");
     });
   });
 

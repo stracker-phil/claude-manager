@@ -88,7 +88,7 @@ and the palette. Only items of known commands show; the bus decides enabled stat
 function key passes too).
 
 `menu::refresh` plans the bar (`plan_now`: the table, the bus, the owner's keys, the lists and the preview's sources,
-through Burrow's `plan_with`) and shows the plan through Burrow's `MenuBar` (managed state) on the main thread: only
+through Burrow's `MenuBar::plan`, which reads the owner's keys itself, `menu::manage`) and shows the plan through Burrow's `MenuBar` (managed state) on the main thread: only
 states changed → set item by item; a list's entries changed → refilled inside its submenu, also while the menu is
 open; anything else → the bar is built again. It runs at startup, after settings changes, environment and preview
 changes, and from `pause_menu_keys` (while Settings → Shortcuts records a key: no accelerators, and macOS's own
@@ -100,10 +100,11 @@ left out, and `settings_changed` makes them stale.
 
 Keys are stored in the page's notation (`Mod+Shift+K`); `burrow_core::keys` parses both that and Tauri's
 (`CmdOrCtrl+Shift+K`). The owner's override always wins over the item's default; one a menu can't carry shows after
-the label. `set_shortcut` and `reassign_shortcut` refuse such a key for a menu item (`shortcuts::checked_key` with
-`Plan::check_key`); every key is then stored through Burrow's `KeyEdit` in its normalized form, and a menu item's key
-equal to its default drops the override. `reassign_shortcut` and `reset_shortcut` take every command that holds the key
-(`from`, a list) and leave them without one in the same save. Settings → Shortcuts lists `Plan::shortcuts`.
+the label. One command saves a change, `edit_shortcut`: it takes the page's `ShortcutEdit` as Burrow's `KeyEdit` (set,
+clear or reset, with the holders the owner agreed to take the key from) and stores it in one save, normalized; a menu
+item's key equal to its default drops the override. It refuses a key a menu item can't carry (`shortcuts::check` with
+`Plan::check_key`). A window that loses the focus or closes while it records a key brings the menu's keys back
+(`menu::wake_keys_on`). Settings → Shortcuts lists `Plan::shortcuts`.
 
 ## Page keys
 
@@ -136,8 +137,8 @@ The window (`window/settings.rs` on Burrow's `SettingsWindow`, label `settings`;
 `SettingsWindow` in `src/windows/settings/SettingsApp.tsx`) is built on first use, hidden on close, and opened at a page
 through `?page=` or the `open_settings` event. Pages register in `src/registry/settingsPages.ts` with their
 `rows` (id = the row's `anchor`); the search ranks pages and rows, a row hit opens its page scrolled to the row
-with a wash. Changes go to Rust at once (`set_appearance`, `set_shortcut`, `reassign_shortcut`,
-`reset_shortcut`, `set_core_tokens`), which emits `settings_changed`; `queries/useEvents.ts` makes the reads stale. Settings are held by
+with a wash. Changes go to Rust at once (`set_appearance`, `edit_shortcut`,
+`set_core_tokens`), which emits `settings_changed`; `queries/useEvents.ts` makes the reads stale. Settings are held by
 `store::settings::SettingsStore` on Burrow's `JsonStore` (`settings.json`; `keybindings.json` through `KeybindingsStore`).
 
 To add a page: a component with its `ROWS`, registered in `src/settings/pages.tsx`; every row's `anchor` matches

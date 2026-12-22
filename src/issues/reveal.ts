@@ -3,7 +3,7 @@ import type { Issue } from "../api";
 import { ISSUE_PLACE } from "./places";
 import { useIssues } from "./state";
 
-const FLASH_CLASS = "flash";
+const FLASH_ATTRIBUTE = "data-flash";
 const BODY_FIELDS: string[] = [ISSUE_PLACE.body, ISSUE_PLACE.text];
 
 /** Publishes the shown row's issues while the view is mounted; unmounting says no item shows. */
@@ -32,10 +32,10 @@ function useIssueRequests(show: (issue: Issue) => void) {
 
 /** A brief wash over `element`; showing it again restarts the wash. */
 function flash(element: HTMLElement) {
-  element.classList.remove(FLASH_CLASS);
+  element.removeAttribute(FLASH_ATTRIBUTE);
   void element.offsetWidth;
-  element.classList.add(FLASH_CLASS);
-  element.addEventListener("animationend", () => element.classList.remove(FLASH_CLASS), { once: true });
+  element.setAttribute(FLASH_ATTRIBUTE, "");
+  element.addEventListener("animationend", () => element.removeAttribute(FLASH_ATTRIBUTE), { once: true });
 }
 
 const byField = (root: HTMLElement, field: string) => root.querySelector<HTMLElement>(`[data-issue-field="${CSS.escape(field)}"]`);

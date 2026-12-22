@@ -332,8 +332,7 @@ within 600ms, on focus; below or above, ≤420px, line breaks kept; ends with th
 ## Overlays inside a window
 Toasts bottom right, self-dismissing (success 2.5s, info 4s, error 8s, with an action 10s), repeats count up
 (×3), and the time runs only while the window shows; errors read "Something went wrong" with Details. Sheets (`Modal`) over `--scrim` take Esc first,
-trap Tab and return focus; a press on the scrim leaves them open (`src/components/Modal.tsx` passes
-`dismissOnScrim={false}` to Burrow's `Modal`), so a draft or a plan is never lost by a stray click. Anything that loses the owner's setup asks first in a
+trap Tab and return focus; a press on the scrim leaves them open (Burrow's `Modal` default), so a draft or a plan is never lost by a stray click. Anything that loses the owner's setup asks first in a
 `ConfirmSheet` that names what goes and what stays; Cancel and Esc keep it. The content never blanks: it
 keeps the previous view until the next is loaded; a skeleton only at launch, after 250ms. Empty states say
 why in few words and offer one button per narrowing to clear it. Reverting a remote write says

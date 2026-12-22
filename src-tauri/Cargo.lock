@@ -478,8 +478,8 @@ checksum = "87a0cf66fd1eb2fb7b822cb78370d82303750809bc6ba855f3f58e517d3238db"
 
 [[package]]
 name = "burrow-core"
-version = "0.13.0"
-source = "git+https://github.com/stracker-phil/burrow?tag=v0.13.0#59b9f4e0ccaeca36878852b2431bfd382c810339"
+version = "0.14.0"
+source = "git+https://github.com/stracker-phil/burrow?tag=v0.14.0#8c1bf09410df91d02b60b4e6fc22bc3b20bfedca"
 dependencies = [
  "chrono",
  "libc",
@@ -487,18 +487,20 @@ dependencies = [
  "notify",
  "security-framework",
  "serde",
+ "serde_ignored",
  "serde_json",
  "tempfile",
  "tokio",
  "ts-rs",
+ "url",
  "uuid",
  "zeroize",
 ]
 
 [[package]]
 name = "burrow-tauri"
-version = "0.13.0"
-source = "git+https://github.com/stracker-phil/burrow?tag=v0.13.0#59b9f4e0ccaeca36878852b2431bfd382c810339"
+version = "0.14.0"
+source = "git+https://github.com/stracker-phil/burrow?tag=v0.14.0#8c1bf09410df91d02b60b4e6fc22bc3b20bfedca"
 dependencies = [
  "block2",
  "burrow-core",
@@ -3956,6 +3958,16 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "serde_ignored"
+version = "0.1.14"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "115dffd5f3853e06e746965a20dcbae6ee747ae30b543d91b0e089668bb07798"
+dependencies = [
+ "serde",
+ "serde_core",
 ]
 
 [[package]]

@@ -1,7 +1,8 @@
+import { confirm } from "@burrow/ui";
 import { api, toAppError, type ReviewLayout } from "../api";
 import { closeWindow } from "../commands/closeWindow";
 import { isDirty, useEditor } from "./state";
-import { confirm, fail, toast } from "../lib/feedback";
+import { fail, toast } from "../lib/feedback";
 
 /** Edit (⌘E): opens the editor on the row `id`; a row that can't be edited says why. Unsaved changes stay: opening
  *  would replace them, also when the request comes from outside (`claude-manager item --edit`). */

@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef } from "react";
 import type { FileDiff, HistoryEntry } from "../api";
-import { Modal } from "../components/Modal";
+import { Modal } from "@burrow/ui";
 import { useEditor } from "../editing/state";
 import { DiffView } from "../review/DiffView";
 import { FilePath, LayoutSwitch } from "../review/ReviewSheet";

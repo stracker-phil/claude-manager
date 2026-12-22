@@ -439,7 +439,7 @@ describe("ItemEditor", () => {
 
         goToNextIssue();
 
-        expect(list).toHaveClass("flash");
+        expect(list).toHaveAttribute("data-flash");
       });
     });
   });

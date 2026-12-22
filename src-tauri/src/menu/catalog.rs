@@ -2,7 +2,7 @@
 
 use burrow_core::bus::CommandStatus;
 use burrow_core::keys::binding_label;
-use burrow_tauri::menu::{Plan, PlanOptions};
+use burrow_tauri::menu::Plan;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
@@ -112,7 +112,7 @@ fn bus_rows(registry: &Bus, app: &AppHandle) -> Vec<(String, String)> {
 pub fn catalog(app: &AppHandle) -> Vec<CommandEntry> {
     let registry = app.state::<Bus>();
     let commands = registry.available(app);
-    let plan = plan_now(app, PlanOptions::default());
+    let plan = plan_now(app);
     entries(
         menu_rows(&plan, &app.state::<MenuLists>().all()),
         bus_rows(&registry, app),

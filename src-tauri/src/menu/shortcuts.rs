@@ -1,7 +1,9 @@
 //! The menu items' keys for Settings → Shortcuts, and the check a new key passes before it is stored; both read
 //! the planned menu bar (`Plan::shortcuts`, `Plan::check_key`).
 
-use burrow_tauri::menu::{KeyRefusal, MenuShortcut, Plan, PlanOptions};
+use burrow_core::keybindings::{KeyDefaults, KeyEdit};
+use burrow_core::keys::KeyOverrides;
+use burrow_tauri::menu::{KeyRefusal, MenuShortcut, Plan};
 use tauri::AppHandle;
 
 use super::plan_now;
@@ -13,23 +15,24 @@ pub fn listed(plan: &Plan) -> Vec<MenuShortcut> {
     plan.shortcuts()
 }
 
-/// The key to store for a command: a menu item's key must have ⌘ or ⌃ (or be a function key) and is stored
-/// normalized; any other command's key (a page command's) is kept as the page recorded it.
-pub fn checked(plan: &Plan, command: &str, key: Option<String>) -> AppResult<Option<String>> {
-    key.map(|key| checked_key(plan, command, key)).transpose()
-}
-
-pub fn checked_key(plan: &Plan, command: &str, key: String) -> AppResult<String> {
-    let command = command.trim();
-    if plan.item(command).is_none() {
-        return Ok(key);
+/// Refuses an edit that gives a menu item a key it can't carry: it must have ⌘ or ⌃ (or be a function key). Any
+/// other command (a page command) takes every readable key.
+pub fn check(plan: &Plan, edit: &KeyEdit) -> AppResult<()> {
+    let mut given = KeyOverrides::default();
+    edit.apply_to(&mut given, &KeyDefaults::default())?;
+    for (command, key) in &given {
+        if let Some(key) = key
+            && plan.item(command).is_some()
+        {
+            plan.check_key(command, key).map_err(refused)?;
+        }
     }
-    plan.check_key(command, &key).map_err(refused)
+    Ok(())
 }
 
 /// The planned menu bar a recorded key is checked against.
 pub fn current_plan(app: &AppHandle) -> Plan {
-    plan_now(app, PlanOptions::default())
+    plan_now(app)
 }
 
 fn refused(refusal: KeyRefusal) -> AppError {
@@ -82,12 +85,15 @@ mod tests {
         listed(&planned(status, shortcuts))
     }
 
-    fn checked(command: &str, key: Option<String>) -> AppResult<Option<String>> {
-        super::checked(
-            &planned(&KnownButDisabled(ALL), &Shortcuts::new()),
-            command,
-            key,
-        )
+    fn check_on_menu_bar(edit: &KeyEdit) -> AppResult<()> {
+        check(&planned(&KnownButDisabled(ALL), &Shortcuts::new()), edit)
+    }
+
+    fn shortcut_error(message: &str) -> AppResult<()> {
+        Err(AppError::InvalidField {
+            field: "shortcut".to_string(),
+            message: message.to_string(),
+        })
     }
 
     const ALL: &[&str] = &[
@@ -158,10 +164,6 @@ mod tests {
 
     fn keys(item: &MenuShortcut) -> (Option<&str>, Option<&str>) {
         (item.default_key.as_deref(), item.key.as_deref())
-    }
-
-    fn field_of(err: &AppError) -> Option<&str> {
-        err.field().map(|f| f.path)
     }
 
     #[test]
@@ -370,41 +372,51 @@ mod tests {
     #[test]
     fn a_menu_key_without_command_or_control_is_refused_as_a_shortcut_field() {
         for command in ["app:settings", "app:quit", "page:palette.open"] {
-            for key in ["K", "Shift+K", "Alt+K", "Mod+Nope", "Mod+K+L", ""] {
-                let err = checked(command, Some(key.to_string())).unwrap_err();
-                assert_eq!(field_of(&err), Some("shortcut"), "{command} {key:?}");
+            for key in ["K", "Shift+K", "Alt+K", "Mod+Nope"] {
+                assert_eq!(
+                    check_on_menu_bar(&KeyEdit::set(command, key)),
+                    shortcut_error("A menu shortcut needs ⌘ or ⌃ and a letter, digit or named key"),
+                    "{command} {key:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn text_without_exactly_one_key_is_refused_for_menu_and_page_commands() {
+        for command in ["app:settings", "overview.open"] {
+            for key in ["", "Mod+K+L", "Mod+Shift"] {
+                assert_eq!(
+                    check_on_menu_bar(&KeyEdit::set(command, key)),
+                    shortcut_error("A shortcut needs one key"),
+                    "{command} {key:?}"
+                );
             }
         }
     }
 
     #[test]
     fn a_key_macos_keeps_for_its_own_menu_is_refused_with_the_reason() {
-        let err = checked("app:settings", Some("Mod+H".to_string())).unwrap_err();
-        assert_eq!(field_of(&err), Some("shortcut"));
-        let AppError::InvalidField { message, .. } = err else {
-            panic!("expected an invalid field error");
-        };
-        assert_eq!(message, "macOS keeps this key for Hide.");
+        assert_eq!(
+            check_on_menu_bar(&KeyEdit::set("app:settings", "Mod+H")),
+            shortcut_error("macOS keeps this key for Hide.")
+        );
     }
 
     #[test]
-    fn a_menu_key_is_stored_normalized_to_the_pages_notation() {
-        for (command, key, expected) in [
-            ("app:settings", "cmd+shift+k", "Mod+Shift+K"),
-            ("app:settings", "CmdOrCtrl+Shift+K", "Mod+Shift+K"),
-            ("app:settings", "Mod+Shift+K", "Mod+Shift+K"),
-            (
-                "app:settings",
-                "shift+ctrl+cmd+alt+x",
-                "Mod+Ctrl+Alt+Shift+X",
-            ),
-            ("app:settings", "Cmd+Comma", "Mod+,"),
-            ("app:settings", "Ctrl+Esc", "Ctrl+Escape"),
-            ("app:quit", "cmd+q", "Mod+Q"),
+    fn a_menu_item_takes_a_command_or_control_key_in_any_spelling() {
+        for (command, key) in [
+            ("app:settings", "cmd+shift+k"),
+            ("app:settings", "CmdOrCtrl+Shift+K"),
+            ("app:settings", "Mod+Shift+K"),
+            ("app:settings", "shift+ctrl+cmd+alt+x"),
+            ("app:settings", "Cmd+Comma"),
+            ("app:settings", "Ctrl+Esc"),
+            ("app:quit", "cmd+q"),
         ] {
             assert_eq!(
-                checked(command, Some(key.to_string())).unwrap(),
-                Some(expected.to_string()),
+                check_on_menu_bar(&KeyEdit::set(command, key)),
+                Ok(()),
                 "{command} {key}"
             );
         }
@@ -450,11 +462,8 @@ mod tests {
 
         for command in ["profile:select:work", "preview:include:user"] {
             assert_eq!(
-                checked_key(&plan, command, "Mod+Shift+K".to_string()),
-                Err(AppError::InvalidField {
-                    field: "shortcut".to_string(),
-                    message: "This menu item takes no shortcut.".to_string(),
-                }),
+                check(&plan, &KeyEdit::set(command, "Mod+Shift+K")),
+                shortcut_error("This menu item takes no shortcut."),
                 "{command}"
             );
         }
@@ -469,13 +478,11 @@ mod tests {
     }
 
     #[test]
-    fn a_bare_function_key_is_accepted_for_a_menu_item_and_stored_upper_case() {
-        let plan = plan_with_list_items();
-
-        for (key, expected) in [("F5", "F5"), ("f12", "F12")] {
+    fn a_bare_function_key_is_accepted_for_a_menu_item() {
+        for key in ["F5", "f12"] {
             assert_eq!(
-                checked_key(&plan, "app:settings", key.to_string()),
-                Ok(expected.to_string()),
+                check_on_menu_bar(&KeyEdit::set("app:settings", key)),
+                Ok(()),
                 "{key}"
             );
         }
@@ -483,26 +490,65 @@ mod tests {
 
     #[test]
     fn the_command_is_matched_to_a_menu_item_after_trimming() {
-        let err = checked(" app:settings ", Some("K".to_string())).unwrap_err();
-        assert_eq!(field_of(&err), Some("shortcut"));
+        assert_eq!(
+            check_on_menu_bar(&KeyEdit::set(" app:settings ", "K")),
+            shortcut_error("A menu shortcut needs ⌘ or ⌃ and a letter, digit or named key")
+        );
     }
 
     #[test]
-    fn keys_of_page_commands_pass_through_as_recorded() {
-        for key in ["K", "cmd+shift+k", "Alt+Down", "Mod+Nope", ""] {
+    fn page_commands_take_every_readable_key() {
+        for key in ["K", "cmd+shift+k", "Alt+Down", "Mod+Nope", "Mod+H"] {
             assert_eq!(
-                checked("overview.open", Some(key.to_string())).unwrap(),
-                Some(key.to_string()),
+                check_on_menu_bar(&KeyEdit::set("overview.open", key)),
+                Ok(()),
                 "{key:?}"
             );
         }
     }
 
     #[test]
-    fn no_key_passes_through_for_every_command() {
-        for command in ["app:quit", "page:palette.open", "overview.open"] {
-            assert_eq!(checked(command, None).unwrap(), None, "{command}");
+    fn clearing_and_resetting_always_pass() {
+        let plan = plan_with_list_items();
+
+        for command in ["app:settings", "profile:select:work", "overview.open"] {
+            for edit in [
+                KeyEdit::clear(command),
+                KeyEdit::reset(command),
+                KeyEdit::reset(command).taking_from(["app:settings"]),
+            ] {
+                assert_eq!(check(&plan, &edit), Ok(()), "{edit:?}");
+            }
         }
+        assert_eq!(check(&plan, &KeyEdit::reset_all()), Ok(()));
+    }
+
+    #[test]
+    fn a_reassigning_edit_is_judged_by_the_key_it_sets_only() {
+        let plan = plan_with_list_items();
+
+        assert_eq!(
+            check(
+                &plan,
+                &KeyEdit::set("app:settings", "Mod+Shift+K")
+                    .taking_from(["profile:select:work", "preview:include:user"])
+            ),
+            Ok(())
+        );
+        assert_eq!(
+            check(
+                &plan,
+                &KeyEdit::set("overview.open", "K").taking_from(["app:settings"])
+            ),
+            Ok(())
+        );
+        assert_eq!(
+            check(
+                &plan,
+                &KeyEdit::set("app:settings", "K").taking_from(["overview.open"])
+            ),
+            shortcut_error("A menu shortcut needs ⌘ or ⌃ and a letter, digit or named key")
+        );
     }
 
     #[test]

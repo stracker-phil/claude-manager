@@ -1,7 +1,6 @@
-import { SegmentedControl } from "@burrow/ui";
+import { Modal, SegmentedControl } from "@burrow/ui";
 import { useEffect, useId, useLayoutEffect, useRef } from "react";
 import type { FileDiff, PlanView, ReviewLayout } from "../api";
-import { Modal } from "../components/Modal";
 import { setReviewLayout } from "../editing/actions";
 import { useEditor } from "../editing/state";
 import { DiffView } from "./DiffView";

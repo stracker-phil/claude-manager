@@ -181,6 +181,8 @@ pub fn run() {
     let socket = socket_path(&config_dir);
 
     let (message, log_level, hidden) = dispatch(&socket);
+    let log_level = log_level.unwrap_or_default();
+    burrow_tauri::log::start(log_level.into());
     let instance_lock = instance::forward_or_lock(&config_dir, &socket, &message);
     #[cfg(debug_assertions)]
     if !dev::real_claude() {
@@ -192,7 +194,7 @@ pub fn run() {
         &socket,
         &instance_lock,
         message,
-        log_level.unwrap_or_default(),
+        log_level,
         hidden,
     );
 }

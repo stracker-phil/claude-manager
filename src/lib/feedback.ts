@@ -1,4 +1,4 @@
-import { confirm as askBurrow, createRequestHelpers, recordUsage, toast as showToast, type Question, type ToastAction, type ToastKind } from "@burrow/ui";
+import { createRequestHelpers, recordUsage, toast as showToast, type ToastAction, type ToastKind } from "@burrow/ui";
 import { api, toAppError } from "../api";
 
 /** Shows a toast; an error also reaches the log. */
@@ -19,11 +19,6 @@ export const { attempt, fail, succeeded } = createRequestHelpers({
   },
   report: (text) => toast("error", text),
 });
-
-/** Asks before something is lost. The sheet stays until it is answered: a press beside it doesn't cancel. */
-export function confirm(question: Omit<Question, "dismissOnScrim">): Promise<boolean> {
-  return askBurrow({ ...question, dismissOnScrim: false });
-}
 
 /** An uncaught error or rejected promise of the window: a toast, and the log. */
 export function reportError(error: unknown) {

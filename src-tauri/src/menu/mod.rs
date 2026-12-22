@@ -17,8 +17,9 @@ pub mod palette;
 mod preview;
 pub mod shortcuts;
 
-use burrow_tauri::menu::{MenuBar, Plan, PlanOptions, plan_with};
-use tauri::{AppHandle, Manager};
+use burrow_core::bus::CommandStatus;
+use burrow_tauri::menu::{MenuBar, MenuSpec, Plan, plan};
+use tauri::{AppHandle, Manager, WindowEvent};
 
 use crate::bus::{self, Bus};
 use crate::state::AppState;
@@ -27,20 +28,37 @@ pub use follow::follow_environment;
 pub use items::*;
 pub use lists::MenuLists;
 
-/// The menu bar as the bus, the owner's keys, the lists and the session preview make it now.
-pub fn plan_now(app: &AppHandle, options: PlanOptions) -> Plan {
+/// Keeps the menu bar, which reads the owner's keys from the settings; call it once `AppState` is managed.
+pub fn manage(app: &AppHandle) {
+    let handle = app.clone();
+    app.manage(
+        MenuBar::new().with_keys(move || handle.state::<AppState>().settings.get().shortcuts),
+    );
+}
+
+/// Runs `make_plan` on the current menus and command states.
+fn with_menus(
+    app: &AppHandle,
+    make_plan: impl FnOnce(&[MenuSpec], &dyn CommandStatus) -> Plan,
+) -> Plan {
     let state = app.state::<AppState>();
-    let shortcuts = state.settings.get().shortcuts;
     let menus = bar::menus(&app.state::<MenuLists>().all(), &state.preview.layers());
-    let commands = app.state::<Bus>();
-    plan_with(&menus, &commands.available(app), &shortcuts, options)
+    make_plan(&menus, &app.state::<Bus>().available(app))
+}
+
+/// The menus with the owner's keys, for the palette, Settings and the CLI: the keys stay on while Settings records
+/// a shortcut.
+pub fn plan_now(app: &AppHandle) -> Plan {
+    let shortcuts = app.state::<AppState>().settings.get().shortcuts;
+    with_menus(app, |menus, commands| plan(menus, commands, &shortcuts))
 }
 
 /// Shows the current state in the menu bar; the bar itself changes on the main thread.
 pub fn refresh(app: &AppHandle) {
     let bar = app.state::<MenuBar>();
     let turn = bar.begin();
-    bar.show(app, turn, plan_now(app, bar.options()));
+    let plan = with_menus(app, |menus, commands| bar.plan(menus, commands));
+    bar.show(app, turn, plan);
 }
 
 /// Takes the menu items' keys off while a key is being recorded, and puts them back after.
@@ -48,6 +66,13 @@ pub fn refresh(app: &AppHandle) {
 pub fn pause_menu_keys(app: AppHandle, paused: bool) {
     if app.state::<MenuBar>().pause_keys(paused) {
         refresh(&app);
+    }
+}
+
+/// Puts the keys back when the window recording one loses the focus or closes without saying it is done.
+pub fn wake_keys_on(app: &AppHandle, event: &WindowEvent) {
+    if app.state::<MenuBar>().wake_keys_on(event) {
+        refresh(app);
     }
 }
 

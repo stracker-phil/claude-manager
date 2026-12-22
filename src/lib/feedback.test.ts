@@ -1,13 +1,10 @@
-import { ConfirmHost, setUsageRecorder, shownToasts } from "@burrow/ui";
-import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { createElement } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setUsageRecorder, shownToasts } from "@burrow/ui";
+import{ afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api } from "../api";
-import { attempt, confirm, fail, toast } from "./feedback";
+import { attempt, fail, toast } from "./feedback";
 
 const mocked = vi.mocked(api, true);
 
@@ -107,43 +104,5 @@ describe("fail", () => {
 
     expect(shownToasts()).toMatchObject([{ kind: "error", message: "Could not open: No such folder" }]);
     expect(mocked.logError).toHaveBeenCalledWith("Could not open: No such folder");
-  });
-});
-
-describe("confirm", () => {
-  const question = { title: "Discard the draft?", text: "It cannot be restored.", action: "Discard" };
-
-  it("shows the question and resolves true when the action is chosen", async () => {
-    render(createElement(ConfirmHost));
-    const answer = confirm(question);
-
-    expect(await screen.findByRole("alertdialog", { name: question.title })).toHaveAccessibleDescription(question.text);
-    await userEvent.click(screen.getByRole("button", { name: "Discard" }));
-
-    await expect(answer).resolves.toBe(true);
-    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
-  });
-
-  it("resolves false on Cancel", async () => {
-    render(createElement(ConfirmHost));
-    const answer = confirm(question);
-
-    await userEvent.click(await screen.findByRole("button", { name: "Cancel" }));
-
-    await expect(answer).resolves.toBe(false);
-  });
-
-  it("keeps the sheet open and the question pending when the scrim is pressed", async () => {
-    render(createElement(ConfirmHost));
-    let settled = false;
-    void confirm(question).then(() => {
-      settled = true;
-    });
-    const dialog = await screen.findByRole("alertdialog");
-
-    await userEvent.pointer({ keys: "[MouseLeft>]", target: dialog.parentElement! });
-
-    expect(screen.getByRole("alertdialog", { name: question.title })).toBeInTheDocument();
-    expect(settled).toBe(false);
   });
 });

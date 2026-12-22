@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { MenuShortcut, UsageEvent } from "@burrow/ui";
+import type { MenuShortcut, ShortcutEdit, UsageEvent } from "@burrow/ui";
 import type {
   AppError,
   AppStatus,
@@ -233,12 +233,8 @@ export const api = {
   appStatus: () => invoke<AppStatus>("app_status"),
   getSettings: () => invoke<Settings>("get_settings"),
   setAppearance: (appearance: Appearance) => invoke<void>("set_appearance", { appearance }),
-  /** `null` leaves the command without a key. */
-  setShortcut: (command: string, key: string | null) => invoke<void>("set_shortcut", { command, key }),
-  /** Gives `command` the key `key`, taking it from the commands in `from`, in one step. */
-  reassignShortcut: (command: string, key: string, from: string[]) => invoke<void>("reassign_shortcut", { command, key, from }),
-  /** Back to the default key; the commands in `from`, which have it now, are left without one in the same step. */
-  resetShortcut: (command: string, from: string[] = []) => invoke<void>("reset_shortcut", { command, from }),
+  /** One change of the owner's keys, applied in one step: a key set, removed or reset, taken from its holders. */
+  editShortcut: (edit: ShortcutEdit) => invoke<void>("edit_shortcut", { edit }),
   /** Claude Code's own share of every session, in tokens. */
   setCoreTokens: (tokens: number) => invoke<void>("set_core_tokens", { tokens }),
   /** The every-session total above which the status bar and the overview warn, in tokens. */

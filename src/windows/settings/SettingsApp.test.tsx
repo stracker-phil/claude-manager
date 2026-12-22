@@ -7,7 +7,7 @@ vi.mock("../../api", async (orig) => ({ ...(await orig<object>()), api: (await i
 import { api } from "../../api";
 import { createQueryClient } from "../../queries/queryClient";
 import { registerCoreSettingsPages } from "../../settings/pages";
-import { confirm } from "../../lib/feedback";
+import { confirm, resetConfirm } from "@burrow/ui";
 import { resetStore } from "../../state/store";
 import { DEFAULT_SETTINGS, DEFAULT_TERMINALS, type createApiMock } from "../../test/apiMock";
 import { SettingsApp } from "./SettingsApp";
@@ -34,6 +34,7 @@ beforeAll(() => {
 beforeEach(() => {
   vi.clearAllMocks();
   resetStore();
+  resetConfirm();
   mocked.getSettings.mockResolvedValue(DEFAULT_SETTINGS);
   mocked.listTerminals.mockResolvedValue(DEFAULT_TERMINALS);
 });

@@ -1,7 +1,6 @@
-import { copyWithToast, PopUpButton, SegmentedControl } from "@burrow/ui";
+import { copyWithToast, Modal, PopUpButton, SegmentedControl } from "@burrow/ui";
 import { useId, useState, type ReactNode } from "react";
 import { api, type DetailLevel, type ExportFormat, type ExportPreview, type ExportRequest, type Redaction, type TurnBlock } from "../api";
-import { Modal } from "../components/Modal";
 import { useSessionExport } from "../queries/useSessions";
 import { useSessions } from "./state";
 import { fail, toast } from "../lib/feedback";

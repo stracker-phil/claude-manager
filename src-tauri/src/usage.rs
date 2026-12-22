@@ -2,8 +2,8 @@
 //! `<log dir>/usage/usage-YYYY-MM.jsonl`. Lines carry ids and kinds only: never a path, a project, an item or
 //! what a file says.
 
-use burrow_core::usage::{UsageLog, UsageSource};
 pub use burrow_core::usage::{LaunchHow, UsageEvent, Via, WindowAction};
+use burrow_core::usage::{UsageLog, UsageSource};
 pub use burrow_tauri::usage::{close, record};
 use tauri::{AppHandle, Manager, State};
 
@@ -22,9 +22,7 @@ const PAGE_FAMILY: &str = "page";
 pub fn manage(app: &AppHandle, enabled: bool) {
     burrow_tauri::usage::manage(app, SOURCE, enabled);
     let handle = app.clone();
-    burrow_tauri::usage::name_commands_by(app, move |id| {
-        command_name(&handle.state::<Bus>(), id)
-    });
+    burrow_tauri::usage::name_commands_by(app, move |id| command_name(&handle.state::<Bus>(), id));
 }
 
 /// Starts or stops recording at once.
@@ -101,7 +99,10 @@ mod tests {
         let bus = bus();
         for (id, expected) in [
             ("project:select:/Users/example/acme", "project:select"),
-            ("profile:select:/Users/example/.claude-work", "profile:select"),
+            (
+                "profile:select:/Users/example/.claude-work",
+                "profile:select",
+            ),
         ] {
             assert_eq!(command_name(&bus, id), Some(expected.to_string()), "{id}");
         }

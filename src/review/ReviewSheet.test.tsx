@@ -133,6 +133,16 @@ describe("ReviewSheet", () => {
   });
 
   describe("Back to Editor", () => {
+    it("keeps the sheet and the plan when the scrim is pressed", async () => {
+      renderReview();
+      const dialog = screen.getByRole("dialog", { name: "Save Release Notes" });
+
+      await userEvent.click(dialog.parentElement!);
+
+      expect(screen.getByRole("dialog", { name: "Save Release Notes" })).toBeInTheDocument();
+      expect(mocked.discardPlan).not.toHaveBeenCalled();
+    });
+
     it("closes the sheet and drops the plan on its button", async () => {
       renderReview();
 

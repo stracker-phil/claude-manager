@@ -29,17 +29,15 @@ pub fn start(
     let listener = burrow_core::ipc::bind(socket, instance_lock);
     tauri::Builder::default()
         .manage(commands_bus())
-        .manage(burrow_tauri::menu::MenuBar::new())
         .manage(menu::MenuLists::default())
-        .plugin(burrow_tauri::log::private_log_dir())
-        .plugin(burrow_tauri::log::log_plugin())
-        .plugin(burrow_tauri::log::init_logging(log_level.into()))
+        .plugin(burrow_tauri::log::plugin(log_level.into()))
         // State opens once the logger runs, so a store file moved aside at launch leaves its warning in the log.
         .plugin(burrow_tauri::log::after_logging(move |app| {
             let state = open_state();
             let record_usage = state.settings.get().record_usage;
             app.manage(state);
             usage::manage(app, record_usage);
+            menu::manage(app);
             Ok(())
         }))
         .plugin(tauri_plugin_opener::init())
@@ -53,6 +51,7 @@ pub fn start(
         })
         .on_menu_event(|app, event| menu::clicked(app, event.id().as_ref()))
         .on_window_event(|window, event| {
+            menu::wake_keys_on(window.app_handle(), event);
             if let WindowEvent::Focused(true) = event {
                 usage::record_window(window.app_handle(), window.label(), WindowAction::Focus);
             }

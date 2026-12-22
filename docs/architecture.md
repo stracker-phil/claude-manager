@@ -50,9 +50,9 @@ These rules hold everywhere in the code. Keep them when you change things.
   `burrow_core::ipc`, limits such as `MAX_CONNECTIONS` in Burrow's `docs/crates.md`): the socket is bound before the
   app is built (`serve_ipc` in `app.rs`, with the app's `ipc::TIMEOUT`); `remote::Remote` answers a malformed line
   with `IpcError::unknown_request()` and logs it by its error class only, a peer's error text sanitized.
-- Logging is Burrow's (`burrow_tauri::log`, registered in `app.rs`): `private_log_dir()` makes the log folder 0700
-  and its `.log` files 0600 before `log_plugin()` opens `<product name>.log` with the family's rotation (Burrow's
-  `docs/crates.md`); `init_logging` then applies `--log-level`.
+- Logging is Burrow's (`burrow_tauri::log`, registered in `app.rs`): `log::start` (in `run`, before the instance lock) keeps
+  what is logged early and logs every panic; `log::plugin` makes the log folder 0700 and its `.log` files 0600, opens
+  `<product name>.log` with the family's rotation (Burrow's `docs/crates.md`) and applies `--log-level`.
 - Startup order (`run` in `lib.rs`, `start` in `app.rs`): parse the command line, take the instance lock or hand
   off, bind the socket, then build the app. `AppState` opens in `burrow_tauri::log::after_logging` (in
   `app.rs`), registered after the log plugins: plugins set up in order during `build`, before the first window
@@ -116,7 +116,7 @@ watcher reports changes, so a hidden window has nothing to stop.
 
 ## Shared code from Burrow
 
-The family's shared code comes from Burrow v0.13.0, pinned by tag: `burrow-core` and `burrow-tauri` in
+The family's shared code comes from Burrow v0.14.0, pinned by tag: `burrow-core` and `burrow-tauri` in
 `src-tauri/Cargo.toml`, `@burrow/ui` in `package.json` ([ADR 0049](adr/0049-shared-code-comes-from-burrow.md)). Nothing
 of it is copied into the repo; where the app needs its own texts or behavior it keeps one thin wrapper. What
 each module does is in Burrow's `docs/crates.md` and `docs/ui.md`; the map below names where the app uses it.
@@ -293,11 +293,10 @@ One line per module, added with the code.
   `useItemDetail`, `useOverview`, `useSessionPreview`, `useFileHistory`, `useHistoryInfo`, settings, menus) and
   `useEvents` (which event makes which read stale); `queryClient.ts` shows a failed read as an error toast unless
   its query is `QUIET` (the item detail, Status, Shortcuts, Profiles and a file's history show the failure themselves).
-- `components/`: `Modal.tsx` (Burrow's `Modal` with `dismissOnScrim={false}`: a press beside a sheet keeps it open;
-  [ADR 0049](adr/0049-shared-code-comes-from-burrow.md)) and `Switch.tsx` (on Burrow's `SwitchInput`). The hosts
+- `components/`: `Switch.tsx` (on Burrow's `SwitchInput`). Sheets (`Modal`), the hosts
   (`TooltipHost`, `Toasts`, `ConfirmHost`, `MenuHost`, `ErrorBoundary`), the in-page menu (`openMenu`,
   `openContextMenu`, `PopUpButton`) and `SegmentedControl` come from `@burrow/ui`; `lib/feedback.ts` wraps its
-  `toast` and `confirm`.
+  `toast`.
 - `lib/`: `icons.tsx` (the lucide icon for each `Icon` Rust names, item types tinted with `--type-*`), `categories.tsx`
   (each cost category's `--chart-*` token), `theme.ts` (the content's and the chrome's scheme from the appearance, over Burrow's `applyAppearance`), `focus.ts`,
   `feedback.ts` (the toast that also logs errors, and `attempt` / `fail` / `succeeded` from Burrow's

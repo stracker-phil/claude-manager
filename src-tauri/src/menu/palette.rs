@@ -1,7 +1,7 @@
 //! The menu bar's items as the command palette lists them (ADR 0031): the planned bar's enabled items, the menus'
 //! lists (profiles, sources, locations) and the session preview's sources among them.
 
-use burrow_tauri::menu::{Plan, PlanOptions};
+use burrow_tauri::menu::Plan;
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 use ts_rs::TS;
@@ -50,7 +50,7 @@ pub fn listed(plan: &Plan, lists: &Lists) -> Vec<MenuCommand> {
 /// The palette's rows, planned without resting keys, so they show while Settings records a shortcut.
 #[tauri::command]
 pub fn menu_commands(app: AppHandle) -> Vec<MenuCommand> {
-    let plan = plan_now(&app, PlanOptions::default());
+    let plan = plan_now(&app);
     listed(&plan, &app.state::<MenuLists>().all())
 }
 

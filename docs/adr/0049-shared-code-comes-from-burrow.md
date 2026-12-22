@@ -19,7 +19,7 @@ versioned library.
 
 ## Decision
 
-Claude Manager takes its shared code from Burrow v0.12.0, pinned by tag in both places:
+Claude Manager takes its shared code from Burrow v0.14.0, pinned by tag in both places:
 
 - Rust: `burrow-core` (`lock`, `instance`, `ipc`, `bus`, `json_file`, `json_store`, `lenient`, `fs`, `keys`,
   `keybindings`, `launch`, `no_network`, `error`, `process`, `status`, `watch`) and `burrow-tauri` (`menu`,
@@ -36,7 +36,7 @@ Its own code where Burrow has no fit, each a candidate for Burrow once a second 
 
 - Claude Code's files: `edits::writer` (`FileWriter`, `WritePolicy`), `history/store.rs`, plans and the review
   sheet (`edits::plan`, `src/review/`), the terminal launcher (`src-tauri/src/terminal/`) (ADRs 0007, 0015).
-- Thin wrappers: `src/components/Modal.tsx` (no dismiss on the scrim), page-command families and `runMenuCommand`
+- Thin wrappers: page-command families and `runMenuCommand`
   (`src/commands/registry.ts`).
 - Smaller gaps: `usePaneLayout`, the toolbar's pop-up buttons (`src/shell/Toolbar.tsx`: `PopUpButton` offers only
   choices, while their menus also hold Open Project…, Switch Project…, Manage Profiles… and key hints).

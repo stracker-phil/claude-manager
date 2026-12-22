@@ -1,6 +1,7 @@
 //! Tauri commands for the settings. Every change applies at once: the menu bar picks up new keys and every window
 //! hears `settings_changed` (ADR 0034).
 
+use burrow_core::keybindings::KeyEdit;
 use tauri::{AppHandle, Emitter, State};
 
 use super::{Appearance, Settings, SettingsStore};
@@ -36,32 +37,11 @@ pub async fn set_appearance(app: AppHandle, appearance: Appearance) -> AppResult
     .await
 }
 
+/// Applies one change of the Shortcuts page: a key set, removed or reset, taken from the commands the owner agreed to.
 #[tauri::command]
-pub async fn set_shortcut(app: AppHandle, command: String, key: Option<String>) -> AppResult<()> {
-    let key = menu::shortcuts::checked(&menu::shortcuts::current_plan(&app), &command, key)?;
-    save(app, move |settings| settings.set_shortcut(&command, key)).await
-}
-
-/// Gives `command` `key` and leaves the commands in `from` without one.
-#[tauri::command]
-pub async fn reassign_shortcut(
-    app: AppHandle,
-    command: String,
-    key: String,
-    from: Vec<String>,
-) -> AppResult<()> {
-    let key = menu::shortcuts::checked_key(&menu::shortcuts::current_plan(&app), &command, key)?;
-    save(app, move |settings| {
-        settings.reassign_shortcut(&command, &key, from)
-    })
-    .await
-}
-
-/// Back to the default key; the commands in `from`, which have the default as their key now, are left without one
-/// in the same step.
-#[tauri::command]
-pub async fn reset_shortcut(app: AppHandle, command: String, from: Vec<String>) -> AppResult<()> {
-    save(app, move |settings| settings.reset_shortcut(&command, from)).await
+pub async fn edit_shortcut(app: AppHandle, edit: KeyEdit) -> AppResult<()> {
+    menu::shortcuts::check(&menu::shortcuts::current_plan(&app), &edit)?;
+    save(app, move |settings| settings.edit_shortcut(&edit)).await
 }
 
 /// Claude Code's own share of every session, in tokens.

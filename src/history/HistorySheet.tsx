@@ -1,6 +1,6 @@
 import { useId } from "react";
 import { toAppError, type HistoryEntry } from "../api";
-import { Modal } from "../components/Modal";
+import { Modal } from "@burrow/ui";
 import { useFileHistory } from "../queries/useHistory";
 import { closeHistory, reviewRevert, showChanges } from "./actions";
 import type { HistoryFile } from "./state";

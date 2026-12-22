@@ -1,8 +1,7 @@
-import { PopUpButton } from "@burrow/ui";
+import { Modal, PopUpButton } from "@burrow/ui";
 import { AlertTriangle } from "lucide-react";
 import { useId, type FormEvent, type ReactNode } from "react";
 import type { PlaceInfo, PlaceRef } from "../api";
-import { Modal } from "../components/Modal";
 import { closeSheet, reviewSheet } from "./actions";
 import { canReview, useOperations } from "./state";
 

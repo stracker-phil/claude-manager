@@ -198,7 +198,7 @@ impl Default for SettingsStore {
 fn moved_aside_to(loaded: &Loaded) -> Option<PathBuf> {
     match loaded {
         Loaded::MovedAside { to } => Some(to.clone()),
-        Loaded::Read | Loaded::Missing | Loaded::Broken => None,
+        Loaded::Read | Loaded::Missing | Loaded::Broken | Loaded::Newer => None,
     }
 }
 
@@ -339,30 +339,32 @@ impl SettingsStore {
             .map_err(AppError::from)
     }
 
-    /// Gives `command` the key (`None`: none); a menu item's default key drops its override.
+    /// Saves one change of the owner's keys; whether it changed anything. A menu item's default key drops its override.
+    pub fn edit_shortcut(&self, edit: &KeyEdit) -> AppResult<bool> {
+        self.keybindings.apply(edit)
+    }
+}
+
+#[cfg(test)]
+impl SettingsStore {
     pub fn set_shortcut(&self, command: &str, key: Option<String>) -> AppResult<bool> {
-        self.keybindings.apply(&match key {
+        self.edit_shortcut(&match key {
             Some(key) => KeyEdit::set(command, key),
             None => KeyEdit::clear(command),
         })
     }
 
-    /// Gives `command` the key and leaves the commands in `from`, which had it, without one, in one step.
     pub fn reassign_shortcut(
         &self,
         command: &str,
         key: &str,
         from: Vec<String>,
     ) -> AppResult<bool> {
-        self.keybindings
-            .apply(&KeyEdit::set(command, key).taking_from(from))
+        self.edit_shortcut(&KeyEdit::set(command, key).taking_from(from))
     }
 
-    /// Back to the command's default key; the commands in `from`, which have that key now, are left without one in
-    /// the same step.
     pub fn reset_shortcut(&self, command: &str, from: Vec<String>) -> AppResult<bool> {
-        self.keybindings
-            .apply(&KeyEdit::reset(command).taking_from(from))
+        self.edit_shortcut(&KeyEdit::reset(command).taking_from(from))
     }
 }
 
@@ -835,6 +837,42 @@ mod tests {
         assert_eq!(store.get().shortcuts, before);
     }
 
+    #[test]
+    fn the_pages_key_edits_are_applied_as_asked() {
+        let store = SettingsStore::default();
+        store
+            .set_shortcut("demo:logs", Some("Mod+L".into()))
+            .unwrap();
+        let apply = |json: serde_json::Value| {
+            store.edit_shortcut(&serde_json::from_value::<KeyEdit>(json).unwrap())
+        };
+
+        assert_eq!(
+            apply(serde_json::json!({
+                "action": "set",
+                "command": "demo:quit",
+                "binding": "Mod+L",
+                "takenFrom": ["demo:logs"],
+            })),
+            Ok(true)
+        );
+        assert_eq!(shortcut(&store, "demo:quit"), key("Mod+L"));
+        assert_eq!(shortcut(&store, "demo:logs"), Some(None));
+
+        assert_eq!(
+            apply(serde_json::json!({ "action": "clear", "command": "demo:quit" })),
+            Ok(true)
+        );
+        assert_eq!(shortcut(&store, "demo:quit"), Some(None));
+
+        assert_eq!(
+            apply(serde_json::json!({ "action": "reset", "command": "demo:quit" })),
+            Ok(true)
+        );
+        assert_eq!(shortcut(&store, "demo:quit"), None);
+        assert_eq!(shortcut(&store, "demo:logs"), Some(None));
+    }
+
     mod on_disk {
         use super::*;
         use crate::test_support::temp_config_dir;
@@ -900,6 +938,24 @@ mod tests {
                 })
             );
             assert_eq!(keybindings, serde_json::json!({ "demo:quit": "Mod+Q" }));
+        }
+
+        #[test]
+        fn an_unknown_top_level_setting_is_kept_when_a_change_is_saved() {
+            let dir = temp_config_dir();
+            fs::write(
+                dir.path().join("settings.json"),
+                r#"{"appearance":"light","demoOption":{"level":2}}"#,
+            )
+            .unwrap();
+
+            assert!(SettingsStore::open(dir.path()).set_appearance(Appearance::Dark));
+
+            let saved: serde_json::Value =
+                serde_json::from_slice(&fs::read(dir.path().join("settings.json")).unwrap())
+                    .unwrap();
+            assert_eq!(saved["demoOption"], serde_json::json!({ "level": 2 }));
+            assert_eq!(saved["appearance"], "dark");
         }
 
         #[test]

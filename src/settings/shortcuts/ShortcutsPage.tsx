@@ -1,19 +1,10 @@
 import { chordLabel, ShortcutsPage as BurrowShortcutsPage, type ShortcutGroup, type ShortcutItem } from "@burrow/ui";
 import { api, toAppError } from "../../api";
-import { hasCommandOrControl, storedBinding } from "../../commands/registry";
+import { hasCommandOrControl } from "../../commands/registry";
 import { useMenuShortcuts } from "../../queries/useMenuShortcuts";
 import { useSettings } from "../../queries/useSettings";
 import { groupRows, holdersOf, shortcutRows, type ShortcutRow } from "./rows";
 import { attempt } from "../../lib/feedback";
-
-const SAVE_FAILED = "Could not change the shortcut";
-
-/** Saves a key for `row` in one step, taking it from the commands in `takenFrom` the owner agreed to. */
-function save(row: ShortcutRow, binding: string | null, takenFrom: string[]) {
-  if (binding === null) return api.setShortcut(row.id, null);
-  if (storedBinding(binding) === storedBinding(row.defaultKey)) return api.resetShortcut(row.id, takenFrom);
-  return takenFrom.length > 0 ? api.reassignShortcut(row.id, binding, takenFrom) : api.setShortcut(row.id, binding);
-}
 
 const groupsOf = (rows: ShortcutRow[]): ShortcutGroup[] =>
   groupRows(rows).map((group) => ({
@@ -47,10 +38,7 @@ export function ShortcutsPage() {
       refuse={(item, binding) =>
         rowOf(item)?.scope === "menu" && !hasCommandOrControl(binding) ? `${chordLabel(binding)} can't be a menu shortcut: it needs ⌘ or ⌃.` : undefined
       }
-      onChange={(item, binding, takenFrom) => {
-        const row = rowOf(item);
-        if (row) void attempt(save(row, binding, takenFrom), SAVE_FAILED);
-      }}
+      onChange={(edit) => void attempt(api.editShortcut(edit), "Could not change the shortcut")}
       onRecordingChange={(recording) => void attempt(api.pauseMenuKeys(recording), "Could not pause the menu's shortcuts")}
     />
   );
