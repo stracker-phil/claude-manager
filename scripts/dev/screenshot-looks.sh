@@ -6,11 +6,10 @@ set -e
 DIR=${1:?usage: screenshot-looks.sh <out-dir>}
 HERE=${0:A:h}
 mkdir -p "$DIR"
-# Each look: its name, the content's scheme and the chrome's (lib/theme.ts).
-for look in "default light dark" "light light light" "dark dark dark"; do
-  read name scheme chrome <<< "$look"
-  "$HERE/js.sh" "Object.assign(document.documentElement.dataset, { scheme: '$scheme', chrome: '$chrome' })"
+# Each look is a scheme of its own (lib/theme.ts).
+for scheme in default light dark; do
+  "$HERE/js.sh" "document.documentElement.dataset.scheme = '$scheme'"
   sleep 0.5
-  "$HERE/screenshot.sh" "$DIR/$name.png"
+  "$HERE/screenshot.sh" "$DIR/$scheme.png"
 done
 "$HERE/js.sh" "location.reload()"

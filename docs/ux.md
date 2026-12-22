@@ -278,9 +278,8 @@ every token of Burrow's contract (`PALETTE_TOKENS`, checked by `colors.test.ts`)
 contrast checks: 4.5:1 body, 3:1 meta and large text, 3:1 for tinted icons on every background they sit on.
 
 `light.css` and `dark.css` in `src/styles/palettes/` define the same tokens; `chrome.css` changes only the dark
-chrome's surfaces and selection. `lib/theme.ts` sets `data-scheme` (the content's palette) and `data-chrome` (the
-chrome's) on `<html>`: Default is light content with a dark chrome, Automatic, Light and Dark use one palette for
-both. When the two differ, `dark.css` and then `chrome.css` apply to `.shell` and `light.css` applies again to
+chrome's surfaces and selection. `lib/theme.ts` sets `data-scheme` on `<html>`: Default is light content
+with a dark chrome, Automatic, Light and Dark use one palette for both. Under Default, `dark.css` and then `chrome.css` apply to `.shell` and `light.css` applies again to
 `.content-panel` and `.status-bar` (the content side, as the prototype draws it); `accent.css` keeps the accent
 text in each part's range.
 
