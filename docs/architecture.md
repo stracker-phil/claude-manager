@@ -116,7 +116,7 @@ watcher reports changes, so a hidden window has nothing to stop.
 
 ## Shared code from Burrow
 
-The family's shared code comes from Burrow v0.14.0, pinned by tag: `burrow-core` and `burrow-tauri` in
+The family's shared code comes from Burrow v0.14.1, pinned by tag: `burrow-core` and `burrow-tauri` in
 `src-tauri/Cargo.toml`, `@burrow/ui` in `package.json` ([ADR 0049](adr/0049-shared-code-comes-from-burrow.md)). Nothing
 of it is copied into the repo; where the app needs its own texts or behavior it keeps one thin wrapper. What
 each module does is in Burrow's `docs/crates.md` and `docs/ui.md`; the map below names where the app uses it.
