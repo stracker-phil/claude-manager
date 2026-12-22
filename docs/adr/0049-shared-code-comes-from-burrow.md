@@ -9,6 +9,8 @@ inherited variables.
 Updated (2026-12-04): the terminal picker, `withKey`, the New Item Location `<select>` and `TokensField` left the
 kept-own list for Burrow 0.6.0's `SegmentedControl` `disabledOptions`, `setMenuKeys`, `PopUpOption.disabled` and
 `NumberField` without limits; the toolbar's pop-up buttons stay (their menus hold actions and key hints).
+Updated (2026-12-22): Burrow 0.14.0 took over the command line's launch, the error JSON, dates, the launch events,
+the window root with its hosts, the sidebar rows, the search field, the sheets' form and the row commands.
 
 ## Context
 
@@ -25,8 +27,9 @@ Claude Manager takes its shared code from Burrow v0.14.0, pinned by tag in both 
   `keys`, `keybindings`, `launch`, `no_network`, `error`, `error_json`, `dates`, `process`, `status`, `usage`, `watch`)
   and `burrow-tauri` (`menu`, `settings_window`, `navigation`, `launch`, `folders`, `usage`, `log`, `window`, `dev` with
   `webkit`) in `src-tauri/Cargo.toml`, with the features `ts`, `clap`, `dates`, `watch` and `webkit`; `test-util` turns on `burrow-core/test-util`.
-- TypeScript: `@burrow/ui` in `package.json` (hosts, sheets, toasts, tooltips, menus, controls, `Palette`,
-  `SettingsWindow` and its pages, page commands and key routing, motion hooks, query and request helpers, list
+- TypeScript: `@burrow/ui` in `package.json` (`WindowRoot` with its hosts, sheets and their form, toasts, tooltips, menus, controls,
+  sidebar rows, `SearchField`, `EmptyState`, `InlineAlert`, `Palette`,
+  `SettingsWindow` and its pages, page commands, `itemCommands` and key routing, motion hooks, query and request helpers, list
   keys, history, launch events) and its stylesheets, imported whole in the `burrow` cascade layer from
   `src/styles/index.ts`; tests use `@burrow/ui/testing`. The app's palettes define every token of Burrow's contract
   (`PALETTE_TOKENS`).

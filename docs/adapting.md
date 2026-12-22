@@ -6,7 +6,7 @@ the subagents for tests, suites and reviews. Every new name-, path- or platform-
 
 ## Family catalog
 
-Last aligned with the catalog: 2026-12-16. The next adoption or upgrade checks each entry of the catalog's
+Last aligned with the catalog: 2026-12-22. The next adoption or upgrade checks each entry of the catalog's
 `references/log.md` after this date and moves the date forward when its plan is done.
 
 ## Identity
