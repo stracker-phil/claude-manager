@@ -3,6 +3,8 @@
 ## Status
 
 Accepted (2026-11-17). Extends [0023](0023-debug-builds-carry-hooks-for-driving-the-app.md).
+Confirmed 2026-12-22: `scripts/dev/launch.sh` and `scripts/dev/screenshot.sh` differ from the family templates on
+purpose, because the templates can take the focus or need the window on screen.
 
 ## Context
 

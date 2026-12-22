@@ -34,13 +34,14 @@ The rules in [`.claude/rules/`](../.claude/rules/) are binding for changes:
 - [`robustness.md`](../.claude/rules/robustness.md)
 - [`plan.md`](../.claude/rules/plan.md)
 - [`stable-controls.md`](../.claude/rules/stable-controls.md)
+- [`agents.md`](../.claude/rules/agents.md)
 - [`rust-test-conventions.md`](../.claude/rules/rust-test-conventions.md)
 - [`ts-test-conventions.md`](../.claude/rules/ts-test-conventions.md)
 
 ## Sibling apps and Burrow
 
 Claude Manager is one app of the owner's family and shares their stack, process and look (family catalog: the
-`burrow` plugin's `app-blueprint` skill, `../burrow`). Shared code comes from Burrow v0.13.0 by tag, never as a
+`burrow` plugin's `app-blueprint` skill, `../burrow`). Shared code comes from Burrow v0.14.0 by tag, never as a
 copy ([ADR 0049](adr/0049-shared-code-comes-from-burrow.md)); upgrading follows Burrow's `docs/adopting.md` →
 Upgrading ([architecture.md](architecture.md#upgrading-burrow)). When this repo has no answer yet, look in the
 family catalog: its `references/apps.md` lists the sibling apps (`../<app>`) and what each is the reference for.
