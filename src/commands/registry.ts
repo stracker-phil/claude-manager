@@ -1,4 +1,4 @@
-import { formatBinding, getPageCommand, overlayTakesKeys, parseBinding, recordCommand, registerPageCommands, runPageCommand, type BindingOverrides, type PageCommand } from "@burrow/ui";
+import { formatBinding, getPageCommand, overlayTakesKeys, parseBinding, recordCommand, recorded, registerPageCommands, runPageCommand, type BindingOverrides, type PageCommand } from "@burrow/ui";
 
 export type { PageCommand } from "@burrow/ui";
 
@@ -14,15 +14,7 @@ const families = new Map<string, PageCommandFamily>();
 
 /** Registers page commands that record each run in the usage log, with where it came from (`runVia`). */
 export function registerRecorded(commands: readonly PageCommand[]): () => void {
-  return registerPageCommands(
-    commands.map((command) => ({
-      ...command,
-      run: () => {
-        recordCommand(command.id);
-        return command.run();
-      },
-    })),
-  );
+  return registerPageCommands(commands.map(recorded));
 }
 
 /** Adds families and returns the function that takes them out again. */

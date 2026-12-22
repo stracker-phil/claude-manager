@@ -1,4 +1,4 @@
-import { applyAppearance, useAppearance as useBurrowAppearance, type SchemeChoice } from "@burrow/ui";
+import { applyRememberedAppearance, rememberedAppearance, useAppearance as useBurrowAppearance, type SchemeChoice } from "@burrow/ui";
 import type { Appearance } from "../api";
 
 /** The appearance setting (`settings.appearance`): Default, or Automatic following macOS, or Light or Dark. */
@@ -9,13 +9,16 @@ function schemeChoice(appearance: Appearance): SchemeChoice {
   return appearance === "default" ? { light: "default", dark: "default" } : appearance;
 }
 
-/** Paints the Default appearance (the setting of a new install) before the first render, so the first paint has
- *  colors. */
+const FIRST_RUN_LOOK = schemeChoice("default");
+
+/** Paints the appearance the last window had, or Default (a new install's), before the first render. */
 export function applyInitialLook() {
-  applyAppearance(schemeChoice("default"));
+  applyRememberedAppearance(FIRST_RUN_LOOK);
 }
 
-/** Keeps the window's scheme in step with `appearance`, and on Automatic with macOS. */
-export function useAppearance(appearance: Appearance = "default") {
-  useBurrowAppearance(schemeChoice(appearance));
+/** Keeps the window's scheme in step with `appearance`, and on Automatic with macOS. While the settings load
+ *  (undefined) it stays as `applyInitialLook` painted it. */
+export function useAppearance(appearance: Appearance | undefined) {
+  const paintedLook = rememberedAppearance()?.scheme ?? FIRST_RUN_LOOK;
+  useBurrowAppearance(appearance ? schemeChoice(appearance) : paintedLook);
 }

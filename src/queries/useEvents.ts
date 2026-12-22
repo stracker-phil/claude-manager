@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { unlisten } from "@burrow/ui";
 import { catchUpOnShow, invalidateEvent, type Invalidations } from "@burrow/ui/query";
 import { api, type EventName } from "../api";
 import { ENVIRONMENT_KEY, PROFILE_ENTRIES_KEY, PROFILES_KEY, RECENT_PROJECTS_KEY } from "./useEnvironment";
@@ -34,7 +35,7 @@ export function useEvents() {
     const stopCatchingUp = catchUpOnShow(client);
     return () => {
       stopCatchingUp();
-      stops.forEach((stop) => void stop.then((unlisten) => unlisten()));
+      stops.forEach(unlisten);
     };
   }, [client]);
 }

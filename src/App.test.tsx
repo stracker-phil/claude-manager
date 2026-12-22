@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -41,6 +41,22 @@ describe("App", () => {
     expect(screen.getByRole("region", { name: "Items" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Detail" })).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("marks the window inactive while it does not have the focus", async () => {
+    const hasFocus = vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    renderApp();
+    await screen.findByRole("region", { name: "Items" });
+    expect(document.documentElement).not.toHaveAttribute("data-window-blurred");
+
+    hasFocus.mockReturnValue(false);
+    fireEvent.blur(window);
+    expect(document.documentElement).toHaveAttribute("data-window-blurred");
+
+    hasFocus.mockReturnValue(true);
+    fireEvent.focus(window);
+    expect(document.documentElement).not.toHaveAttribute("data-window-blurred");
+    hasFocus.mockRestore();
   });
 
   it("shows a launch error that waited for the window as an error toast", async () => {

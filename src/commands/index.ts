@@ -1,6 +1,6 @@
 import { installPageKeys, runVia } from "@burrow/ui";
 import { useEffect } from "react";
-import { api } from "../api";
+import { useApiEvent } from "../lib/useApiEvent";
 import { LIST_FAMILIES } from "./listCommands";
 import { MAIN_COMMANDS } from "./mainCommands";
 import { registerFamilies, registerRecorded, runMenuCommand } from "./registry";
@@ -17,18 +17,13 @@ export function useMainCommands() {
   useEffect(() => {
     const unregister = registerRecorded(MAIN_COMMANDS);
     const unregisterFamilies = registerFamilies(LIST_FAMILIES);
-    let listening = true;
-    const stopListening = api.on("page_command", (id) => {
-      // The menus' `page:` items: Rust leaves recording them to the page.
-      if (listening) runVia("menu", () => runMenuCommand(id));
-    });
     return () => {
-      listening = false;
-      void stopListening.then((stop) => stop());
       unregisterFamilies();
       unregister();
     };
   }, []);
+  // The menus' `page:` items: Rust leaves recording them to the page.
+  useApiEvent("page_command", (id) => runVia("menu", () => runMenuCommand(id)));
 }
 
 /** Installs the Settings window's page commands and routes their keys. */

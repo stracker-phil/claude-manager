@@ -7,7 +7,7 @@ vi.mock("../../api", async (orig) => ({ ...(await orig<object>()), api: (await i
 import { api } from "../../api";
 import { createQueryClient } from "../../queries/queryClient";
 import { registerCoreSettingsPages } from "../../settings/pages";
-import { confirm, resetConfirm } from "@burrow/ui";
+import { confirm, resetConfirm, setUsageRecorder } from "@burrow/ui";
 import { resetStore } from "../../state/store";
 import { DEFAULT_SETTINGS, DEFAULT_TERMINALS, type createApiMock } from "../../test/apiMock";
 import { SettingsApp } from "./SettingsApp";
@@ -101,6 +101,7 @@ describe("SettingsApp", () => {
     const scheme = () => document.documentElement.dataset.scheme;
 
     beforeEach(() => {
+      localStorage.clear();
       delete document.documentElement.dataset.scheme;
     });
 
@@ -138,6 +139,18 @@ describe("SettingsApp", () => {
 
       await waitFor(() => expect(scheme()).toBe("light"));
     });
+  });
+
+  it("records each page shown as a settings view in the usage log", async () => {
+    setUsageRecorder(mocked.usageRecord);
+    await renderSettings();
+    expect(mocked.usageRecord).toHaveBeenCalledWith({ event: "view", route: "settings/claude-code" });
+
+    await userEvent.click(within(nav()).getByRole("button", { name: "About" }));
+    expect(mocked.usageRecord).toHaveBeenCalledWith({ event: "view", route: "settings/about" });
+
+    await openSettings("logs");
+    expect(mocked.usageRecord).toHaveBeenCalledWith({ event: "view", route: "settings/status" });
   });
 
   describe("opening at a page", () => {

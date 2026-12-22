@@ -1,5 +1,5 @@
 import React from "react";
-import { askedConfirmation, askedPrompt, installNativeMenuGuard, setUsageRecorder, shownMenu } from "@burrow/ui";
+import { askedConfirmation, askedPrompt, setUsageRecorder, shownMenu } from "@burrow/ui";
 import ReactDOM from "react-dom/client";
 import { api } from "./api";
 import App from "./App";
@@ -12,7 +12,6 @@ import "./styles";
 // The palette lists the Settings pages.
 registerCoreSettingsPages();
 applyInitialLook();
-installNativeMenuGuard();
 setUsageRecorder(api.usageRecord);
 
 // Lets scripts/dev/js.sh drive the debug build: the stores, and the open question, prompt or menu to answer or run.

@@ -41,9 +41,8 @@ step.
 
 ## Frontend
 
-- `*.test.ts(x)` next to their code; `src/test-setup.ts` stubs `ResizeObserver`, `matchMedia` and the
-  clipboard, pretends to be a Mac (`Mod` is ⌘), and after each test resets the state `@burrow/ui` keeps
-  per window (open menu, toasts, questions, overlays, page commands, focus fallback). Vitest compiles `@burrow/ui`
+- `*.test.ts(x)` next to their code; `src/test-setup.ts` installs Burrow's DOM stubs
+  (`installDomStubs`), and after each test resets the state `@burrow/ui` keeps per window (`resetWindowState`). Vitest compiles `@burrow/ui`
   from source (`server.deps.inline` in `vite.config.ts`).
 - Only `src/api` is mocked, with `createApiMock()` (`src/test/apiMock.ts`: Burrow's `mockApi<Api>` over the
   defaults, so every function is a `vi.fn`, and `createEventHub<EventPayloads>()` behind `on`; `emit` plays an

@@ -27,6 +27,7 @@ function stubSystemScheme(dark: boolean) {
 const scheme = () => document.documentElement.dataset.scheme;
 
 beforeEach(() => {
+  localStorage.clear();
   delete document.documentElement.dataset.scheme;
   delete document.documentElement.dataset.accent;
   delete document.documentElement.dataset.chrome;
@@ -53,6 +54,16 @@ describe("applyInitialLook", () => {
     expect(document.documentElement.dataset.accent).toBe("system");
   });
 
+  it("paints the appearance the last window loaded", () => {
+    stubSystemScheme(false);
+    renderHook(() => useAppearance("dark")).unmount();
+    delete document.documentElement.dataset.scheme;
+
+    applyInitialLook();
+
+    expect(scheme()).toBe("dark");
+  });
+
   it("leaves no separate chrome attribute", () => {
     stubSystemScheme(false);
 
@@ -71,12 +82,22 @@ describe("useAppearance", () => {
     expect(scheme()).toBe("dark");
   });
 
-  it.each([false, true])("applies the default scheme when no appearance is given and system dark = %s", (dark) => {
+  it.each([false, true])("shows Default while the settings load with nothing remembered and system dark = %s", (dark) => {
     stubSystemScheme(dark);
 
-    renderHook(() => useAppearance());
+    renderHook(() => useAppearance(undefined));
 
     expect(scheme()).toBe("default");
+  });
+
+  it("keeps the remembered appearance while the settings load", () => {
+    stubSystemScheme(false);
+    renderHook(() => useAppearance("dark")).unmount();
+    delete document.documentElement.dataset.scheme;
+
+    renderHook(() => useAppearance(undefined));
+
+    expect(scheme()).toBe("dark");
   });
 
   it("switches between the default, light and dark schemes when the appearance changes", () => {

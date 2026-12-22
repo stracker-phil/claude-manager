@@ -1,3 +1,4 @@
+import { unlisten } from "@burrow/ui";
 import { useEffect } from "react";
 import { api } from "../api";
 import { useList } from "../list/state";
@@ -33,7 +34,7 @@ export function useNavigationSync() {
     };
     record();
     const stopList = useList.subscribe(record);
-    const stopEvents = api.on("environment_changed", (change) => {
+    const events = api.on("environment_changed", (change) => {
       if (change !== "selection") return;
       noted = null;
       resetHistory();
@@ -42,7 +43,7 @@ export function useNavigationSync() {
     return () => {
       clearTimeout(timer);
       stopList();
-      void stopEvents.then((stop) => stop());
+      unlisten(events);
     };
   }, []);
 }

@@ -137,22 +137,22 @@ One line per module, added with the code.
 - `lib.rs`: identity consts (`IDENTIFIER`, `APP_NAME`, `LINK_SCHEME`, tested against both Tauri configs),
   `config_dir()`, `run()`; the no-network tests (`burrow_core::no_network`).
 - `app.rs`: the Tauri builder, plugins, window events, setup and the run loop.
-- `cli/`: argv parsing (`parse` → `CliOutcome`, `values.rs`), the reading subcommands' replies (`report.rs`) and
+- `cli/`: argv parsing (`parse` → Burrow's `cli::CliOutcome`, `values.rs`), the reading subcommands' replies (`report.rs`) and
   `reply` with `text.rs` (text for people, `--json` as is) ([cli.md](cli.md)).
-- `ipc/`: the app's side of the socket protocol (`IpcMessage`, `IpcError`, the timeouts); `instance.rs`: handoff to a
-  running app and the instance lock over `burrow_core::instance`, and `ask` over `burrow_core::ipc::request`;
+- `ipc/`: the app's side of the socket protocol (`IpcMessage`, `IpcError` as Burrow's `remote::IpcError<ErrorKind>`, the timeouts); `instance.rs`: handoff to a
+  running app and the instance lock over `burrow_core::instance`, and `ask` over `burrow_core::cli::ask`;
   `remote::Remote` is the `burrow_core::ipc::Handler` that `app.rs` serves.
 - `remote/`: handles each `IpcMessage` from another process: `places.rs` moves the window (`open`, `item`, `file`),
   `views.rs` answers the lists, `session` and `environment`.
-- `launch.rs`: `LaunchEvent` and its emit; held in `burrow_core::launch::LaunchQueue` until the page calls
+- `launch.rs`: `LaunchEvent`, held in `burrow_tauri::launch::PageLaunches` until the page calls
   `launch_listen`, and held again while the main window's page loads.
 - `bus/`: the app's `Bus` (Burrow's `CommandBus<AppHandle, AppError>`, `app.rs`) and the app's own commands;
   `run_command` for the page ([commands.md](commands.md)).
 - `menu/`: the `MENUS` table (`items.rs`), Burrow's menu table from it (`bar.rs`), planning and showing it through
   Burrow's `MenuBar` (`refresh`, `plan_now` in `mod.rs`), Settings → Shortcuts (`shortcuts.rs`), the status bar's key hints (`hints.rs`), the palette's items (`palette.rs`), the Preview menu's sources (`preview.rs`), the lists that follow the environment (`lists.rs`, `follow.rs`: Open Recent, Profile, Go → Source and Location) and `claude-manager commands`' listing (`catalog.rs`).
-- `window/`: showing and hiding windows (`burrow_tauri::window::MainWindow`), ⌘W, `page:<id>` commands; `settings.rs` the Settings window (`burrow_tauri::settings_window::SettingsWindow`). The
+- `window/`: showing and hiding windows (`burrow_tauri::window::MainWindow`), ⌘W, `page:<id>` commands, the run loop's events (`run_event`: Burrow's, the Dock click in the usage log, no subprocess left at quit); `settings.rs` the Settings window (`burrow_tauri::settings_window::SettingsWindow`). The
   navigation guard that keeps webviews on app pages is `burrow_tauri::navigation::guard()`, registered in `app.rs`.
-- `status.rs`: Settings → Status (`app_status`, with the settings files reset at launch); `folders.rs`: Open Log Folder and Show Data Folder.
+- `status.rs`: Settings → Status (`app_status`, with the settings files reset at launch); `folders.rs`: Open Log Folder, Show Data Folder and Show Usage Log, on `burrow_tauri::folders`.
 - `commands.rs` + `handlers.rs`: core Tauri commands and the list of every command.
 - `store/`: private dirs, `JsonStore` and `lenient` re-exported from Burrow (`burrow_core`); `store/settings/` the settings
   (`settings.json`, `keybindings.json` on Burrow's `KeybindingsStore`) and their Tauri commands, which announce `settings_changed`;
@@ -214,10 +214,10 @@ One line per module, added with the code.
   `listing.rs` parses its output, `locate.rs` finds `claude` through a login shell once, Burrow's `process::Run` runs both in a process group with a timeout and an output cap.
 - `terminal/`: `TerminalLauncher`, `SystemTerminal` and its `.command` script (`script.rs`, `system.rs`), the terminal
   apps (`apps.rs`), `claude:launch` ([launch.md](launch.md)).
-- `time_format.rs`: dates and times in the Mac's region format (`NSDateFormatter`), one fixed form in tests
-- `usage.rs`: the usage log on Burrow's `usage` (`manage`, `record_command`, `record_cli`, `record_window`, the
-  `usage_record` command, `show_folder`; [ADR 0051](adr/0051-a-usage-log-records-what-the-owner-does.md))
+- `time_format.rs`: dates and times in the Mac's region format (Burrow's `dates::DateLocale`), one fixed form in tests
   ([ADR 0010](adr/0010-rust-formats-time-and-dates.md)).
+- `usage.rs`: the usage log on Burrow's `usage` (`manage`, `record_command`, `record_cli`, `record_window`, the
+  `usage_record` command; [ADR 0051](adr/0051-a-usage-log-records-what-the-owner-does.md)).
 - `state.rs`: `AppState` and `Sources` (real or faked outside sources, picked in `lib.rs` `sources`).
 - `error.rs` (`From<SaveError>` maps a failed store save), `events.rs`; `lock` is `burrow_core::lock`.
 - `dev.rs` (debug only): `burrow_tauri::dev` under the `CLAUDE_MANAGER` prefix (window frame, background launch,
@@ -227,8 +227,9 @@ One line per module, added with the code.
   `claude mcp list`, recording terminal launcher), `large.rs` (a generated large environment).
 
 **`src/`**
-- `api/index.ts`: the `api` object, `toAppError`, event payloads; `api/types.gen.ts` is generated.
-- `App.tsx` (the main window's frame, palette and overlays), `main.tsx`; `shell/Shell.tsx` (the frame, on Burrow's `Sidebar` and `Splitter`),
+- `api/index.ts`: the `api` object, `toAppError` (Burrow's `createErrorReader`), event payloads; `api/types.gen.ts` is generated.
+- `App.tsx` (the main window's frame, palette and overlays in Burrow's `WindowRoot`, which brings the hosts, the error
+  boundary and the dimming of an inactive window), `main.tsx`; `shell/Shell.tsx` (the frame, on Burrow's `Sidebar` and `Splitter`),
   `shell/Toolbar.tsx` (Back and Forward beside the traffic lights, the project as the title with its path, Launch
   Claude Code, the profile pop-up; its pop-up buttons call Burrow's `openMenu`),
   `shell/useClaudeLaunched.ts` (the launch's toast),
@@ -287,20 +288,20 @@ One line per module, added with the code.
   `pages.tsx` registers them), mostly on Burrow's page parts (`AboutPage`, `AppearanceRow`, `ShortcutsPage`,
   `DataFolderRow`, `DiagnosticsGroups`, `NumberField`); `shortcuts/` (the rows from the menu and the page commands), `privacy/` (Privacy &
   Data with Clear History).
-- `windows/settings/`: the Settings window's entry (`index.html`, `SettingsApp.tsx` on Burrow's `SettingsWindow`).
+- `windows/settings/`: the Settings window's entry (`index.html`, `SettingsApp.tsx` on Burrow's `WindowRoot`,
+  `SettingsWindow` and `useSettingsRoute`).
 - `queries/`: TanStack Query reads (`useEnvironment`, `useProfiles`, `useRecentProjects`, `useGoToItems`,
   `useGlossary`, `useListView`, `useSelectionSummary`, `useStatusHints`,
   `useItemDetail`, `useOverview`, `useSessionPreview`, `useFileHistory`, `useHistoryInfo`, settings, menus) and
   `useEvents` (which event makes which read stale); `queryClient.ts` shows a failed read as an error toast unless
   its query is `QUIET` (the item detail, Status, Shortcuts, Profiles and a file's history show the failure themselves).
-- `components/`: `Switch.tsx` (on Burrow's `SwitchInput`). Sheets (`Modal`), the hosts
-  (`TooltipHost`, `Toasts`, `ConfirmHost`, `MenuHost`, `ErrorBoundary`), the in-page menu (`openMenu`,
+- `components/`: `Switch.tsx` (on Burrow's `SwitchInput`). Sheets (`Modal`), the in-page menu (`openMenu`,
   `openContextMenu`, `PopUpButton`), `toast` and `SegmentedControl` come from `@burrow/ui`.
 - `lib/`: `icons.tsx` (the lucide icon for each `Icon` Rust names, item types tinted with `--type-*`), `categories.tsx`
-  (each cost category's `--chart-*` token), `theme.ts` (the content's and the chrome's scheme from the appearance, over Burrow's `applyAppearance`), `focus.ts`,
+  (each cost category's `--chart-*` token), `theme.ts` (the content's and the chrome's scheme from the appearance, over Burrow's `applyAppearance`; the remembered look paints first), `focus.ts`,
+  `useApiEvent.ts` (a Rust event heard while a component is mounted, over Burrow's `useListen`),
   `feedback.ts` (Burrow's `createErrorReporting`: a toast "<failure>: <reason>", in the log only the failure and the
-  error's kind). Glides and presence, ranking (`ranked`), window focus
-  (`trackWindowFocus`) and the launch events (`useLaunchEvents`, mounted in `App.tsx`) are Burrow's.
+  error's kind). Glides and presence, ranking (`ranked`) and the launch events (`useLaunchEvents`, mounted in `App.tsx`) are Burrow's.
 - `state/store.ts` (UI-only zustand state: sidebar, palette).
 - `styles/`: `palettes/` (every color: `light.css`, `dark.css`, and `chrome.css` over dark for the Default chrome;
   every token of Burrow's `PALETTE_TOKENS`), `accent.css`, `metrics.css` (the app's overrides of Burrow's metrics),
@@ -308,8 +309,8 @@ One line per module, added with the code.
   `operations.css`, `overview.css`, `sessions.css`, `overlays.css`, `icons.css`, `settings.css`; `index.ts` is the
   cascade, with Burrow's stylesheets (`@burrow/ui/styles/*`, its components' CSS) after the palettes and before the
   app's own.
-- `test/`: `apiMock.ts` (Burrow's `mockApi` and `createEventHub`) and the boundary test; `src/test-setup.ts` resets Burrow's state (menu, toasts, questions,
-  overlays, page commands) after each test.
+- `test/`: `apiMock.ts` (Burrow's `mockApi` and `createEventHub`) and the boundary test; `src/test-setup.ts` installs Burrow's DOM stubs and
+  resets its window state after each test.
 
 ## Webview hardening
 

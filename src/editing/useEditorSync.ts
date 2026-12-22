@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { api } from "../api";
+import { useApiEvent } from "../lib/useApiEvent";
 import { revertList, useList } from "../list/state";
 import { confirmDiscard } from "./actions";
 import { isDirty, useEditor } from "./state";
@@ -63,10 +64,7 @@ function useSelectionGuard() {
 
 /** Ends editing when another environment opens. */
 function useEnvironmentChangeGuard() {
-  useEffect(() => {
-    const stop = api.on("environment_changed", (change) => {
-      if (change === "selection") useEditor.getState().close();
-    });
-    return () => void stop.then((unlisten) => unlisten());
-  }, []);
+  useApiEvent("environment_changed", (change) => {
+    if (change === "selection") useEditor.getState().close();
+  });
 }

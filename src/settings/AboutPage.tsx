@@ -1,16 +1,11 @@
-import { AboutPage as BurrowAboutPage, DataFolderRow, LogFolderRow } from "@burrow/ui";
+import { AboutPage as BurrowAboutPage, DataFolderRow, LogFolderRow, settingsIndexRows } from "@burrow/ui";
 import appIcon from "../../src-tauri/icons/128x128@2x.png";
 import { useAppStatus } from "../queries/useAppStatus";
-import type { SettingsRow } from "../registry/settingsPages";
 import { api } from "../api";
 import { showDataFolder } from "./showDataFolder";
 import { attempt } from "../lib/feedback";
 
-export const ABOUT_ROWS: SettingsRow[] = [
-  { id: "about-version", title: "Version" },
-  { id: "about-data", title: "Data", keywords: ["data folder"] },
-  { id: "about-logs", title: "Logs", keywords: ["log folder", "bug report"] },
-];
+export const ABOUT_ROWS = settingsIndexRows().about;
 
 /** Settings → About: the icon, name and version, and the folders a bug report looks at. */
 export function AboutPage() {

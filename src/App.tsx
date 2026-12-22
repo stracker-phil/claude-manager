@@ -1,21 +1,7 @@
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { api, type LaunchEvent } from "./api";
 import { useMainCommands } from "./commands";
-import {
-  ConfirmHost,
-  ErrorBoundary,
-  MenuHost,
-  setFocusFallback,
-  toast,
-  Toasts,
-  TooltipHost,
-  useLaunchEvents,
-  useRecordedOverlays,
-  useRecordedView,
-  useWindowErrors,
-  type LaunchEventsOptions,
-  type LaunchStage,
-} from "@burrow/ui";
+import { toast, useLaunchEvents, useRecordedView, WindowRoot, type LaunchEventsOptions, type LaunchStage } from "@burrow/ui";
 import { ReviewHost } from "./editing/ReviewHost";
 import { HistoryHost } from "./history/HistoryHost";
 import { OperationsHost } from "./operations/OperationsHost";
@@ -38,8 +24,6 @@ import { mainRoute } from "./usage/usageId";
 import { logCrash, logFailure, openLogFolder, reportUncaught } from "./lib/feedback";
 
 const windowClient = createQueryClient();
-
-setFocusFallback(focusList);
 
 /** What the main window was doing when a launch event failed, for the log. */
 const LAUNCH_STAGE_TEXT: Record<LaunchStage, string> = { listen: "listening", ready: "asking for held events", handle: "handling it" };
@@ -64,25 +48,17 @@ function MainRoot() {
   useNavigationSync();
   useEditorSync();
   useClaudeLaunched();
-  useWindowErrors(reportUncaught);
   useLaunchEvents(LAUNCH_EVENTS);
-  useRecordedOverlays();
   useRecordedView(useList((s) => mainRoute(s.mode, s.sidebar.kind)));
   return (
-    <>
-      <ErrorBoundary onCrash={logCrash} onOpenLog={openLogFolder}>
-        <Shell status={<StatusBar />} />
-      </ErrorBoundary>
+    <WindowRoot onError={reportUncaught} onCrash={logCrash} onOpenLog={openLogFolder} focusFallback={focusList}>
+      <Shell status={<StatusBar />} />
       <CommandPalette />
-      <MenuHost />
       <ReviewHost />
       <OperationsHost />
       <RemovalHost />
       <HistoryHost />
-      <Toasts />
-      <ConfirmHost />
-      <TooltipHost />
-    </>
+    </WindowRoot>
   );
 }
 
