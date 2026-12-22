@@ -11,7 +11,7 @@ import { resetStore } from "../state/store";
 import { planView } from "../test/editing";
 import { FILE_ID, FOLDER_ID, SKILL_ID, row } from "../test/listView";
 import { newItemForm } from "../test/operations";
-import { OPERATION_COMMANDS } from "./operationCommands";
+import { ITEM_COMMANDS } from "./itemCommands";
 
 const mocked = vi.mocked(api, true);
 const enabled = (id: string) => getPageCommand(id)!.when!();
@@ -28,14 +28,14 @@ const ITEM_OPERATIONS = ["item.duplicate", "item.move", "item.rename"];
 
 beforeEach(() => {
   vi.clearAllMocks();
-  registerPageCommands(OPERATION_COMMANDS);
+  registerPageCommands(ITEM_COMMANDS);
   resetStore();
   resetList();
   resetOperations();
   useRemoval.setState({ review: null, busy: false });
 });
 
-describe("operation commands", () => {
+describe("row commands", () => {
   describe("item.new", () => {
     it("is available without a selection and runs the New Item form", () => {
       expect(enabled("item.new")).toBe(true);
@@ -222,6 +222,21 @@ describe("operation commands", () => {
       select(folder(), "files");
 
       expect(enabled("file.new")).toBe(true);
+    });
+
+    it("is off while a removal review is open", () => {
+      select(file(), "files");
+      useRemoval.setState({ review: planView() });
+
+      expect(enabled("file.new")).toBe(false);
+      expect(runPageCommand("file.new")).toBe(false);
+    });
+
+    it("is off while a sheet is open", () => {
+      select(file(), "files");
+      useOperations.getState().open({ kind: "newFile", form: { row: FOLDER_ID, folder: "", displayFolder: "", check: newItemForm().check }, request: { row: FOLDER_ID, name: "" } }, newItemForm().check);
+
+      expect(enabled("file.new")).toBe(false);
     });
   });
 });

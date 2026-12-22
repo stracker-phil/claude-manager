@@ -19,9 +19,8 @@ export async function openNewItem() {
   }
 }
 
-/** New File (⌥⌘N): the sheet for the folder of `row` (a folder row, or the selected file's folder). */
-export async function openNewFile(row = selectedRow()?.id) {
-  if (!row) return;
+/** New File (⌥⌘N): the sheet for the folder of `row` (a folder row, or a file's folder). */
+export async function openNewFile(row: string) {
   try {
     const form = await api.newFileForm(row);
     useOperations.getState().open({ kind: "newFile", form, request: { row, name: "" } }, form.check);
@@ -38,8 +37,7 @@ const FAILURE: Record<Operation, string> = {
 };
 
 /** Duplicate (⌘D), Move…, Rename… and Convert to Skill on the row `id`; a row Rust refuses says why. */
-export async function openTransfer(operation: Operation, id = selectedRow()?.id) {
-  if (!id) return;
+export async function openTransfer(operation: Operation, id: string) {
   try {
     const form = await api.transferForm(operation, id);
     const request = { operation, id, place: form.place, name: form.name };

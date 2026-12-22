@@ -2,6 +2,7 @@ import type { MouseEvent } from "react";
 import { History, LayoutDashboard } from "lucide-react";
 import type { ListView, SidebarGroup, SidebarMode, SidebarSelection } from "../api";
 import { openContextMenu, SegmentedControl, SidebarRow, SidebarSection, type SidebarRowProps } from "@burrow/ui";
+import { rowCommandTitle } from "../commands/rowCommands";
 import { GlyphIcon } from "../lib/icons";
 import { useList } from "../list/state";
 import { openPluginRemoval } from "../operations/removal";
@@ -52,7 +53,7 @@ function AllRow({ group }: { group: SidebarGroup }) {
 /** A plugin group's menu: uninstalling the plugin. */
 function openPluginMenu(e: MouseEvent, group: SidebarGroup) {
   const plugin = group.plugin;
-  openContextMenu(e, [{ text: "Uninstall Plugin…", danger: true, run: () => void openPluginRemoval(plugin, group.key) }], group.label);
+  openContextMenu(e, [{ text: rowCommandTitle("plugin.uninstall"), danger: true, run: () => void openPluginRemoval(plugin, group.key) }], group.label);
 }
 
 function GroupRow({ group }: { group: SidebarGroup }) {

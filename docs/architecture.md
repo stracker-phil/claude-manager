@@ -249,7 +249,7 @@ One line per module, added with the code.
   rows ↑↓ move through, the selection after a mode switch, the query), `ItemList.tsx`, `ListRowView.tsx` (two-line
   rows), `ListStrip.tsx` (the header: title, subtitle, New, Burrow's `SearchField`, the toggles), `LoadDot.tsx` (Files mode's dots and
   legend), Burrow's `useListKeys` (↑↓, type-to-select, ↵ edits), `useCurrentListView.ts` (the search waits `SEARCH_DELAY_MS` for the next
-  keystroke, Burrow's `useDebounced`); a row's right-click opens its reading actions. `shell/Shell.tsx` draws the
+  keystroke, Burrow's `useDebounced`); a row's right-click opens its actions (`rowMenu.ts`). `shell/Shell.tsx` draws the
   sidebar's and the list's drag handles with Burrow's `Splitter`; `shell/usePaneLayout.ts` keeps their widths in
   `ui.json` (limits from Rust).
 - `editing/`: the item editor ([editing.md](editing.md)): `state.ts` (`useEditor`), `actions.ts` (Edit, Cancel,
@@ -263,15 +263,15 @@ One line per module, added with the code.
 - `operations/`: the operation sheets ([file-operations.md](file-operations.md)): `state.ts` (`useOperations`),
   `actions.ts` (open, check, review, apply, select the result or Show), `NewItemSheet.tsx`, `NewFileSheet.tsx`,
   `TransferSheet.tsx`, `SheetParts.tsx` (on Burrow's `SheetForm` and `FormField`), `OperationsHost.tsx` (the sheet or its review), `offers.ts` (which
-  operations Rust offers on a row), `rows.ts` (the row menu's entries), `removal.ts` + `RemovalHost.tsx` (Remove…
+  operations Rust offers on a row), `removal.ts` + `RemovalHost.tsx` (Remove…
   and its review).
 - `issues/`: the shown item's issues for Next Issue (`state.ts`, `useIssues`), published by the shown view and
   revealed at their field (`reveal.ts`, `places.ts`).
 - `detail/`: the detail pane ([reading.md](reading.md)): `DetailPane.tsx` (the shown row's detail or the empty
   state), `DetailStrip.tsx` (Edit, Outline, Show Source, Show History, Reveal in Finder), `ItemDetailView.tsx`, `DetailHeader.tsx`,
   `PropertyTable.tsx`, `ScopeView.tsx` (a sidebar group's summary), `ImportList.tsx`, `MarkdownView.tsx` + `Inlines.tsx` (the block tree), `folding.ts`,
-  `state.ts` (`useDetail`: folds, Show Source), `actions.ts` (reading actions, a row's menu), `useShownRow.ts`.
-- `commands/`: each window's page commands, registered in Burrow's page-command registry with its key routing
+  `state.ts` (`useDetail`: folds, Show Source), `actions.ts` (reading actions), `useShownRow.ts`.
+- `commands/`: each window's page commands (`rowCommands.ts`: what can be done to one row), registered in Burrow's page-command registry with its key routing
   (`installPageKeys`, `registerPageCommands` in `index.ts`); `registry.ts` adds the command families
   (`registerFamilies`) and `runMenuCommand` (a menu's `page:` item, held back while a sheet, the palette or a menu
   is open); `useShortcutOverrides.ts` hands the owner's keys to Burrow (`setBindingOverrides`), `useMenuKeys.ts` the native
@@ -306,7 +306,7 @@ One line per module, added with the code.
 - `styles/`: `palettes/` (every color: `light.css`, `dark.css`, and `chrome.css` over dark for the Default chrome;
   every token of Burrow's `PALETTE_TOKENS`), `accent.css`, `metrics.css` (the app's overrides of Burrow's metrics),
   `shell.css`, `sidebar.css`, `list.css`, `detail.css`, `codemirror.css`, `editing.css`,
-  `operations.css`, `overview.css`, `sessions.css`, `overlays.css`, `icons.css`, `settings.css`; `index.ts` is the
+  `operations.css`, `overview.css`, `sessions.css`, `icons.css`, `settings.css`; `index.ts` is the
   cascade, with Burrow's stylesheets (`@burrow/ui/styles/*`, its components' CSS) after the palettes and before the
   app's own.
 - `test/`: `apiMock.ts` (Burrow's `mockApi` and `createEventHub`) and the boundary test; `src/test-setup.ts` installs Burrow's DOM stubs and

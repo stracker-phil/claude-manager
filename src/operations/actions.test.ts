@@ -71,21 +71,6 @@ describe("openNewFile", () => {
     expect(sheet()).toMatchObject({ kind: "newFile", request: { row: FOLDER_ID, name: "" } });
   });
 
-  it("starts from the selected row when none is given", async () => {
-    resetList({ selected: FILE_ID, selectedRow: row({ id: FILE_ID, kind: "file" }) });
-
-    await openNewFile();
-
-    expect(mocked.newFileForm).toHaveBeenCalledWith(FILE_ID);
-  });
-
-  it("does nothing without a row", async () => {
-    await openNewFile();
-
-    expect(mocked.newFileForm).not.toHaveBeenCalled();
-    expect(sheet()).toBeNull();
-  });
-
   it("says why when Rust refuses the folder", async () => {
     mocked.newFileForm.mockRejectedValue(rustError("Plugin files are read-only"));
 
@@ -102,20 +87,6 @@ describe("openTransfer", () => {
     expect(mocked.transferForm).toHaveBeenCalledWith("duplicate", SKILL_ID);
     expect(sheet()).toMatchObject({ kind: "transfer", request: { operation: "duplicate", id: SKILL_ID, place: USER_PLACE, name: "release-notes-copy" } });
     expect(useOperations.getState().touched).toEqual({ name: true });
-  });
-
-  it("acts on the selected row when no id is given", async () => {
-    resetList({ selected: SKILL_ID, selectedRow: row({ id: SKILL_ID }) });
-
-    await openTransfer("rename");
-
-    expect(mocked.transferForm).toHaveBeenCalledWith("rename", SKILL_ID);
-  });
-
-  it("does nothing without a row", async () => {
-    await openTransfer("move");
-
-    expect(mocked.transferForm).not.toHaveBeenCalled();
   });
 
   it.each([

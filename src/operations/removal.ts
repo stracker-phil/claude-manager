@@ -1,7 +1,6 @@
 import { toast } from "@burrow/ui";
 import { create } from "zustand";
-import { api, toAppError, type PlanView } from "../api";
-import { selectedRow } from "../detail/actions";
+import { api, toAppError, type ListRow, type PlanView } from "../api";
 import { useList } from "../list/state";
 import { fail } from "../lib/feedback";
 
@@ -16,18 +15,18 @@ interface RemovalState {
 export const useRemoval = create<RemovalState>()(() => ({ review: null, busy: false, emptiedGroup: null }));
 
 /** Whether Rust offers Remove… on the row: an item, or its file's row, from a source the owner writes. */
-export const removable = (row = selectedRow()) => !!row?.removable;
+export const removable = (row: ListRow) => !!row.removable;
 
 /** Remove… on the row `id`: the review of what goes; a row Rust refuses says why. */
-export async function openRemoval(id = selectedRow()?.id) {
-  if (id) await openReview(() => api.planRemoval(id), null);
+export async function openRemoval(id: string) {
+  await openReview(() => api.planRemoval(id), null);
 }
 
 /** Uninstall Plugin… is offered: the row's item comes from a plugin. */
-export const uninstallable = (row = selectedRow()) => !!row?.plugin;
+export const uninstallable = (row: ListRow) => !!row.plugin;
 
 /** Uninstall Plugin… for `pluginId`; `group` defaults to the sidebar group shown while listing sources. */
-export async function openPluginRemoval(pluginId = selectedRow()?.plugin, group?: string) {
+export async function openPluginRemoval(pluginId: string | null | undefined, group?: string) {
   if (!pluginId) return;
   const { mode, sidebar } = useList.getState();
   const shown = mode === "sources" && sidebar.kind === "group" ? sidebar.key : null;

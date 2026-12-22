@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api, type ListView } from "../api";
-import { OPERATION_COMMANDS } from "../commands/operationCommands";
+import { ITEM_COMMANDS } from "../commands/itemCommands";
 import { resetOperations } from "../operations/state";
 import { createQueryClient } from "../queries/queryClient";
 import { resetStore } from "../state/store";
@@ -29,7 +29,7 @@ const renderStrip = (view?: ListView) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
-  registerPageCommands(OPERATION_COMMANDS);
+  registerPageCommands(ITEM_COMMANDS);
   resetStore();
   resetOperations();
   resetList();

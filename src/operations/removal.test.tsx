@@ -38,12 +38,6 @@ describe("removable", () => {
   ])("is %s for a row Rust marks removable: %s", (flag, expected) => {
     expect(removable(skill(flag))).toBe(expected);
   });
-
-  it("is false without a row", () => {
-    resetList();
-
-    expect(removable()).toBe(false);
-  });
 });
 
 describe("Remove…", () => {
@@ -122,12 +116,6 @@ describe("uninstallable", () => {
     expect(uninstallable(row({ id: SKILL_ID, plugin: PLUGIN }))).toBe(true);
     expect(uninstallable(skill())).toBe(false);
   });
-
-  it("is false without a row", () => {
-    resetList();
-
-    expect(uninstallable()).toBe(false);
-  });
 });
 
 describe("Uninstall Plugin…", () => {
@@ -144,16 +132,8 @@ describe("Uninstall Plugin…", () => {
     expect(removeButton()).toBeEnabled();
   });
 
-  it("takes the plugin of the selected row by default", async () => {
-    resetList({ selected: SKILL_ID, selectedRow: row({ id: SKILL_ID, plugin: PLUGIN }) });
-
-    await openPluginReview();
-
-    expect(mocked.planPluginRemoval).toHaveBeenCalledWith(PLUGIN);
-  });
-
   it("opens nothing without a plugin", async () => {
-    await openPluginReview();
+    await openPluginReview(null);
 
     expect(mocked.planPluginRemoval).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();

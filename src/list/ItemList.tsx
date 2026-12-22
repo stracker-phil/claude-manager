@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type MouseEvent } from "react";
 import type { ListRow, ListView } from "../api";
 import { EmptyState, openContextMenu, runPageCommand, runVia, useListGlide, useListKeys } from "@burrow/ui";
-import { rowMenu } from "../detail/actions";
-import { operationEntries } from "../operations/rows";
 import { useItemDetail } from "../queries/useItemDetail";
 import { ListRowView } from "./ListRowView";
+import { rowMenu } from "./rowMenu";
 import { findRow, selectableRows, shownSections } from "./rows";
 import { useList } from "./state";
 
@@ -60,7 +59,7 @@ export function ItemList({ view }: { view: ListView | undefined }) {
   const openRowMenu = useCallback(
     (row: ListRow, e: MouseEvent) => {
       if (row.kind !== "folder") select(row);
-      openContextMenu(e, [...rowMenu(row), ...operationEntries(row)], row.name);
+      openContextMenu(e, rowMenu(row), row.name);
     },
     [select],
   );

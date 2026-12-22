@@ -74,7 +74,7 @@ with a path (Reveal in Finder ⌥⌘R, Copy Path ⌥⌘C) or any item or file ro
 selected; the palette lists them only then. Go to Winning Item (⌘J, `item.showWinner`) is on while the selected
 row has a `winner` (a shadowed item's row, or the file row of one; `ListRow.winner` from `list::rows`) and selects
 it through `goToItem`; a shadowed row's right-click menu offers it too. Copy Path writes the row's `path` to the clipboard. Reveal in Finder
-and Copy Path are defined once (`PATH_ACTIONS` in `src/detail/actions.ts`) for the Item menu and a row's
+and Copy Path are defined once (`src/commands/rowCommands.ts`) for the Item menu and a row's
 right-click menu; the Outline command counts up `outlineRequest`, and the detail strip opens the Outline under
 its button.
 
@@ -95,8 +95,8 @@ its button.
   imports; `MarkdownView.tsx` and `Inlines.tsx` render the blocks; top-level headings fold what is below them up to
   the next heading of their level (`folding.ts`), the chevron in the gutter on hover.
 - `state.ts` (`useDetail`): folded headings per row, Show Source, the heading to scroll to.
-- `actions.ts`: Reveal in Finder, Copy Path, the Outline, and a row's right-click menu (Show Source, Reveal in
-  Finder, Copy Path; a folder's: the last two), drawn in the page by Burrow's menu (`openContextMenu`)
+- `actions.ts`: Reveal in Finder, Copy Path and the Outline. A row's right-click menu (`list/rowMenu.ts`: Show Source,
+  Reveal in Finder, Copy Path; a folder's: the last two) is drawn in the page by Burrow's menu (`openContextMenu`)
   ([ADR 0030](adr/0030-menus-are-drawn-in-the-page.md)).
 
 `queries/useEvents.ts` makes the detail stale on `environment_changed` and `settings_changed`.

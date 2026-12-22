@@ -45,15 +45,18 @@ Every Session Only (⌥⌘A), Sort by Cost. They live in `src/commands/listComma
 the page command families `go.source.<key>` and `go.location.<key>` (`LIST_FAMILIES`): a family is a prefix whose
 rest Rust names (`registerFamilies` in `registry.ts`; `commandOf` resolves an exact id first).
 
-The selected row's reading actions are page commands too, in the Item menu (`src/commands/itemCommands.ts`):
+What can be done to one list row is declared once (`src/commands/rowCommands.ts`, Burrow's `itemCommands`): the Item
+menu's page commands run it on the selected row, a row's right-click menu (`src/list/rowMenu.ts`) on the clicked one,
+with the command's title and key. `itemCommands.ts` adds New Item…, Outline and Next Issue.
+
+The reading actions in the Item menu:
 Outline, Show Source (⌥⌘U), Go to Winning Item (⌘J, `item.showWinner`: on while the selected row is a shadowed
 item's), Next Issue (⌘', `item.nextIssue`: on while the shown item has issues, [reading.md](reading.md#next-issue)),
 Reveal in Finder (⌥⌘R), Copy Path (⌥⌘C). Their `when` checks the selected row (a winner for Go to Winning
 Item, issues for Next Issue, a path for the last two), so they neither run nor show in the palette without one; a row's right-click menu offers
 them in the page ([reading.md](reading.md)).
 
-The file operations are page commands too (`src/commands/operationCommands.ts`,
-[file-operations.md](file-operations.md)): File → New Item… (⌘N) and New File… (⌥⌘N, in Files mode with a row that
+The file operations ([file-operations.md](file-operations.md)): File → New Item… (⌘N) and New File… (⌥⌘N, in Files mode with a row that
 has a path); Item → Duplicate (⌘D), Move…, Rename… (with an item or file row selected), Convert to Skill (a
 command row) and Remove… (a row Rust marks `removable`; no key, so ⌘⌫ keeps deleting text in fields), Uninstall Plugin… (a plugin's item row; a plugin's sidebar group also offers it on right-click). Rust says why one can't be done when it runs (a toast); a row's right-click menu offers them below
 its reading actions, and a folder row's offers New File….

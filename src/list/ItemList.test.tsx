@@ -10,6 +10,7 @@ vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await impo
 import { api } from "../api";
 import { EDIT_COMMANDS } from "../commands/editCommands";
 import { resetDetail, useDetail } from "../detail/state";
+import { resetOperations } from "../operations/state";
 import { createQueryClient } from "../queries/queryClient";
 import { goToItem } from "../test/goTo";
 import { itemDetail } from "../test/itemDetail";
@@ -35,6 +36,7 @@ beforeEach(() => {
   registerPageCommands(EDIT_COMMANDS);
   resetList();
   resetDetail();
+  resetOperations();
 });
 
 describe("ItemList", () => {
@@ -299,6 +301,17 @@ describe("ItemList", () => {
       await userEvent.click(screen.getByRole("menuitem", { name: "Reveal in Finder" }));
 
       expect(mocked.revealInFinder).toHaveBeenCalledWith(FOLDER_ID);
+    });
+
+    it("acts on a right-clicked folder while another row stays selected", async () => {
+      resetList({ mode: "files", selected: FILE_ID });
+      renderWithMenu(filesView());
+      fireEvent.contextMenu(option("skills"));
+
+      await userEvent.click(screen.getByRole("menuitem", { name: "Reveal in Finder" }));
+
+      expect(mocked.revealInFinder).toHaveBeenCalledWith(FOLDER_ID);
+      expect(option("notes.md")).toHaveAttribute("aria-selected", "true");
     });
 
     it("closes on Escape and keeps the row selected", async () => {

@@ -142,5 +142,5 @@ error, target and warning lines keep their height, so nothing moves while the ch
 
 Which operations a row offers comes from Rust: `ListRow.operations` (`ops::offered`) lists Duplicate, Move and
 Rename for item and file rows, and Convert to Skill for a legacy command; folders and imports have none.
-`operations/offers.ts` reads it for the row menu (`operations/rows.ts`, entry labels taken from
-`OPERATION_COMMANDS` by id) and the commands' `when` rules (`commands/operationCommands.ts`).
+`operations/offers.ts` reads it for the row menu (`list/rowMenu.ts`) and the commands' `when` rules
+(`commands/rowCommands.ts`).
