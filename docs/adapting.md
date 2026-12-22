@@ -59,7 +59,7 @@ None: the app has no network code; unit tests check `Cargo.toml` and the depende
 - Launch Claude Code: a temporary `.command` script opened in the chosen terminal app (Terminal, iTerm,
   Ghostty, Warp) with `open -a` (Ghostty: `open -na … --args -e`); the apps are found by their bundles in the
   applications folders (`terminal/apps.rs`, `terminal/system.rs`, [launch.md](launch.md)).
-- `NSDateFormatter` for dates in the Mac's region format (`time_format.rs`, through `objc2-foundation`).
+- `NSDateFormatter` for dates in the Mac's region format (`time_format.rs`, through Burrow's `dates`).
 - Moving removed items to the Trash with `NSFileManager` (`edits/writer/trash.rs`, through `objc2-foundation`).
 - Reveal in Finder (`detail/commands.rs`, `tauri-plugin-opener`'s `reveal_item_in_dir`) and the Item menu's
   Finder wording.

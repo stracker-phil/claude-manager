@@ -13,7 +13,7 @@ prototype was a regular Dock app.
 
 Closing a window (red button, ⌘W) hides it; only Quit ends the app; `RunEvent::ExitRequested` without a code is
 ignored. Windows are declared `visible: false` and shown by Rust. No tray; the Dock icon, `show` or `focus` brings
-the window back. Launch requests wait in Burrow's `LaunchQueue` (`src-tauri/src/launch.rs`) until the page listens
+the window back. Launch requests wait in Burrow's `PageLaunches` (`src-tauri/src/launch.rs`) until the page listens
 (`launch_listen`), then arrive as `launch` events (`useLaunchEvents`).
 
 - Rejected: a menu-bar app with a tray icon and launch at login.

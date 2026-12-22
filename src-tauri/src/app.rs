@@ -6,7 +6,7 @@ use std::path::Path;
 
 use burrow_core::instance::InstanceLock;
 use tauri::webview::PageLoadEvent;
-use tauri::{AppHandle, Manager, RunEvent, WindowEvent};
+use tauri::{AppHandle, Manager, WindowEvent};
 use tauri_plugin_deep_link::DeepLinkExt;
 
 use crate::cli::LogLevel;
@@ -30,6 +30,7 @@ pub fn start(
     tauri::Builder::default()
         .manage(commands_bus())
         .manage(menu::MenuLists::default())
+        .manage(crate::launch::launches())
         .plugin(burrow_tauri::log::plugin(log_level.into()))
         // State opens once the logger runs, so a store file moved aside at launch leaves its warning in the log.
         .plugin(burrow_tauri::log::after_logging(move |app| {
@@ -81,19 +82,7 @@ pub fn start(
         .invoke_handler(handlers())
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
-        .run(|app, event| match event {
-            // Hiding the last window must not end the app; only Quit does (with an exit code).
-            RunEvent::ExitRequested {
-                code: None, api, ..
-            } => api.prevent_exit(),
-            RunEvent::Reopen { .. } => window::show_main(app),
-            RunEvent::Exit => {
-                usage::record(app, UsageEvent::Quit);
-                usage::close(app);
-                burrow_core::process::stop_all();
-            }
-            _ => {}
-        });
+        .run(|app, event| window::run_event(app, &event));
 }
 
 /// How the app was started: by the CLI with a request, hidden at login, or from the Dock or Finder.

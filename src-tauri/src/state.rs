@@ -11,7 +11,6 @@ use crate::environment::profiles::ProfileSources;
 use crate::environment::selection::{self, Selection};
 use crate::environment::session::EnvironmentState;
 use crate::history::History;
-use crate::launch::LaunchQueue;
 use crate::preview::PreviewState;
 use crate::store::open_environment::OpenEnvironmentStore;
 use crate::store::recent_items::RecentItemsStore;
@@ -29,7 +28,6 @@ pub struct Sources {
 }
 
 pub struct AppState {
-    pub launches: LaunchQueue,
     pub settings: SettingsStore,
     pub recents: RecentsStore,
     pub recent_items: RecentItemsStore,
@@ -84,7 +82,6 @@ impl AppState {
         let launch_profile = launch_profile(&sources.claude);
         Self {
             launch_profile,
-            launches: LaunchQueue::default(),
             settings: SettingsStore::open(config_dir),
             recents,
             recent_items: RecentItemsStore::open(config_dir),

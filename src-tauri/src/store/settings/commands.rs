@@ -40,7 +40,7 @@ pub async fn set_appearance(app: AppHandle, appearance: Appearance) -> AppResult
 /// Applies one change of the Shortcuts page: a key set, removed or reset, taken from the commands the owner agreed to.
 #[tauri::command]
 pub async fn edit_shortcut(app: AppHandle, edit: KeyEdit) -> AppResult<()> {
-    menu::shortcuts::check(&menu::shortcuts::current_plan(&app), &edit)?;
+    menu::shortcuts::check(&menu::plan_now(&app), &edit)?;
     save(app, move |settings| settings.edit_shortcut(&edit)).await
 }
 

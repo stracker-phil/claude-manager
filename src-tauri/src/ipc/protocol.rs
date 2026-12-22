@@ -1,7 +1,6 @@
 //! Claude Manager's side of the socket's wire format (Burrow's `ipc` frames it): the messages, the error a
 //! failed request sends back, and how long either side waits.
 
-use std::fmt;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -124,34 +123,7 @@ impl IpcMessage {
 }
 
 /// Why a request failed, as its sender sees it.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
-pub struct IpcError {
-    pub kind: ErrorKind,
-    pub message: String,
-}
-
-impl IpcError {
-    pub fn new(kind: ErrorKind, message: impl Into<String>) -> Self {
-        Self {
-            kind,
-            message: message.into(),
-        }
-    }
-
-    /// What a client gets when its line is not a message this build knows.
-    pub fn unknown_request() -> Self {
-        Self::new(
-            ErrorKind::Invalid,
-            "The running Claude Manager does not know this request; it may be older than this command",
-        )
-    }
-}
-
-impl fmt::Display for IpcError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.message)
-    }
-}
+pub type IpcError = burrow_core::remote::IpcError<ErrorKind>;
 
 impl From<AppError> for IpcError {
     fn from(e: AppError) -> Self {

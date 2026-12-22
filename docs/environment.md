@@ -151,9 +151,9 @@ project `.claude/`, `.mcp.json` and CLAUDE.md files outside hidden, dependency a
 (`scan::SKIPPED_FOLDERS`); everything in the managed folder; plugins installed outside the profile (a local
 marketplace, a folder in development), everything in them but `.git` and dependency or build folders, which
 are also left out below the profile's `plugins/` (its marketplaces are git checkouts). A change of the profile or
-project folder itself (moved, renamed, deleted) counts. Changes are reported by real path, so the plan also
-matches its folders with their links resolved (a linked `~/.claude`, a project opened as `/tmp/demo`). Not
-watched: `.claude.json` (Claude Code rewrites it all the time) and parent folders' CLAUDE.md files; Reload picks
+project folder itself (moved, renamed, deleted) counts. `FolderWatch` reports a
+change under the folder as it was given, also through a link (a linked `~/.claude`, a project opened as
+`/tmp/demo`). Not watched: `.claude.json` (Claude Code rewrites it all the time) and parent folders' CLAUDE.md files; Reload picks
 them up. Reload also asks the login shell for `claude` again where that lookup runs ([adapting.md](adapting.md)).
 
 ## Commands

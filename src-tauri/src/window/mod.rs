@@ -4,7 +4,7 @@
 pub mod settings;
 
 use burrow_tauri::window::{MainWindow, focused_label, hide};
-use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, WebviewWindow};
 
 use crate::events::PAGE_COMMAND_EVENT;
 use crate::state::AppState;
@@ -43,6 +43,18 @@ pub fn show_main_in_background(app: &AppHandle) {
 
 pub fn main_visible(app: &AppHandle) -> bool {
     MAIN_WINDOW.visible(app)
+}
+
+/// Handles every run-loop event: a click on the Dock icon is recorded as opening the window, and quit leaves no
+/// subprocess behind.
+pub fn run_event(app: &AppHandle, event: &RunEvent) {
+    if matches!(event, RunEvent::Reopen { .. }) {
+        record_window(app, MAIN, WindowAction::Open);
+    }
+    burrow_tauri::window::run_event(app, event, &MAIN_WINDOW);
+    if matches!(event, RunEvent::Exit) {
+        burrow_core::process::stop_all();
+    }
 }
 
 /// The page command that asks whether to discard unsaved changes, then closes the window.

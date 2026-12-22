@@ -482,9 +482,12 @@ version = "0.14.0"
 source = "git+https://github.com/stracker-phil/burrow?tag=v0.14.0#8c1bf09410df91d02b60b4e6fc22bc3b20bfedca"
 dependencies = [
  "chrono",
+ "clap",
  "libc",
  "log",
  "notify",
+ "objc2",
+ "objc2-foundation",
  "security-framework",
  "serde",
  "serde_ignored",

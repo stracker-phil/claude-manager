@@ -34,8 +34,12 @@ impl Handler for Answering {
     }
 
     fn malformed(&self) -> IpcError {
-        IpcError::unknown_request()
+        unknown_request()
     }
+}
+
+fn unknown_request() -> IpcError {
+    IpcError::unknown_request(ErrorKind::Invalid, "Claude Manager")
 }
 
 struct Served {
@@ -171,10 +175,12 @@ async fn malformed_line_gets_the_unknown_request_error_and_reaches_no_handler() 
             "id": "",
             "ok": false,
             "result": null,
-            "error": serde_json::to_value(IpcError::unknown_request()).unwrap()
+            "error": {
+                "kind": "invalid",
+                "message": "The running Claude Manager does not know this request; it may be older than this command"
+            }
         })
     );
-    assert_eq!(IpcError::unknown_request().kind, ErrorKind::Invalid);
 
     ask(&served.socket, activate()).await.unwrap();
     assert_eq!(served.seen.recv().await, Some(activate()));
@@ -197,7 +203,7 @@ async fn request_with_an_unknown_message_type_gets_the_unknown_request_error_und
             "id": "42",
             "ok": false,
             "result": null,
-            "error": { "kind": "invalid", "message": IpcError::unknown_request().message }
+            "error": { "kind": "invalid", "message": unknown_request().message }
         })
     );
 

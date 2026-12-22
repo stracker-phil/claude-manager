@@ -42,8 +42,9 @@ pub mod window;
 
 use std::path::{Path, PathBuf};
 
+use burrow_core::cli::{Start, fail};
+
 use crate::claude_paths::ClaudePaths;
-use crate::cli::{CliOutcome, CliRequest, LogLevel};
 use crate::ipc::IpcMessage;
 use crate::state::{AppState, Sources};
 use crate::store::create_private_dir;
@@ -73,18 +74,17 @@ pub(crate) fn socket_path(config_dir: &Path) -> PathBuf {
     config_dir.join(SOCKET_NAME)
 }
 
+fn no_home() -> ! {
+    fail("Cannot locate the home directory for Claude Manager's settings")
+}
+
 fn home_dir() -> PathBuf {
-    let Some(home) = std::env::home_dir() else {
-        fail("Cannot locate the home directory for Claude Manager's settings");
-    };
-    home
+    std::env::home_dir().unwrap_or_else(|| no_home())
 }
 
 /// Same directory Tauri resolves as `app_config_dir`, but available before the app starts.
 pub(crate) fn config_dir() -> PathBuf {
-    home_dir()
-        .join("Library/Application Support")
-        .join(IDENTIFIER)
+    burrow_core::cli::config_dir(IDENTIFIER).unwrap_or_else(|| no_home())
 }
 
 /// The real terminal launcher; its scripts wait in a private folder in the temporary directory.
@@ -138,40 +138,6 @@ fn sources(config_dir: &Path, home: &Path) -> Sources {
     }
 }
 
-fn fail(message: &str) -> ! {
-    eprintln!("{message}");
-    std::process::exit(2);
-}
-
-/// What this launch starts the app with; exits instead when the command line is answered without starting it.
-fn dispatch(socket: &Path) -> (IpcMessage, Option<LogLevel>, bool) {
-    match cli::parse(std::env::args_os()) {
-        CliOutcome::Exit { message, code } => {
-            if code == 0 {
-                print!("{message}");
-            } else {
-                eprint!("{message}");
-            }
-            std::process::exit(code);
-        }
-        CliOutcome::Run { hidden, log_level } => {
-            (IpcMessage::Activate { hidden }, log_level, hidden)
-        }
-        CliOutcome::Ask(CliRequest { message, json }) => {
-            let Some(code) = instance::ask(socket, &message, json) else {
-                fail("Claude Manager isn't running")
-            };
-            std::process::exit(code);
-        }
-        CliOutcome::Remote(CliRequest { message, json }) => {
-            if let Some(code) = instance::ask(socket, &message, json) {
-                std::process::exit(code);
-            }
-            (message, None, false)
-        }
-    }
-}
-
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let config_dir = config_dir();
@@ -180,7 +146,15 @@ pub fn run() {
     }
     let socket = socket_path(&config_dir);
 
-    let (message, log_level, hidden) = dispatch(&socket);
+    let Start {
+        message,
+        hidden,
+        log_level,
+    } = cli::parse(std::env::args_os()).start_or_exit(
+        cli::APP,
+        |hidden| IpcMessage::Activate { hidden },
+        |message, json| instance::ask(&socket, message, json),
+    );
     let log_level = log_level.unwrap_or_default();
     burrow_tauri::log::start(log_level.into());
     let instance_lock = instance::forward_or_lock(&config_dir, &socket, &message);

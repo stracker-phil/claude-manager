@@ -1,48 +1,25 @@
 //! The menu bar's items as the command palette lists them (ADR 0031): the planned bar's enabled items, the menus'
 //! lists (profiles, sources, locations) and the session preview's sources among them.
 
-use burrow_tauri::menu::Plan;
-use serde::Serialize;
+use burrow_tauri::menu::{MenuCommand, Plan};
 use tauri::{AppHandle, Manager};
-use ts_rs::TS;
 
 use super::bar::Lists;
 use super::lists::{MenuLists, entry};
 use super::{PALETTE, plan_now};
 
-#[derive(Serialize, Clone, Debug, PartialEq, Eq, TS)]
-#[ts(export, export_to = "src/api/types.gen.ts")]
-#[serde(rename_all = "camelCase")]
-pub struct MenuCommand {
-    /// The menu's title, the palette's section.
-    pub menu: String,
-    pub label: String,
-    pub command: String,
-    /// The key the menu item has now, in the page's notation (`Mod+Ctrl+S`).
-    pub key: Option<String>,
-    /// A check item's state: a source in the session preview, the open profile.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub checked: Option<bool>,
-}
-
-/// Every enabled item of the plan, in menu order, with the owner's keys; Command Palette… itself is left out, and a
-/// list's entry shows under its palette label, or not at all without one (recent projects are the `:` rows).
+/// The menus' commands that can run now, with the owner's keys; Command Palette… itself is left out, and a list's
+/// entry shows under its palette label, or not at all without one (recent projects are the `:` rows).
 pub fn listed(plan: &Plan, lists: &Lists) -> Vec<MenuCommand> {
-    plan.items()
-        .filter(|(_, item)| item.enabled && item.command != PALETTE.command)
-        .filter_map(|(menu, item)| {
+    plan.commands()
+        .into_iter()
+        .filter(|item| item.enabled && item.command != PALETTE.command)
+        .filter_map(|item| {
             let label = match entry(lists, &item.command) {
                 Some((_, entry)) => entry.palette_label.clone()?,
                 None => item.label.clone(),
             };
-            Some(MenuCommand {
-                menu: menu.to_string(),
-                label,
-                command: item.command.clone(),
-                key: item.key.clone(),
-                checked: item.check.then_some(item.checked),
-            })
+            Some(MenuCommand { label, ..item })
         })
         .collect()
 }
@@ -179,6 +156,7 @@ mod tests {
                 label: "Settings…".to_string(),
                 command: "app:settings".to_string(),
                 key: Some("Mod+,".to_string()),
+                enabled: true,
                 checked: None,
             }
         );
@@ -411,6 +389,7 @@ mod tests {
             label: "Toggle Sidebar".to_string(),
             command: "page:view.toggleSidebar".to_string(),
             key: Some("Mod+Ctrl+S".to_string()),
+            enabled: true,
             checked: None,
         };
         let without_key = MenuCommand {
@@ -425,6 +404,7 @@ mod tests {
                 "label": "Toggle Sidebar",
                 "command": "page:view.toggleSidebar",
                 "key": "Mod+Ctrl+S",
+                "enabled": true,
             })
         );
         assert_eq!(
@@ -440,6 +420,7 @@ mod tests {
             label: "Include User".to_string(),
             command: "preview:include:user".to_string(),
             key: None,
+            enabled: true,
             checked: Some(false),
         };
         let plain = MenuCommand {
@@ -454,6 +435,7 @@ mod tests {
                 "label": "Include User",
                 "command": "preview:include:user",
                 "key": null,
+                "enabled": true,
                 "checked": false,
             })
         );

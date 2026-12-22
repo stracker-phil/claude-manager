@@ -1,27 +1,21 @@
 //! Revealing the app's own folders in Finder (Help menu, Settings → About and Privacy & Data).
 
-use std::path::Path;
+use burrow_tauri::folders::{reveal, reveal_log_folder};
+use tauri::AppHandle;
 
-use tauri::{AppHandle, Manager};
-use tauri_plugin_opener::OpenerExt;
-
-use crate::error::{AppError, AppResult};
+use crate::error::AppResult;
 
 pub fn open_log_folder(app: &AppHandle) -> AppResult<()> {
-    let dir = app
-        .path()
-        .app_log_dir()
-        .map_err(|e| AppError::Io(e.to_string()))?;
-    open(app, &dir)
+    reveal_log_folder(app)?;
+    Ok(())
 }
 
 /// The config folder with the settings and the socket.
-pub fn open_data_folder(app: &AppHandle) -> AppResult<()> {
-    open(app, &crate::config_dir())
+pub fn open_data_folder() -> AppResult<()> {
+    Ok(reveal(&crate::config_dir())?)
 }
 
-fn open(app: &AppHandle, dir: &Path) -> AppResult<()> {
-    app.opener()
-        .open_path(dir.to_string_lossy(), None::<&str>)
-        .map_err(|e| AppError::Io(e.to_string()))
+/// The usage log's folder, made first if nothing was recorded yet.
+pub fn open_usage_folder(app: &AppHandle) -> AppResult<()> {
+    Ok(reveal(&burrow_tauri::usage::folder(app)?)?)
 }

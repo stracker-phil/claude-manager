@@ -2,13 +2,12 @@
 //! `<log dir>/usage/usage-YYYY-MM.jsonl`. Lines carry ids and kinds only: never a path, a project, an item or
 //! what a file says.
 
+use burrow_core::usage::UsageSource;
 pub use burrow_core::usage::{LaunchHow, UsageEvent, Via, WindowAction};
-use burrow_core::usage::{UsageLog, UsageSource};
-pub use burrow_tauri::usage::{close, record};
-use tauri::{AppHandle, Manager, State};
+pub use burrow_tauri::usage::{record, record_command, set_enabled};
+use tauri::{AppHandle, Manager};
 
 use crate::bus::Bus;
-use crate::error::{AppError, AppResult};
 
 const SOURCE: UsageSource = UsageSource {
     app: "claude-manager",
@@ -25,13 +24,6 @@ pub fn manage(app: &AppHandle, enabled: bool) {
     burrow_tauri::usage::name_commands_by(app, move |id| command_name(&handle.state::<Bus>(), id));
 }
 
-/// Starts or stops recording at once.
-pub fn set_enabled(app: &AppHandle, on: bool) {
-    if let Some(log) = app.try_state::<UsageLog>() {
-        log.set_enabled(on);
-    }
-}
-
 /// The name a command is recorded under: a bus command's registered id, without its family's argument
 /// (`project:select:<path>` is `project:select`); None for a menu's `page:<command>`, which the page records
 /// itself. An id the bus doesn't know (a page command, a palette row, `cli:<kind>`) keeps its own name, which
@@ -42,12 +34,6 @@ pub fn command_name(bus: &Bus, id: &str) -> Option<String> {
         Some(registered) => Some(registered.to_string()),
         None => Some(id.to_string()),
     }
-}
-
-/// A bus command the owner ran from outside the page (a menu item).
-pub fn record_command(app: &AppHandle, id: &str, via: Via) {
-    let id = id.to_string();
-    record(app, UsageEvent::Command { id, via });
 }
 
 /// A request from the CLI, by its kind only (`cli:open`).
@@ -65,23 +51,7 @@ pub fn record_window(app: &AppHandle, label: &str, action: WindowAction) {
 /// What the page saw the owner do: commands by key, palette or button, views, overlays and error kinds.
 #[tauri::command]
 pub fn usage_record(app: AppHandle, event: UsageEvent) {
-    if let Some(log) = app.try_state::<UsageLog>() {
-        log.record_from_page(event);
-    }
-}
-
-/// Shows the usage folder in Finder, made first if nothing was recorded yet.
-pub fn show_folder(app: &AppHandle) -> AppResult<()> {
-    use tauri_plugin_opener::OpenerExt;
-    let io = |e: &dyn std::fmt::Display| AppError::Io(e.to_string());
-    let log: State<'_, UsageLog> = app
-        .try_state()
-        .ok_or_else(|| io(&"The usage log has no folder"))?;
-    let dir = log.dir();
-    burrow_core::fs::create_private_dir(dir).map_err(|e| io(&e))?;
-    app.opener()
-        .open_path(dir.to_string_lossy(), None::<&str>)
-        .map_err(|e| io(&e))
+    burrow_tauri::usage::record_from_page(&app, event);
 }
 
 #[cfg(test)]

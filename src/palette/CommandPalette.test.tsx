@@ -24,9 +24,9 @@ const ITEMS = [
 ];
 
 const MENU: MenuCommand[] = [
-  { menu: "File", label: "Open Folder…", command: "app:open", key: "Mod+O" },
-  { menu: "File", label: "Close Window", command: "window:close", key: "Mod+W" },
-  { menu: "View", label: "Toggle Sidebar", command: "page:view.toggleSidebar", key: "Mod+Ctrl+S" },
+  { menu: "File", label: "Open Folder…", command: "app:open", key: "Mod+O", enabled: true },
+  { menu: "File", label: "Close Window", command: "window:close", key: "Mod+W", enabled: true },
+  { menu: "View", label: "Toggle Sidebar", command: "page:view.toggleSidebar", key: "Mod+Ctrl+S", enabled: true },
 ];
 
 function renderPalette() {
@@ -347,7 +347,7 @@ describe("CommandPalette", () => {
     });
 
     it("runs Open Project and shows its key", async () => {
-      mocked.menuCommands.mockResolvedValue([...MENU, { menu: "File", label: "Open Project…", command: "project:open", key: "Mod+Shift+O" }]);
+      mocked.menuCommands.mockResolvedValue([...MENU, { menu: "File", label: "Open Project…", command: "project:open", key: "Mod+Shift+O", enabled: true }]);
       renderPalette();
 
       await screen.findByRole("option", { name: /northwind-notes/ });

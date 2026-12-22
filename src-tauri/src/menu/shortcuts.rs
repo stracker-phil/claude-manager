@@ -9,12 +9,6 @@ use tauri::AppHandle;
 use super::plan_now;
 use crate::error::{AppError, AppResult};
 
-/// Every item that takes a key, enabled or not, in menu order; the page types them with `@burrow/ui`'s
-/// `MenuShortcut`.
-pub fn listed(plan: &Plan) -> Vec<MenuShortcut> {
-    plan.shortcuts()
-}
-
 /// Refuses an edit that gives a menu item a key it can't carry: it must have ⌘ or ⌃ (or be a function key). Any
 /// other command (a page command) takes every readable key.
 pub fn check(plan: &Plan, edit: &KeyEdit) -> AppResult<()> {
@@ -28,11 +22,6 @@ pub fn check(plan: &Plan, edit: &KeyEdit) -> AppResult<()> {
         }
     }
     Ok(())
-}
-
-/// The planned menu bar a recorded key is checked against.
-pub fn current_plan(app: &AppHandle) -> Plan {
-    plan_now(app)
 }
 
 fn refused(refusal: KeyRefusal) -> AppError {
@@ -50,7 +39,7 @@ fn refused(refusal: KeyRefusal) -> AppError {
 
 #[tauri::command]
 pub fn menu_shortcuts(app: AppHandle) -> Vec<MenuShortcut> {
-    listed(&current_plan(&app))
+    plan_now(&app).shortcuts()
 }
 
 #[cfg(test)]
@@ -82,7 +71,7 @@ mod tests {
     }
 
     fn listed_with(status: &KnownButDisabled, shortcuts: &Shortcuts) -> Vec<MenuShortcut> {
-        listed(&planned(status, shortcuts))
+        planned(status, shortcuts).shortcuts()
     }
 
     fn check_on_menu_bar(edit: &KeyEdit) -> AppResult<()> {
@@ -471,7 +460,7 @@ mod tests {
 
     #[test]
     fn list_entries_are_not_offered_for_a_shortcut() {
-        let listed = listed(&plan_with_list_items());
+        let listed = plan_with_list_items().shortcuts();
 
         let commands: Vec<&str> = listed.iter().map(|item| item.command.as_str()).collect();
         assert_eq!(commands, ["app:settings"]);

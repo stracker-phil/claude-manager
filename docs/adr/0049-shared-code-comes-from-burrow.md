@@ -21,10 +21,10 @@ versioned library.
 
 Claude Manager takes its shared code from Burrow v0.14.0, pinned by tag in both places:
 
-- Rust: `burrow-core` (`lock`, `instance`, `ipc`, `bus`, `json_file`, `json_store`, `lenient`, `fs`, `keys`,
-  `keybindings`, `launch`, `no_network`, `error`, `process`, `status`, `watch`) and `burrow-tauri` (`menu`,
-  `settings_window`, `navigation`, `log`, `window`, `dev` with `webkit`) in `src-tauri/Cargo.toml`, with the
-  features `ts`, `watch` and `webkit`; `test-util` turns on `burrow-core/test-util`.
+- Rust: `burrow-core` (`lock`, `instance`, `ipc`, `remote`, `cli`, `bus`, `json_file`, `json_store`, `lenient`, `fs`,
+  `keys`, `keybindings`, `launch`, `no_network`, `error`, `error_json`, `dates`, `process`, `status`, `usage`, `watch`)
+  and `burrow-tauri` (`menu`, `settings_window`, `navigation`, `launch`, `folders`, `usage`, `log`, `window`, `dev` with
+  `webkit`) in `src-tauri/Cargo.toml`, with the features `ts`, `clap`, `dates`, `watch` and `webkit`; `test-util` turns on `burrow-core/test-util`.
 - TypeScript: `@burrow/ui` in `package.json` (hosts, sheets, toasts, tooltips, menus, controls, `Palette`,
   `SettingsWindow` and its pages, page commands and key routing, motion hooks, query and request helpers, list
   keys, history, launch events) and its stylesheets, imported whole in the `burrow` cascade layer from

@@ -4,20 +4,17 @@
 mod places;
 mod views;
 
-use std::time::Duration;
-
+use burrow_core::remote::QUIT_DELAY;
 use serde::Serialize;
 use tauri::AppHandle;
 
+use crate::cli::APP;
 use crate::cli::reply::StatusReport;
 use crate::cli::report::LaunchReport;
-use crate::error::AppError;
+use crate::error::{AppError, ErrorKind};
 use crate::ipc::{HandlerResult, IpcError, IpcMessage};
 use crate::terminal::commands::launch_and_announce;
 use crate::{bus, launch, menu, window};
-
-/// Lets the reply to `quit` reach the sender before the app exits.
-const QUIT_DELAY: Duration = Duration::from_millis(200);
 
 /// Acknowledged; the sender prints nothing.
 fn ack() -> HandlerResult {
@@ -52,7 +49,7 @@ impl burrow_core::ipc::Handler for Remote {
     }
 
     fn malformed(&self) -> IpcError {
-        IpcError::unknown_request()
+        IpcError::unknown_request(ErrorKind::Invalid, APP)
     }
 }
 

@@ -4,6 +4,7 @@ use burrow_core::bus::Spec;
 use tauri::AppHandle;
 
 use super::Bus;
+use crate::commands::blocking;
 use crate::{environment, folders, preview, terminal, window};
 
 pub fn register(bus: &mut Bus) {
@@ -40,17 +41,17 @@ pub fn register(bus: &mut Bus) {
     );
     bus.add(
         Spec::new("app:logs", "Open Log Folder")
-            .run(|app| async move { folders::open_log_folder(&app) }),
+            .run(|app| blocking(app, |app, _| folders::open_log_folder(app))),
     );
     bus.add(
         Spec::new("app:usageLog", "Show Usage Log")
             .help("Show the folder of the usage log in Finder")
-            .run(|app| async move { crate::usage::show_folder(&app) }),
+            .run(|app| blocking(app, |app, _| folders::open_usage_folder(app))),
     );
     bus.add(
         Spec::new("app:data", "Show Data Folder")
             .help("Show the folder with Claude Manager's settings in Finder")
-            .run(|app| async move { folders::open_data_folder(&app) }),
+            .run(|app| blocking(app, |_, _| folders::open_data_folder())),
     );
     bus.add(Spec::new("app:quit", "Quit Claude Manager").run_now(|app: &AppHandle| app.exit(0)));
     environment::commands::register(bus);

@@ -85,7 +85,7 @@ beforeEach(() => {
   mocked.previewSwitches.mockResolvedValue({ off: [], on: [] });
   mocked.sessionList.mockImplementation(async () => sessionList());
   mocked.sessionDetail.mockImplementation(async (id: string) => sessionDetail({ id }));
-  mocked.menuCommands.mockResolvedValue([{ menu: "File", label: "Quit", command: "app:quit", key: "Mod+Q" }]);
+  mocked.menuCommands.mockResolvedValue([{ menu: "File", label: "Quit", command: "app:quit", key: "Mod+Q", enabled: true }]);
   mocked.fileHistory.mockResolvedValue([]);
   mocked.historyInfo.mockResolvedValue(historyInfo({ entries: 0, text: "No changes kept" }));
   mocked.launchUnavailable.mockResolvedValue(null);
@@ -115,7 +115,7 @@ describe("useEvents", () => {
   it("reads the palette's menu commands again on settings_changed", async () => {
     const { result } = renderReads();
     await waitFor(() => expect(result.current.commands?.[0].key).toBe("Mod+Q"));
-    mocked.menuCommands.mockResolvedValue([{ menu: "File", label: "Quit", command: "app:quit", key: "Mod+J" }]);
+    mocked.menuCommands.mockResolvedValue([{ menu: "File", label: "Quit", command: "app:quit", key: "Mod+J", enabled: true }]);
 
     await emit("settings_changed");
 
@@ -223,7 +223,7 @@ describe("useEvents", () => {
     await waitFor(() => expect(result.current.commands?.[0].checked).toBeUndefined());
     mocked.sessionPreview.mockImplementation(async () => sessionPreview({ total: "≈ 16k" }));
     mocked.previewSwitches.mockResolvedValue({ off: ["user"], on: [] });
-    mocked.menuCommands.mockResolvedValue([{ menu: "Preview", label: "Include User", command: "preview:include:user", key: null, checked: false }]);
+    mocked.menuCommands.mockResolvedValue([{ menu: "Preview", label: "Include User", command: "preview:include:user", key: null, checked: false, enabled: true }]);
 
     await emit("preview_changed");
 

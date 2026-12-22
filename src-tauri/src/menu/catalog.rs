@@ -8,9 +8,9 @@ use tauri::{AppHandle, Manager};
 
 use super::bar::Lists;
 use super::lists::{ListEntry, MenuList, MenuLists, entry};
-use super::palette::MenuCommand;
 use super::plan_now;
 use crate::bus::Bus;
+use burrow_tauri::menu::MenuCommand;
 
 const PAGE_PREFIX: &str = "page:";
 
@@ -79,19 +79,17 @@ fn entries(
     listed
 }
 
-/// Every item of the planned bar (disabled ones too), the menus' lists and the Preview menu's sources among them,
+/// Every command of the planned bar (disabled ones too), the menus' lists and the Preview menu's sources among them,
 /// in menu order.
 fn menu_rows(plan: &Plan, lists: &Lists) -> Vec<MenuCommand> {
-    plan.items()
-        .map(|(menu, item)| MenuCommand {
-            menu: menu.to_string(),
-            label: entry(lists, &item.command).map_or_else(
-                || item.label.clone(),
-                |(list, entry)| list_label(list, entry),
-            ),
-            command: item.command.clone(),
-            key: item.key.clone(),
-            checked: item.check.then_some(item.checked),
+    plan.commands()
+        .into_iter()
+        .map(|item| match entry(lists, &item.command) {
+            Some((list, entry)) => MenuCommand {
+                label: list_label(list, entry),
+                ..item
+            },
+            None => item,
         })
         .collect()
 }
@@ -148,6 +146,7 @@ mod tests {
             label: label.to_string(),
             command: command.to_string(),
             key: key.map(str::to_string),
+            enabled: true,
             checked: None,
         }
     }
@@ -398,6 +397,7 @@ mod tests {
         let rows = planned_rows(&["preview:reset"]);
 
         assert_eq!(find(&rows, "preview:reset").label, "Reset Preview");
+        assert!(!find(&rows, "preview:reset").enabled);
         assert_eq!(find(&rows, "profile:select:work").key, None);
         assert_eq!(find(&rows, "project:select:/w/shop").key, None);
     }

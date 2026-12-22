@@ -3,20 +3,6 @@
 export type Align = "none" | "left" | "center" | "right";
 
 /**
- * The JSON shape of an `AppError`.
- */
-export type AppError = { kind: ErrorKind, message: string, 
-/**
- * The form field the error is about (`InvalidField` only).
- */
-field?: AppErrorField, };
-
-/**
- * `message` is the error's message without the `` `path`: `` prefix.
- */
-export type AppErrorField = { path: string, message: string, };
-
-/**
  * Paths start with `~` for the home folder.
  */
 export type AppStatus = { 
@@ -915,20 +901,6 @@ scope?: ScopeSummary, };
  * When a file's content reaches the context: the Files mode dot.
  */
 export type Load = "everySession" | "whenUsed";
-
-export type MenuCommand = { 
-/**
- * The menu's title, the palette's section.
- */
-menu: string, label: string, command: string, 
-/**
- * The key the menu item has now, in the page's notation (`Mod+Ctrl+S`).
- */
-key: string | null, 
-/**
- * A check item's state: a source in the session preview, the open profile.
- */
-checked?: boolean, };
 
 /**
  * What the New File sheet starts from.

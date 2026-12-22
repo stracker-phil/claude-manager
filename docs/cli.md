@@ -83,21 +83,21 @@ never the release app.
 
 ## Code
 
-- `cli/mod.rs`: the clap tree (`Cli`, `Command`), `parse` → `CliOutcome` (`Run`, `Exit`, `Ask`, `Remote`), the
+- `cli/mod.rs`: the clap tree (`Cli`, `Command`), `parse` → Burrow's `cli::CliOutcome`, the
   `IpcMessage` for each subcommand; `values.rs` checks and completes arguments.
 - `cli/report.rs`: the replies of the reading subcommands (`ListReport`, `ItemReport`, `SessionReport`,
   `EnvironmentReport`, `OpenReport`, `LaunchReport`), built from `ListView`, `ItemDetail`, `SessionPreview` and
   `Overview`; they are the `--json` output. `reply.rs` turns a reply into text through `text.rs`.
 - `ipc/protocol.rs`: `IpcMessage` (tagged `type`, camelCase: `{"type":"item","itemType":"skill","name":"…","edit":false}`)
-  and `IpcError` (`{ kind, message }`); Burrow's `ipc` frames them on the socket. A line the running app cannot read
+  and `IpcError` (`{ kind, message }`, Burrow's `remote::IpcError<ErrorKind>`); Burrow's `ipc` frames them on the socket. A line the running app cannot read
   gets `IpcError::unknown_request()`.
 - `remote/mod.rs` dispatches each message (`Remote` is the socket's `Handler`); `remote/places.rs` moves the window (`open`, `item`, `file`),
   `remote/views.rs` answers `sources|types|files`, `session` and `environment`.
 - `navigation/lookup.rs`: the pure lookups (`item_named`, `file_row`, `file_target`, `list_query`) and `RowTarget`, the row the
   window selects. The page gets it as `LaunchEvent::Select { target, mode, edit }` (`launch.rs`), held until it
   listens (`launch_listen`); `App.tsx` selects it with Go To's `goToItem` and opens the editor for `--edit`.
-- `instance.rs`: asks the running app and prints the reply; a closed pipe (`| head`) ends the output quietly, and an
-  answer that is no reply (an older running app, `request_failure` through `ipc::is_unusable_reply`) says to restart it.
+- `instance.rs`: asks the running app and prints the reply through Burrow's `cli::ask`; a closed pipe (`| head`) ends the output quietly, and an
+  answer that is no reply (an older running app) says to restart it.
 
 To add a subcommand: a `Command` variant with help text (and an example in `EXAMPLES` when useful), its
 `IpcMessage` (with `kind`), its arm in `remote::handle`, its text in `reply::render`, and a row in the table above.

@@ -4,7 +4,6 @@
 //! matter; Claude Code's own busy files (session transcripts, `.claude.json`) don't.
 
 use std::ffi::OsStr;
-use std::fs;
 use std::io;
 use std::path::{Component, Path, PathBuf};
 
@@ -32,13 +31,6 @@ const MCP_JSON: &str = ".mcp.json";
 /// The folders of one environment and which changes in them matter.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WatchPlan {
-    folders: Folders,
-    /// The folders with their links resolved, when that differs: changes are reported by real path.
-    real: Option<Folders>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct Folders {
     profile: PathBuf,
     memory: Option<PathBuf>,
     project: Option<PathBuf>,
@@ -59,7 +51,7 @@ impl WatchPlan {
             .map(|plugin| plugin.root)
             .filter(|root| !root.starts_with(profile))
             .collect();
-        let folders = Folders {
+        Self {
             plugins,
             profile: profile.to_path_buf(),
             memory: project
@@ -67,48 +59,26 @@ impl WatchPlan {
                 .map(|root| target.profile.memory_dir(root)),
             project,
             managed: target.paths.managed().dir().to_path_buf(),
-        };
-        let real = Some(folders.resolved()).filter(|real| *real != folders);
-        Self { folders, real }
+        }
     }
 
     /// The folders to watch, recursively; the ones that don't exist are left out.
     pub fn roots(&self) -> Vec<PathBuf> {
-        let folders = &self.folders;
         [
-            Some(&folders.profile),
-            folders.project.as_ref(),
-            Some(&folders.managed),
+            Some(&self.profile),
+            self.project.as_ref(),
+            Some(&self.managed),
         ]
         .into_iter()
         .flatten()
-        .chain(&folders.plugins)
+        .chain(&self.plugins)
         .filter(|dir| dir.is_dir())
         .cloned()
         .collect()
     }
 
-    /// Whether a change of `path` can change the environment.
+    /// Whether a change of `path`, in the form of the watched folder it lies under, can change the environment.
     pub fn is_relevant(&self, path: &Path) -> bool {
-        self.folders.hold(path) || self.real.as_ref().is_some_and(|real| real.hold(path))
-    }
-}
-
-impl Folders {
-    /// Each folder with its links resolved; one that doesn't exist stays as it is.
-    fn resolved(&self) -> Self {
-        let canonical = |path: &PathBuf| fs::canonicalize(path).unwrap_or_else(|_| path.clone());
-        Self {
-            profile: canonical(&self.profile),
-            memory: self.memory.as_ref().map(canonical),
-            project: self.project.as_ref().map(canonical),
-            managed: canonical(&self.managed),
-            plugins: self.plugins.iter().map(canonical).collect(),
-        }
-    }
-
-    /// Whether a change of `path`, somewhere in these folders, can change the environment.
-    fn hold(&self, path: &Path) -> bool {
         // The open folder itself was moved, renamed or deleted.
         if path == self.profile || self.project.as_deref() == Some(path) {
             return true;
@@ -205,6 +175,9 @@ impl EnvWatch {
 #[cfg(test)]
 mod tests {
     use std::fs;
+    use std::sync::mpsc;
+    use std::thread;
+    use std::time::Duration;
 
     use super::*;
     use crate::claude_paths::ClaudePaths;
@@ -287,28 +260,67 @@ mod tests {
         }
     }
 
+    /// A world with a profile folder and a project folder that is also reachable through a symlink.
+    struct LinkedProject {
+        _dir: tempfile::TempDir,
+        paths: ClaudePaths,
+        real: PathBuf,
+        link: PathBuf,
+    }
+
+    impl LinkedProject {
+        fn new() -> Self {
+            let dir = temp_config_dir();
+            let paths = ClaudePaths::in_world(dir.path());
+            let real = dir.path().join("real-app");
+            let link = dir.path().join("linked-app");
+            fs::create_dir_all(paths.default_profile().dir()).unwrap();
+            fs::create_dir_all(&real).unwrap();
+            std::os::unix::fs::symlink(&real, &link).unwrap();
+            Self {
+                _dir: dir,
+                paths,
+                real,
+                link,
+            }
+        }
+
+        fn plan(&self) -> WatchPlan {
+            WatchPlan::new(&target(&self.paths, Some(&self.link.to_string_lossy())))
+        }
+    }
+
     #[test]
-    fn a_project_opened_through_a_link_is_watched_under_its_real_path_too() {
-        let dir = temp_config_dir();
-        let real = dir.path().join("real-app");
-        let link = dir.path().join("linked-app");
-        fs::create_dir_all(&real).unwrap();
-        std::os::unix::fs::symlink(&real, &link).unwrap();
-        let canonical = fs::canonicalize(&real).unwrap();
-        let paths = ClaudePaths::in_world(dir.path());
-        let plan = WatchPlan::new(&target(&paths, Some(&link.to_string_lossy())));
+    fn a_project_opened_through_a_link_is_judged_by_paths_under_the_link() {
+        let world = LinkedProject::new();
+        let plan = world.plan();
 
         for (path, relevant) in [
-            (canonical.join("CLAUDE.md"), true),
-            (canonical.join(".claude/settings.json"), true),
-            (canonical.clone(), true),
-            (link.join("CLAUDE.md"), true),
-            (link.clone(), true),
-            (canonical.join("src/main.rs"), false),
-            (link.join("src/main.rs"), false),
+            (world.link.join("CLAUDE.md"), true),
+            (world.link.join(".claude/settings.json"), true),
+            (world.link.clone(), true),
+            (world.link.join("src/main.rs"), false),
         ] {
             assert_eq!(plan.is_relevant(&path), relevant, "{}", path.display());
         }
+    }
+
+    #[test]
+    #[ignore = "slow: uses the real file system events"]
+    fn a_change_in_the_real_folder_of_a_linked_project_is_reported() {
+        let world = LinkedProject::new();
+        let (changed, changes) = mpsc::channel();
+        let _watch = EnvWatch::start(world.plan(), move || {
+            let _ = changed.send(());
+        })
+        .unwrap();
+        // FSEvents may still report the setup: wait until it has been silent before writing.
+        thread::sleep(Duration::from_millis(300));
+        while changes.recv_timeout(Duration::from_secs(1)).is_ok() {}
+
+        fs::write(world.real.join("CLAUDE.md"), "Use tabs.\n").unwrap();
+
+        assert_eq!(changes.recv_timeout(Duration::from_secs(10)), Ok(()));
     }
 
     #[test]

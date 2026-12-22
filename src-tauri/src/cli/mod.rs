@@ -9,32 +9,17 @@ mod values;
 use std::ffi::OsString;
 use std::path::PathBuf;
 
+pub use burrow_core::cli::LogLevel;
 use clap::{Parser, Subcommand};
 
 use crate::ipc::IpcMessage;
 use crate::store::ui::SidebarMode;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, clap::ValueEnum)]
-pub enum LogLevel {
-    Error,
-    Warn,
-    #[default]
-    Info,
-    Debug,
-    Trace,
-}
+/// The app's name in what the command line prints, the same for both builds.
+pub const APP: &str = "Claude Manager";
 
-impl From<LogLevel> for log::LevelFilter {
-    fn from(level: LogLevel) -> Self {
-        match level {
-            LogLevel::Error => log::LevelFilter::Error,
-            LogLevel::Warn => log::LevelFilter::Warn,
-            LogLevel::Info => log::LevelFilter::Info,
-            LogLevel::Debug => log::LevelFilter::Debug,
-            LogLevel::Trace => log::LevelFilter::Trace,
-        }
-    }
-}
+pub type CliRequest = burrow_core::cli::CliRequest<IpcMessage>;
+pub type CliOutcome = burrow_core::cli::CliOutcome<IpcMessage>;
 
 const EXAMPLES: &str = "Examples:
   claude-manager                          start Claude Manager or bring it to the front
@@ -180,28 +165,6 @@ enum DevCommand {
         #[arg(long)]
         window: Option<String>,
     },
-}
-
-/// A message for the running app and how to print its reply.
-#[derive(Debug, PartialEq)]
-pub struct CliRequest {
-    pub message: IpcMessage,
-    pub json: bool,
-}
-
-#[derive(Debug, PartialEq)]
-pub enum CliOutcome {
-    /// Start the app, or hand the launch to the running one.
-    Run {
-        hidden: bool,
-        log_level: Option<LogLevel>,
-    },
-    /// `--help`, `--version` or a usage error: print `message` and exit with `code` (0 or 2).
-    Exit { message: String, code: i32 },
-    /// A subcommand the running app answers; it never starts the app.
-    Ask(CliRequest),
-    /// A subcommand the running app answers, or the app starts with it (`show`, `focus`, `open`).
-    Remote(CliRequest),
 }
 
 /// Parses the full argv (including the program name).

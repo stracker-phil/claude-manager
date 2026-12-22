@@ -11,7 +11,7 @@ import { collectCommands, SETTINGS_SECTION } from "./commands";
 
 const mocked = vi.mocked(api, true);
 
-const item = (patch: Partial<MenuCommand> = {}): MenuCommand => ({ menu: "File", label: "Open Folder", command: "app:open", key: null, ...patch });
+const item = (patch: Partial<MenuCommand> = {}): MenuCommand => ({ menu: "File", label: "Open Folder", command: "app:open", key: null, enabled: true, ...patch });
 const menuRows = (menu: MenuCommand[]) => collectCommands(menu).filter((c) => !c.settings);
 const settingsRows = () => collectCommands([]).filter((c) => c.settings);
 

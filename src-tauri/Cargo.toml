@@ -33,11 +33,11 @@ serde_yaml_ng = "0.10"
 pulldown-cmark = { version = "0.13.6", default-features = false }
 sha2 = "0.10"
 tempfile = { version = "3", optional = true }
-burrow-core = { git = "https://github.com/stracker-phil/burrow", tag = "v0.14.0", features = ["watch"] }
+burrow-core = { git = "https://github.com/stracker-phil/burrow", tag = "v0.14.0", features = ["clap", "dates", "watch"] }
 burrow-tauri = { git = "https://github.com/stracker-phil/burrow", tag = "v0.14.0", features = ["ts", "webkit"] }
-# Native calls of the Trash (src/edits/writer/trash.rs) and the region's date format (src/time_format.rs); Tauri already builds these crates.
+# Native calls of the Trash (src/edits/writer/trash.rs); Tauri already builds these crates.
 objc2 = "0.6"
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSDate", "NSDateFormatter", "NSError", "NSFileManager", "NSFormatter", "NSLocale", "NSString", "NSURL"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSError", "NSFileManager", "NSString", "NSURL"] }
 resvg = { version = "0.50.0", default-features = false, features = ["text", "system-fonts", "memmap-fonts"] }
 syntect = { version = "5", default-features = false, features = ["default-syntaxes", "regex-fancy"] }
 

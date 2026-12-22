@@ -1,13 +1,13 @@
-//! What a launch or the command line asks of the page, held in Burrow's `LaunchQueue` until the page listens.
+//! What a launch or the command line asks of the page, held in Burrow's `PageLaunches` until the page listens.
 
+use burrow_tauri::launch::PageLaunches;
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
 use ts_rs::TS;
 
 use crate::events::LAUNCH_EVENT;
 use crate::ipc::IpcMessage;
 use crate::navigation::RowTarget;
-use crate::state::AppState;
 use crate::store::ui::SidebarMode;
 use crate::window;
 
@@ -42,7 +42,12 @@ impl LaunchEvent {
     }
 }
 
-pub type LaunchQueue = burrow_core::launch::LaunchQueue<LaunchEvent>;
+type Launches = PageLaunches<LaunchEvent>;
+
+/// The main window's launch events, for the app to manage.
+pub fn launches() -> Launches {
+    PageLaunches::new(window::MAIN, LAUNCH_EVENT)
+}
 
 /// Hands the page what `message` asks and shows the window, except for a hidden activation.
 pub fn queue(handle: &AppHandle, message: IpcMessage) {
@@ -63,27 +68,17 @@ pub fn queue_event(handle: &AppHandle, event: LaunchEvent) {
 
 /// Hands the page `event` without touching the window.
 pub fn send(handle: &AppHandle, event: LaunchEvent) {
-    launches(handle).send(event, |event| deliver(handle, event));
+    handle.state::<Launches>().send(handle, event);
 }
 
 /// The page listens: what was held reaches it in order.
 pub fn listen(handle: &AppHandle) {
-    launches(handle).listen(|event| deliver(handle, event));
+    handle.state::<Launches>().listen(handle);
 }
 
 /// The page is loading again: events wait for its next `listen`.
 pub fn hold(handle: &AppHandle) {
-    launches(handle).hold();
-}
-
-fn launches(handle: &AppHandle) -> &LaunchQueue {
-    &handle.state::<AppState>().inner().launches
-}
-
-fn deliver(handle: &AppHandle, event: LaunchEvent) {
-    if handle.emit_to(window::MAIN, LAUNCH_EVENT, event).is_err() {
-        log::warn!("Couldn't hand the page a launch event");
-    }
+    handle.state::<Launches>().hold();
 }
 
 #[cfg(test)]

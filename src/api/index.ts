@@ -1,8 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { MenuShortcut, ShortcutEdit, UsageEvent } from "@burrow/ui";
+import { createErrorReader, type AppError as BurrowAppError, type MenuCommand, type MenuShortcut, type ShortcutEdit, type UsageEvent } from "@burrow/ui";
 import type {
-  AppError,
   AppStatus,
   Appearance,
   Draft,
@@ -24,7 +23,6 @@ import type {
   KeyHint,
   ListQuery,
   ListView,
-  MenuCommand,
   NewFileForm,
   NewFileRequest,
   NewItemForm,
@@ -57,8 +55,6 @@ import type {
 
 export type {
   Align,
-  AppError,
-  AppErrorField,
   AppStatus,
   Appearance,
   Block,
@@ -124,7 +120,6 @@ export type {
   ListSection,
   ListView,
   Load,
-  MenuCommand,
   NewFileForm,
   NewFileRequest,
   NewItemForm,
@@ -188,7 +183,7 @@ export type {
   WidthLimits,
   WindowShare,
 } from "./types.gen";
-export type { MenuShortcut };
+export type { MenuCommand, MenuShortcut };
 
 /** Every event Rust emits to the page (`src-tauri/src/events.rs`), with its payload. */
 export type EventPayloads = {
@@ -373,9 +368,7 @@ const ERROR_KINDS: Record<ErrorKind, true> = {
   internal: true,
 };
 
-/** Any thrown value as an `AppError`; unknown kinds become `io`. */
-export function toAppError(e: unknown): AppError {
-  if (typeof e !== "object" || e === null || !("message" in e)) return { kind: "io", message: String(e) };
-  if ("kind" in e && Object.hasOwn(ERROR_KINDS, String(e.kind))) return e as AppError;
-  return { kind: "io", message: String(e.message) };
-}
+export type AppError = BurrowAppError<ErrorKind>;
+
+/** Any thrown value as an `AppError`; an unknown kind becomes `io`. */
+export const toAppError = createErrorReader<ErrorKind>(ERROR_KINDS, "io");
