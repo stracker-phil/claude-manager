@@ -5,7 +5,6 @@ import "./palettes/chrome.css";
 import "./accent.css";
 import "@burrow/ui/styles.css";
 import "./metrics.css";
-import "./motion.css";
 import "./shell.css";
 import "./sidebar.css";
 import "./list.css";

@@ -102,11 +102,13 @@ describe("HistoryHost", () => {
       expect(screen.queryByRole("list", { name: "Changes" })).not.toBeInTheDocument();
     });
 
-    it("shows Rust's message when the history can't be read", async () => {
+    it("alerts that the history could not be loaded, with Rust's message", async () => {
       mocked.fileHistory.mockRejectedValue({ kind: "io", message: "The history folder is unreadable", field: null });
       renderHost();
 
-      expect(await screen.findByText("The history folder is unreadable")).toBeInTheDocument();
+      const alert = await screen.findByRole("alert");
+      expect(within(alert).getByText("Could not load the history")).toBeInTheDocument();
+      expect(within(alert).getByText("The history folder is unreadable")).toBeInTheDocument();
     });
 
     it("closes with Done", async () => {

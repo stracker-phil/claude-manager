@@ -1,3 +1,4 @@
+import { EmptyState, InlineAlert } from "@burrow/ui";
 import { toAppError, type ImportEntry, type ListView } from "../api";
 import { findRow } from "../list/rows";
 import { useList } from "../list/state";
@@ -22,7 +23,7 @@ export function DetailPane({ view }: { view: ListView | undefined }) {
   if (sidebar.kind === "environment") return <OverviewView view={view} />;
   if (sidebar.kind === "sessionPreview") return session ? <SessionView key={session} id={session} /> : <SessionPreviewView view={view} />;
   if (sidebar.kind === "group" && view?.scope) return <ScopeView scope={view.scope} />;
-  return <p className="empty-state">Select an item to see what it loads and what it costs.</p>;
+  return <EmptyState title="No item selected" text="Select an item to see what it loads and what it costs." />;
 }
 
 function ShownDetail({ id, view }: { id: string; view: ListView | undefined }) {
@@ -36,7 +37,8 @@ function ShownDetail({ id, view }: { id: string; view: ListView | undefined }) {
   const importRow = (entry: ImportEntry) => findRow(view, mode === "files" ? entry.fileRowId : entry.rowId);
   if (error && detail?.id !== id) {
     const { kind, message } = toAppError(error);
-    return <p className="empty-state">{kind === "not_found" ? "This is no longer in the environment." : message}</p>;
+    if (kind === "not_found") return <EmptyState title="This is no longer in the environment." />;
+    return <InlineAlert title="Could not load the item">{message}</InlineAlert>;
   }
   if (!detail) return null;
   return <ItemDetailView detail={detail} importRow={importRow} onSelectRow={select} />;

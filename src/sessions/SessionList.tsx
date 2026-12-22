@@ -1,4 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { EmptyState } from "@burrow/ui";
 import { History, ListStart } from "lucide-react";
 import { useSessionList } from "../queries/useSessions";
 import { useSessions } from "./state";
@@ -48,9 +49,7 @@ export function SessionList() {
         <span className="list-section__title">Past sessions</span>
         <span className="list-section__count">{rows.length}</span>
       </div>
-      {list && rows.length === 0 && (
-        <p className="empty-state session-list__empty">No session logs for this project yet.</p>
-      )}
+      {list && rows.length === 0 && <EmptyState title="No session logs for this project yet." />}
       {rows.map((row) => (
         <Row
           key={row.id}

@@ -230,12 +230,12 @@ One line per module, added with the code.
 - `api/index.ts`: the `api` object, `toAppError` (Burrow's `createErrorReader`), event payloads; `api/types.gen.ts` is generated.
 - `App.tsx` (the main window's frame, palette and overlays in Burrow's `WindowRoot`, which brings the hosts, the error
   boundary and the dimming of an inactive window), `main.tsx`; `shell/Shell.tsx` (the frame, on Burrow's `Sidebar` and `Splitter`),
-  `shell/Toolbar.tsx` (Back and Forward beside the traffic lights, the project as the title with its path, Launch
+  `shell/Toolbar.tsx` (Burrow's `HistoryButtons` beside the traffic lights, the project as the title with its path, Launch
   Claude Code, the profile pop-up; its pop-up buttons call Burrow's `openMenu`),
   `shell/useClaudeLaunched.ts` (the launch's toast),
   `shell/StatusBar.tsx` (the selection's summary and the key hints), `shell/EnvironmentTotal.tsx` (the status
   bar's every-session total with its share of the context, or the session preview's change).
-- `sidebar/Sidebar.tsx`: Environment, Sessions, the Sources / Types / Files switch, All Items and the mode's
+- `sidebar/Sidebar.tsx` (Burrow's `SidebarRow` and `SidebarSection`): Environment, Sessions, the Sources / Types / Files switch, All Items and the mode's
   groups; `sidebar/CostSummary.tsx` (`Donut.tsx`, `WindowBars.tsx`): the context panel with the donut, its legend,
   the window bars, the model line and the category highlight.
 - `overview/`: the Environment entry's detail (`OverviewView.tsx`, `InsightList.tsx`, `CostTable.tsx`, `Breakdown.tsx`,
@@ -247,7 +247,7 @@ One line per module, added with the code.
 - `list/`: the list pane: `state.ts` (the `useList` store: mode, sidebar selection, selected row, filter, sort,
   search, folded folders), `useUiStateSync.ts` (restores and saves `ui.json`), `rows.ts` (pure: folding, the
   rows ↑↓ move through, the selection after a mode switch, the query), `ItemList.tsx`, `ListRowView.tsx` (two-line
-  rows), `ListStrip.tsx` (the header: title, subtitle, New, Search, the toggles), `LoadDot.tsx` (Files mode's dots and
+  rows), `ListStrip.tsx` (the header: title, subtitle, New, Burrow's `SearchField`, the toggles), `LoadDot.tsx` (Files mode's dots and
   legend), Burrow's `useListKeys` (↑↓, type-to-select, ↵ edits), `useCurrentListView.ts` (the search waits `SEARCH_DELAY_MS` for the next
   keystroke, Burrow's `useDebounced`); a row's right-click opens its reading actions. `shell/Shell.tsx` draws the
   sidebar's and the list's drag handles with Burrow's `Splitter`; `shell/usePaneLayout.ts` keeps their widths in
@@ -262,7 +262,7 @@ One line per module, added with the code.
   revert's review; `history_failed` toasts).
 - `operations/`: the operation sheets ([file-operations.md](file-operations.md)): `state.ts` (`useOperations`),
   `actions.ts` (open, check, review, apply, select the result or Show), `NewItemSheet.tsx`, `NewFileSheet.tsx`,
-  `TransferSheet.tsx`, `SheetParts.tsx`, `OperationsHost.tsx` (the sheet or its review), `offers.ts` (which
+  `TransferSheet.tsx`, `SheetParts.tsx` (on Burrow's `SheetForm` and `FormField`), `OperationsHost.tsx` (the sheet or its review), `offers.ts` (which
   operations Rust offers on a row), `rows.ts` (the row menu's entries), `removal.ts` + `RemovalHost.tsx` (Remove…
   and its review).
 - `issues/`: the shown item's issues for Next Issue (`state.ts`, `useIssues`), published by the shown view and
@@ -305,7 +305,7 @@ One line per module, added with the code.
 - `state/store.ts` (UI-only zustand state: sidebar, palette).
 - `styles/`: `palettes/` (every color: `light.css`, `dark.css`, and `chrome.css` over dark for the Default chrome;
   every token of Burrow's `PALETTE_TOKENS`), `accent.css`, `metrics.css` (the app's overrides of Burrow's metrics),
-  `motion.css`, `shell.css`, `sidebar.css`, `list.css`, `detail.css`, `codemirror.css`, `editing.css`,
+  `shell.css`, `sidebar.css`, `list.css`, `detail.css`, `codemirror.css`, `editing.css`,
   `operations.css`, `overview.css`, `sessions.css`, `overlays.css`, `icons.css`, `settings.css`; `index.ts` is the
   cascade, with Burrow's stylesheets (`@burrow/ui/styles/*`, its components' CSS) after the palettes and before the
   app's own.

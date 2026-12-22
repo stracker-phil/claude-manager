@@ -1,5 +1,4 @@
 /* The Sessions page: the list pane's past sessions and a past session to read. */
-.session-list__empty { padding: 16px; font-size: 12px; }
 
 .session-view__actions { display: flex; gap: 8px; }
 .session-view__actions .btn { display: inline-flex; align-items: center; gap: 6px; }

@@ -1,6 +1,7 @@
+import { settingsPaletteRows } from "@burrow/ui";
 import { api, type Icon, type MenuCommand } from "../api";
 import { commandOf, runMenuCommand } from "../commands/registry";
-import { settingsPages, type SettingsPage } from "../registry/settingsPages";
+import { settingsPages } from "../registry/settingsPages";
 import { attempt } from "../lib/feedback";
 
 /** A row of the palette. */
@@ -47,21 +48,11 @@ function fromMenu(item: MenuCommand): PaletteCommand | null {
   return { ...base, run: () => void attempt(api.runCommand(item.command), `Could not run “${base.label}”`) };
 }
 
-/** The rows a page is found by: not the Shortcuts page's, which are the commands the palette lists itself. */
-const searchedRows = (page: SettingsPage) => (page.id === "shortcuts" ? [] : (page.rows ?? []));
-
 /** Each Settings page opens at its own place; its rows are searched too ("socket" finds Status). */
 function settingsCommands(): PaletteCommand[] {
-  return settingsPages().map((page) => {
-    const id = `app:settings:${page.id}`;
-    return {
-      id,
-      label: `Settings: ${page.title}`,
-      section: SETTINGS_SECTION,
-      detail: [...(page.keywords ?? []), ...searchedRows(page).map((row) => row.title)].join(", ") || undefined,
-      settings: true,
-      run: () => void attempt(api.runCommand(id), "Could not open Settings"),
-    };
+  return settingsPaletteRows(settingsPages()).map(({ page, title, detail }) => {
+    const id = `app:settings:${page}`;
+    return { id, label: title, section: SETTINGS_SECTION, detail, settings: true, run: () => void attempt(api.runCommand(id), "Could not open Settings") };
   });
 }
 

@@ -49,7 +49,7 @@ describe("focusPane", () => {
   it("prefers the current sidebar row as the sidebar's focus target", () => {
     show(
       '<aside aria-label="Sidebar"><button class="sidebar-row" aria-label="First"></button>' +
-        '<button class="sidebar-row" aria-current="true" aria-label="Current"></button></aside>' +
+        '<button class="sidebar-row" aria-current="page" aria-label="Current"></button></aside>' +
         items,
     );
     document.querySelector<HTMLElement>('[role="listbox"]')!.focus();

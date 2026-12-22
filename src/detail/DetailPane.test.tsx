@@ -73,6 +73,7 @@ describe("DetailPane", () => {
 
       renderPane();
 
+      expect(screen.getByText("No item selected")).toBeInTheDocument();
       expect(screen.getByText(SELECT_HINT)).toBeInTheDocument();
     });
 
@@ -517,13 +518,15 @@ describe("DetailPane", () => {
       expect(screen.queryByRole("heading")).not.toBeInTheDocument();
     });
 
-    it("shows the error's own message for any other error", async () => {
+    it("alerts that the item could not be loaded, with the error's own message, for any other error", async () => {
       resetList({ selected: SKILL_ID, selectedRow: skill() });
       mocked.itemDetail.mockRejectedValue({ kind: "io", message: "Disk not readable" });
 
       renderPane();
 
-      expect(await screen.findByText("Disk not readable")).toBeInTheDocument();
+      const alert = await screen.findByRole("alert");
+      expect(within(alert).getByText("Could not load the item")).toBeInTheDocument();
+      expect(within(alert).getByText("Disk not readable")).toBeInTheDocument();
       expect(screen.queryByText("This is no longer in the environment.")).not.toBeInTheDocument();
     });
   });

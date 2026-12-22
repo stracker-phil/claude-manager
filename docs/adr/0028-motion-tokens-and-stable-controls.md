@@ -13,7 +13,7 @@ changed height on focus, chevrons that appeared and moved content.
 
 ## Decision
 
-Motion uses the tokens in `@burrow/ui/styles/motion.css` (the app adds its own in `src/styles/motion.css`) and
+Motion uses the tokens in `@burrow/ui/styles/motion.css` and
 Burrow's hooks (`useGlide`, `useListGlide`, `useHeightGlide`, `usePresence`, `useFlash`). A click never changes
 what is under the cursor; lists keep their order while in use; controls keep their size; optional buttons keep
 their slot; what appears fades in, what moves glides; folding into "…" follows the window width only.

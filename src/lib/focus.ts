@@ -15,7 +15,7 @@ export function restoreFocus(): void {
 
 /** Panes Focus Previous / Next Pane cycle through; any pane not on screen is skipped. */
 const PANES: { pane: string; targets: string[] }[] = [
-  { pane: 'aside[aria-label="Sidebar"]', targets: ['.sidebar-row[aria-current="true"]', ".sidebar-row"] },
+  { pane: 'aside[aria-label="Sidebar"]', targets: ['.sidebar-row[aria-current="page"]', ".sidebar-row"] },
   { pane: 'section[aria-label="Items"]', targets: [ITEMS_LIST] },
   { pane: 'section[aria-label="Detail"]', targets: [".detail-pane__body"] },
 ];

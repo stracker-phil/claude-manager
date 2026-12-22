@@ -199,7 +199,7 @@ describe("App", () => {
       renderApp();
 
       expect(await screen.findByRole("radio", { name: "Files" })).toBeChecked();
-      expect(await screen.findByRole("button", { name: /^User/ })).toHaveAttribute("aria-current", "true");
+      expect(await screen.findByRole("button", { name: /^User/ })).toHaveAttribute("aria-current", "page");
       await vi.waitFor(() =>
         expect(mocked.listView).toHaveBeenCalledWith({ mode: "files", group: "user", search: "", everySessionOnly: false, sortByCost: false }),
       );

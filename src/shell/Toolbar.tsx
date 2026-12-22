@@ -1,28 +1,23 @@
-import { ChevronDown, ChevronLeft, ChevronRight, SquareTerminal } from "lucide-react";
+import { ChevronDown, SquareTerminal } from "lucide-react";
 import type { MouseEvent } from "react";
 import { api, type ProfileInfo, type ProjectInfo } from "../api";
-import { openMenu, useBindingLabel, type MenuEntry, type MenuItem } from "@burrow/ui";
+import { HistoryButtons, openMenu, useBindingLabel, type MenuEntry, type MenuItem } from "@burrow/ui";
 import { leaveEditing } from "../editing/actions";
 import { GlyphIcon } from "../lib/icons";
-import { canGoBack, canGoForward, goBack, goForward, useHistory } from "../navigation/travel";
+import { canGoBack, canGoForward, useHistory } from "../navigation/travel";
 import { OPEN_PROJECT_COMMAND, PROJECTS_SECTION, projectChoices, type ProjectChoice } from "../palette/goTo";
 import { useEnvironment, useProfiles, useRecentProjects } from "../queries/useEnvironment";
 import { useLaunchUnavailable } from "../queries/useLaunch";
 import { openPalette } from "../state/store";
 import { attempt } from "../lib/feedback";
 
-/** Back and Forward through the window's selections; each turns off rather than going away. */
-function HistoryButtons() {
-  const back = useHistory(canGoBack);
-  const forward = useHistory(canGoForward);
+/** Back and Forward through the window's selections. */
+function SelectionHistory() {
+  const canBack = useHistory(canGoBack);
+  const canForward = useHistory(canGoForward);
   return (
     <div className="toolbar__history" role="group" aria-label="History">
-      <button type="button" className="icon-btn toolbar__btn" aria-label="Back" title="Back" data-command="page:history.back" disabled={!back} onClick={goBack}>
-        <ChevronLeft size={18} aria-hidden />
-      </button>
-      <button type="button" className="icon-btn toolbar__btn" aria-label="Forward" title="Forward" data-command="page:history.forward" disabled={!forward} onClick={goForward}>
-        <ChevronRight size={18} aria-hidden />
-      </button>
+      <HistoryButtons back="history.back" forward="history.forward" canBack={canBack} canForward={canForward} />
     </div>
   );
 }
@@ -102,7 +97,7 @@ export function Toolbar() {
   const path = project?.displayPath ?? NO_PROJECT_NOTE;
   return (
     <>
-      <HistoryButtons />
+      <SelectionHistory />
       <button
         type="button"
         className="toolbar__popup toolbar__project"

@@ -1,6 +1,6 @@
 import { registerPageCommands, setMenuKeys, withKey } from "@burrow/ui";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -66,7 +66,7 @@ describe("ListStrip", () => {
       expect(useList.getState().search).toBe("style");
     });
 
-    it("clears the search, closes the field and brings the titles back on Escape", async () => {
+    it("clears the search, closes the field and brings the titles back on one Escape, even with text in it", async () => {
       resetList({ search: "style" });
       renderStrip(listView());
       expect(searchField()).toHaveValue("style");
@@ -76,6 +76,28 @@ describe("ListStrip", () => {
       expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
       expect(screen.getByText("All Items")).toBeInTheDocument();
       expect(useList.getState().search).toBe("");
+    });
+
+    it("closes an empty field on Escape", async () => {
+      renderStrip(listView());
+      await userEvent.click(searchButton());
+
+      await userEvent.keyboard("{Escape}");
+
+      expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ["is flagged as composing", { isComposing: true }],
+      ["carries WebKit's key code 229", { keyCode: 229 }],
+    ])("keeps the field and its text on an Escape that ends a composition and %s", (_case, composition) => {
+      resetList({ search: "style" });
+      renderStrip(listView());
+
+      fireEvent.keyDown(searchField(), { key: "Escape", ...composition });
+
+      expect(searchField()).toHaveValue("style");
+      expect(useList.getState().search).toBe("style");
     });
 
     it("closes and clears on the next click of the Search button", async () => {

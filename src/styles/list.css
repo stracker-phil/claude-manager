@@ -9,22 +9,9 @@
 .list-head__btn { width: 28px; height: 28px; border-radius: 50%; }
 .list-head__new { background: var(--fill-subtle); color: var(--text-secondary); }
 .list-head__btn:disabled { color: var(--text-faint); }
-.search-field {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  height: 28px;
-  padding: 0 10px;
-  border-radius: 14px;
-  background: var(--fill-subtle);
-  color: var(--text-muted);
-  animation: fade-in var(--motion-base) var(--ease-out);
-}
-.search-field input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; color: var(--text); font-size: 13px; }
-.search-field input::-webkit-search-cancel-button { display: none; }
-.search-field:focus-within { box-shadow: 0 0 0 3px var(--focus-ring-color); }
+/* The prototype's round field (ADR 0037) on Burrow's `SearchField`. */
+.list-search { --field: var(--fill-subtle); --field-line: transparent; flex: 1; min-width: 0; animation: fade-in var(--motion-base) var(--ease-out); }
+.list-search .search-field { height: 28px; padding: 0 10px; border-radius: 14px; }
 .list-toggle[aria-pressed="true"], .list-toggle[aria-pressed="true"]:hover:not(:disabled) { background: var(--selection-bg); color: var(--selection-text); }
 
 .item-list { min-height: 100%; padding: 0 8px 12px; outline: none; }
@@ -98,6 +85,4 @@
 }
 .load-legend__entry { display: inline-flex; align-items: center; gap: 6px; }
 
-.list-empty { display: flex; flex-direction: column; align-items: center; gap: 12px; }
-.list-empty p { margin: 0; }
-.list-empty__actions { display: flex; gap: 8px; }
+.item-list .empty-state { padding-block: 32px; }

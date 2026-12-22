@@ -1,5 +1,6 @@
+import { FormField } from "@burrow/ui";
 import type { Operation, TransferForm, TransferRequest } from "../api";
-import { PlaceSelect, SheetFrame, SheetRow } from "./SheetParts";
+import { PlaceSelect, SheetFrame, SheetInput } from "./SheetParts";
 import { shownError, useOperations } from "./state";
 
 const TARGET_VERB: Record<Operation, string> = {
@@ -20,22 +21,14 @@ export function TransferSheet({ form, request }: { form: TransferForm; request: 
   return (
     <SheetFrame title={form.title} action={form.action} targetVerb={TARGET_VERB[form.operation]}>
       {choosesPlace && (
-        <SheetRow label="Location" error={placeError}>
-          <PlaceSelect places={form.places} value={request.place} claudeMd invalid={!!placeError} onChange={(place) => update({ place })} />
-        </SheetRow>
+        <FormField label="Location" error={placeError}>
+          {(control) => <PlaceSelect control={control} places={form.places} value={request.place} claudeMd onChange={(place) => update({ place })} />}
+        </FormField>
       )}
       {form.nameEditable && (
-        <SheetRow label="Name" error={nameError ?? (choosesPlace ? undefined : placeError)}>
-          <input
-            className={`edit-control${nameError ? " edit-control--invalid" : ""}`}
-            aria-label="Name"
-            aria-invalid={!!nameError || undefined}
-            value={request.name}
-            spellCheck={false}
-            autoFocus
-            onChange={(e) => update({ name: e.target.value })}
-          />
-        </SheetRow>
+        <FormField label="Name" error={nameError ?? (choosesPlace ? undefined : placeError)}>
+          {(control) => <SheetInput control={control} value={request.name} spellCheck={false} autoFocus onChange={(name) => update({ name })} />}
+        </FormField>
       )}
     </SheetFrame>
   );

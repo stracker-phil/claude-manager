@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ArrowDownWideNarrow, Plus, Search, Zap } from "lucide-react";
 import type { ListView } from "../api";
-import { runPageCommand, runVia } from "@burrow/ui";
+import { runPageCommand, runVia, SearchField } from "@burrow/ui";
 import { restoreFocus } from "../lib/focus";
 import { useList } from "./state";
 
 /** The search field, in the titles' place while it is open. Esc clears and closes it. */
-function SearchField({ onClose }: { onClose: () => void }) {
+function ListSearch({ onClose }: { onClose: () => void }) {
   const search = useList((s) => s.search);
   const setSearch = useList((s) => s.setSearch);
   const focusRequest = useList((s) => s.searchFocus);
@@ -15,28 +15,22 @@ function SearchField({ onClose }: { onClose: () => void }) {
     field.current?.focus();
     field.current?.select();
   }, [focusRequest]);
+  // Captured, since Burrow's field keeps the Esc that clears it to itself.
+  const closeOnEscape = (e: KeyboardEvent) => {
+    // WebKit reports the key press that ends a composition with `isComposing` false and key code 229.
+    if (e.key !== "Escape" || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
+    e.stopPropagation();
+    setSearch("");
+    onClose();
+    restoreFocus();
+  };
+  const closeWhenEmpty = () => {
+    if (!useList.getState().search) onClose();
+  };
   return (
-    <label className="search-field">
-      <Search size={14} aria-hidden />
-      <input
-        ref={field}
-        type="search"
-        aria-label="Search"
-        placeholder="Search this list"
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        onBlur={() => {
-          if (!useList.getState().search) onClose();
-        }}
-        onKeyDown={(e) => {
-          if (e.key !== "Escape") return;
-          e.stopPropagation();
-          setSearch("");
-          onClose();
-          restoreFocus();
-        }}
-      />
-    </label>
+    <div className="list-search" onKeyDownCapture={closeOnEscape} onBlur={closeWhenEmpty}>
+      <SearchField inputRef={field} label="Search" placeholder="Search this list" value={search} onChange={setSearch} />
+    </div>
   );
 }
 
@@ -131,7 +125,7 @@ export function ListStrip({ view }: { view?: ListView }) {
   return (
     <>
       <div className="list-head">
-        {searching ? <SearchField onClose={() => setOpened(false)} /> : <Titles view={view} />}
+        {searching ? <ListSearch onClose={() => setOpened(false)} /> : <Titles view={view} />}
       </div>
       <NewButton />
       <HeadButton

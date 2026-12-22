@@ -180,7 +180,7 @@ sleep 1
     newItem();
     await wait(600);
     const beforeTyping = await settle(sheetParts);
-    const name = document.querySelector('.operation-sheet input[aria-label=\"Name\"]');
+    const name = document.querySelector('.operation-sheet input.edit-control');
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(name, 'Not A Slug');
     name.dispatchEvent(new Event('input', { bubbles: true }));
     await wait(600);

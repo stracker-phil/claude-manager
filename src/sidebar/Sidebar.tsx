@@ -1,7 +1,7 @@
-import type { MouseEvent, ReactNode } from "react";
+import type { MouseEvent } from "react";
 import { History, LayoutDashboard } from "lucide-react";
 import type { ListView, SidebarGroup, SidebarMode, SidebarSelection } from "../api";
-import { openContextMenu, SegmentedControl } from "@burrow/ui";
+import { openContextMenu, SegmentedControl, SidebarRow, SidebarSection, type SidebarRowProps } from "@burrow/ui";
 import { GlyphIcon } from "../lib/icons";
 import { useList } from "../list/state";
 import { openPluginRemoval } from "../operations/removal";
@@ -14,31 +14,22 @@ function sameSelection(a: SidebarSelection, b: SidebarSelection): boolean {
   return a.kind === b.kind && (a.kind !== "group" || (b.kind === "group" && a.key === b.key));
 }
 
-function SidebarRow({ selection, icon, label, count, tooltip, dimmed, onContextMenu }: {
+/** A sidebar row that shows `selection` in the list and the detail. */
+function SelectionRow({ selection, count, tooltip, ...row }: {
   selection: SidebarSelection;
-  icon: ReactNode;
-  label: string;
   count?: string;
   tooltip?: string | null;
-  /** Nothing in it loads (a plugin that is off). */
-  dimmed?: boolean;
-  onContextMenu?: (e: MouseEvent) => void;
-}) {
+} & Pick<SidebarRowProps, "icon" | "label" | "dimmed" | "onContextMenu">) {
   const selected = useList((s) => sameSelection(s.sidebar, selection));
   const selectSidebar = useList((s) => s.selectSidebar);
   return (
-    <button
-      type="button"
-      className={`sidebar-row${selected ? " sidebar-row--selected" : ""}${dimmed ? " sidebar-row--dimmed" : ""}`}
-      aria-current={selected || undefined}
+    <SidebarRow
+      {...row}
+      selected={selected}
       title={tooltip ?? undefined}
-      onClick={() => selectSidebar(selection)}
-      onContextMenu={onContextMenu}
-    >
-      <span className="sidebar-row__icon">{icon}</span>
-      <span className="sidebar-row__label">{label}</span>
-      {count !== undefined && <span className="sidebar-row__count">{count}</span>}
-    </button>
+      trailing={count !== undefined && <span className="sidebar-row__count">{count}</span>}
+      onSelect={() => selectSidebar(selection)}
+    />
   );
 }
 
@@ -54,7 +45,7 @@ function ModeSwitch() {
 /** All Items (All Locations in Files mode): everything the groups below count. */
 function AllRow({ group }: { group: SidebarGroup }) {
   return (
-    <SidebarRow selection={{ kind: "all" }} icon={<GlyphIcon icon={group.icon} />} label={group.label} count={group.countLabel} />
+    <SelectionRow selection={{ kind: "all" }} icon={<GlyphIcon icon={group.icon} />} label={group.label} count={group.countLabel} />
   );
 }
 
@@ -69,7 +60,7 @@ function GroupRow({ group }: { group: SidebarGroup }) {
   const define = useGlossary();
   const term = groupTerm(mode, group.key);
   return (
-    <SidebarRow
+    <SelectionRow
       selection={{ kind: "group", key: group.key }}
       icon={<GlyphIcon icon={group.icon} />}
       label={group.label}
@@ -88,19 +79,23 @@ export function Sidebar({ view }: { view: ListView | undefined }) {
   return (
     <div className="sidebar-content">
       <div className="sidebar-section">
-        <SidebarRow selection={{ kind: "environment" }} icon={<LayoutDashboard size={16} aria-hidden />} label="Environment" tooltip={define("environment")} />
-        <SidebarRow selection={{ kind: "sessionPreview" }} icon={<History size={16} aria-hidden />} label="Sessions" tooltip={define("sessions")} />
+        <SelectionRow selection={{ kind: "environment" }} icon={<LayoutDashboard size={16} aria-hidden />} label="Environment" tooltip={define("environment")} />
+        <SelectionRow selection={{ kind: "sessionPreview" }} icon={<History size={16} aria-hidden />} label="Sessions" tooltip={define("sessions")} />
       </div>
       <ModeSwitch />
       {view && <AllRow group={view.all} />}
-      {view?.sidebar.map((section) => (
-        <div key={section.title ?? ""} className="sidebar-section" role="group" aria-label={section.title ?? undefined}>
-          {section.title && <div className="sidebar-section__title">{section.title}</div>}
-          {section.groups.map((group) => (
-            <GroupRow key={group.key} group={group} />
-          ))}
-        </div>
-      ))}
+      {view?.sidebar.map((section) => {
+        const rows = section.groups.map((group) => <GroupRow key={group.key} group={group} />);
+        return section.title ? (
+          <SidebarSection key={section.title} title={section.title}>
+            {rows}
+          </SidebarSection>
+        ) : (
+          <div key="untitled" className="sidebar-section" role="group">
+            {rows}
+          </div>
+        );
+      })}
     </div>
   );
 }

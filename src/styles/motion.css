@@ -1,4 +1,0 @@
-/* The app's motion on top of Burrow's tokens (`@burrow/ui/styles/motion.css`). */
-
-/* A spinner that turns while something runs. */
-.spin { animation: spin var(--motion-spin) linear infinite; }

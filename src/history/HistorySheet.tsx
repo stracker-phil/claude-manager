@@ -1,6 +1,6 @@
 import { useId } from "react";
 import { toAppError, type HistoryEntry } from "../api";
-import { Modal } from "@burrow/ui";
+import { EmptyState, InlineAlert, Modal } from "@burrow/ui";
 import { useFileHistory } from "../queries/useHistory";
 import { closeHistory, reviewRevert, showChanges } from "./actions";
 import type { HistoryFile } from "./state";
@@ -37,8 +37,8 @@ export function HistorySheet({ file, busy }: { file: HistoryFile; busy: boolean 
   const titleId = useId();
   const { data: entries, error } = useFileHistory(file.path);
   let body: React.ReactNode = null;
-  if (error) body = <p className="empty-state">{toAppError(error).message}</p>;
-  else if (entries?.length === 0) body = <p className="empty-state">No changes to this file were made in Claude Manager yet.</p>;
+  if (error) body = <InlineAlert title="Could not load the history">{toAppError(error).message}</InlineAlert>;
+  else if (entries?.length === 0) body = <EmptyState title="No changes to this file were made in Claude Manager yet." />;
   else if (entries)
     body = (
       <ul className="history-list" aria-label="Changes">

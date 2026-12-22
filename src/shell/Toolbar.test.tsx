@@ -6,7 +6,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), api: (await import("../test/apiMock")).createApiMock() }));
 
 import { api } from "../api";
-import { ConfirmHost, MenuHost, setMenuKeys, shownToasts, withKey } from "@burrow/ui";
+import { ConfirmHost, MenuHost, registerPageCommands, setMenuKeys, shownToasts, withKey } from "@burrow/ui";
+import { NAVIGATION_COMMANDS } from "../commands/navigationCommands";
 import { resetEditor } from "../editing/state";
 import { resetList, useList } from "../list/state";
 import { resetHistory, useHistory } from "../navigation/travel";
@@ -84,6 +85,7 @@ describe("Toolbar", () => {
     });
 
     it("go back to the place before and forward again on click", async () => {
+      registerPageCommands(NAVIGATION_COMMANDS);
       const before = { mode: "types", sidebar: { kind: "group", key: "skill" }, selected: null } as const;
       const now = { mode: "sources", sidebar: { kind: "group", key: "user" }, selected: null } as const;
       resetList({ restored: true, ...now });
@@ -99,12 +101,13 @@ describe("Toolbar", () => {
       expect(useList.getState().mode).toBe("sources");
     });
 
-    it("name their menu command, so the tooltip ends with its key", () => {
+    it("name their page command, so the tooltip ends with the key of its menu item", () => {
+      registerPageCommands(NAVIGATION_COMMANDS);
       renderToolbar();
       act(() => setMenuKeys({ "page:history.back": "Mod+[", "page:history.forward": "Mod+]" }));
 
-      expect(back()).toHaveAttribute("data-command", "page:history.back");
-      expect(forward()).toHaveAttribute("data-command", "page:history.forward");
+      expect(back()).toHaveAttribute("data-command", "history.back");
+      expect(forward()).toHaveAttribute("data-command", "history.forward");
       expect(tooltip(back())).toBe("Back (⌘[)");
       expect(tooltip(forward())).toBe("Forward (⌘])");
     });

@@ -30,7 +30,7 @@ Costs are estimates and show with ≈ where they appear as totals; no "~".
 
 ### Main window
 - **Toolbar** (unified, ~52px, `shell/Toolbar.tsx`): Back and Forward right after the traffic lights (28px
-  chevrons that turn off, never go away; over the sidebar's strip while it shows, in the same place while it
+  arrows that turn off, never go away; over the sidebar's strip while it shows, in the same place while it
   hides), then the project as the window's title: a pop-up button with the name at 17px semibold (menu: Recent
   Projects with the open one checked, then the projects the profile ran Claude Code in, No Project, Open
   Project…, Switch Project…) and the project's path in
@@ -334,8 +334,9 @@ Toasts bottom right, self-dismissing (success 2.5s, info 4s, error 8s, with an a
 (×3), and the time runs only while the window shows; errors read "Something went wrong" with Details. Sheets (`Modal`) over `--scrim` take Esc first,
 trap Tab and return focus; a press on the scrim leaves them open (Burrow's `Modal` default), so a draft or a plan is never lost by a stray click. Anything that loses the owner's setup asks first in a
 `ConfirmSheet` that names what goes and what stays; Cancel and Esc keep it. The content never blanks: it
-keeps the previous view until the next is loaded; a skeleton only at launch, after 250ms. Empty states say
-why in few words and offer one button per narrowing to clear it. Reverting a remote write says
+keeps the previous view until the next is loaded; a skeleton only at launch, after 250ms. Empty states (Burrow's
+`EmptyState`) say why in few words and offer one button per narrowing to clear it; a view that failed to load shows
+an `InlineAlert` in its place. Reverting a remote write says
 "Change back to …", not "Undo".
 
 ## Command palette (`palette-runs-the-menus`)

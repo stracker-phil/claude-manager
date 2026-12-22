@@ -67,9 +67,6 @@
 .pane-splitter--sidebar { left: calc(var(--sidebar-width) - 3px); }
 .pane-splitter--list { left: calc(var(--list-shown-width) - 3px); }
 
-/* Empty states wrap and center in their pane (docs/ux.md → Overlays inside a window). */
-.empty-state { margin: 0; padding: 32px 24px; color: var(--text-muted); text-align: center; text-wrap: balance; }
-
 /* ADR 0038. The hints fold away from the end by window width only, then the summary truncates. */
 .status-bar {
   flex: none;
@@ -112,12 +109,10 @@
   z-index: 1;
   top: calc((var(--toolbar-height) - var(--toolbar-button)) / 2);
   left: calc(var(--traffic-lights-end) + 8px);
-  display: flex;
-  gap: 2px;
 }
 .toolbar__spacer { flex: 1; align-self: stretch; }
-.toolbar__btn { width: var(--toolbar-button); height: var(--toolbar-button); border-radius: 8px; }
-.toolbar__btn:disabled { color: var(--text-faint); }
+.toolbar__btn, .toolbar__history .icon-btn { width: var(--toolbar-button); height: var(--toolbar-button); border-radius: 8px; }
+.toolbar__btn:disabled, .toolbar__history .icon-btn:disabled { color: var(--text-faint); }
 .toolbar__popup {
   display: inline-flex;
   align-items: center;

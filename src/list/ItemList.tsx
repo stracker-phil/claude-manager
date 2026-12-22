@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type MouseEvent } from "react";
 import type { ListRow, ListView } from "../api";
-import { openContextMenu, runPageCommand, runVia, useListGlide, useListKeys } from "@burrow/ui";
+import { EmptyState, openContextMenu, runPageCommand, runVia, useListGlide, useListKeys } from "@burrow/ui";
 import { rowMenu } from "../detail/actions";
 import { operationEntries } from "../operations/rows";
 import { useItemDetail } from "../queries/useItemDetail";
@@ -17,23 +17,18 @@ function EmptyList({ view }: { view: ListView }) {
   const empty = view.empty;
   if (!empty) return null;
   return (
-    <div className="empty-state list-empty">
-      <p>{empty.text}</p>
-      {(empty.clearSearch || empty.clearEverySession) && (
-        <div className="list-empty__actions">
-          {empty.clearSearch && (
-            <button type="button" className="btn" onClick={() => setSearch("")}>
-              Clear Search
-            </button>
-          )}
-          {empty.clearEverySession && (
-            <button type="button" className="btn" onClick={toggleEverySessionOnly}>
-              Show All
-            </button>
-          )}
-        </div>
+    <EmptyState title={empty.text}>
+      {empty.clearSearch && (
+        <button type="button" className="btn" onClick={() => setSearch("")}>
+          Clear Search
+        </button>
       )}
-    </div>
+      {empty.clearEverySession && (
+        <button type="button" className="btn" onClick={toggleEverySessionOnly}>
+          Show All
+        </button>
+      )}
+    </EmptyState>
   );
 }
 

@@ -1,5 +1,6 @@
+import { FormField } from "@burrow/ui";
 import type { NewFileForm, NewFileRequest } from "../api";
-import { SheetFrame, SheetRow } from "./SheetParts";
+import { SheetFrame, SheetInput } from "./SheetParts";
 import { shownError, useOperations } from "./state";
 
 /** New File (⌥⌘N): an empty file in the folder Files mode showed. */
@@ -10,23 +11,16 @@ export function NewFileSheet({ form, request }: { form: NewFileForm; request: Ne
   const nameError = shownError({ check, touched }, "name") ?? shownError({ check, touched }, "place");
   return (
     <SheetFrame title="New File" action="Create" targetVerb="Creates">
-      <SheetRow label="In">
-        <p className="operation-row__value" title={form.folder}>
-          {form.displayFolder}
-        </p>
-      </SheetRow>
-      <SheetRow label="Name" error={nameError}>
-        <input
-          className={`edit-control${nameError ? " edit-control--invalid" : ""}`}
-          aria-label="Name"
-          aria-invalid={!!nameError || undefined}
-          value={request.name}
-          placeholder="notes.md"
-          spellCheck={false}
-          autoFocus
-          onChange={(e) => update({ name: e.target.value })}
-        />
-      </SheetRow>
+      <FormField label="In">
+        {({ id }) => (
+          <p id={id} className="operation-sheet__folder" title={form.folder}>
+            {form.displayFolder}
+          </p>
+        )}
+      </FormField>
+      <FormField label="Name" error={nameError}>
+        {(control) => <SheetInput control={control} value={request.name} placeholder="notes.md" spellCheck={false} autoFocus onChange={(name) => update({ name })} />}
+      </FormField>
     </SheetFrame>
   );
 }

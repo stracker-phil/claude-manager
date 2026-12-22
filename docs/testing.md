@@ -50,7 +50,7 @@ step.
 - Testing Library queries by role or text, `userEvent` for interactions.
 - Guards: `src/test/boundary.test.ts` (Tauri imports only in `api.ts` files), `src/styles/colors.test.ts`
   (no color literal outside the palettes, matching palettes, every token of Burrow's `PALETTE_TOKENS`), `src/styles/contrast.test.ts`,
-  `src/styles/scrollRules.test.ts` (Burrow's `scrollRuleProblems` over every stylesheet, [ADR 0027](adr/0027-native-overlay-scrollbars.md)).
+  `src/styles/scrollRules.test.ts` (Burrow's `scrollRuleProblemsIn` over every stylesheet, [ADR 0027](adr/0027-native-overlay-scrollbars.md)).
 
 ## Demo data
 

@@ -1,6 +1,6 @@
 import { Settings, Zap } from "lucide-react";
 import { useMemo, useState } from "react";
-import { chordLabel, Palette, recordCommand, runVia, type PaletteRow, type PaletteSection } from "@burrow/ui";
+import { chordLabel, Palette, parsePrefix, recordCommand, runVia, type PaletteRow, type PaletteSection } from "@burrow/ui";
 import { GlyphIcon } from "../lib/icons";
 import { useEnvironment, useRecentProjects } from "../queries/useEnvironment";
 import { useMenuCommands } from "../queries/useMenuCommands";
@@ -9,7 +9,7 @@ import { useStore } from "../state/store";
 import { usageIdOf } from "../usage/usageId";
 import { collectCommands, type PaletteCommand } from "./commands";
 import { itemCommands, OPEN_PROJECT_COMMAND, projectCommands } from "./goTo";
-import { parsePrefix, PREFIXES, type Prefix } from "./prefixes";
+import { PREFIXES, type Prefix } from "./prefixes";
 import { paletteSections } from "./sections";
 
 /** ⌘K over the dimmed window: the menus' commands and the Settings pages; `>` narrows to the commands, `@` goes to
@@ -81,7 +81,7 @@ function CommandPaletteBody({ start }: { start: string }) {
   const setOpen = useStore((s) => s.setPaletteOpen);
   const [text, setText] = useState(start);
   const rows = usePaletteRows();
-  const { prefix, query } = parsePrefix(text);
+  const { prefix, query } = parsePrefix(text, PREFIXES);
   const found = paletteSections(prefix?.mode ?? null, query, rows);
   const byId = new Map(found.flatMap((section) => section.commands).map((command) => [command.id, command]));
   const sections: PaletteSection[] = found.map((section) => ({

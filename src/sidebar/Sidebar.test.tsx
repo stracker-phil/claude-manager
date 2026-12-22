@@ -60,7 +60,7 @@ describe("Sidebar", () => {
     it("is the current row at first", () => {
       renderSidebar();
 
-      expect(group("All Items")).toHaveAttribute("aria-current", "true");
+      expect(group("All Items")).toHaveAttribute("aria-current", "page");
       expect(group("Environment")).not.toHaveAttribute("aria-current");
     });
 
@@ -76,7 +76,7 @@ describe("Sidebar", () => {
 
       await userEvent.click(group("All Items"));
 
-      expect(group("All Items")).toHaveAttribute("aria-current", "true");
+      expect(group("All Items")).toHaveAttribute("aria-current", "page");
       expect(group("User")).not.toHaveAttribute("aria-current");
       expect(useList.getState().sidebar).toEqual({ kind: "all" });
       expect(useList.getState().selected).toBe("claude-md:user");
@@ -105,20 +105,20 @@ describe("Sidebar", () => {
     it("is dimmed and counts as off", () => {
       renderSidebar(pluginViews(true));
 
-      expect(group("acme-tools")).toHaveClass("sidebar-row--dimmed");
+      expect(group("acme-tools")).toHaveAttribute("data-dimmed");
       expect(group("acme-tools")).toHaveTextContent("off");
     });
 
     it("is not dimmed while the plugin is on", () => {
       renderSidebar(pluginViews(false));
 
-      expect(group("acme-tools")).not.toHaveClass("sidebar-row--dimmed");
+      expect(group("acme-tools")).not.toHaveAttribute("data-dimmed");
     });
 
     it("leaves the other groups undimmed", () => {
       renderSidebar();
 
-      expect(group("User")).not.toHaveClass("sidebar-row--dimmed");
+      expect(group("User")).not.toHaveAttribute("data-dimmed");
     });
   });
 
@@ -198,7 +198,7 @@ describe("Sidebar", () => {
 
     await userEvent.click(group("Project"));
 
-    expect(group("Project")).toHaveAttribute("aria-current", "true");
+    expect(group("Project")).toHaveAttribute("aria-current", "page");
     expect(group("User")).not.toHaveAttribute("aria-current");
   });
 
@@ -208,7 +208,7 @@ describe("Sidebar", () => {
 
     await userEvent.click(group("Environment"));
 
-    expect(group("Environment")).toHaveAttribute("aria-current", "true");
+    expect(group("Environment")).toHaveAttribute("aria-current", "page");
     expect(group("User")).not.toHaveAttribute("aria-current");
     expect(useList.getState().selected).toBeNull();
   });
@@ -218,7 +218,7 @@ describe("Sidebar", () => {
 
     await userEvent.click(group("Sessions"));
 
-    expect(group("Sessions")).toHaveAttribute("aria-current", "true");
+    expect(group("Sessions")).toHaveAttribute("aria-current", "page");
   });
 
   it("shows the current mode as pressed and switches mode on click", async () => {

@@ -1,50 +1,17 @@
 /* The main window's sidebar (docs/ux.md → Main window): overview rows, the mode switch, the mode's groups. */
 .sidebar-content { display: flex; flex-direction: column; gap: 12px; padding-bottom: 16px; }
-.sidebar-section { display: flex; flex-direction: column; gap: 1px; }
-.sidebar-section__title { padding: 4px 10px; color: var(--text-muted); font-size: 11px; font-weight: 600; }
 
-.sidebar-row {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 8px;
-  height: 28px;
-  padding: 0 10px 0 8px;
-  border: none;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--text);
-  font-size: 14px;
-  text-align: left;
-  white-space: nowrap;
-  transition: background-color var(--motion-fast) var(--ease-out);
-}
-.sidebar-row:hover:not(.sidebar-row--selected) { background: var(--fill-hover); }
-.sidebar-row--selected { background: var(--selection-bg); color: var(--selection-text); }
+/* The prototype's look (ADR 0037) on Burrow's `SidebarRow` and `SidebarSection`. */
+.sidebar-content { --sidebar-selected: var(--selection-bg); --sidebar-selected-text: var(--selection-text); }
+.sidebar-content .sidebar-section { padding-bottom: 0; }
+.sidebar-section__head { padding: 0 10px; }
+.sidebar-row { padding: 0 10px 0 8px; border-radius: 8px; font-size: 14px; }
 .sidebar-row:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: -2px; }
-.sidebar-row__icon { display: grid; flex: none; place-items: center; width: 18px; color: var(--text-tertiary); }
-.sidebar-row--selected .sidebar-row__icon { color: inherit; }
-.sidebar-row__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-/* The count in a rounded pill; on the selected row the pill keeps its size and takes the selection's text color. */
-.sidebar-row__count {
-  flex: none;
-  min-width: 22px;
-  height: 18px;
-  padding: 0 6px;
-  border-radius: 9px;
-  background: var(--segmented-bg);
-  color: var(--text-secondary);
-  font-size: 11px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  line-height: 18px;
-  text-align: center;
-}
-.sidebar-row--selected .sidebar-row__count { background: var(--fill-hover); color: inherit; }
-/* A group nothing in loads (a plugin that is off): faint label and icon; its pill says "off". */
-.sidebar-row--dimmed:not(.sidebar-row--selected) .sidebar-row__label,
-.sidebar-row--dimmed:not(.sidebar-row--selected) .sidebar-row__icon,
-.sidebar-row--dimmed:not(.sidebar-row--selected) .sidebar-row__count { color: var(--text-faint); }
+.sidebar-row__count { font-weight: 500; }
+.sidebar-row:not([aria-current="page"]) .sidebar-row__icon { color: var(--text-tertiary); }
+.sidebar-row:not([aria-current="page"]) .sidebar-row__count { background: var(--segmented-bg); }
+/* A group nothing in loads (a plugin that is off); its pill says "off". */
+.sidebar-row[data-dimmed]:not([aria-current="page"]) :is(.sidebar-row__label, .sidebar-row__icon, .sidebar-row__count) { color: var(--text-faint); }
 
 /* Sources / Types / Files on Burrow's `SegmentedControl`: equal segments on the sidebar's track. */
 .mode-switch { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--segmented-bg); }

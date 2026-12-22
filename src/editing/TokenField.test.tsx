@@ -1,3 +1,4 @@
+import { FormField } from "@burrow/ui";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
@@ -90,6 +91,37 @@ describe("TokenField", () => {
     await userEvent.keyboard("{Backspace}");
 
     expect(tokens()).toEqual(["Remove Read"]);
+  });
+
+  describe("in a form field", () => {
+    const renderInField = (error?: string) =>
+      render(
+        <FormField label="Tools" error={error}>
+          {(control) => <TokenField control={control} items={[]} onChange={() => {}} label="Tools" commaSeparated />}
+        </FormField>,
+      );
+
+    it("is focused by a click on the field's label", async () => {
+      renderInField();
+
+      await userEvent.click(screen.getByText("Tools", { selector: "label" }));
+
+      expect(field()).toHaveFocus();
+    });
+
+    it("is invalid and described by the field's error", () => {
+      renderInField("Unknown tool");
+
+      expect(field()).toBeInvalid();
+      expect(field()).toHaveAccessibleDescription("Unknown tool");
+    });
+
+    it("is valid and undescribed without an error", () => {
+      renderInField();
+
+      expect(field()).toBeValid();
+      expect(field()).not.toHaveAccessibleDescription();
+    });
   });
 
   it("keeps the tokens on Backspace while there is text to delete", async () => {

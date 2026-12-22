@@ -107,6 +107,31 @@ describe("OperationsHost", () => {
 
       expect(await screen.findByRole("alert")).toHaveTextContent("Give it a name");
       expect(field("Name")).toBeInvalid();
+      expect(field("Name")).toHaveAccessibleDescription("Give it a name");
+      expect(field("Description")).toBeValid();
+      expect(field("Description")).not.toHaveAccessibleDescription();
+    });
+
+    it.each(["Type", "Location", "Name", "Description"])("names the %s field by its visible label", async (label) => {
+      await open();
+
+      const caption = screen.getByText(label, { selector: "label" });
+
+      expect(screen.getByLabelText(label)).toHaveAttribute("id", caption.getAttribute("for"));
+    });
+
+    it.each([
+      ["Description", "description", newItemForm()],
+      ["Applies to", "paths", newItemForm({ type: "rule" })],
+    ])("ties Rust's error to the %s field once it was filled in", async (label, errorField, form) => {
+      await open(form);
+      mocked.checkNewItem.mockResolvedValue(operationCheck({ errors: [{ field: errorField, message: "Not usable" }] }));
+
+      await userEvent.type(field(label), "docs{Enter}");
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("Not usable");
+      expect(field(label)).toBeInvalid();
+      expect(field(label)).toHaveAccessibleDescription("Not usable");
     });
 
     it("shows a place error at once", async () => {
@@ -203,6 +228,35 @@ describe("OperationsHost", () => {
       await open(newFileForm({ check: operationCheck({ errors: [{ field: "place", message: "Not an owned folder" }] }) }));
 
       expect(screen.getByRole("alert")).toHaveTextContent("Not an owned folder");
+      expect(field("Name")).toBeInvalid();
+      expect(field("Name")).toHaveAccessibleDescription("Not an owned folder");
+    });
+
+    it("captions the folder and the name field with visible labels", async () => {
+      await open();
+
+      expect(screen.getByText("In", { selector: "label" })).toBeInTheDocument();
+      expect(screen.getByLabelText("Name")).toBe(field("Name"));
+      expect(screen.getByText("Name", { selector: "label" })).toBeInTheDocument();
+    });
+
+    it("opens the review on Return while the check allows it", async () => {
+      await open(newFileForm({ check: operationCheck({ target: "~/.claude/skills/notes.md" }) }));
+
+      await userEvent.type(field("Name"), "notes.md{Enter}");
+
+      expect(await screen.findByRole("button", { name: "Apply" })).toBeInTheDocument();
+      expect(mocked.planNewFile).toHaveBeenCalledWith({ row: FOLDER_ID, name: "notes.md" });
+    });
+
+    it("stays on the sheet on Return while the check blocks it", async () => {
+      mocked.checkNewFile.mockResolvedValue(operationCheck({ errors: [nameError] }));
+      await open();
+
+      await userEvent.type(field("Name"), "notes.md{Enter}");
+
+      expect(screen.getByRole("dialog", { name: "New File" })).toBeInTheDocument();
+      expect(mocked.planNewFile).not.toHaveBeenCalled();
     });
 
     it("sends the name to Rust when Create is chosen", async () => {
@@ -257,7 +311,18 @@ describe("OperationsHost", () => {
       await open("rename", { check: operationCheck({ errors: [{ field: "name", message: "That name is taken" }] }) });
 
       expect(screen.getByRole("alert")).toHaveTextContent("That name is taken");
+      expect(field("Name")).toBeInvalid();
+      expect(field("Name")).toHaveAccessibleDescription("That name is taken");
       expect(screen.getByRole("button", { name: "Rename" })).toBeDisabled();
+    });
+
+    it("names the Duplicate sheet's fields by their visible labels", async () => {
+      await open("duplicate");
+
+      expect(screen.getByText("Location", { selector: "label" })).toBeInTheDocument();
+      expect(screen.getByLabelText("Location")).toBe(location());
+      expect(screen.getByText("Name", { selector: "label" })).toBeInTheDocument();
+      expect(screen.getByLabelText("Name")).toBe(field("Name"));
     });
 
     it("shows a place error under the name when the place is fixed", async () => {
