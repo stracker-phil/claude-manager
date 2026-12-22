@@ -4,7 +4,7 @@ import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { api } from "../../api";
 import { useSettingsCommands } from "../../commands";
 import { useAppearance } from "../../lib/theme";
-import { logCrash, openLogFolder, reportError } from "../../lib/feedback";
+import { logCrash, openLogFolder, reportUncaught } from "../../lib/feedback";
 import { createQueryClient } from "../../queries/queryClient";
 import { useEvents } from "../../queries/useEvents";
 import { useSettings } from "../../queries/useSettings";
@@ -31,7 +31,7 @@ function SettingsRoot() {
   useEvents();
   useSettingsCommands();
   useEffect(trackWindowFocus, []);
-  useWindowErrors(reportError);
+  useWindowErrors(reportUncaught);
   useRecordedOverlays();
   const shown = place.page || pages[0]?.id;
   useRecordedView(shown ? `settings/${shown}` : null);

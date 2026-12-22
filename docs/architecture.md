@@ -55,7 +55,7 @@ These rules hold everywhere in the code. Keep them when you change things.
   `<product name>.log` with the family's rotation (Burrow's `docs/crates.md`) and applies `--log-level`.
 - Startup order (`run` in `lib.rs`, `start` in `app.rs`): parse the command line, take the instance lock or hand
   off, bind the socket, then build the app. `AppState` opens in `burrow_tauri::log::after_logging` (in
-  `app.rs`), registered after the log plugins: plugins set up in order during `build`, before the first window
+  `app.rs`), registered after the log plugin: plugins set up in order during `build`, before the first window
   or command, so a store file Burrow moves aside or repairs at launch logs its warning. A CLI request never
   reaches this point and opens no store.
 - Windows are declared `visible: false` and shown by Rust, so `--hidden` never flashes them. Closing hides;
@@ -295,12 +295,11 @@ One line per module, added with the code.
   its query is `QUIET` (the item detail, Status, Shortcuts, Profiles and a file's history show the failure themselves).
 - `components/`: `Switch.tsx` (on Burrow's `SwitchInput`). Sheets (`Modal`), the hosts
   (`TooltipHost`, `Toasts`, `ConfirmHost`, `MenuHost`, `ErrorBoundary`), the in-page menu (`openMenu`,
-  `openContextMenu`, `PopUpButton`) and `SegmentedControl` come from `@burrow/ui`; `lib/feedback.ts` wraps its
-  `toast`.
+  `openContextMenu`, `PopUpButton`), `toast` and `SegmentedControl` come from `@burrow/ui`.
 - `lib/`: `icons.tsx` (the lucide icon for each `Icon` Rust names, item types tinted with `--type-*`), `categories.tsx`
   (each cost category's `--chart-*` token), `theme.ts` (the content's and the chrome's scheme from the appearance, over Burrow's `applyAppearance`), `focus.ts`,
-  `feedback.ts` (the toast that also logs errors, and `attempt` / `fail` / `succeeded` from Burrow's
-  `createRequestHelpers`: "<failure>: <reason>"). Glides and presence, ranking (`ranked`), window focus
+  `feedback.ts` (Burrow's `createErrorReporting`: a toast "<failure>: <reason>", in the log only the failure and the
+  error's kind). Glides and presence, ranking (`ranked`), window focus
   (`trackWindowFocus`) and the launch events (`useLaunchEvents`, mounted in `App.tsx`) are Burrow's.
 - `state/store.ts` (UI-only zustand state: sidebar, palette).
 - `styles/`: `palettes/` (every color: `light.css`, `dark.css`, and `chrome.css` over dark for the Default chrome;

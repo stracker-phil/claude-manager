@@ -90,6 +90,7 @@ pub fn start(
             RunEvent::Exit => {
                 usage::record(app, UsageEvent::Quit);
                 usage::close(app);
+                burrow_core::process::stop_all();
             }
             _ => {}
         });

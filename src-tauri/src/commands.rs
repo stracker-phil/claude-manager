@@ -1,6 +1,5 @@
 //! Tauri commands of the app core; feature modules keep theirs in their own `commands.rs`.
 
-use burrow_core::log_text::sanitize_log_text;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_opener::OpenerExt;
 
@@ -47,7 +46,7 @@ pub fn launch_listen(app: AppHandle) {
 
 #[tauri::command]
 pub fn log_frontend_error(message: String) {
-    log::error!(target: "frontend", "{}", sanitize_log_text(&message));
+    burrow_tauri::log::page_error(&message);
 }
 
 #[cfg(test)]

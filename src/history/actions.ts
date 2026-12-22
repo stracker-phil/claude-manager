@@ -1,7 +1,8 @@
+import { toast } from "@burrow/ui";
 import { api, toAppError, type HistoryEntry, type ListRow } from "../api";
 import { selectedRow } from "../detail/actions";
 import { useHistory } from "./state";
-import { fail, toast } from "../lib/feedback";
+import { fail } from "../lib/feedback";
 
 /** A row whose file has a history: one with a path that isn't a folder. */
 export const hasHistory = (row: ListRow | null | undefined): row is ListRow & { path: string } => !!row?.path && row.kind !== "folder";

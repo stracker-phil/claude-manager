@@ -1,11 +1,12 @@
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
-import { api, toAppError, type LaunchEvent } from "./api";
+import { api, type LaunchEvent } from "./api";
 import { useMainCommands } from "./commands";
 import {
   ConfirmHost,
   ErrorBoundary,
   MenuHost,
   setFocusFallback,
+  toast,
   Toasts,
   TooltipHost,
   useLaunchEvents,
@@ -34,7 +35,7 @@ import { useClaudeLaunched } from "./shell/useClaudeLaunched";
 import { focusList } from "./lib/focus";
 import { useList } from "./list/state";
 import { mainRoute } from "./usage/usageId";
-import { logCrash, openLogFolder, reportError, toast } from "./lib/feedback";
+import { logCrash, logFailure, openLogFolder, reportUncaught } from "./lib/feedback";
 
 const windowClient = createQueryClient();
 
@@ -51,7 +52,7 @@ const LAUNCH_EVENTS: LaunchEventsOptions<LaunchEvent> = {
     if (event.type === "error") toast("error", event.message);
     if (event.type === "select") selectFromLaunch(event.target, event.mode, event.edit);
   },
-  onError: (e, stage) => void api.logError(`A launch event failed while ${LAUNCH_STAGE_TEXT[stage]}: ${toAppError(e).message}`).catch(() => {}),
+  onError: (e, stage) => logFailure(e, `A launch event failed while ${LAUNCH_STAGE_TEXT[stage]}`),
 };
 
 function MainRoot() {
@@ -63,7 +64,7 @@ function MainRoot() {
   useNavigationSync();
   useEditorSync();
   useClaudeLaunched();
-  useWindowErrors(reportError);
+  useWindowErrors(reportUncaught);
   useLaunchEvents(LAUNCH_EVENTS);
   useRecordedOverlays();
   useRecordedView(useList((s) => mainRoute(s.mode, s.sidebar.kind)));

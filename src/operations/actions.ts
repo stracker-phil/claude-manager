@@ -1,10 +1,11 @@
+import { toast } from "@burrow/ui";
 import { api, toAppError, type Landing, type Operation, type OperationCheck, type PlanView } from "../api";
 import { selectedRow } from "../detail/actions";
 import { leaveEditing } from "../editing/actions";
 import { useList } from "../list/state";
 import { goToItem } from "../navigation/travel";
 import { useOperations, type OperationSheet } from "./state";
-import { fail, toast } from "../lib/feedback";
+import { fail } from "../lib/feedback";
 
 /** New Item (⌘N): the sheet, preselected from the selected row and the sidebar group. */
 export async function openNewItem() {

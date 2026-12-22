@@ -23,7 +23,7 @@ describe("registerCoreSettingsPages", () => {
 
     registerCoreSettingsPages();
 
-    await vi.waitFor(() => expect(mocked.logError).toHaveBeenCalledWith(expect.stringContaining("Permission denied")));
+    await vi.waitFor(() => expect(mocked.logError).toHaveBeenCalledWith("Reading the menu's shortcuts failed (io)"));
     expect(pageIds("shortcuts")).toContain("shortcuts");
   });
 

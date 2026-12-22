@@ -1,7 +1,7 @@
+import { toast } from "@burrow/ui";
 import { createQueryClient as createBurrowQueryClient, type ReadMeta } from "@burrow/ui/query";
 import type { QueryClient } from "@tanstack/react-query";
 import { toAppError } from "../api";
-import { toast } from "../lib/feedback";
 
 /** A query whose component shows its failure itself, so no toast says it again. */
 export const QUIET: ReadMeta = { quiet: true };

@@ -1,8 +1,9 @@
+import { toast } from "@burrow/ui";
 import { create } from "zustand";
 import { api, toAppError, type PlanView } from "../api";
 import { selectedRow } from "../detail/actions";
 import { useList } from "../list/state";
-import { fail, toast } from "../lib/feedback";
+import { fail } from "../lib/feedback";
 
 /** Remove…: the reviewed plan Rust made; UI only. */
 interface RemovalState {

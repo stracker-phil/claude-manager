@@ -1,5 +1,6 @@
 import { Activity, Info, Keyboard, ShieldCheck, SquareTerminal, SunMoon, UsersRound } from "lucide-react";
-import { api, toAppError, type MenuShortcut } from "../api";
+import { api, type MenuShortcut } from "../api";
+import { logFailure } from "../lib/feedback";
 import { registerSettingsPage } from "../registry/settingsPages";
 import { ABOUT_ROWS, AboutPage } from "./AboutPage";
 import { APPEARANCE_ROWS, AppearancePage } from "./AppearancePage";
@@ -65,8 +66,7 @@ export function registerCoreSettingsPages() {
   void api
     .menuShortcuts()
     .then(registerShortcutsPage)
-    .catch((e: unknown) => api.logError(`Reading the menu's shortcuts failed: ${toAppError(e).message}`))
-    .catch(() => undefined);
+    .catch((e: unknown) => logFailure(e, "Reading the menu's shortcuts failed"));
   registerSettingsPage({
     id: "status",
     title: "Status",

@@ -1,6 +1,5 @@
 import { api, toAppError } from "../../api";
-import { confirm } from "@burrow/ui";
-import { toast } from "../../lib/feedback";
+import { confirm, toast } from "@burrow/ui";
 
 /** Clear History: after the question, drops every change the history keeps; files stay as they are. */
 export function ClearHistory({ disabled }: { disabled: boolean }) {

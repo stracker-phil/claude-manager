@@ -1,9 +1,9 @@
-import { copyWithToast, Modal, PopUpButton, SegmentedControl } from "@burrow/ui";
+import { copyWithToast, Modal, PopUpButton, SegmentedControl, toast } from "@burrow/ui";
 import { useId, useState, type ReactNode } from "react";
 import { api, type DetailLevel, type ExportFormat, type ExportPreview, type ExportRequest, type Redaction, type TurnBlock } from "../api";
 import { useSessionExport } from "../queries/useSessions";
 import { useSessions } from "./state";
-import { fail, toast } from "../lib/feedback";
+import { fail } from "../lib/feedback";
 
 const FORMATS: readonly ExportFormat[] = ["markdown", "html", "svg", "png"];
 const FORMAT_LABELS: Partial<Record<ExportFormat, string>> = { html: "HTML", svg: "SVG", png: "PNG" };

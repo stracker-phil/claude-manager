@@ -1,3 +1,4 @@
+import { toast } from "@burrow/ui";
 import { useEffect } from "react";
 import { api } from "../api";
 import { ReviewSheet } from "../review/ReviewSheet";
@@ -5,7 +6,6 @@ import { applyRevert, backInHistory } from "./actions";
 import { ChangesSheet } from "./ChangesSheet";
 import { HistorySheet } from "./HistorySheet";
 import { useHistory } from "./state";
-import { toast } from "../lib/feedback";
 
 /** Says so when a change was applied but couldn't be kept in the history (`history_failed`). */
 function useHistoryFailures() {

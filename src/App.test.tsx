@@ -81,7 +81,7 @@ describe("App", () => {
     renderApp();
 
     await screen.findByRole("region", { name: "Items" });
-    await vi.waitFor(() => expect(mocked.logError).toHaveBeenCalledWith("A launch event failed while asking for held events: Lock poisoned"));
+    await vi.waitFor(() => expect(mocked.logError).toHaveBeenCalledWith("A launch event failed while asking for held events (internal)"));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
@@ -94,7 +94,7 @@ describe("App", () => {
       renderApp();
 
       await screen.findByRole("region", { name: "Items" });
-      await vi.waitFor(() => expect(mocked.logError).toHaveBeenCalledWith("A launch event failed while listening: No event bus"));
+      await vi.waitFor(() => expect(mocked.logError).toHaveBeenCalledWith("A launch event failed while listening (internal)"));
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     } finally {
       mocked.on.mockImplementation(original!);
@@ -109,7 +109,7 @@ describe("App", () => {
 
     await act(async () => mocked.emit("launch", { type: "select", target: null, mode: null, edit: false } as unknown as LaunchEvent));
 
-    await vi.waitFor(() => expect(mocked.logError).toHaveBeenCalledWith(expect.stringMatching(/^A launch event failed while handling it: .+/)));
+    await vi.waitFor(() => expect(mocked.logError).toHaveBeenCalledWith("A launch event failed while handling it (io)"));
     expect(screen.getByRole("region", { name: "Items" })).toBeInTheDocument();
   });
 
