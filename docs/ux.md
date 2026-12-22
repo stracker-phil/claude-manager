@@ -235,6 +235,8 @@ estimate in the status bar, Imports and Applies to in the detail.
 - Nothing jumps, things move: fade in, glide (`useGlide`, `useListGlide`), animate height
   (`useHeightGlide`). A window resize may move things at once.
 - Folding into "…" follows the window width only.
+- Sheet buttons have the regular control height (`--control-h`). Push buttons show no hover; the default action is
+  the only filled one, a destructive one is red text.
 - Hovering never moves anything: hover changes color only, never layout, scroll position or order. One
   variation: the overview's ring segment grows 3px outward on hover, into room the ring leaves free, so nothing
   beside it moves; the growth points at the category the center then names.
@@ -331,7 +333,8 @@ within 600ms, on focus; below or above, ≤420px, line breaks kept; ends with th
 
 ## Overlays inside a window
 Toasts bottom right, self-dismissing (success 2.5s, info 4s, error 8s, with an action 10s), repeats count up
-(×3), and the time runs only while the window shows; errors read "Something went wrong" with Details. Sheets (`Modal`) over `--scrim` take Esc first,
+(×3), and the time runs only while the window shows and
+the pointer is off the toast; errors read "Something went wrong" with Details. Sheets (`Modal`) over `--scrim` take Esc first,
 trap Tab and return focus; a press on the scrim leaves them open (Burrow's `Modal` default), so a draft or a plan is never lost by a stray click. Anything that loses the owner's setup asks first in a
 `ConfirmSheet` that names what goes and what stays; Cancel and Esc keep it. The content never blanks: it
 keeps the previous view until the next is loaded; a skeleton only at launch, after 250ms. Empty states (Burrow's

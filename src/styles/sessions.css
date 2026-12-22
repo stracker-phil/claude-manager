@@ -56,5 +56,5 @@
 .export-sheet__text { margin: 0; font-family: var(--font-mono); font-size: 11px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 .export-sheet__card { display: block; max-width: 100%; height: auto; }
 .export-sheet__foot { display: flex; align-items: center; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--hairline); }
-.export-sheet__foot .btn { height: 28px; min-width: 90px; border-radius: 8px; }
+.export-sheet__foot .btn { min-width: 90px; }
 .export-sheet__file { flex: 1; min-width: 0; overflow: hidden; color: var(--text-muted); font-family: var(--font-mono); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }

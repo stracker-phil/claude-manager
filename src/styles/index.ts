@@ -14,6 +14,5 @@ import "./editing.css";
 import "./operations.css";
 import "./overview.css";
 import "./sessions.css";
-import "./overlays.css";
 import "./icons.css";
 import "./settings.css";
